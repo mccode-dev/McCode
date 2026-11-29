@@ -1,0 +1,43 @@
+/*******************************************************************************
+* Instrument: Test_Sapphire_filter
+*
+* %I
+* Written by: Peter Willendrup
+* Date: November 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_optics
+*
+* Cross-check of Sapphire_Filter against NCrystal_filter.
+*
+* %D
+* Compares the analytic Sapphire_Filter (Filter=0) with NCrystal_filter (Filter=1)
+* for room-temperature Al2O3. Coherent elastic scattering is switched off in
+* NCrystal to mimic a single crystal without Bragg reflections. Total
+* transmission agrees within 2%; at short wavelengths the Freund fit in
+* Sapphire_Filter gives lower transmission than NCrystal.
+*
+* %Test: Filter=0 Detector: L_out_I=6.74655e-11
+* %Test: Filter=1 Detector: L_out_I=6.6309e-11
+*
+* %P
+* Filter: [1]   0: Sapphire_Filter, 1: NCrystal_filter
+* zdepth: [m]   Filter thickness
+* cfg:    [str] NCrystal configuration string
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_Sapphire_filter(int Filter=0, zdepth=0.1, string cfg="Al2O3_sg167_Corundum.ncmat;temp=300K;coh_elas=false")
+TRACE
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+COMPONENT source = Source_div(xwidth=0.02, yheight=0.02, focus_aw=1e-4, focus_ah=1e-4, lambda0=5, dlambda=4.5)
+AT (0, 0, 0) RELATIVE origin
+COMPONENT L_in = L_monitor(nL=90, xwidth=0.02, yheight=0.02, Lmin=0.5, Lmax=9.5, restore_neutron=1)
+AT (0, 0, 0.9) RELATIVE origin
+COMPONENT sapph = Sapphire_Filter(xmin=-0.01, xmax=0.01, ymin=-0.01, ymax=0.01, len=zdepth)
+WHEN (Filter==0) AT (0, 0, 1) RELATIVE origin
+COMPONENT ncfilter = NCrystal_filter(cfg=cfg, xwidth=0.02, yheight=0.02, zdepth=zdepth)
+WHEN (Filter==1) AT (0, 0, 1+zdepth/2) RELATIVE origin
+COMPONENT L_out = L_monitor(nL=90, xwidth=0.02, yheight=0.02, Lmin=0.5, Lmax=9.5, restore_neutron=1)
+AT (0, 0, 1.2+zdepth) RELATIVE origin
+END
