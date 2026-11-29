@@ -19,7 +19,7 @@ implementing Nested Mirror Optic (NMO) as suggested by B&ouml;ni et al.
 
 ## Examples
 
-
+- **Test: Detector: psd_monitor_f2_zoom_I=2.90353e-15**
 
 ## Input parameters
 
