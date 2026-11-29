@@ -14,7 +14,7 @@
 ```text
 [Put here a longer instrument description]
 
-Example: <parameters=values>
+Example: [parameters=values]
 ```
 
 ## Examples
