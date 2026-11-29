@@ -1,20 +1,20 @@
 # The `template_simple` Instrument
 
-*McXtrace: [Put here the instrument short description]*
+*McXtrace: instrument short description*
 
 ## Identification
 
 - **Site:** Templates
-- **Author:** <your name (email)>
-- **Origin:** <your institution>
-- **Date:** <current date>
+- **Author:** your name (email)
+- **Origin:** your institution
+- **Date:** current date
 
 ## Description
 
 ```text
-[Put here a longer instrument description]
+instrument description
 
-Example: [parameters=values]
+Example: parameters=values
 ```
 
 ## Examples
@@ -27,11 +27,11 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| parameter1 | unit | parameter1 description ... | 1 |
+| parameter1 | unit | parameter1 description | 1 |
 
 ## Links
 
 - [Source code](template_simple.instr) for `template_simple.instr`.
-- <put here any reference/HTML link>
+- reference/HTML link
 
 ---
