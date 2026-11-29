@@ -14,7 +14,7 @@
 ```text
 Instrument longer description (type, elements, usage...)
 
-Example: mcrun SANSsimple.instr <parameters=values>
+Example: mcrun SANSsimple.instr [parameters=values]
 ```
 
 ## Examples

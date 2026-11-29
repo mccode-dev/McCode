@@ -20,7 +20,7 @@ distribution on the sample. The sample itself can either be an empty spot, a sim
 mirror, or a multilayer. A simple PSD detector is used for detecting the scattered
 beam. The scattering is in the horizontal plane.
 
-Example: mcrun reflectometer.instr <parameters=values>
+Example: mcrun reflectometer.instr [parameters=values]
 ```
 
 ## Examples
