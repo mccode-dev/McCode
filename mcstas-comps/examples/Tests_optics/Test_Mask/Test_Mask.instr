@@ -1,0 +1,59 @@
+/*******************************************************************************
+*         McStas instrument definition URL=http://www.mcstas.org
+*
+* Instrument: Test_Mask
+*
+* %Identification
+* Written by: Erik B Knudsen (erkn@fysik.dtu.dk)
+* Date: 12/03/2014
+* Origin: DTU Physics
+* %INSTRUMENT_SITE: Tests_optics
+*
+* Unit test instrument for the Mask and Absorber components
+*
+* %Description
+* A non-divergent beam impinges on a masking image, with 2D detectors up- and downstream
+* of the mask. Ported from the McXtrace Test_Mask instrument.
+* The mask transmits 1/4 of the beam (invert=0) or 3/4 (invert=1).
+* With absorber=1 the mask is replaced by an Absorber block covering the x>0 half of the beam.
+*
+* %Test: invert=0 Detector: psd1_I=1.52973e-10
+* %Test: invert=1 Detector: psd1_I=4.56267e-10
+* %Test: absorber=1 Detector: psd1_I=3.03816e-10
+*
+* %Parameters
+* invert: [1]   If nonzero the transparency/opacity sense of the masking image is reversed.
+* absorber: [1] If nonzero, test Absorber instead of Mask.
+*
+* %End
+*******************************************************************************/
+DEFINE INSTRUMENT Test_Mask(int invert=0, int absorber=0)
+
+TRACE
+
+COMPONENT Origin = Progress_bar()
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT src = Source_div(
+    xwidth = 0.1, yheight = 0.1, focus_aw = 1e-4, focus_ah = 1e-4,
+    lambda0 = 5, dlambda = 1)
+  AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT psd0 = PSD_monitor(
+    xwidth=.12, yheight=.12, nx=200, ny=200, filename="psd0", restore_neutron=1)
+  AT (0,0,1) RELATIVE src
+
+COMPONENT maske = Mask(
+    xwidth=0.1, yheight=0.1, invert=invert, mask="Test_Mask_input_file.mask")
+  WHEN (!absorber)
+  AT (0,0,1e-6) RELATIVE psd0
+
+COMPONENT absorb = Absorber(
+    xmin=0, xmax=0.06, ymin=-0.06, ymax=0.06, zmin=0, zmax=0.01)
+  WHEN (absorber)
+  AT (0,0,1e-6) RELATIVE psd0
+
+COMPONENT psd1 = COPY(psd0) (filename="psd1")
+  AT (0,0,0.02) RELATIVE psd0
+
+END
