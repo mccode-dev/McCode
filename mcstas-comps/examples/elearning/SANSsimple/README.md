@@ -5,8 +5,8 @@
 ## Identification
 
 - **Site:** elearning
-- **Author:** Linda
-- **Origin:** Copenhagen
+- **Author:** Linda Udby
+- **Origin:** NBI
 - **Date:** 05.09.10
 
 ## Description

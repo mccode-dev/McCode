@@ -7,7 +7,7 @@ and a detector. For use in the OMIC summer school 2012.*
 
 - **Site:** elearning
 - **Author:** Pia Jensen (bozack@bozack.dk)
-- **Origin:** Niels Bohr Instute, University of Copenhagen
+- **Origin:** Niels Bohr Institute, University of Copenhagen
 - **Date:** 13.08.2012
 
 ## Description
