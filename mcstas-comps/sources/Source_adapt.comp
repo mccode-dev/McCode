@@ -49,7 +49,7 @@
 * for these parameters are alpha = beta = 0.25.
 *
 * %VALIDATION
-* This component is not validated. It does not work properly with MPI.
+* This component is not validated. With MPI, each process adapts on its own.
 *
 * %P
 * INPUT PARAMETERS:
@@ -184,8 +184,13 @@ INITIALIZE
   adpt.psi_tot = 0;
   count = 0;
   y_0 = adpt.num > 8 ? 2.0 / adpt.num : 0.25;
-  r_0 = 1 / (double)alpha * log ((1 - y_0) / y_0) / (double)mcget_ncount ();
-  C = 1 / (1 + log (y_0 + (1 - y_0) * exp (-r_0 * mcget_ncount ())) / (r_0 * mcget_ncount ()));
+  /* rays per process: with MPI, each process adapts on its own */
+  double N_rays = mcget_ncount ();
+  #ifdef USE_MPI
+  N_rays /= mpi_node_count;
+  #endif
+  r_0 = 1 / (double)alpha * log ((1 - y_0) / y_0) / N_rays;
+  C = 1 / (1 + log (y_0 + (1 - y_0) * exp (-r_0 * N_rays)) / (r_0 * N_rays));
 %}
 
 TRACE
