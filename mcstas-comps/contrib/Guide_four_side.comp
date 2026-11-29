@@ -293,6 +293,7 @@ SETTING PARAMETERS (string RIreflect=0, string LIreflect=0, string UIreflect=0, 
 SHARE
 %{	
   %include "read_table-lib"
+  %include "ref-lib"
 
   void
   TEST_INPUT (char name[20], char compname[256]) {
@@ -890,42 +891,66 @@ INITIALIZE
 
   if (RIreflect && strlen (RIreflect)) {
     if (Table_Read (&riTable, RIreflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "right inner Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, RIreflect));
+    {
+      fprintf (stderr, "right inner Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, RIreflect);
+      exit (-1);
+    }
   }
 
   if (LIreflect && strlen (LIreflect)) {
     if (Table_Read (&liTable, LIreflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "left inner Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, LIreflect));
+    {
+      fprintf (stderr, "left inner Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, LIreflect);
+      exit (-1);
+    }
   }
 
   if (UIreflect && strlen (UIreflect)) {
     if (Table_Read (&uiTable, UIreflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "top inner Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, UIreflect));
+    {
+      fprintf (stderr, "top inner Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, UIreflect);
+      exit (-1);
+    }
   }
 
   if (DIreflect && strlen (DIreflect)) {
     if (Table_Read (&diTable, DIreflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "botton inner Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, DIreflect));
+    {
+      fprintf (stderr, "botton inner Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, DIreflect);
+      exit (-1);
+    }
   }
 
   if (ROreflect && strlen (ROreflect)) {
     if (Table_Read (&roTable, ROreflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "right outer Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, ROreflect));
+    {
+      fprintf (stderr, "right outer Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, ROreflect);
+      exit (-1);
+    }
   }
 
   if (LOreflect && strlen (LOreflect)) {
     if (Table_Read (&loTable, LOreflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "left outer Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, LOreflect));
+    {
+      fprintf (stderr, "left outer Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, LOreflect);
+      exit (-1);
+    }
   }
 
   if (UOreflect && strlen (UOreflect)) {
     if (Table_Read (&uoTable, UOreflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "top outer Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, UOreflect));
+    {
+      fprintf (stderr, "top outer Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, UOreflect);
+      exit (-1);
+    }
   }
 
   if (DOreflect && strlen (DOreflect)) {
     if (Table_Read (&doTable, DOreflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "botton outer Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, DOreflect));
+    {
+      fprintf (stderr, "botton outer Wall: %s: can not read file %s\n", NAME_CURRENT_COMP, DOreflect);
+      exit (-1);
+    }
   }
 
   if (w1r < 0)
@@ -1250,6 +1275,7 @@ TRACE
 
   do {                 /* start the propagation loop inside the guide */
     t1 = (l - z) / vz; /* needed time to pass the guide (or rest of the guide without any interaction)*/
+    i = 1;             /* no wall hit unless one is found below */
 
     if (loutwr == 0 && linwr == 0) {
       TIME_LINEAR (t1, w1r, w2r, l, x, z, vx, vz, w1rwt, &t2w1r, &t2w1rwt);
@@ -1369,10 +1395,6 @@ TRACE
     }
 
     /* which wall is hit first? which geometry? */
-
-    if (t1 < t2w1r && t1 < t2w1l && t1 < t2h1u && t1 < t2h1d && t1 < t2w1rwt && t1 < t2w1lwt && t1 < t2h1uwt && t1 < t2h1dwt) {
-      i = 1;
-    }
 
     /* neutron interacts with the INNER elliptic right wall and this wall is NOT transparent*/
 
@@ -1627,7 +1649,6 @@ TRACE
       vx -= pf * nx / n2;
       vz -= pf * nz / n2;
       q = V2Q * sqrt ((vxin - vx) * (vxin - vx) + (vyin - vy) * (vyin - vy) + (vzin - vz) * (vzin - vz));
-      SCATTER;
       break;
 
     case 6:
@@ -1988,117 +2009,108 @@ TRACE
 
     if (((i == 2) || (i == 3) || (i == 4))) { /* calculating the the probability that the neutron is reflected at the RIGHT INNER wall*/
       if (RIreflect && strlen (RIreflect)) {
-        p = Table_Value (riTable, q, 1);
+        p *= Table_Value (riTable, q, 1);
       } else {
-        if (mxr > 0 && q > Qcxr) {
-          double arg = (q - mxr * Qcxr) / Wxr;
-          if (arg < 10) {
-            p *= 0.5 * (1.0 - tanh (arg)) * (1.0 - alphaxr * (q - Qcxr));
-          } else
-            ABSORB;
-        }
+        double par[5] = { R0, Qcxr, alphaxr, mxr, Wxr };
+        double B;
+        StdReflecFunc (q, par, &B);
+        if (B <= 0)
+          ABSORB;
+        p *= B;
       }
     }
 
     if (((i == 22) || (i == 23) || (i == 24))) { /* calculating the the probability that the neutron is reflected at the RIGHT OUTER wall*/
       if (ROreflect && strlen (ROreflect)) {
-        p = Table_Value (roTable, q, 1);
+        p *= Table_Value (roTable, q, 1);
       } else {
-        if (mxrOW > 0 && q > QcxrOW) {
-          double arg = (q - mxrOW * QcxrOW) / WxrOW;
-          if (arg < 10) {
-            p *= 0.5 * (1.0 - tanh (arg)) * (1.0 - alphaxrOW * (q - QcxrOW));
-          } else
-            ABSORB;
-        }
+        double par[5] = { R0, QcxrOW, alphaxrOW, mxrOW, WxrOW };
+        double B;
+        StdReflecFunc (q, par, &B);
+        if (B <= 0)
+          ABSORB;
+        p *= B;
       }
     }
 
     if (((i == 5) || (i == 6) || (i == 7))) { /* calculating the the probability that the neutron is reflected at the LEFT INNER wall*/
       if (LIreflect && strlen (LIreflect)) {
-        p = Table_Value (liTable, q, 1);
+        p *= Table_Value (liTable, q, 1);
       } else {
-        if (mxl > 0 && q > Qcxl) {
-          double arg = (q - mxl * Qcxl) / Wxl;
-          if (arg < 10) {
-            p *= 0.5 * (1.0 - tanh (arg)) * (1.0 - alphaxl * (q - Qcxl));
-          } else
-            ABSORB;
-        }
+        double par[5] = { R0, Qcxl, alphaxl, mxl, Wxl };
+        double B;
+        StdReflecFunc (q, par, &B);
+        if (B <= 0)
+          ABSORB;
+        p *= B;
       }
     }
 
     if (((i == 25) || (i == 26) || (i == 27))) { /* calculating the the probability that the neutron is reflected at the LEFT OUTER wall*/
       if (LOreflect && strlen (LOreflect)) {
-        p = Table_Value (loTable, q, 1);
+        p *= Table_Value (loTable, q, 1);
       } else {
-        if (mxlOW > 0 && q > QcxlOW) {
-          double arg = (q - mxlOW * QcxlOW) / WxlOW;
-          if (arg < 10) {
-            p *= 0.5 * (1.0 - tanh (arg)) * (1.0 - alphaxlOW * (q - QcxlOW));
-          } else
-            ABSORB;
-        }
+        double par[5] = { R0, QcxlOW, alphaxlOW, mxlOW, WxlOW };
+        double B;
+        StdReflecFunc (q, par, &B);
+        if (B <= 0)
+          ABSORB;
+        p *= B;
       }
     }
 
     if (((i == 8) || (i == 9) || (i == 10))) { /* calculating the the probability that the neutron is reflected at the TOP INNER wall*/
       if (UIreflect && strlen (UIreflect)) {
-        p = Table_Value (uiTable, q, 1);
+        p *= Table_Value (uiTable, q, 1);
       } else {
-        if (myu > 0 && q > Qcyu) {
-          double arg = (q - myu * Qcyu) / Wyu;
-          if (arg < 10) {
-            p *= 0.5 * (1.0 - tanh (arg)) * (1.0 - alphayu * (q - Qcyu));
-          } else
-            ABSORB;
-        }
+        double par[5] = { R0, Qcyu, alphayu, myu, Wyu };
+        double B;
+        StdReflecFunc (q, par, &B);
+        if (B <= 0)
+          ABSORB;
+        p *= B;
       }
     }
 
     if (((i == 28) || (i == 29) || (i == 30))) { /* calculating the the probability that the neutron is reflected at the TOP OUTER wall*/
       if (UOreflect && strlen (UOreflect)) {
-        p = Table_Value (uoTable, q, 1);
+        p *= Table_Value (uoTable, q, 1);
       } else {
-        if (myuOW > 0 && q > QcyuOW) {
-          double arg = (q - myuOW * QcyuOW) / WyuOW;
-          if (arg < 10) {
-            p *= 0.5 * (1.0 - tanh (arg)) * (1.0 - alphayuOW * (q - QcyuOW));
-          } else
-            ABSORB;
-        }
+        double par[5] = { R0, QcyuOW, alphayuOW, myuOW, WyuOW };
+        double B;
+        StdReflecFunc (q, par, &B);
+        if (B <= 0)
+          ABSORB;
+        p *= B;
       }
     }
 
     if (((i == 11) || (i == 12) || (i == 13))) { /* calculating the the probability that the neutron is reflected at the BOTTOM INNER wall*/
       if (DIreflect && strlen (DIreflect)) {
-        p = Table_Value (diTable, q, 1);
+        p *= Table_Value (diTable, q, 1);
       } else {
-        if (myd > 0 && q > Qcyd) {
-          double arg = (q - myd * Qcyd) / Wyd;
-          if (arg < 10) {
-            p *= 0.5 * (1.0 - tanh (arg)) * (1.0 - alphayd * (q - Qcyd));
-          } else
-            ABSORB;
-        }
+        double par[5] = { R0, Qcyd, alphayd, myd, Wyd };
+        double B;
+        StdReflecFunc (q, par, &B);
+        if (B <= 0)
+          ABSORB;
+        p *= B;
       }
     }
 
     if (((i == 31) || (i == 32) || (i == 33))) { /* calculating the the probability that the neutron is reflected at the BOTTOM OUTER wall*/
       if (DOreflect && strlen (DOreflect)) {
-        p = Table_Value (doTable, q, 1);
+        p *= Table_Value (doTable, q, 1);
       } else {
-        if (mydOW > 0 && q > QcydOW) {
-          double arg = (q - mydOW * QcydOW) / WydOW;
-          if (arg < 10) {
-            p *= 0.5 * (1.0 - tanh (arg)) * (1.0 - alphaydOW * (q - QcydOW));
-          } else
-            ABSORB;
-        }
+        double par[5] = { R0, QcydOW, alphaydOW, mydOW, WydOW };
+        double B;
+        StdReflecFunc (q, par, &B);
+        if (B <= 0)
+          ABSORB;
+        p *= B;
       }
     }
 
-    p *= R0;
     SCATTER;
 
   } while (z < l); /* repeat the interaction loop untill the neutron pass the end of guide */
