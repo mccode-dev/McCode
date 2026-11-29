@@ -36,6 +36,7 @@ Parameters in **boldface** are required; the others are optional.
 | Ei | meV | Incident energy | 20 |
 | J | meV | Exchange constant | 10 |
 | atom_distance | AA | Distance between atoms in the chain | 3 |
+| Ncount | 1 | Number of rays, overrides -n when set (used by the test) | 0 |
 
 ## Links
 
