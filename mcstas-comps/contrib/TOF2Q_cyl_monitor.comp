@@ -48,7 +48,7 @@
 
 DEFINE COMPONENT TOF2Q_cyl_monitor
 
-SETTING PARAMETERS (int nq=100, int nphi=100, int nh=10, int restore_neutron=0, string filename=0, radius=1.0, height=0.1, q_min=0, q_max=20, L_chop2samp=144.0, t_chop=0.004, int pixel=1)
+SETTING PARAMETERS (int nq=100, int nphi=100, int nh=10, int restore_neutron=0, string filename=0, radius=1.0, height=0.1, q_min=0, q_max=20, L_chop2samp=144.0, t_chop=4, int pixel=1)
 DECLARE
   %{
   DArray2d TOFq_N;
@@ -81,61 +81,62 @@ TRACE
   double cyl_t0, cyl_t1, dt, phi, phi_deg, L_tot;
 
   // Check if the neutron hits the detector
-  if (!cylinder_intersect (&cyl_t0, &cyl_t1, x, y, z, vx, vy, vz, radius, height)) /* No hit */
-    ABSORB;
-  if (cyl_t0 > 0) /* Neutron hits cylinder from the outside */
-    ABSORB;
-  dt = cyl_t1;
-  PROP_DT (dt);
-  if (y >= (height / 2 - 1E-7) || y <= -(height / 2 - 1E-7)) /* Neutron hits cylinder ends; no detectors here */
-    ABSORB;
-
-  // Make the detector pixelated or continuos
-  if (pixel == 0) {
-    L_tot = L_chop2samp + sqrt (y * y + radius * radius);
-    lambda = (t - t_chop) / alpha / L_tot;
-
-    lambda_real = 2 * PI / (sqrt (vx * vx + vy * vy + vz * vz) * V2K);
-    //      printf("dt = %g Delta-t= %g L0 = %g L-tot = %g x=  %g y= %g z= %g lambda= %g lambda-real=%g \n", dt, t-t_chop, L_chop2samp, L_tot, x ,y, z, lambda,
-    //      lambda_real);
-  }
-
-  if (pixel == 1) {
-    L_tot = L_chop2samp + sqrt (y * y + radius * radius);
-    lambda = (t - t_chop) / alpha / L_tot;
-    phi_inplane = atan2 (x, z);
-    phi_inplane = PI / nphi * round (phi_inplane * nphi / PI);
-    x = radius * sin (phi_inplane);
-    z = radius * cos (phi_inplane);
-    y = height / nh * round (y * nh / height);
-    //      printf("x=  %g y= %g z= %g lambda= %g \n", x ,y, z, lambda);
-  }
-
-  // Calculate where the neutron hits the detector
-  phi = acos (z / sqrt (x * x + y * y + z * z));          /* x-axis value */
-  q = (2 * sin (sqrt (phi * phi) / 2)) / lambda * 2 * PI; /* y-axis value */
-  j = floor ((q - q_min) * nq / (q_max - q_min));         /* Bin number */
-  i = round (RAD2DEG * phi / (double)binphi);             /* Bin number */
-
-  //    printf("lambda=%g phi= %g q= %g i= %d j=%d \n",lambda,phi,q,i,j);
-
-  if (j < 0 || j >= nq) /* Do not detect */
-  {
-    phi = phi * RAD2DEG;
-    //   printf("Ops! q value is not in detector range:  q=  %g lambda= %g 2theta= %g \n", q ,lambda, phi);
-  } else if (i < 0 || i >= nphi) {
-    //  printf("Ops! 2theta value is not in detector range:  q=  %g lambda= %g 2theta= %g \n", q ,lambda, phi);
+  int hit = cylinder_intersect (&cyl_t0, &cyl_t1, x, y, z, vx, vy, vz, radius, height);
+  /* No hit, hit from the outside, or exit through the cylinder ends (no detectors there) */
+  if (!hit || cyl_t0 > 0 || (hit & 24)) {
+    if (!restore_neutron)
+      ABSORB;
   } else {
-    double p2 = p * p;
-    #pragma acc atomic
-    TOFq_N[i][j] = TOFq_N[i][j] + 1;
-    #pragma acc atomic
-    TOFq_p[i][j] = TOFq_p[i][j] + p;
-    #pragma acc atomic
-    TOFq_p2[i][j] = TOFq_p2[i][j] + p2;
-  }
-  if (restore_neutron) {
-    RESTORE_NEUTRON (INDEX_CURRENT_COMP, x, y, z, vx, vy, vz, t, sx, sy, sz, p);
+    dt = cyl_t1;
+    PROP_DT (dt);
+
+    // Make the detector pixelated or continuos
+    if (pixel == 0) {
+      L_tot = L_chop2samp + sqrt (y * y + radius * radius);
+      lambda = (t - t_chop * 1e-3) / alpha / L_tot;
+
+      lambda_real = 2 * PI / (sqrt (vx * vx + vy * vy + vz * vz) * V2K);
+      //      printf("dt = %g Delta-t= %g L0 = %g L-tot = %g x=  %g y= %g z= %g lambda= %g lambda-real=%g \n", dt, t-t_chop, L_chop2samp, L_tot, x ,y, z, lambda,
+      //      lambda_real);
+    }
+
+    if (pixel == 1) {
+      L_tot = L_chop2samp + sqrt (y * y + radius * radius);
+      lambda = (t - t_chop * 1e-3) / alpha / L_tot;
+      phi_inplane = atan2 (x, z);
+      phi_inplane = PI / nphi * round (phi_inplane * nphi / PI);
+      x = radius * sin (phi_inplane);
+      z = radius * cos (phi_inplane);
+      y = height / nh * round (y * nh / height);
+      //      printf("x=  %g y= %g z= %g lambda= %g \n", x ,y, z, lambda);
+    }
+
+    // Calculate where the neutron hits the detector
+    phi = acos (z / sqrt (x * x + y * y + z * z));          /* x-axis value */
+    q = (2 * sin (sqrt (phi * phi) / 2)) / lambda * 2 * PI; /* y-axis value */
+    j = floor ((q - q_min) * nq / (q_max - q_min));         /* Bin number */
+    i = floor (RAD2DEG * phi / (double)binphi);             /* Bin number */
+
+    //    printf("lambda=%g phi= %g q= %g i= %d j=%d \n",lambda,phi,q,i,j);
+
+    if (j < 0 || j >= nq) /* Do not detect */
+    {
+      phi = phi * RAD2DEG;
+      //   printf("Ops! q value is not in detector range:  q=  %g lambda= %g 2theta= %g \n", q ,lambda, phi);
+    } else if (i < 0 || i >= nphi) {
+      //  printf("Ops! 2theta value is not in detector range:  q=  %g lambda= %g 2theta= %g \n", q ,lambda, phi);
+    } else {
+      double p2 = p * p;
+      #pragma acc atomic
+      TOFq_N[i][j] = TOFq_N[i][j] + 1;
+      #pragma acc atomic
+      TOFq_p[i][j] = TOFq_p[i][j] + p;
+      #pragma acc atomic
+      TOFq_p2[i][j] = TOFq_p2[i][j] + p2;
+    }
+    if (restore_neutron) {
+      RESTORE_NEUTRON (INDEX_CURRENT_COMP, x, y, z, vx, vy, vz, t, sx, sy, sz, p);
+    }
   }
   %}
 SAVE
