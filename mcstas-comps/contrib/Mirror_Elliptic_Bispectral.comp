@@ -5,7 +5,7 @@
 *         Risoe National Laboratory, Roskilde, Denmark
 *         Institut Laue Langevin, Grenoble, France
 *
-* Component: curved_mirror
+* Component: Mirror_Elliptic_Bispectral
 *
 * %I
 * Written by: Henrik Jacobsen
@@ -15,7 +15,25 @@
 * Single mirror plate that is curved and fits into an elliptic guide. 
 *
 * %D
+* Single elliptic mirror plate: one side wall of an elliptic guide, for e.g. a
+* bispectral extraction. In local coordinates x is the guide axis (beam
+* direction) and the plate spans 0<x<length, starting at mirror_start along the
+* axis. The wall lies on the z>0 half of the horizontal ellipse with foci at
+* focus_start_w and focus_end_w and small axis smallaxis_w, centred on z=0. Its
+* half height follows the vertical ellipse (focus_start_h, focus_end_h,
+* smallaxis_h). Rotate the component so that local x points along the beam, e.g.
+* ROTATED (0, -90, 0) for a beam along z.
+* Reflectivity uses a built-in m-value supermirror model (R0=0.99,
+* Qc=0.0217 AA^-1) or a reflectivity file. With transmit=1 non-reflected neutrons
+* pass the plate with substrate and coating attenuation.
 *
+* This description was written with AI assistance (Claude Code, 2026) from the
+* component code, after a long history in McStas without sufficient
+* documentation or an example instrument.
+*
+* Example: Mirror_Elliptic_Bispectral(focus_start_w=-10, focus_end_w=10,
+*   focus_start_h=-10, focus_end_h=10, mirror_start=9.5, m=2, smallaxis_w=0.1,
+*   smallaxis_h=1, length=0.2)
 *
 * %P
 * INPUT PARAMETERS:
@@ -35,8 +53,6 @@
 * reflect: [q(AA^-1) R(0-1)]  (str)  Name of relfectivity file. Format 
 *
 *
-*
-* %D
 *
 * %E
 *******************************************************************************/
@@ -60,7 +76,10 @@ INITIALIZE
 %{
   if (reflect && strlen (reflect) && strcmp (reflect, "NULL") && strcmp (reflect, "0")) {
     if (Table_Read (&pTable, reflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "Mirror: %s: can not read file %s\n", NAME_CURRENT_COMP, reflect));
+    {
+      fprintf (stderr, "Mirror: %s: can not read file %s\n", NAME_CURRENT_COMP, reflect);
+      exit (-1);
+    }
   }
 %}
 
@@ -122,7 +141,7 @@ TRACE
   double x_test;
   double z_prime_test;
 
-  int hit_back_flag;
+  int hit_back_flag = 0;
 
   int prop_case;
 
@@ -387,8 +406,8 @@ TRACE
             } // reduce weight of neutrons due to attenuation in the mirror
             // handle reflection: change v_n -->-v_n
 
-            vx = old_vx * (zeta * zeta - xhi * xhi) - old_vz * (2 * zeta * xhi);
-            vz = -old_vx * (2 * zeta * xhi) + old_vz * (xhi * xhi - zeta * zeta);
+            vx = old_vx * (zeta * zeta - xhi * xhi) + old_vz * (2 * zeta * xhi);
+            vz = old_vx * (2 * zeta * xhi) + old_vz * (xhi * xhi - zeta * zeta);
           }
 
           // printf("p_before=%f, q=%f",p,q);
