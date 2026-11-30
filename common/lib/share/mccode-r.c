@@ -83,7 +83,7 @@ int      mcallowbackprop             = 0;         /* flag to enable negative/bac
 /* OpenACC-related segmentation parameters: */
 int vecsize = 128;
 int numgangs = 7813;
-long gpu_innerloop = 2147483647;
+unsigned long long gpu_innerloop = 2147483647;
 
 /* Monitor_nD list/buffer-size default */
 /* Starting value may be defined using -DND_BUFFER=N */
@@ -6375,10 +6375,10 @@ mcparseoptions(int argc, char *argv[])
       numgangs=atoi(argv[++i]);
     }
     else if(!strncmp("--gpu_innerloop=", argv[i], 16)) {
-      gpu_innerloop=(long)strtod(&argv[i][16], NULL);
+      gpu_innerloop=(unsigned long long)strtod(&argv[i][16], NULL);
     }
     else if(!strcmp("--gpu_innerloop", argv[i]) && (i + 1) < argc) {
-      gpu_innerloop=(long)strtod(argv[++i], NULL);
+      gpu_innerloop=(unsigned long long)strtod(argv[++i], NULL);
     }
 
     else if(!strcmp("--no-output-files", argv[i]))
