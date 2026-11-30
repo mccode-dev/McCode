@@ -18,7 +18,7 @@ to test the different options.
 
 ## Examples
 
-- **Test: GUIDELENGTH=1 Detector: psdBender_I=0.703658**
+- **Test: GUIDELENGTH=1 Detector: psdBender_I=0.654972**
 
 ## Input parameters
 

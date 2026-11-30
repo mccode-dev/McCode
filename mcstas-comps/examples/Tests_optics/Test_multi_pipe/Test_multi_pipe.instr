@@ -1,0 +1,41 @@
+/*******************************************************************************
+* Instrument: Test_multi_pipe
+*
+* %I
+* Written by: Peter Willendrup
+* Date: November 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_optics
+*
+* Test of multi_pipe against its analytic open fraction.
+*
+* %D
+* A near-parallel beam illuminates a 4x4 cm multi_pipe plate with a generated
+* grid of holes. The transmitted intensity psd_out should equal psd_in times the
+* open fraction N*pi*radius^2/(0.04*0.04): 36 holes for the defaults, 25 holes
+* for gap=0.003.
+*
+* %Test: Detector: psd_out_I=2.76531e-11
+* %Test: thickness=0.01 Detector: psd_out_I=2.75873e-11
+* %Test: gap=0.003 thickness=0.01 Detector: psd_out_I=1.91664e-11
+*
+* %P
+* radius:    [m] Radius of a single hole
+* gap:       [m] Distance between holes
+* thickness: [m] Thickness of the plate
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_multi_pipe(radius=0.002, gap=0.002, thickness=0)
+TRACE
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+COMPONENT source = Source_div(xwidth=0.04, yheight=0.04, focus_aw=1e-4, focus_ah=1e-4, lambda0=5, dlambda=1)
+AT (0, 0, 0) RELATIVE origin
+COMPONENT psd_in = PSD_monitor(xwidth=0.04, yheight=0.04, nx=200, ny=200, restore_neutron=1)
+AT (0, 0, 0.5) RELATIVE origin
+COMPONENT pipes = multi_pipe(xmin=-0.02, xmax=0.02, ymin=-0.02, ymax=0.02, radius=radius, gap=gap, thickness=thickness)
+AT (0, 0, 1) RELATIVE origin
+COMPONENT psd_out = PSD_monitor(xwidth=0.04, yheight=0.04, nx=200, ny=200)
+AT (0, 0, 1.01) RELATIVE origin
+END

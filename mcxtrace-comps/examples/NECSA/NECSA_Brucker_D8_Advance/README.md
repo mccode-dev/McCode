@@ -20,7 +20,7 @@ This is a lab-scale diffractometer, Brucker D8 Advance type.
 - sample-detector distance: 435 mm
 - Detector LynxEye 1D 192 pixels 14.4 x 16 mm
 
-Example: <parameters=values>
+Example: [parameters=values]
 ```
 
 ## Examples

@@ -55,14 +55,19 @@ class ComponentParser(object):
             raise Exception('parse: component file is empty.')
         
         # get component info, description and par docs from header section
-        self.info, self.description, header_P_section = self.__parseComponentHeader(text)
-        
+        self.info, self.description, _ = self.__parseComponentHeader(text)
+
         # get component par_name from main section
         self.name = self.__parseComponentName(text)
-        
-        # get component pars from main section and match with par docs from header section
+
+        # get component pars from main section and match with par docs parsed as in mcdoc
         self.pars = self.__parseComponentPars(text)
-        self.__matchDocStringsToPars(self.pars, header_P_section)
+        with open(self.file, encoding='utf-8') as fh:
+            docs = {}
+            for name, unit, doc in parse_header(read_header(fh)).params_docs:
+                docs.setdefault(name, f'[{unit}] {doc}' if unit else doc)  # first entry wins, as in mcdoc
+        for p in self.pars:
+            p.doc_and_unit = docs.get(p.par_name, '')
 
         self.__hasParsed = True
     
@@ -196,61 +201,13 @@ class ComponentParser(object):
                     par_info.par_name = out.group(1)
                     par_info.default_value = out.group(2)
                 else:
-                    # par_name
-                    par_info.par_name = p.strip()
+                    # [type] par_name
+                    *par_type, par_info.par_name = p.split() or ['']
+                    par_info.type = ' '.join(par_type)
             
             result.append(par_info)
         
         return result
-    
-    @staticmethod
-    def __matchDocStringsToPars(pars, header_P_section):
-        # sets docstring values on objects in the "pars" list of McComponentParInfo 
-        parnames = [p.par_name for p in pars]
-        lines = header_P_section.splitlines()
-        lastpar = None
-
-        for line in lines:
-            # Try to match "param: description"
-            out = re.search(r'^(.*)([\[\w\s\]])(.*)$', line)
-            candidate = None
-            description = None
-
-            if out:
-                candidate = out.group(1).rstrip()
-                description = out.group(2).strip()
-            else:
-                # No colon: split on first whitespace only
-                parts = line.split(None, 1)
-                if len(parts) == 2:
-                    candidate, description = parts[0], parts[1].strip()
-                elif len(parts) == 1:
-                    candidate = parts[0]
-                description = ' '
-
-            if candidate and candidate in parnames:
-            # candidate is a known par name
-                j = parnames.index(candidate)
-                pars[j].doc_and_unit += (description + ' ').strip()
-                lastpar = pars[j]
-            elif lastpar and description is not None:
-                # continuation or appended description
-                lastpar.doc_and_unit += ' ' + description.strip()
-            elif lastpar and ComponentParser.__stringIsEmptyLine(line):
-                # empty line, close lastpar appending
-                lastpar = None
-            elif lastpar:
-                # continuation line, append to lastpar
-                lastpar.doc_and_unit += ' ' + line.strip()
-    
-    @staticmethod
-    def __stringIsEmptyLine(s):
-        out = re.match(r'[\s\t\r\n]*', s)
-
-        empty = False
-        if out:
-                empty = out.group() == s
-        return empty
     
     @staticmethod
     def __removeStarsFromLines(text):
