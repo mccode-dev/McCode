@@ -22,7 +22,7 @@
 * data:     data files to be used by components (crystals structures, 
 *           reflectivities, transmissions, ...)
 * doc:      documentation (McStas and component manuals)
-* misc:     miscellaneous components (Vitess compatibility, etc...)
+* misc:     miscellaneous components
 * monitors: monitors to analyse neutron beam. Use mcplot to display results.
 * obsolete: old (from previous releases) and unstable components
 * optics:   neutron optics (guides, monochromators, choppers, ...)

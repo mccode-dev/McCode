@@ -50,15 +50,6 @@ if ( ENABLE_CIF2HKL )
   install( TARGETS cif2hkl DESTINATION "${DEST_BINDIR}" )
 endif()
 
-option( ENABLE_NEUTRONICS "Build Third Party code neutronics (fortran)" ON )#TODO: Only enable enable Fortran if this is on
-if ( ENABLE_NEUTRONICS )
-  enable_language( Fortran )
-  add_library(neutronics "STATIC" libs/neutronics/neutronics-subs.f)
-  install(TARGETS neutronics DESTINATION "${DEST_LIBDIR}/neutronics")
-  #NB (Aug 2023): Removed general "libs" which has the side-effect of not
-  #installing other files related to "neutronics".
-endif()
-
 # System c-code
 install( DIRECTORY "share/" DESTINATION "${DEST_DATADIR_CODEFILES}" PATTERN "*.ext" EXCLUDE )
 

@@ -1,6 +1,6 @@
 # The `templateSasView_Mantid` Instrument
 
-*McStas: Test instrument for the SasView_model component generating event data for Mantid. No guide / velocity selector
+*McStas: Test instrument for SasView_ components generating event data for Mantid. No guide / velocity selector
 etc.*
 
 ## Identification
@@ -13,7 +13,7 @@ etc.*
 ## Description
 
 ```text
-Very simple test instrument for the SasView_model component.
+Very simple test instrument for SasView_ components.
 
 Modified to show a proof of concept method for storing a 'Mantid friendly' type of NeXus file.
 
@@ -44,7 +44,7 @@ Parameters in **boldface** are required; the others are optional.
 |------|------|-------------|---------|
 | lambda | AA | Mean wavelength of neutrons | 6 |
 | dlambda | AA | Wavelength spread of neutrons | 0.05 |
-| model_index |  | SASmodels model index (see SasView_model.comp mcdoc page) | 47 |
+| model_index |  | Sample model: 1=SasView_barbell, 3=SasView_bcc_paracrystal, 47=SasView_parallelepiped | 47 |
 | par1 |  | Slot 1 in SASmodel parameter vector | 0 |
 | par2 |  | Slot 2 in SASmodel parameter vector | 0 |
 | par3 |  | Slot 3 in SASmodel parameter vector | 0 |
@@ -53,7 +53,7 @@ Parameters in **boldface** are required; the others are optional.
 | par6 |  | Slot 6 in SASmodel parameter vector | 0 |
 | par7 |  | Slot 7 in SASmodel parameter vector | 0 |
 | par8 |  | Slot 8 in SASmodel parameter vector | 0 |
-| Ncount |  |  | 0 |
+| Ncount | 1 | Number of rays to simulate, if > 0 (overrides -n) | 0 |
 
 ## Links
 
