@@ -23,7 +23,7 @@ SANSLiposomes             SAMPLE=4
 SANSNanodiscs             SAMPLE=5
 SANSNanodiscsWithTags     SAMPLE=6
 SANSPDB                   SAMPLE=7 (very slow, rather use SANSPDBFast)
-SANSCurve                 SAMPLE=8 (inactivated)
+SANSCurve                 SAMPLE=8 (mock sphere curve, R=100 AA: reproduces SAMPLE=0)
 SANSNanodiscsFast         SAMPLE=9
 SANSNanodiscsWithTagsFast SAMPLE=10
 SANSPDBFast               SAMPLE=11
@@ -39,6 +39,7 @@ SANSPDBFast               SAMPLE=11
 - **Test: SAMPLE=5 Ncount=1e6 Detector: PSDMonitor_I=2.714e-09**
 - **Test: SAMPLE=6 Ncount=1e6 Detector: PSDMonitor_I=2.051e-09**
 - **Test: SAMPLE=7 Ncount=1e5 Detector: PSDMonitor_I=1.687e-09**
+- **Test: SAMPLE=8 Ncount=1e7 Detector: PSDMonitor_I=2.861e-09**
 - **Test: SAMPLE=9 Detector: PSDMonitor_I=2.071e-09**
 - **Test: SAMPLE=10 Detector: PSDMonitor_I=2.079e-09**
 - **Test: SAMPLE=11 Detector: PSDMonitor_I=1.642e-09**

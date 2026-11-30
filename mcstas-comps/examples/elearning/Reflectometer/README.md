@@ -7,7 +7,7 @@ and a detector. For use in the OMIC summer school 2012.*
 
 - **Site:** elearning
 - **Author:** Pia Jensen (bozack@bozack.dk)
-- **Origin:** Niels Bohr Instute, University of Copenhagen
+- **Origin:** Niels Bohr Institute, University of Copenhagen
 - **Date:** 13.08.2012
 
 ## Description
@@ -20,7 +20,7 @@ distribution on the sample. The sample itself can either be an empty spot, a sim
 mirror, or a multilayer. A simple PSD detector is used for detecting the scattered
 beam. The scattering is in the horizontal plane.
 
-Example: mcrun reflectometer.instr <parameters=values>
+Example: mcrun reflectometer.instr [parameters=values]
 ```
 
 ## Examples

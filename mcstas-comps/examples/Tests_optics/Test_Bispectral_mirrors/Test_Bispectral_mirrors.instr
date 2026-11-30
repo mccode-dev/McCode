@@ -1,0 +1,83 @@
+/*******************************************************************************
+* Instrument: Test_Bispectral_mirrors
+*
+* %I
+* Written by: Peter Willendrup
+* Date: November 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_optics
+*
+* Single-point test of Mirror_Curved_Bispectral and Mirror_Elliptic_Bispectral against Mirror.
+*
+* %D
+* A white pencil beam is reflected at grazing angle theta at one point of a flat
+* Mirror (mirror=0), of Mirror_Curved_Bispectral set flat with
+* theta_1=theta_2=theta_3=theta (mirror=1), and of Mirror_Elliptic_Bispectral
+* placed where an axis-parallel beam meets the elliptic wall at angle theta
+* (mirror=2). Mirror uses analytic parameters equivalent to the m-value model
+* built into the Bispectral mirrors, so the reflected spectra L_out agree.
+* Mirror and Mirror_Curved_Bispectral deflect towards -x, the elliptic wall
+* towards +x. With transmit=1 the elliptic mirror also transmits the
+* non-reflected part. Non-scattered neutrons are absorbed.
+*
+* %Test: mirror=0 Detector: L_out_I=1.57513e-15
+* %Test: mirror=1 Detector: L_out_I=1.57472e-15
+* %Test: mirror=2 Detector: L_out_I=1.57379e-15
+* %Test: mirror=2 transmit=1 Detector: L_out_I=2.62418e-15
+*
+* %P
+* mirror:   [1]   0: Mirror, 1: Mirror_Curved_Bispectral, 2: Mirror_Elliptic_Bispectral
+* theta:    [deg] Grazing angle at the reflection point
+* m:        [1]   m-value of the Bispectral mirrors
+* transmit: [1]   Bispectral transmit option
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_Bispectral_mirrors(int mirror=0, theta=1, m=2, int transmit=0)
+DECLARE
+%{
+  double mv, Wv, b_e, a_e, s_e, z0, xh, ms_e;
+%}
+INITIALIZE
+%{
+  /* m-value model used by the Bispectral mirrors, expressed as Mirror parameters */
+  mv = m * 0.9853 + 0.1978;
+  Wv = -0.0002 * mv + 0.0022;
+  /* Elliptic wall with foci at -10/+10 m and half small axis b_e: pick the hit point
+     where a beam parallel to the axis meets the wall at angle theta */
+  b_e = 0.05;
+  a_e = sqrt (100 + b_e * b_e);
+  s_e = 1 / sqrt (1 + pow (tan (DEG2RAD * theta) * a_e / b_e, 2));
+  z0 = b_e * s_e;
+  xh = a_e * sqrt (1 - s_e * s_e);
+  ms_e = xh - 0.1;
+%}
+TRACE
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+COMPONENT source = Source_div(xwidth=1e-4, yheight=1e-4, focus_aw=1e-4, focus_ah=1e-4, lambda0=5.5, dlambda=4.5)
+AT (0, 0, 0) RELATIVE origin
+COMPONENT L_in = L_monitor(xwidth=0.01, yheight=0.01, nL=90, Lmin=1, Lmax=10, restore_neutron=1)
+AT (0, 0, 0.5) RELATIVE origin
+COMPONENT flat = Mirror(xwidth=0.2, yheight=0.05, center=1, R0=0.99, Qc=0.0217, alpha=mv, m=mv, W=Wv)
+WHEN (mirror==0) AT (0, 0, 1) RELATIVE origin ROTATED (0, 90-theta, 0) RELATIVE origin
+EXTEND %{
+  if (!SCATTERED) ABSORB;
+%}
+COMPONENT curved = Mirror_Curved_Bispectral(focus_s=-10, focus_e=10, mirror_start=-0.1, guide_start=-0.1, yheight=0.05, smallaxis=1,
+  length=0.2, m=m, transmit=transmit, theta_1=theta, theta_2=theta, theta_3=theta)
+WHEN (mirror==1) AT (0, 0, 1) RELATIVE origin ROTATED (0, -90, 0) RELATIVE origin
+EXTEND %{
+  if (!SCATTERED) ABSORB;
+%}
+COMPONENT elliptic = Mirror_Elliptic_Bispectral(focus_start_w=-10, focus_end_w=10, focus_start_h=-10, focus_end_h=10, mirror_start=ms_e,
+  m=m, smallaxis_w=2*b_e, smallaxis_h=1, length=0.2, transmit=transmit)
+WHEN (mirror==2) AT (z0, 0, 0.9) RELATIVE origin ROTATED (0, -90, 0) RELATIVE origin
+EXTEND %{
+  if (!SCATTERED) ABSORB;
+%}
+COMPONENT psd = PSD_monitor(xwidth=0.1, yheight=0.02, nx=100, ny=20, restore_neutron=1)
+AT (0, 0, 2) RELATIVE origin
+COMPONENT L_out = L_monitor(xwidth=0.1, yheight=0.02, nL=90, Lmin=1, Lmax=10)
+AT (0, 0, 2) RELATIVE origin
+END

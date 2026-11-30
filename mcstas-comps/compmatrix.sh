@@ -11,6 +11,9 @@
 #       (list of optics comps with their examples)
 #     etc... 
 
+# Fixed sort order, independent of the user locale
+export LC_ALL=C
+
 COMPDIR=$PWD
 echo --------------------------------------- > ${COMPDIR}/comps_no_examples.txt
 echo Comps with no examples \(disregarding   >> ${COMPDIR}/comps_no_examples.txt
