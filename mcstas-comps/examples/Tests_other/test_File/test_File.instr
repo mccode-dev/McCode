@@ -18,7 +18,12 @@
 *
 * %Description
 * Demonstrates how to use the File.comp component for storing instrument 
-* input-files as METADATA blocks, of a component instance or of the instrument
+* input-files as METADATA blocks, of a component instance or of the instrument.
+* The last File writes a uniform 0.5 opacity table that Mask reads in its
+* INITIALIZE, so the monitor after the mask sees half the incoming beam.
+* With MPI, every process writes and removes the same file.
+*
+* %Test: Detector: after_mask_I=9.56984e-18
 *
 * %Link
 * From https://github.com/g5t/mccode-file
@@ -50,6 +55,22 @@ AT (0, 0, 0) ABSOLUTE
 
 COMPONENT third_file = File(filename="third.json", metadatakey="test_File:header_info", keep=1)
 AT (0, 0, 0) ABSOLUTE
+
+COMPONENT mask_file = File(filename="half.mask", metadatakey="half", keep=0)
+AT (0, 0, 0) ABSOLUTE
+METADATA txt half %{
+0.5 0.5
+0.5 0.5
+%}
+
+COMPONENT before_mask = PSD_monitor(xwidth=0.01, yheight=0.01, filename="before_mask")
+AT (0, 0, 0.5) RELATIVE Origin
+
+COMPONENT half_mask = Mask(xwidth=0.01, yheight=0.01, mask="half.mask")
+AT (0, 0, 0.6) RELATIVE Origin
+
+COMPONENT after_mask = PSD_monitor(xwidth=0.01, yheight=0.01, filename="after_mask")
+AT (0, 0, 0.7) RELATIVE Origin
 
 END
 

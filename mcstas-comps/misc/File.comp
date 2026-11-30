@@ -64,12 +64,12 @@ INITIALIZE
     else {
       printf ("%s: There are %d METADATA entries that match %s; please select only one of:\n", NAME_CURRENT_COMP, matches, key);
       metadata_table_print_component_keys (num_metadata, metadata_table, key);
-      exit (1);
+      exit (-1);
     }
   }
   if (metadata_table_defined (num_metadata, metadata_table, key) != 1) {
     fprintf (stderr, "%s: No unique metadata defined with key %s\n", NAME_CURRENT_COMP, key);
-    exit (1);
+    exit (-1);
   }
 
   char* name_part = metadata_table_key_literal (key);
@@ -85,7 +85,7 @@ INITIALIZE
     key = new_key;
     #else
     printf ("Can not update the key automatically prior to McCode v3.5.0, please fix %s usage or upgrade\n", NAME_CURRENT_COMP);
-    exit (1);
+    exit (-1);
     #endif
   }
 
@@ -103,6 +103,10 @@ INITIALIZE
 
   // Read the file contents and write them to file now.
   FILE* file_ptr = fopen (name, "w");
+  if (!file_ptr) {
+    fprintf (stderr, "%s: Could not open file %s for writing\n", NAME_CURRENT_COMP, name);
+    exit (-1);
+  }
   fprintf (file_ptr, "%s", metadata_table_literal (num_metadata, metadata_table, key));
   fclose (file_ptr);
 %}
@@ -113,7 +117,7 @@ TRACE
 FINALLY
 %{
   // (Optionally) Remove the file now that the runtime is done
-  if (!keep && !remove (name)) {
+  if (!keep && remove (name)) {
     fprintf (stderr, "%s: Could not remove file %s\n", NAME_CURRENT_COMP, name);
   }
   if (key)
