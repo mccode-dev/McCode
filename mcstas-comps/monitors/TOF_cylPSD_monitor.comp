@@ -76,37 +76,37 @@ TRACE
   int i, j;
   double cyl_t0, cyl_t1, dt, phi;
 
-  if (!cylinder_intersect (&cyl_t0, &cyl_t1, x, y, z, vx, vy, vz, radius, yheight))
-    /* No hit */
-    ABSORB;
-  if (cyl_t0 > 0) /* Neutron hits cylinder from the outside */
-    ABSORB;
-  dt = cyl_t1;
-  PROP_DT (dt);
-  if (y >= yheight / 2 || y <= -yheight / 2)
-    ABSORB; /* Neutron hits cylinder ends; no detectors here */
-
-  i = floor ((t - tt_0) * nt / (tt_1 - tt_0)); /* Bin number */
-
-  if (i < 0 || i >= nt) /* Do not detect */
-  {
+  int hit = cylinder_intersect (&cyl_t0, &cyl_t1, x, y, z, vx, vy, vz, radius, yheight);
+  /* No hit, hit from the outside, or exit through the cylinder ends (no detectors there) */
+  if (!hit || cyl_t0 > 0 || (hit & 24)) {
+    if (!restore_neutron)
+      ABSORB;
   } else {
-    phi = atan2 (x, z);
-    j = floor ((double)nphi / 2.0 + RAD2DEG * phi / (double)binphi);
-    if (j < 0)
-      j = 0; /* rounding at phi == -PI */
-    if (j >= nphi)
-      j = nphi - 1; /* phi == PI */
-    double p2 = p * p;
-    #pragma acc atomic
-    TOF_N[i][j] = TOF_N[i][j] + 1;
-    #pragma acc atomic
-    TOF_p[i][j] = TOF_p[i][j] + p;
-    #pragma acc atomic
-    TOF_p2[i][j] = TOF_p2[i][j] + p2;
-  }
-  if (restore_neutron) {
-    RESTORE_NEUTRON (INDEX_CURRENT_COMP, x, y, z, vx, vy, vz, t, sx, sy, sz, p);
+    dt = cyl_t1;
+    PROP_DT (dt);
+
+    i = floor ((t - tt_0) * nt / (tt_1 - tt_0)); /* Bin number */
+
+    if (i < 0 || i >= nt) /* Do not detect */
+    {
+    } else {
+      phi = atan2 (x, z);
+      j = floor ((double)nphi / 2.0 + RAD2DEG * phi / (double)binphi);
+      if (j < 0)
+        j = 0; /* rounding at phi == -PI */
+      if (j >= nphi)
+        j = nphi - 1; /* phi == PI */
+      double p2 = p * p;
+      #pragma acc atomic
+      TOF_N[i][j] = TOF_N[i][j] + 1;
+      #pragma acc atomic
+      TOF_p[i][j] = TOF_p[i][j] + p;
+      #pragma acc atomic
+      TOF_p2[i][j] = TOF_p2[i][j] + p2;
+    }
+    if (restore_neutron) {
+      RESTORE_NEUTRON (INDEX_CURRENT_COMP, x, y, z, vx, vy, vz, t, sx, sy, sz, p);
+    }
   }
 %}
 

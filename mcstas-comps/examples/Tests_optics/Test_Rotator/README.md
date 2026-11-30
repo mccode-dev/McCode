@@ -14,7 +14,7 @@
 ```text
 Unittest for Rotator/Derotator
 
-Example: mcrun test.instr <parameters=values>
+Example: mcrun test.instr [parameters=values]
 ```
 
 ## Examples

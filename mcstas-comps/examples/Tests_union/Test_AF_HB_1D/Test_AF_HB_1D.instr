@@ -1,0 +1,77 @@
+/*******************************************************************************
+*         McStas instrument definition URL=http://www.mcstas.org
+*
+* Instrument: Test_AF_HB_1D
+*
+* %Identification
+* Written by: Peter Willendrup
+* Date: November 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_union
+*
+* Test of the Union AF_HB_1D_process (1D antiferromagnetic Heisenberg chain)
+*
+* %Description
+* A monochromatic beam travels along the chain axis (z) into a Union cylinder
+* with only the AF_HB_1D process. A 4pi Monitor_nD records the final energy
+* against the final kz, so the energy transfer w = Ei - E and the chain
+* momentum transfer q*a = (ki - kz)*atom_distance can be read off directly.
+* All scattering must lie inside the spinon continuum
+*   (pi/2) J |sin(q a)| <= w <= pi J |sin(q a / 2)|
+* for single scattering. This was checked with unit_cell_volume=10000; at the
+* default density some multiple scattering falls outside the continuum.
+* The process integrates S(q,w) numerically for every ray, so the test is slow.
+*
+* %Test: Ncount=100000 Detector: Sqw_I=5.32e-15
+*
+* %Parameters
+* Ei:            [meV] Incident energy
+* J:             [meV] Exchange constant
+* atom_distance: [AA]  Distance between atoms in the chain
+* Ncount:        [1]   Number of rays, overrides -n when set (used by the test)
+*
+* %End
+*******************************************************************************/
+DEFINE INSTRUMENT Test_AF_HB_1D(Ei=20, J=10, atom_distance=3, Ncount=0)
+
+INITIALIZE
+%{
+  if (Ncount > 0)
+    mcset_ncount (Ncount);
+%}
+
+TRACE
+
+COMPONENT init = Union_init()
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT chain = AF_HB_1D_process(J_interaction=J, atom_distance=atom_distance, unit_cell_volume=100)
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT chain_material = Union_make_material(my_absorption=0)
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT origin = Progress_bar()
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT source = Source_div(
+    xwidth=0.002, yheight=0.002, focus_aw=1e-4, focus_ah=1e-4, E0=Ei, dE=0)
+  AT (0,0,0) RELATIVE origin
+
+COMPONENT sample_pos = Arm()
+  AT (0,0,1) RELATIVE origin
+
+COMPONENT sample = Union_cylinder(radius=0.005, yheight=0.01, priority=1, material_string="chain_material")
+  AT (0,0,0) RELATIVE sample_pos
+
+COMPONENT master = Union_master()
+  AT (0,0,0) RELATIVE sample_pos
+
+COMPONENT Sqw = Monitor_nD(radius=1,
+    options="sphere energy limits=[0 19.5] bins=78, kz limits=[-3.2 3.2] bins=64", restore_neutron=1)
+  AT (0,0,0) RELATIVE sample_pos
+
+COMPONENT stop = Union_stop()
+  AT (0,0,0) ABSOLUTE
+
+END
