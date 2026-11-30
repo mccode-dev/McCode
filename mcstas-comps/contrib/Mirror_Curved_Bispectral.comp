@@ -5,7 +5,7 @@
 *         Risoe National Laboratory, Roskilde, Denmark
 *         Institut Laue Langevin, Grenoble, France
 *
-* Component: curved_mirror
+* Component: Mirror_Curved_Bispectral
 *
 * %I
 * Written by: Henrik Jacobsen
@@ -15,7 +15,26 @@
 * Single mirror plate that is curved and fits into an elliptic guide. 
 *
 * %D
+* Single curved mirror plate for e.g. a bispectral extraction inside an
+* elliptic guide. In local coordinates x is the guide axis (beam direction) and
+* the plate passes through the origin, spanning <span class="latex">$-\mathtt{length}/2 \le x \le \mathtt{length}/2$</span>. Its shape
+* in the x-z plane is z(x) = a1*x^3 + b1*x^2 + c1*x, with slopes given by the angles
+* theta_1, theta_2 and theta_3 at the start, centre and end. Its half height
+* follows the elliptic guide (focus_s, focus_e, smallaxis), or is yheight/2 before
+* guide_start. Rotate the component so that local x points along the beam, e.g.
+* ROTATED (0, -90, 0) for a beam along z.
+* Reflectivity uses a built-in m-value supermirror model (R0=0.99,
+* Qc=0.0217 AA^-1) or a reflectivity file. With transmit=1 non-reflected neutrons
+* pass the plate with substrate and coating attenuation; neutrons with velocity
+* along the normal sin(theta)*e_x - cos(theta)*e_z hit the back side.
 *
+* This description was written with AI assistance (Claude Code, 2026) from the
+* component code, after a long history in McStas without sufficient
+* documentation or an example instrument.
+*
+* Example: Mirror_Curved_Bispectral(focus_s=-10, focus_e=10, mirror_start=-0.1,
+*   guide_start=-0.1, yheight=0.05, smallaxis=1, length=0.2, m=2,
+*   theta_1=1, theta_2=1, theta_3=1)
 *
 * %P
 * INPUT PARAMETERS:
@@ -35,8 +54,6 @@
 * theta_2:		[deg]	angle of mirror wrt propagation direction at center of mirror
 * theta_3:		[deg]	angle of mirror wrt propagation direction at end of mirror
 * reflect: [q(AA^-1) R(0-1)]  (str)  Name of relfectivity file. Format 
-*
-* %D
 *
 * %E
 *******************************************************************************/
@@ -60,7 +77,10 @@ INITIALIZE
 %{
   if (reflect && strlen (reflect) && strcmp (reflect, "NULL") && strcmp (reflect, "0")) {
     if (Table_Read (&pTable, reflect, 1) <= 0) /* read 1st block data from file into pTable */
-      exit (fprintf (stderr, "Mirror: %s: can not read file %s\n", NAME_CURRENT_COMP, reflect));
+    {
+      fprintf (stderr, "Mirror: %s: can not read file %s\n", NAME_CURRENT_COMP, reflect);
+      exit (-1);
+    }
   }
 %}
 
@@ -435,10 +455,10 @@ TRACE
       intersect = (y >= -ymirror && y <= ymirror && x >= -length / 2 && x <= length / 2);
 
       if (prop_case > 0) {
-        intersect_2 = (y_2 >= -ymirror && y_2 <= ymirror && x_2 >= -length / 2 && x_2 <= length / 2);
+        intersect_2 = (y_2 >= -ymirror_2 && y_2 <= ymirror_2 && x_2 >= -length / 2 && x_2 <= length / 2);
       }
       if (prop_case > 8) {
-        intersect_3 = (y_3 >= -ymirror && y_3 <= ymirror && x_3 >= -length / 2 && x_3 <= length / 2);
+        intersect_3 = (y_3 >= -ymirror_3 && y_3 <= ymirror_3 && x_3 >= -length / 2 && x_3 <= length / 2);
       }
 
       // printf("y_2=%f, ymirror=%f\n",y_2,ymirror);

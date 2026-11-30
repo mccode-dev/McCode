@@ -14,7 +14,7 @@
 ```text
 Simply test the ideal spin flippers function
 
-Example: mcrun test.instr <parameters=values>
+Example: mcrun test.instr [parameters=values]
 ```
 
 ## Examples
