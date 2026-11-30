@@ -25,9 +25,11 @@
 * %Test: Guide=7 Detector: Monitor2_xy_I=0.00724912
 * %Test: Guide=8 Detector: Monitor2_xy_I=0.00683072
 * %Test: Guide=9 Detector: Monitor2_xy_I=0.00724912
+* %Test: Guide=10 Detector: Monitor2_xy_I=0.00725532
+* %Test: Guide=11 Detector: Monitor2_xy_I=0.00725522
 *
 * %Parameters
-* Guide: [1]  Choice of Guide component to test, with 1=Guide, 2=Guide_channeled, 3=Guide_gravity, 4=Guide_wavy, 5=Guide_curved, 6=Elliptic_guide_gravity, 7=Guide_anyshape, 8=Guide_honeycomb, 9=Guide_anyshape with per-face coatings read from the OFF file (file_coatings=1)
+* Guide: [1]  Choice of Guide component to test, with 1=Guide, 2=Guide_channeled, 3=Guide_gravity, 4=Guide_wavy, 5=Guide_curved, 6=Elliptic_guide_gravity, 7=Guide_anyshape, 8=Guide_honeycomb, 9=Guide_anyshape with per-face coatings read from the OFF file (file_coatings=1), 10=Guide_gravity_psd, 11=Guide_multichannel
 *
 * %End
 *******************************************************************************/
@@ -56,6 +58,8 @@ INITIALIZE
   if(Guide==7) printf("Using Guide_anyshape\n");
   if(Guide==8) printf("Using Guide_honeycomb\n");
   if(Guide==9) printf("Using Guide_anyshape with per-face coatings (file_coatings=1)\n");
+  if(Guide==10) printf("Using Guide_gravity_psd\n");
+  if(Guide==11) printf("Using Guide_multichannel\n");
 
   _Guide=Guide;
   #pragma acc update device(_Guide)
@@ -98,9 +102,26 @@ EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
+COMPONENT GuideMC = Guide_multichannel(
+    w1 = 0.05, h1 = 0.05, l = 1.0, R0 = 0.99, dlam=0, m=1)
+  WHEN (Guide == 11)
+  AT (0, 0, 0) RELATIVE Guide_Position
+EXTEND %{
+  if (!SCATTERED) ABSORB;
+%}
+
 COMPONENT GuideG = Guide_gravity(
     w1 = 0.05, h1 = 0.05, l = 1.0, R0 = 0.99, d=0, m=1)
   WHEN (Guide == 3)
+  AT (0, 0, 0) RELATIVE Guide_Position
+EXTEND %{
+  if (!SCATTERED) ABSORB;
+%}
+
+COMPONENT GuideGpsd = Guide_gravity_psd(
+    w1 = 0.05, h1 = 0.05, l = 1.0, R0 = 0.99, d=0, m=1, nxpsd=100,
+    filenameT="psd_top", filenameB="psd_bottom", filenameL="psd_left", filenameR="psd_right")
+  WHEN (Guide == 10)
   AT (0, 0, 0) RELATIVE Guide_Position
 EXTEND %{
   if (!SCATTERED) ABSORB;
