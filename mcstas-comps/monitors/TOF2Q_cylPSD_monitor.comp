@@ -83,35 +83,35 @@ TRACE
   double cyl_t0, cyl_t1, dt, phi;
   double E, Q;
 
-  if (!cylinder_intersect (&cyl_t0, &cyl_t1, x, y, z, vx, vy, vz, radius, yheight))
-    /* No hit */
-    ABSORB;
-  if (cyl_t0 > 0) /* Neutron hits cylinder from the outside */
-    ABSORB;
-  dt = cyl_t1;
-  PROP_DT (dt);
-  if (y >= yheight / 2 || y <= -yheight / 2)
-    ABSORB; /* Neutron hits cylinder ends; no detectors here */
+  int hit = cylinder_intersect (&cyl_t0, &cyl_t1, x, y, z, vx, vy, vz, radius, yheight);
+  /* No hit, hit from the outside, or exit through the cylinder ends (no detectors there) */
+  if (!hit || cyl_t0 > 0 || (hit & 24)) {
+    if (!restore_neutron)
+      ABSORB;
+  } else {
+    dt = cyl_t1;
+    PROP_DT (dt);
 
-  E = VS2E * (L_flight / (t - T_zero)) * (L_flight / (t - T_zero));
+    E = VS2E * (L_flight / (t - T_zero)) * (L_flight / (t - T_zero));
 
-  j = floor ((y - ymin) * ny / (ymax - ymin));
+    j = floor ((y - ymin) * ny / (ymax - ymin));
 
-  Q = 2 * sqrt (E / 2.072) * sin (theta);
+    Q = 2 * sqrt (E / 2.072) * sin (theta);
 
-  i = floor ((Q - Qmin) * nQ / (Qmax - Qmin));
+    i = floor ((Q - Qmin) * nQ / (Qmax - Qmin));
 
-  if (i >= 0 && i < nQ && j >= 0 && j < ny) {
-    double p2 = p * p;
-    #pragma acc atomic
-    TOF_N[i][j] = TOF_N[i][j] + 1;
-    #pragma acc atomic
-    TOF_p[i][j] = TOF_p[i][j] + p;
-    #pragma acc atomic
-    TOF_p2[i][j] = TOF_p2[i][j] + p2;
-  }
-  if (restore_neutron) {
-    RESTORE_NEUTRON (INDEX_CURRENT_COMP, x, y, z, vx, vy, vz, t, sx, sy, sz, p);
+    if (i >= 0 && i < nQ && j >= 0 && j < ny) {
+      double p2 = p * p;
+      #pragma acc atomic
+      TOF_N[i][j] = TOF_N[i][j] + 1;
+      #pragma acc atomic
+      TOF_p[i][j] = TOF_p[i][j] + p;
+      #pragma acc atomic
+      TOF_p2[i][j] = TOF_p2[i][j] + p2;
+    }
+    if (restore_neutron) {
+      RESTORE_NEUTRON (INDEX_CURRENT_COMP, x, y, z, vx, vy, vz, t, sx, sy, sz, p);
+    }
   }
 %}
 

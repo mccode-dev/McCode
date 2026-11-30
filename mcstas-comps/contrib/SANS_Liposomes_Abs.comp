@@ -73,7 +73,8 @@ DECLARE
 INITIALIZE
 %{
   if (!xwidth || !yheight || !zthick) {
-    exit (fprintf (stderr, "SANS_AnySamp: %s:   sample has no volume (zero dimensions)\n", NAME_CURRENT_COMP));
+    fprintf (stderr, "SANS_Liposomes_Abs: %s:   sample has no volume (zero dimensions)\n", NAME_CURRENT_COMP);
+    exit (-1);
   }
 
   int iqmax = 30000, iq = iqmax; // number of intervals
@@ -81,15 +82,22 @@ INITIALIZE
 
   isq = 0.0; // integral = 0
 
+  /* shell form factor at the mean radius, as in TRACE */
+  double Ro = R, Vo = 4.0 / 3.0 * PI * R * R * R, Vi, fo;
+  Ri = (dbilayer == R) ? 0 : R - dbilayer;
+  Vi = 4.0 / 3.0 * PI * Ri * Ri * Ri;
+
   while (iq > 1)                   // start integrating with low intensities at large q
   {                                // MODIFIY HERE
     q = (iq - 0.5) * qmax / iqmax; // q always slightly larger than 0
+    fo = 3 * (sin (q * Ro) - q * Ro * cos (q * Ro)) / (q * Ro * q * Ro * q * Ro);
     if (Ri <= 0)
       fi = 0;
     else
       fi = 3 * (sin (q * Ri) - q * Ri * cos (q * Ri)) / (q * Ri * q * Ri * q * Ri);
+    f = (Vo * fo - Vi * fi) / (Vo - Vi);
 
-    sq = fi * fi; // define this function in INITIALIZE and TRACE part
+    sq = f * f; // define this function in INITIALIZE and TRACE part
     sq *= q;
     isq += sq;
     --iq;
@@ -121,8 +129,8 @@ TRACE
   RiTrace = Ro - dbilayer; /*  Calculate inner radius of liposphere */
   if (dbilayer == R)
     RiTrace = 0; /*  Treat sample as solid spheres */
-  Vi = 4 / 3 * PI * RiTrace * RiTrace * RiTrace;
-  Vo = 4 / 3 * PI * Ro * Ro * Ro;
+  Vi = 4.0 / 3.0 * PI * RiTrace * RiTrace * RiTrace;
+  Vo = 4.0 / 3.0 * PI * Ro * Ro * Ro;
   my_s_pre = Phi * (Vo - Vi) * Delta_rho * Delta_rho;
 
   intersect = box_intersect (&t0, &t1, x, y, z, vx, vy, vz, xwidth, yheight, zthick);
@@ -181,7 +189,7 @@ TRACE
       vz = vout_z;
 
       if (!box_intersect (&t0, &t1, x, y, z, vx, vy, vz, xwidth, yheight, zthick))
-        fprintf (stderr, "SANS_AnySamp: FATAL ERROR: Did not hit box from inside.\n");
+        fprintf (stderr, "SANS_Liposomes_Abs: FATAL ERROR: Did not hit box from inside.\n");
     } else {
       p *= transmr / transsim;
     }

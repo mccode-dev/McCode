@@ -1,0 +1,72 @@
+/*******************************************************************************
+* Instrument: Test_Pol_bender_tapering
+*
+* %I
+* Written by: Peter Willendrup
+* Date: November 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_optics
+*
+* Cross-check of Pol_bender_tapering against Pol_bender.
+*
+* %D
+* Compares Pol_bender_tapering (bender=1) with Pol_bender (bender=0) for a single
+* untapered channel with absorbing top and bottom walls and non-polarising m=2
+* side walls. Pol_bender uses the analytic reflectivity, Pol_bender_tapering a
+* tabulated copy of it (Test_Pol_bender_tapering_reflect.dat) and the mock
+* channel file Test_Pol_bender_tapering_channel.dat. A large entry_radius
+* approximates the flat entry of Pol_bender. Gravity is off in both.
+*
+* %Test: bender=1 Detector: psd_I=0.0189025
+* %Test: bender=0 Detector: psd_I=0.0188785
+*
+* %P
+* bender:      [1] 1: Pol_bender_tapering, 0: Pol_bender
+* guideLength: [m] Bender length
+* guideRadius: [m] Bender radius of curvature
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_Pol_bender_tapering(int bender=1, guideLength=2, guideRadius=50)
+
+DECLARE
+%{
+  double alpha, xend, zend;
+%}
+
+INITIALIZE
+%{
+  alpha = guideLength / guideRadius;
+  xend = guideRadius * (1 - cos (alpha));
+  zend = guideRadius * sin (alpha);
+%}
+
+TRACE
+
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT source = Source_simple(radius=0.01, dist=1.2, focus_xw=0.08, focus_yh=0.08, lambda0=5, dlambda=4.5)
+AT (0, 0, 0) RELATIVE origin
+
+COMPONENT pb = Pol_bender(xwidth=0.08, yheight=0.08, length=guideLength, radius=guideRadius, G=0,
+  rTopUpPar={0.99, 0.0219, 6.07, 0, 0.003}, rTopDownPar={0.99, 0.0219, 6.07, 0, 0.003},
+  rBotUpPar={0.99, 0.0219, 6.07, 0, 0.003}, rBotDownPar={0.99, 0.0219, 6.07, 0, 0.003})
+WHEN (!bender) AT (0, 0, 1.2) RELATIVE origin
+
+COMPONENT pbt = Pol_bender_tapering(channel_file="Test_Pol_bender_tapering_channel.dat",
+  reflect_file="Test_Pol_bender_tapering_reflect.dat", yheight=0.08, length=guideLength,
+  d_substrate=1e-6, entry_radius=1000, radius=guideRadius, G=0, debug=0)
+WHEN (bender) AT (0, 0, 1.2) RELATIVE origin
+
+COMPONENT bender_end = Arm()
+AT (xend, 0, 1.2 + zend) RELATIVE origin
+ROTATED (0, RAD2DEG * alpha, 0) RELATIVE origin
+
+COMPONENT psd = PSD_monitor(xwidth=0.1, yheight=0.1, nx=40, ny=40, restore_neutron=1)
+AT (0, 0, 0.05) RELATIVE bender_end
+
+COMPONENT lam = L_monitor(xwidth=0.1, yheight=0.1, nL=45, Lmin=0.5, Lmax=9.5, restore_neutron=1)
+AT (0, 0, 0.05) RELATIVE bender_end
+
+END
