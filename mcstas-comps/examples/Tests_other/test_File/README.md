@@ -13,7 +13,10 @@ input-files as METADATA blocks*
 ## Description
 
 ```text
-
+Demonstrates how to use the File.comp component for storing instrument
+input-files as METADATA blocks, of a component instance or of the instrument.
+The last File writes a uniform 0.5 opacity table that Mask reads in its
+INITIALIZE, so the monitor after the mask sees half the incoming beam.
 ```
 
 ## Examples
