@@ -188,7 +188,7 @@ SHARE
   #define PHONONSIMPLE_MAX_ROOTS 6 /* size of vf_list in PhononSimple_physics_my */
   int
   findroots_union (double brack_low, double brack_mid, double brack_high, double* list, int* index, double (*f) (double*), double* parms) {
-    double root, range = brack_mid - brack_low;
+    double root, range = brack_mid - brack_low, range_high = brack_high - brack_mid;
     int i, steps = 100;
 
     for (i = 0; i < steps; i++) {
@@ -199,11 +199,12 @@ SHARE
         /*        printf("findroots found a  low root: %g \n",root); */
       }
     }
-    root = zridd_union (f, brack_mid, brack_high, (double*)parms, ROOTACC);
-    if (root != UNUSED) {
-      if (*index < PHONONSIMPLE_MAX_ROOTS)
-        list[(*index)++] = root;
-      /*        printf("findroots found a high root: %g \n",root); */
+    for (i = 0; i < steps; i++) {
+      root = zridd_union (f, brack_mid + range_high * i / steps, brack_mid + range_high * (i + 1) / steps, (double*)parms, ROOTACC);
+      if (root != UNUSED) {
+        if (*index < PHONONSIMPLE_MAX_ROOTS)
+          list[(*index)++] = root;
+      }
     }
     return *index;
   }
@@ -300,11 +301,6 @@ SHARE
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
-
-    if (nf > 4 || index > 3) {
-      printf ("index = %d, nf = %d \n", index, nf);
-      printf ("energy = %f \n", k_length * K2V * k_length * K2V * VS2E);
-    }
 
     v_f = vf_list[index];
     // parms[0]=v_f-DV;
