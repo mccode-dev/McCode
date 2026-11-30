@@ -1,0 +1,57 @@
+/*******************************************************************************
+* Instrument: Test_PerfectCrystal
+*
+* %I
+* Written by: Peter Willendrup
+* Date: November 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_optics
+*
+* Si(111) backscattering: PerfectCrystal compared with an NCrystal single crystal.
+*
+* %D
+* A near-parallel beam hits a flat Si(111) crystal at normal incidence. The
+* backscattered spectrum is recorded upstream. PerfectCrystal (crystal=0) uses an
+* Ewald curve with plateau width dtauovertau. NCrystal_sample (crystal=1) uses a
+* mosaic single crystal; at backscattering its acceptance is a one-sided band of
+* relative width about mos^2/2 below 2d, so mos=0.35 deg matches the Darwin width.
+* Both give the same peak wavelength (2d=6.2708 AA) and plateau reflectivity
+* (R=1); the line shapes differ.
+*
+* %Test: crystal=0 Detector: lam_I=5.37981e-16
+* %Test: crystal=1 mos=0.35 Detector: lam_I=8.97065e-16
+*
+* %P
+* crystal:     [1]   0: PerfectCrystal, 1: NCrystal_sample
+* dtauovertau: [1]   Ewald plateau width of PerfectCrystal
+* mos:         [deg] NCrystal mosaicity
+* zdepth:      [m]   NCrystal crystal thickness
+* dL:          [AA]  Source wavelength half spread around 2d
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_PerfectCrystal(int crystal=0, dtauovertau=1.86e-5, mos=0.001, zdepth=0.002, dL=0.0005)
+DECLARE
+%{
+  char cfg[256];
+  double L0;
+%}
+INITIALIZE
+%{
+  L0 = 2 * 3.13542;
+  sprintf (cfg, "Si_sg227.ncmat;temp=300K;mos=%gdeg;dir1=@crys_hkl:1,1,1@lab:0,0,1;dir2=@crys_hkl:1,-1,0@lab:1,0,0", mos);
+%}
+TRACE
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+COMPONENT source = Source_div(xwidth=0.01, yheight=0.01, focus_aw=1e-4, focus_ah=1e-4, lambda0=L0, dlambda=dL)
+AT (0, 0, 0) RELATIVE origin
+COMPONENT pc = PerfectCrystal(width=0.02, height=0.02, tau=2*PI/3.13542, dtauovertau=dtauovertau, exclusive=1)
+WHEN (crystal==0) AT (0, 0, 1) RELATIVE origin
+COMPONENT nc = NCrystal_sample(cfg=cfg, xwidth=0.02, yheight=0.02, zdepth=zdepth)
+WHEN (crystal==1) AT (0, 0, 1+zdepth/2) RELATIVE origin
+COMPONENT back = Arm()
+AT (0, 0, 0.5) RELATIVE origin ROTATED (0, 180, 0) RELATIVE origin
+COMPONENT lam = L_monitor(xwidth=0.03, yheight=0.03, nL=200, Lmin=L0-dL, Lmax=L0+dL, restore_neutron=1)
+AT (0, 0, 0) RELATIVE back
+END

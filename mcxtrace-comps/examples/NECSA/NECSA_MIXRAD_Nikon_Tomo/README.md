@@ -22,7 +22,7 @@ This is a simple description of the MIXRAD Nikon X-ray tomograph installed at NE
 - The source-sample distance is at least 61 cm.
 - The source-detector distance is 1.147 m.
 
-Example: <parameters=values>
+Example: [parameters=values]
 ```
 
 ## Examples

@@ -1,0 +1,71 @@
+/*******************************************************************************
+* Instrument: Test_Monitors_flat
+*
+* %I
+* Written by: Peter Willendrup (with AI assistance)
+* Date: November 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_monitors
+*
+* Cross-check of flat monitors against PSD_monitor
+*
+* %D
+* A small beam hits a set of flat monitors in the same plane, all with
+* restore_neutron=1 and windows larger than the beam. Every monitor must
+* record the same total intensity as the reference PSD_monitor.
+* TOF_PSDmonitor has no restore_neutron option and is placed next to last;
+* the non-propagating Flex_monitor_3D comes last, so it sees the propagated
+* neutron (x, y, t at the monitor plane).
+*
+* %Test: Detector: psd_ref_I=7.99887e+06
+* %Test: Detector: epsd_I=7.99887e+06
+* %Test: Detector: psd_tof_I=7.99887e+06
+* %Test: Detector: psd_psf_I=7.99887e+06
+* %Test: Detector: toflog_I=7.99887e+06
+* %Test: Detector: tof_rad_I=7.99887e+06
+* %Test: Detector: tof_psd_I=7.99887e+06
+* %Test: Detector: flex3d_I=7.99887e+06
+*
+* %P
+* lambda: [AA] Mean wavelength
+* dlambda: [AA] Wavelength half spread
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_Monitors_flat(lambda=5, dlambda=1)
+
+TRACE
+
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) RELATIVE ABSOLUTE
+
+COMPONENT source = Source_simple(xwidth=0.01, yheight=0.01, dist=2, focus_xw=0.04, focus_yh=0.04,
+  lambda0=lambda, dlambda=dlambda, flux=1e10)
+AT (0, 0, 0) RELATIVE origin
+
+COMPONENT psd_ref = PSD_monitor(xwidth=0.1, yheight=0.1, nx=50, ny=50, filename="psd_ref", restore_neutron=1)
+AT (0, 0, 2) RELATIVE origin
+
+COMPONENT epsd = EPSD_monitor(xwidth=0.1, yheight=0.1, nx=50, nE=50, Emin=0, Emax=10, filename="epsd", restore_neutron=1)
+AT (0, 0, 2) RELATIVE origin
+
+COMPONENT psd_tof = PSD_TOF_monitor(xwidth=0.1, yheight=0.1, nx=50, ny=50, nt=5, tmin=1000, tmax=5000, filename="psd_tof", restore_neutron=1)
+AT (0, 0, 2) RELATIVE origin
+
+COMPONENT psd_psf = PSD_monitor_psf(xwidth=0.1, yheight=0.1, nx=50, ny=50, psf=0.001, filename="psd_psf", restore_neutron=1)
+AT (0, 0, 2) RELATIVE origin
+
+COMPONENT toflog = TOFlog_monitor(xwidth=0.1, yheight=0.1, tmin=100, tmax=1e5, ndec=20, filename="toflog", restore_neutron=1)
+AT (0, 0, 2) RELATIVE origin
+
+COMPONENT tof_rad = TOF_PSD_monitor_rad(rmax=0.1, nr=50, nt=50, tmin=1000, tmax=5000, filename="tof_rad", filename_av="tof_rad_av", restore_neutron=1)
+AT (0, 0, 2) RELATIVE origin
+
+COMPONENT tof_psd = TOF_PSDmonitor(xwidth=0.1, yheight=0.1, ny=50, nchan=50, TOFmin=1000, TOFmax=5000, filename="tof_psd")
+AT (0, 0, 2) RELATIVE origin
+
+COMPONENT flex3d = Flex_monitor_3D(nU1=10, nU2=10, nU3=1, ustring1="x", Umin1=-0.05, Umax1=0.05,
+  ustring2="y", Umin2=-0.05, Umax2=0.05, ustring3="t", Umin3=1e-3, Umax3=5e-3, filename="flex3d")
+AT (0, 0, 2) RELATIVE origin
+
+END
