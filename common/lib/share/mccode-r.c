@@ -80,7 +80,10 @@ mcstatic int  mcnexus_embed_idf      = 0; /* flag to embed xml-formatted IDF fil
 #pragma acc declare create ( mcdotrace )
 int      mcallowbackprop             = 0;         /* flag to enable negative/backprop */
 
-/* OpenACC-related segmentation parameters: */
+/* OpenACC-related segmentation parameters.
+   gpu_innerloop is the trip count of one kernel launch: keep it <= INT_MAX,
+   larger OpenACC loop counts are not reliable (clamped in mcparseoptions).
+   Larger ncount is split into CPU loops around the kernel (raytrace_all). */
 int vecsize = 128;
 int numgangs = 7813;
 unsigned long long gpu_innerloop = 2147483647;
@@ -6446,6 +6449,14 @@ mcparseoptions(int argc, char *argv[])
       }
   }
   free(paramsetarray);
+#ifdef OPENACC
+  if (gpu_innerloop > INT_MAX) {
+    MPI_MASTER(
+      printf("Warning: --gpu_innerloop capped at %d (OpenACC kernel limit)\n", INT_MAX);
+    );
+    gpu_innerloop = INT_MAX;
+  }
+#endif
 #ifdef USE_MPI
   if (mcdotrace) mpi_node_count=1; /* disable threading when in trace mode */
 #endif
