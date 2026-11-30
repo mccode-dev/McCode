@@ -19,6 +19,7 @@
 * %D
 * File.comp - allows to generate instrument/component input-files
 * from METADATA blocks - see test_File.instr for an example.
+* With MPI, only the master process writes (and removes) the file.
 *
 * %P
 * Input parameters:
@@ -38,6 +39,7 @@ DECLARE
 %{
   char* key;
   char* name;
+  int writer;
 %}
 INITIALIZE
 %{
@@ -101,14 +103,23 @@ INITIALIZE
 
   free (name_part);
 
-  // Read the file contents and write them to file now.
-  FILE* file_ptr = fopen (name, "w");
-  if (!file_ptr) {
-    fprintf (stderr, "%s: Could not open file %s for writing\n", NAME_CURRENT_COMP, name);
-    exit (-1);
+  // With MPI, one process writes the file and the others wait until it is complete
+  writer = 1;
+  #ifdef USE_MPI
+  writer = (mpi_node_rank == 0);
+  #endif
+  if (writer) {
+    FILE* file_ptr = fopen (name, "w");
+    if (!file_ptr) {
+      fprintf (stderr, "%s: Could not open file %s for writing\n", NAME_CURRENT_COMP, name);
+      exit (-1);
+    }
+    fprintf (file_ptr, "%s", metadata_table_literal (num_metadata, metadata_table, key));
+    fclose (file_ptr);
   }
-  fprintf (file_ptr, "%s", metadata_table_literal (num_metadata, metadata_table, key));
-  fclose (file_ptr);
+  #ifdef USE_MPI
+  MPI_Barrier (MPI_COMM_WORLD);
+  #endif
 %}
 TRACE
 %{
@@ -117,7 +128,7 @@ TRACE
 FINALLY
 %{
   // (Optionally) Remove the file now that the runtime is done
-  if (!keep && remove (name)) {
+  if (writer && !keep && remove (name)) {
     fprintf (stderr, "%s: Could not remove file %s\n", NAME_CURRENT_COMP, name);
   }
   if (key)
