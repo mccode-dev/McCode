@@ -1,4 +1,4 @@
-# The `Airp_scannerII` Instrument
+# The `Airport_scannerII` Instrument
 
 *McXtrace: Example instrument to display how to use the absorption multiobject component*
 

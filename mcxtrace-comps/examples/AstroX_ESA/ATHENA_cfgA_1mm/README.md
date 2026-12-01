@@ -1,4 +1,4 @@
-# The `ATHENA_1mm` Instrument
+# The `ATHENA_cfgA_1mm` Instrument
 
 *McXtrace: Single pore version of the ATHENA SPO-optic in use as telescope.*
 

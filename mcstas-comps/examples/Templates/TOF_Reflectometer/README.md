@@ -1,4 +1,4 @@
-# The `Reflectometer` Instrument
+# The `TOF_Reflectometer` Instrument
 
 *McStas: Horizontal reflectometer, multi-angle of incidence*
 
