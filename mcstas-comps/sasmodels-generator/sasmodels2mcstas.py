@@ -399,7 +399,7 @@ END\n\n"""
 *         Risoe National Laboratory, Roskilde, Denmark
 *         Institut Laue Langevin, Grenoble, France
 *
-* Component: SasView_{MODELS[i]}
+* Component: SasView_{MODELS[i]}{suffix}
 *
 * %Identification
 * Written by: Jose Robledo
