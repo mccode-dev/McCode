@@ -65,47 +65,47 @@ DEFINE INSTRUMENT FRMII_SPODI(double lambda=1.5482,
 
 DECLARE
 %{
-  const double L1 = 16.92;      // source-monochromator distance
-  const double L3 = 1.117;      // sample-detector distance
-  const double ALPHA3 = 10;     // radial collimator divergence in minutes
-  const double Dheight = 0.4;   // real detector height
-  const double NSplit = 10000;  // number of neutrons to be split at the sample/holder
-  double RV;                    // monochromator vertical curvature [m]
-  double DM;                    // monochromator d-spacing [A]
-  double cone_angle;            // focusing scattering angle in vertical plane
-  double Rsample;               // sample radius [m]
-  double NSplitSample;          // number of neutrons to be split at the sample
-  double NSplitHolder;          // number of neutrons to be split at the holder
-  #pragma acc declare create(NSplitSample,NSplitHolder)
+  const double L1 = 16.92;     // source-monochromator distance
+  const double L3 = 1.117;     // sample-detector distance
+  const double ALPHA3 = 10;    // radial collimator divergence in minutes
+  const double Dheight = 0.4;  // real detector height
+  const double NSplit = 10000; // number of neutrons to be split at the sample/holder
+  double RV;                   // monochromator vertical curvature [m]
+  double DM;                   // monochromator d-spacing [A]
+  double cone_angle;           // focusing scattering angle in vertical plane
+  double Rsample;              // sample radius [m]
+  double NSplitSample;         // number of neutrons to be split at the sample
+  double NSplitHolder;         // number of neutrons to be split at the holder
+                               #pragma acc declare create(NSplitSample,NSplitHolder)
 %}
 
 INITIALIZE
 %{
   int hkl[3]; // monochromator reflection indices
   // parse HKLmono string
-  if (strcmp(HKLmono, "331") != 0 && strcmp(HKLmono, "551") != 0 && strcmp(HKLmono, "771") != 0) {
-    fprintf(stderr, "Error: invalid HKLmono parameter (331, 551, 771)\n");
-    exit(1);
+  if (strcmp (HKLmono, "331") != 0 && strcmp (HKLmono, "551") != 0 && strcmp (HKLmono, "771") != 0) {
+    fprintf (stderr, "Error: invalid HKLmono parameter (331, 551, 771)\n");
+    exit (1);
   }
-  hkl[0] = HKLmono[0]-'0';
-  hkl[1] = HKLmono[1]-'0';
-  hkl[2] = HKLmono[2]-'0';
+  hkl[0] = HKLmono[0] - '0';
+  hkl[1] = HKLmono[1] - '0';
+  hkl[2] = HKLmono[2] - '0';
   // calculate monochromator d-spacing using Ge unit cell length of 5.6574 A
-  DM = 5.6574/sqrt(hkl[0]*hkl[0]+hkl[1]*hkl[1]+hkl[2]*hkl[2]);
+  DM = 5.6574 / sqrt (hkl[0] * hkl[0] + hkl[1] * hkl[1] + hkl[2] * hkl[2]);
   // calculate lambda if equal to 0 or TOA if equal to 0
   if (lambda == 0 && TOA != 0)
-    lambda = 2*DM*fabs(sin(TOA/2*DEG2RAD));
+    lambda = 2 * DM * fabs (sin (TOA / 2 * DEG2RAD));
   if (TOA == 0 && lambda != 0)
-    TOA = 2*asin(lambda/(2*DM))*RAD2DEG;
+    TOA = 2 * asin (lambda / (2 * DM)) * RAD2DEG;
   if (lambda == 0 && TOA == 0) {
-    fprintf(stderr, "Error: lambda and take-off angle (TOA) cannot be both 0\n");
-    exit(1);
+    fprintf (stderr, "Error: lambda and take-off angle (TOA) cannot be both 0\n");
+    exit (1);
   }
   // calculate monochromator vertical curvature
-  RV = lambda/DM/(1/L1+1/L2);
+  RV = lambda / DM / (1 / L1 + 1 / L2);
   // calculate the cone focusing angle of scattering on the detector (d_phi var)
-  cone_angle = RAD2DEG*atan2(Dheight+2*Hsample, L3);
-  Rsample = Dsample/2.0;
+  cone_angle = RAD2DEG * atan2 (Dheight + 2 * Hsample, L3);
+  Rsample = Dsample / 2.0;
   if (Holder == 1) { // split rays at the sample holder
     NSplitSample = 1;
     NSplitHolder = NSplit;
@@ -113,16 +113,15 @@ INITIALIZE
     NSplitSample = NSplit;
     NSplitHolder = 1;
   } else {
-    fprintf(stderr, "Error: invalid Holder parameter (0 or 1)\n");
-    exit(1);
+    fprintf (stderr, "Error: invalid Holder parameter (0 or 1)\n");
+    exit (1);
   }
   #pragma acc update device(NSplitSample,NSplitHolder)
   //
-  printf("-- Spodi configuration:\n");
-  printf("-- Monochromator: DM=%.5g [Angs] RV=%.5g [m], HKL: %d%d%d, take-off angle=%.5g [deg]\n",
-         DM, RV, hkl[0], hkl[1], hkl[2], TOA);
-  printf("-- Incoming beam: lambda=%.5g [AA]\n", lambda);
-  printf("-- Scattering in vertical plane is restricted to angle %.4g deg.\n", cone_angle);
+  printf ("-- Spodi configuration:\n");
+  printf ("-- Monochromator: DM=%.5g [Angs] RV=%.5g [m], HKL: %d%d%d, take-off angle=%.5g [deg]\n", DM, RV, hkl[0], hkl[1], hkl[2], TOA);
+  printf ("-- Incoming beam: lambda=%.5g [AA]\n", lambda);
+  printf ("-- Scattering in vertical plane is restricted to angle %.4g deg.\n", cone_angle);
 %}
 
 TRACE

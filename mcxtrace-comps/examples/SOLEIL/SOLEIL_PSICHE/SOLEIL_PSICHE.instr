@@ -52,30 +52,31 @@ DECLARE
 
 INITIALIZE
 %{
-   {
-     double DM= 5.4309;     // Si d-spacing
-     double d = DM/sqrt(3); // <111> reflection |<111>|=3
-     PSICHE_dcm_gap  = 0.02;       // gap between the 2 monochromator crystals
-     PSICHE_dcm_scatter = PSICHE_DCM_present;
-     #pragma acc update device(PSICHE_dcm_scatter)
-     
-     if (PSICHE_DCM_present) {
-       if (!PSICHE_dcm_theta && PSICHE_E0) {
-         // n.lambda = 2 d sin(PSICHE_dcm_theta) = 2*PI/E2K / PSICHE_E0 with n=ORDER=1
-         double sin_theta = 2*PI/E2K/PSICHE_E0 / 2 / d;
-         if (fabs(sin_theta) < 1)
-           PSICHE_dcm_theta = asin(sin_theta)*RAD2DEG;
-       } else if (PSICHE_dcm_theta && !PSICHE_E0)
-         PSICHE_E0 = 2*PI/E2K / (2*d*sin(PSICHE_dcm_theta*DEG2RAD));
-       if (!PSICHE_dcm_theta || !PSICHE_E0 || PSICHE_dE <=0)
-         exit(fprintf(stderr, "%s: ERROR: Monochromator can not reflect PSICHE_E0=%g +/- %g [keV]. Aborting.\n", NAME_INSTRUMENT, PSICHE_E0, PSICHE_dE));
-       printf("%s: PSICHE_E0=%g [keV] Monochromator PSICHE_dcm_theta=%g [deg] \n", NAME_INSTRUMENT, PSICHE_E0, PSICHE_dcm_theta);
-       if (fabs(PSICHE_dE/PSICHE_E0)>0.1) PSICHE_dE = 3e-2*PSICHE_E0;
-     } else {
-       PSICHE_dcm_gap=PSICHE_dcm_theta=0;
-       printf("%s: PSICHE_E0=%g [keV] Monochromator OFF\n", NAME_INSTRUMENT, PSICHE_E0);
-     }
-   }
+  {
+    double DM = 5.4309;       // Si d-spacing
+    double d = DM / sqrt (3); // <111> reflection |<111>|=3
+    PSICHE_dcm_gap = 0.02;    // gap between the 2 monochromator crystals
+    PSICHE_dcm_scatter = PSICHE_DCM_present;
+    #pragma acc update device(PSICHE_dcm_scatter)
+
+    if (PSICHE_DCM_present) {
+      if (!PSICHE_dcm_theta && PSICHE_E0) {
+        // n.lambda = 2 d sin(PSICHE_dcm_theta) = 2*PI/E2K / PSICHE_E0 with n=ORDER=1
+        double sin_theta = 2 * PI / E2K / PSICHE_E0 / 2 / d;
+        if (fabs (sin_theta) < 1)
+          PSICHE_dcm_theta = asin (sin_theta) * RAD2DEG;
+      } else if (PSICHE_dcm_theta && !PSICHE_E0)
+        PSICHE_E0 = 2 * PI / E2K / (2 * d * sin (PSICHE_dcm_theta * DEG2RAD));
+      if (!PSICHE_dcm_theta || !PSICHE_E0 || PSICHE_dE <= 0)
+        exit (fprintf (stderr, "%s: ERROR: Monochromator can not reflect PSICHE_E0=%g +/- %g [keV]. Aborting.\n", NAME_INSTRUMENT, PSICHE_E0, PSICHE_dE));
+      printf ("%s: PSICHE_E0=%g [keV] Monochromator PSICHE_dcm_theta=%g [deg] \n", NAME_INSTRUMENT, PSICHE_E0, PSICHE_dcm_theta);
+      if (fabs (PSICHE_dE / PSICHE_E0) > 0.1)
+        PSICHE_dE = 3e-2 * PSICHE_E0;
+    } else {
+      PSICHE_dcm_gap = PSICHE_dcm_theta = 0;
+      printf ("%s: PSICHE_E0=%g [keV] Monochromator OFF\n", NAME_INSTRUMENT, PSICHE_E0);
+    }
+  }
 %}
 
 TRACE

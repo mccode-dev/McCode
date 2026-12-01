@@ -66,63 +66,60 @@ DEFINE INSTRUMENT MAXII_811(
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-  const double prim_slit_L=6.4;
-  const double ap2_L=6;
-  const double ap3_L=7;
+  const double prim_slit_L = 6.4;
+  const double ap2_L = 6;
+  const double ap3_L = 7;
 
-  const double att_filter1_L=16;
-  const double c_filter_L=17;
+  const double att_filter1_L = 16;
+  const double c_filter_L = 17;
 
   double mirror1_angle;
   double mirror2_angle;
-  const double M2_L=20;
+  const double M2_L = 20;
 
   double Lmin;
   double Lmax;
-  
-  double dcm_gap  = 0.02;       // gap between the 2 monochromator crystals
+
+  double dcm_gap = 0.02; // gap between the 2 monochromator crystals
 %}
 
 /* The INITIALIZE section is executed when the simulation starts     */
 /* (C code). You may use them as component parameter values.         */
 INITIALIZE
 %{
-  double DM= 5.4309;     // Si d-spacing
-  double d = DM/sqrt(3); // <111> reflection |<111>|=3
-  
+  double DM = 5.4309;       // Si d-spacing
+  double d = DM / sqrt (3); // <111> reflection |<111>|=3
+
   if (!theta && E0) {
     // n.lambda = 2 d sin(theta) = 2*PI/E2K / E0 with n=ORDER=1
-    double sin_theta = 2*PI/E2K/E0 / 2 / d;
-    if (fabs(sin_theta) < 1)
-      theta = asin(sin_theta)*RAD2DEG;
+    double sin_theta = 2 * PI / E2K / E0 / 2 / d;
+    if (fabs (sin_theta) < 1)
+      theta = asin (sin_theta) * RAD2DEG;
   } else if (theta && !E0)
-    E0 = 2*PI/E2K / (2*d*sin(theta*DEG2RAD));
+    E0 = 2 * PI / E2K / (2 * d * sin (theta * DEG2RAD));
 
   if (!theta || !E0 || E0 < Emin || E0 > Emax) {
-    fprintf(stderr, "%s: ERROR: Monochromator can not reflect E0=%g [keV]. Aborting.\n",
-      NAME_INSTRUMENT, E0);
-    exit(-1);
+    fprintf (stderr, "%s: ERROR: Monochromator can not reflect E0=%g [keV]. Aborting.\n", NAME_INSTRUMENT, E0);
+    exit (-1);
   }
-  printf("%s: Monochromator theta=%g [deg] E0=%g [keV]\n", NAME_INSTRUMENT, theta, E0);
-   
-  if (M1 && M1_pitch){
-    mirror1_angle=RAD2DEG*1e-3*M1_pitch;
-  }else{
-    mirror1_angle=0;
-  }
+  printf ("%s: Monochromator theta=%g [deg] E0=%g [keV]\n", NAME_INSTRUMENT, theta, E0);
 
-  if (M2 && !M2_pitch){
-    mirror2_angle=mirror1_angle;
-  }else if(M2){
-    mirror2_angle=RAD2DEG*1e-3*M2_pitch;
-  }else{
-    mirror2_angle=0;
+  if (M1 && M1_pitch) {
+    mirror1_angle = RAD2DEG * 1e-3 * M1_pitch;
+  } else {
+    mirror1_angle = 0;
   }
 
+  if (M2 && !M2_pitch) {
+    mirror2_angle = mirror1_angle;
+  } else if (M2) {
+    mirror2_angle = RAD2DEG * 1e-3 * M2_pitch;
+  } else {
+    mirror2_angle = 0;
+  }
 
-  Lmin=2*M_PI/(E2K*20);
-  Lmax=2*M_PI/(E2K*0.1);
-
+  Lmin = 2 * M_PI / (E2K * 20);
+  Lmax = 2 * M_PI / (E2K * 0.1);
 %}
 
 /* Here comes the TRACE section, where the actual      */
@@ -338,7 +335,8 @@ SPLIT COMPONENT si_sample = PowderN(
 AT (0, 0, 0) RELATIVE diff_sample_pos
 EXTEND
 %{
-  if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT tth_arm=Arm()

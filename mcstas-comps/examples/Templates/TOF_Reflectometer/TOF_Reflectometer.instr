@@ -35,51 +35,55 @@
 DEFINE INSTRUMENT Reflectometer( directbeam=1, Lam_min=2.0, Lam_max=10, deltatheta=2, theta_sample=1, defineAngle=1, Qmin=0, Qmax=0.5, straight=1, width=0.05 )
 DECLARE
 %{
-double Y_sample=-0.000516, Y_mirror=-6e-3, Y_guide=-0.008385, MINDIV=-4.5,MAXDIV=-0.1;
-double focus_inv=1.581542, focus_outv=1.957539, small_axis_h=0.25, T_mirror=1.136359, TT_guide=2.140996;
-double focus_inh=1.582,focus_outh=1.958,small_axis_w=0.25;
-double deltaLambda=1e-3;
-double foot=40,fxw=0.13,fyh=0.1;
-double sample_Z=0.0; // negative sample_Z: move monitor upstream
-double zlos=0.59,cutoffguide=0,slitGravity=1,slitGravCor=7.2075 ;// the slit height are adjusted due to gravity. Mean displacements are as for 7.21AA neutrons
-double vCor,deltaY_Grav1,deltaY_Grav2; // slitheight correction due to gravity.
-double h[2], w[2];
-double focus_s_w; double focus_e_w;
-double focus_s_h; double focus_e_h;
-double elength_h; double elength_w;
-// parameters for guide calculation
-double guide_start=1.27+1e-6;
-double W_par=0.003, R0_par=0.99,Qcrit=0.0217,mvalue=6,alpha_par=6.07;
+  double Y_sample = -0.000516, Y_mirror = -6e-3, Y_guide = -0.008385, MINDIV = -4.5, MAXDIV = -0.1;
+  double focus_inv = 1.581542, focus_outv = 1.957539, small_axis_h = 0.25, T_mirror = 1.136359, TT_guide = 2.140996;
+  double focus_inh = 1.582, focus_outh = 1.958, small_axis_w = 0.25;
+  double deltaLambda = 1e-3;
+  double foot = 40, fxw = 0.13, fyh = 0.1;
+  double sample_Z = 0.0; // negative sample_Z: move monitor upstream
+  double zlos = 0.59, cutoffguide = 0, slitGravity = 1,
+         slitGravCor = 7.2075;             // the slit height are adjusted due to gravity. Mean displacements are as for 7.21AA neutrons
+  double vCor, deltaY_Grav1, deltaY_Grav2; // slitheight correction due to gravity.
+  double h[2], w[2];
+  double focus_s_w;
+  double focus_e_w;
+  double focus_s_h;
+  double focus_e_h;
+  double elength_h;
+  double elength_w;
+  // parameters for guide calculation
+  double guide_start = 1.27 + 1e-6;
+  double W_par = 0.003, R0_par = 0.99, Qcrit = 0.0217, mvalue = 6, alpha_par = 6.07;
 
-// parameters for slit settings
- double S1gap=2,S2gap=2;
-double Y_Slit1,Y_Slit2;// relative to guideaxis
+  // parameters for slit settings
+  double S1gap = 2, S2gap = 2;
+  double Y_Slit1, Y_Slit2; // relative to guideaxis
 
-// parameters for the source
-double Pulse_width=0.00286;
-double frequency=14;
-double guide_dist, Pulse_freq;
+  // parameters for the source
+  double Pulse_width = 0.00286;
+  double frequency = 14;
+  double guide_dist, Pulse_freq;
 
-// Parametes for the mirror
-double L_mirror=2.5;         //length
-double h_mirror=0.12;        //width
+  // Parametes for the mirror
+  double L_mirror = 2.5;  // length
+  double h_mirror = 0.12; // width
 
-double dist_moderator_detector=30, dist_moderator_mirrorbegin=2, dist_guide_S1=0.02, dist_S1_S2=1.5, dist_sample_detector=3;
-double guide_length,dist_guide_S2,dist_guide_sample,dist_S2_sample;
+  double dist_moderator_detector = 30, dist_moderator_mirrorbegin = 2, dist_guide_S1 = 0.02, dist_S1_S2 = 1.5, dist_sample_detector = 3;
+  double guide_length, dist_guide_S2, dist_guide_sample, dist_S2_sample;
 
-double sampleposition=27-3.25;// distance mirror-arm--sample
-// Parameters for defining source focusing:
-double focus_yh; // height of focusing rectangle
-char optionstring1 [128];
-char optionstring2 [128];
-char optionstring3 [128];
-char optionstring4 [128];
-char optionstring5 [128];
-char optionstring51 [128];
-char optionstring6 [128];
-char optionstring6x [128];
-double deltaTheta;
-double LOSSlitheight;
+  double sampleposition = 27 - 3.25; // distance mirror-arm--sample
+  // Parameters for defining source focusing:
+  double focus_yh; // height of focusing rectangle
+  char optionstring1[128];
+  char optionstring2[128];
+  char optionstring3[128];
+  char optionstring4[128];
+  char optionstring5[128];
+  char optionstring51[128];
+  char optionstring6[128];
+  char optionstring6x[128];
+  double deltaTheta;
+  double LOSSlitheight;
 %}
 
 USERVARS %{
@@ -92,104 +96,105 @@ USERVARS %{
 INITIALIZE
 %{
 
-if (!Lam_max){
-    Lam_max=Lam_min+deltaLambda;
-}
+  if (!Lam_max) {
+    Lam_max = Lam_min + deltaLambda;
+  }
 
- if (straight){
-   focus_inh=1000;
-   focus_outh=1000;
-   small_axis_w=width;
- }
-printf("-------sampleposition= %g m \n", sampleposition);
-guide_length=30-(2+2.5+2+3);
-printf("--------------------------guide_length= %g m \n", guide_length);
-/* -------------------- square guide cross section: -------------------- */
-/*  naming convention: focus_inh is the horizontal focus
-    and focus_inv is the vertical focus. Distance from guide to focalpoints.
-    The horizontal corrosponds to the width and vertical the height. */
-    printf("-------------------------- focus_outh = %g m \n",focus_outh);
+  if (straight) {
+    focus_inh = 1000;
+    focus_outh = 1000;
+    small_axis_w = width;
+  }
+  printf ("-------sampleposition= %g m \n", sampleposition);
+  guide_length = 30 - (2 + 2.5 + 2 + 3);
+  printf ("--------------------------guide_length= %g m \n", guide_length);
+  /* -------------------- square guide cross section: -------------------- */
+  /*  naming convention: focus_inh is the horizontal focus
+      and focus_inv is the vertical focus. Distance from guide to focalpoints.
+      The horizontal corrosponds to the width and vertical the height. */
+  printf ("-------------------------- focus_outh = %g m \n", focus_outh);
 
+  focus_s_h = -focus_inv;
+  focus_e_h = guide_length + focus_outv;
 
-    focus_s_h=-focus_inv;
-    focus_e_h=guide_length+focus_outv;
+  focus_s_w = -focus_inh;
+  focus_e_w = guide_length + focus_outh;
 
-    focus_s_w=-focus_inh;
-    focus_e_w=guide_length+focus_outh;
+  printf ("-------------------------- focus_s_h = %g m \n", focus_s_h);
+  printf ("-------------------------- focus_e_h = %g m \n", focus_e_h);
 
-    printf("-------------------------- focus_s_h = %g m \n",focus_s_h);
-    printf("-------------------------- focus_e_h = %g m \n",focus_e_h);
+  elength_h = focus_e_h - focus_s_h;
+  elength_w = focus_e_w - focus_s_w;
 
-    elength_h=focus_e_h-focus_s_h;
-    elength_w=focus_e_w-focus_s_w;
+  h[0] = small_axis_w * sqrt (1 - (((0 - focus_s_h) - elength_h / 2) / (elength_h / 2)) * (((0 - focus_s_h) - elength_h / 2) / (elength_h / 2)));
 
-    h[0]=small_axis_w*sqrt(1-(((0-focus_s_h)-elength_h/2)/(elength_h/2))*(((0-focus_s_h)-elength_h/2)/(elength_h/2)));
+  h[1] = small_axis_w
+         * sqrt (1 - (((1 * guide_length - focus_s_h) - elength_h / 2) / (elength_h / 2)) * (((1 * guide_length - focus_s_h) - elength_h / 2) / (elength_h / 2)));
 
-    h[1]=small_axis_w*sqrt(1-(((1*guide_length-focus_s_h)-elength_h/2)/(elength_h/2))*(((1*guide_length-focus_s_h)-elength_h/2)/(elength_h/2)));
+  w[0] = small_axis_h * sqrt (1 - (((0 - focus_s_w) - elength_w / 2) / (elength_w / 2)) * (((0 - focus_s_w) - elength_w / 2) / (elength_w / 2)));
 
-    w[0]=small_axis_h*sqrt(1-(((0-focus_s_w)-elength_w/2)/(elength_w/2))*(((0-focus_s_w)-elength_w/2)/(elength_w/2)));
+  w[1] = small_axis_h
+         * sqrt (1 - (((1 * guide_length - focus_s_w) - elength_w / 2) / (elength_w / 2)) * (((1 * guide_length - focus_s_w) - elength_w / 2) / (elength_w / 2)));
 
-    w[1]=small_axis_h*sqrt(1-(((1*guide_length-focus_s_w)-elength_w/2)/(elength_w/2))*(((1*guide_length-focus_s_w)-elength_w/2)/(elength_w/2)));
+  printf ("-------------------------- h0, h1 = %g, %g m \n", h[0], h[1]);
+  printf ("-------------------------- w0, w1 = %g, %g m \n", w[0], w[1]);
 
-    printf("-------------------------- h0, h1 = %g, %g m \n",h[0],h[1]);
-    printf("-------------------------- w0, w1 = %g, %g m \n",w[0],w[1]);
+  dist_S2_sample = sampleposition - (guide_start + guide_length + dist_S1_S2 + dist_guide_S1);
+  deltaTheta = deltatheta * DEG2RAD * theta_sample / 100;
 
-dist_S2_sample=sampleposition-(guide_start+guide_length+dist_S1_S2+dist_guide_S1);
-deltaTheta= deltatheta*DEG2RAD*theta_sample/100;
+  if (defineAngle) {
+    S2gap = foot * sin (DEG2RAD * theta_sample) * 1e-3; // slitheight to illuminate footprint only
+    S1gap = sqrt ((deltaTheta * dist_S1_S2 * 1e3 / 0.68) * (deltaTheta * dist_S1_S2 * 1e3 / 0.68) - S2gap * S2gap) * 1e-3;
+  }
+  printf ("--------------------------deltaTheta= %g rad \n", deltaTheta);
 
-if (defineAngle){
-   S2gap= foot*sin(DEG2RAD*theta_sample)*1e-3; // slitheight to illuminate footprint only
-   S1gap = sqrt((deltaTheta*dist_S1_S2*1e3/0.68)*(deltaTheta*dist_S1_S2*1e3/0.68)-S2gap*S2gap)*1e-3;
-   }
-printf("--------------------------deltaTheta= %g rad \n",deltaTheta);
+  printf ("--------------------------dist_guide_S1= %g mm \n", dist_guide_S1 * 1e3);
+  printf ("--------------------------dist_S1_S2= %g mm \n", dist_S1_S2 * 1e3);
+  printf ("--------------------------dist_S2_sample= %g mm \n", dist_S2_sample * 1e3);
 
-printf("--------------------------dist_guide_S1= %g mm \n",dist_guide_S1*1e3);
-printf("--------------------------dist_S1_S2= %g mm \n",dist_S1_S2*1e3);
-printf("--------------------------dist_S2_sample= %g mm \n",dist_S2_sample*1e3);
+  printf ("--------------------------sampleposition= %g mm \n", sampleposition * 1e3);
+  printf ("--------------------------S1gap= %g mm \n", S1gap * 1e3);
+  printf ("--------------------------S2gap= %g mm \n", S2gap * 1e3);
 
-printf("--------------------------sampleposition= %g mm \n",sampleposition*1e3);
-printf("--------------------------S1gap= %g mm \n",S1gap*1e3);
-printf("--------------------------S2gap= %g mm \n",S2gap*1e3);
+  // position of slits not taking gravity into account:
+  Y_Slit1 = -((dist_S1_S2 + dist_S2_sample) * (sin (TT_guide * PI / 180) - cos (TT_guide * PI / 180) * tan (theta_sample * PI / 180))
+              - Y_sample);                                                                                                            // relative to guide_axis
+  Y_Slit2 = -((dist_S2_sample) * (sin (TT_guide * PI / 180) - cos (TT_guide * PI / 180) * tan (theta_sample * PI / 180)) - Y_sample); // relative to guide_axis
+  printf ("--------------------------Y_Slit1= %g m \n", Y_Slit1);
+  printf ("--------------------------Y_Slit2= %g m \n", Y_Slit2);
+  vCor = 3.956e3 / slitGravCor; // m/s velocity for slitGravCor wavelength neutrons
 
+  // ys1 = g*(zs1^2)./(2.*(v(i).*cos(theta(h))).^2) + tan(theta(h))*zs1;
+  deltaY_Grav1 = -9.81 * (dist_S1_S2 + dist_S2_sample) * cos (TT_guide * PI / 180) * (dist_S1_S2 + dist_S2_sample) * cos (TT_guide * PI / 180)
+                 / (2 * vCor * vCor * cos (theta_sample * PI / 180) * cos (theta_sample * PI / 180));
+  deltaY_Grav2 = -9.81 * (dist_S2_sample)*cos (TT_guide * PI / 180) * (dist_S2_sample)*cos (TT_guide * PI / 180)
+                 / (2 * vCor * vCor * cos (theta_sample * PI / 180) * cos (theta_sample * PI / 180));
+  if (slitGravity) {
+    Y_Slit1 = Y_Slit1 + deltaY_Grav1; // updating to take gravity into account
+    Y_Slit2 = Y_Slit2 + deltaY_Grav2; // updating to take gravity into account
+  }
 
-//position of slits not taking gravity into account:
-Y_Slit1=-((dist_S1_S2+dist_S2_sample)*(sin(TT_guide*PI/180)-cos(TT_guide*PI/180)*tan(theta_sample*PI/180))-Y_sample);// relative to guide_axis
-Y_Slit2=-((dist_S2_sample)*(sin(TT_guide*PI/180)-cos(TT_guide*PI/180)*tan(theta_sample*PI/180))-Y_sample);// relative to guide_axis
-printf("--------------------------Y_Slit1= %g m \n", Y_Slit1);
-printf("--------------------------Y_Slit2= %g m \n", Y_Slit2);
-vCor=3.956e3/slitGravCor; // m/s velocity for slitGravCor wavelength neutrons
+  printf ("--------------------------deltaY_Grav1 = %g m \n", deltaY_Grav1 * 1e6);
+  printf ("--------------------------deltaY_Grav2 = %g m \n", deltaY_Grav2 * 1e6);
+  printf ("--------------------------Y_Slit1= %g m \n", Y_Slit1);
+  printf ("--------------------------Y_Slit2= %g m \n", Y_Slit2);
 
-//ys1 = g*(zs1^2)./(2.*(v(i).*cos(theta(h))).^2) + tan(theta(h))*zs1;
-deltaY_Grav1= -9.81*(dist_S1_S2+dist_S2_sample)*cos(TT_guide*PI/180)*(dist_S1_S2+dist_S2_sample)*cos(TT_guide*PI/180)/(2*vCor*vCor*cos(theta_sample*PI/180)*cos(theta_sample*PI/180) );
-deltaY_Grav2= -9.81*(dist_S2_sample)*cos(TT_guide*PI/180)*(dist_S2_sample)*cos(TT_guide*PI/180)/(2*vCor*vCor*cos(theta_sample*PI/180)*cos(theta_sample*PI/180) );
-if (slitGravity){
- Y_Slit1=Y_Slit1+deltaY_Grav1; // updating to take gravity into account
- Y_Slit2=Y_Slit2+deltaY_Grav2;// updating to take gravity into account
-}
+  focus_yh = L_mirror * sin (T_mirror * PI / 180); // height of focusing rectangle
+  printf ("--------------------------focus_yh= %g m \n", focus_yh);
 
-printf("--------------------------deltaY_Grav1 = %g m \n", deltaY_Grav1*1e6);
-printf("--------------------------deltaY_Grav2 = %g m \n", deltaY_Grav2*1e6);
-printf("--------------------------Y_Slit1= %g m \n", Y_Slit1);
-printf("--------------------------Y_Slit2= %g m \n", Y_Slit2);
-
-focus_yh = L_mirror*sin(T_mirror*PI/180); // height of focusing rectangle
-printf("--------------------------focus_yh= %g m \n", focus_yh);
-
-
-printf("--------------------------focus_inh= %g m \n", focus_inh);
-printf("--------------------------focus_outh= %g m \n", focus_outh);
-printf("--------------------------focus_inv= %g m \n", focus_inv);
-printf("--------------------------focus_outv= %g m \n", focus_outv);
-printf("--------------------------guide_length= %g m \n",guide_length);
-printf("--------------------------guide_start= %g m \n",guide_start);
-printf("--------------------------widthOfEllipsev= %g m \n",small_axis_h*0.5);
-printf("--------------------------widthOfEllipseh= %g m \n",small_axis_w*0.5);
-printf("--------------------------R0=%g m \n",R0_par);
-printf("--------------------------Qc=%g m \n",Qcrit);
-printf("--------------------------alpha=%g m \n",alpha_par);
-printf("--------------------------m=%g m \n",mvalue);
-printf("--------------------------W=%g m \n",W_par);
-
+  printf ("--------------------------focus_inh= %g m \n", focus_inh);
+  printf ("--------------------------focus_outh= %g m \n", focus_outh);
+  printf ("--------------------------focus_inv= %g m \n", focus_inv);
+  printf ("--------------------------focus_outv= %g m \n", focus_outv);
+  printf ("--------------------------guide_length= %g m \n", guide_length);
+  printf ("--------------------------guide_start= %g m \n", guide_start);
+  printf ("--------------------------widthOfEllipsev= %g m \n", small_axis_h * 0.5);
+  printf ("--------------------------widthOfEllipseh= %g m \n", small_axis_w * 0.5);
+  printf ("--------------------------R0=%g m \n", R0_par);
+  printf ("--------------------------Qc=%g m \n", Qcrit);
+  printf ("--------------------------alpha=%g m \n", alpha_par);
+  printf ("--------------------------m=%g m \n", mvalue);
+  printf ("--------------------------W=%g m \n", W_par);
 %}
 
 TRACE
@@ -220,10 +225,10 @@ COMPONENT mirror1 = Mirror(
   AT (0, 0, 0) RELATIVE mirror_pos1
 EXTEND
    %{
-   if (SCATTERED) {
-      mirflag=1;
-      reflectflag=1;
-    }
+  if (SCATTERED) {
+    mirflag = 1;
+    reflectflag = 1;
+  }
     %}
 
 COMPONENT mirror_pos0=Arm()
@@ -235,10 +240,10 @@ COMPONENT mirror0 = Mirror(
   AT (0, 0, 0) RELATIVE mirror_pos0
 EXTEND
    %{
-   if (SCATTERED) {
-      mirflag=1;
-      reflectflag=1;
-    }
+  if (SCATTERED) {
+    mirflag = 1;
+    reflectflag = 1;
+  }
     %}
 
   COMPONENT mirror_pos2=Arm()
@@ -251,10 +256,10 @@ COMPONENT mirror2 = Mirror(
   AT (0, 0, 0) RELATIVE mirror_pos2
 EXTEND
    %{
-   if (SCATTERED) {
-      mirflag=1;
-      reflectflag=1;
-    }
+  if (SCATTERED) {
+    mirflag = 1;
+    reflectflag = 1;
+  }
     %}
 
 COMPONENT guide_TT=Arm()
@@ -278,10 +283,10 @@ COMPONENT guide1 = Elliptic_guide_gravity(
 AT (0, 0,guide_start) RELATIVE guide_TT
 EXTEND
    %{
-   if (SCATTERED) {
-      guide1flag=1;
-      reflectflag=1;
-   }
+  if (SCATTERED) {
+    guide1flag = 1;
+    reflectflag = 1;
+  }
     %}
 
 
@@ -301,10 +306,10 @@ COMPONENT guide2 = Elliptic_guide_gravity(
 AT (0, 0,guide_start+guide_length*0.5) RELATIVE guide_TT
 EXTEND
    %{
-   if (SCATTERED) {
-      reflectflag=1;
-      guide2flag=1;
-    }
+  if (SCATTERED) {
+    reflectflag = 1;
+    guide2flag = 1;
+  }
     %}
 
 /* Insert vertical slits:*/
@@ -346,9 +351,9 @@ COMPONENT mirrorDirect = Mirror(
 ROTATED (0,0,90) RELATIVE Ver_sampleArm
 EXTEND
    %{
-   if (!SCATTERED) {
-	ABSORB;
-    }
+  if (!SCATTERED) {
+    ABSORB;
+  }
     %}
 
 COMPONENT mirror = Mirror(
@@ -358,9 +363,9 @@ COMPONENT mirror = Mirror(
 ROTATED (0,0,90) RELATIVE Ver_sampleArm
 EXTEND
    %{
-   if (!SCATTERED) {
-	ABSORB;
-    }
+  if (!SCATTERED) {
+    ABSORB;
+  }
     %}
 
 COMPONENT TOF2QcylPSD = TOF2Q_cylPSD_monitor(

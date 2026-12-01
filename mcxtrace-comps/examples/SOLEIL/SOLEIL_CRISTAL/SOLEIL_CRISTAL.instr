@@ -54,7 +54,7 @@ DECLARE
 %{
   // Primary slit (Monochromator Ring Hutch, before the DCM)
   double CRISTAL_DistanceSourceToSlit1 = 14.0;
-  double CRISTAL_Slit1Width  = 0.02;
+  double CRISTAL_Slit1Width = 0.02;
   double CRISTAL_Slit1Height = 0.01;
 
   // Si(111) DCM
@@ -64,13 +64,13 @@ DECLARE
 
   // Mirror pair (Mirrors Hutch, horizontal deflection)
   double CRISTAL_DistanceSourceToM1 = 20.0;
-  double CRISTAL_DistanceM1ToM2     = 0.5;
+  double CRISTAL_DistanceM1ToM2 = 0.5;
   double CRISTAL_M_length = 0.3;
-  double CRISTAL_M_width  = 0.1;
+  double CRISTAL_M_width = 0.1;
 
   // Secondary slit (end of Mirrors Hutch)
   double CRISTAL_DistanceSourceToSlit2 = 22.5;
-  double CRISTAL_Slit2Width  = 0.03;
+  double CRISTAL_Slit2Width = 0.03;
   double CRISTAL_Slit2Height = 0.02;
 
   // Sample stage (2-circle powder diffractometer, BC Hutch)
@@ -84,31 +84,27 @@ INITIALIZE
 %{
   // Si(111): a=5.4309 Angs, d111 = a/sqrt(3)
   {
-    double d = 5.4309/sqrt(3);
-    double sin_theta = 12.398/(2*d*CRISTAL_E0);
+    double d = 5.4309 / sqrt (3);
+    double sin_theta = 12.398 / (2 * d * CRISTAL_E0);
 
-    if (fabs(sin_theta) >= 1 || CRISTAL_E0 < 5 || CRISTAL_E0 > 30)
-      exit(fprintf(stderr,
-        "%s: ERROR: Si(111) can not reflect CRISTAL_E0=%g keV (valid range ~5-30 keV). Aborting.\n",
-        NAME_INSTRUMENT, CRISTAL_E0));
+    if (fabs (sin_theta) >= 1 || CRISTAL_E0 < 5 || CRISTAL_E0 > 30)
+      exit (fprintf (stderr, "%s: ERROR: Si(111) can not reflect CRISTAL_E0=%g keV (valid range ~5-30 keV). Aborting.\n", NAME_INSTRUMENT, CRISTAL_E0));
 
-    CRISTAL_DCM_theta = asin(sin_theta);
+    CRISTAL_DCM_theta = asin (sin_theta);
     // refraction shifts the Si(111) reflection above the kinematic Bragg angle by 2*delta/sin(2 theta);
     // with the narrow source band the DCM would otherwise only pass rays ~20 urad off axis
-    double lambda = 12.398/CRISTAL_E0*1e-10;           // [m]
-    double n_e    = 14*8/(5.4309e-10*5.4309e-10*5.4309e-10); // Si electron density [1/m^3]
-    double delta  = 2.8179403e-15*lambda*lambda*n_e/(2*PI);
-    CRISTAL_DCM_theta = (CRISTAL_DCM_theta + 2*delta/sin(2*CRISTAL_DCM_theta))*RAD2DEG;
+    double lambda = 12.398 / CRISTAL_E0 * 1e-10;                  // [m]
+    double n_e = 14 * 8 / (5.4309e-10 * 5.4309e-10 * 5.4309e-10); // Si electron density [1/m^3]
+    double delta = 2.8179403e-15 * lambda * lambda * n_e / (2 * PI);
+    CRISTAL_DCM_theta = (CRISTAL_DCM_theta + 2 * delta / sin (2 * CRISTAL_DCM_theta)) * RAD2DEG;
   }
 
-  MPI_MASTER(
-  printf("%s: CRISTAL_E0=%g [keV] CRISTAL_dE=%g [keV]\n", NAME_INSTRUMENT, CRISTAL_E0, CRISTAL_dE);
-  printf("%s: DCM theta=%g [deg]\n",   NAME_INSTRUMENT, CRISTAL_DCM_theta);
-  printf("%s: Mirrors M1=%g [mrad] M2=%g [mrad]\n", NAME_INSTRUMENT, CRISTAL_M1_angle, CRISTAL_M2_angle);
-  );
+  MPI_MASTER (printf ("%s: CRISTAL_E0=%g [keV] CRISTAL_dE=%g [keV]\n", NAME_INSTRUMENT, CRISTAL_E0, CRISTAL_dE);
+              printf ("%s: DCM theta=%g [deg]\n", NAME_INSTRUMENT, CRISTAL_DCM_theta);
+              printf ("%s: Mirrors M1=%g [mrad] M2=%g [mrad]\n", NAME_INSTRUMENT, CRISTAL_M1_angle, CRISTAL_M2_angle););
 
-  CRISTAL_M1_angle *= RAD2DEG/1000;
-  CRISTAL_M2_angle *= RAD2DEG/1000;
+  CRISTAL_M1_angle *= RAD2DEG / 1000;
+  CRISTAL_M2_angle *= RAD2DEG / 1000;
 %}
 
 TRACE
@@ -152,7 +148,8 @@ AT (0, 0, 0)             RELATIVE CRISTAL_dcm_location
 ROTATED (-CRISTAL_DCM_theta,0,0) RELATIVE CRISTAL_dcm_location
 EXTEND
 %{
-  if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT CRISTAL_arm_xtal0 = Arm()
@@ -166,7 +163,8 @@ AT (0, CRISTAL_dcm_gap, CRISTAL_DCM_theta ? CRISTAL_dcm_gap/tan(CRISTAL_DCM_thet
 ROTATED (CRISTAL_DCM_theta,0,0) RELATIVE CRISTAL_arm_xtal0
 EXTEND
 %{
-  if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT CRISTAL_arm_xtal1 = Arm()
@@ -194,7 +192,8 @@ AT (0, 0, 0)       RELATIVE CRISTAL_M1_rotated
 ROTATED (0, 0, 90) RELATIVE CRISTAL_M1_rotated
 EXTEND
 %{
-  if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT CRISTAL_M1_out = Arm()
@@ -216,7 +215,8 @@ AT (0, 0, 0)        RELATIVE CRISTAL_M2_rotated
 ROTATED (0, 0, -90) RELATIVE CRISTAL_M2_rotated
 EXTEND
 %{
-  if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT CRISTAL_M2_out = Arm()

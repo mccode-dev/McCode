@@ -61,33 +61,17 @@ DEFINE INSTRUMENT NuSTAR_1shell(FL=10.12,FLd=0, optics_dist=10,
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-    double RP,RMP,PL,RH,RMH,HL,PHP,PHH;
-    int Pcoat,Hcoat;
-    #pragma acc declare create(alphax)
-    double alphax,alphay;
+  double RP, RMP, PL, RH, RMH, HL, PHP, PHH;
+  int Pcoat, Hcoat;
+  #pragma acc declare create(alphax)
+  double alphax, alphay;
 
-    double pore_width=0.83e-3;
+  double pore_width = 0.83e-3;
 
-    char *coatings[]={
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt"
-    };
-
+  char* coatings[] = { "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt",
+                       "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt",
+                       "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt",
+                       "mirror_coating_unity.txt", "mirror_coating_unity.txt" };
 %}
 
 USERVARS %{
@@ -101,37 +85,37 @@ USERVARS %{
 /* (C code). You may use them as component parameter values.        */
 INITIALIZE
 %{
-    if (offaxis_angle){
-        alphax=offaxis_angle * MIN2RAD;
-    }
+  if (offaxis_angle) {
+    alphax = offaxis_angle * MIN2RAD;
+  }
 
-    t_Table tpa,tph;
-    int status=0;    
-    if( (status=Table_Read(&tpa,parabolic_datafile,0))<1){
-        fprintf(stderr,"Error: Could not open/parse file %s\n",parabolic_datafile);
-        exit(-1);
-    } 
-    if( (status=Table_Read(&tph,hyperbolic_datafile,0))<1){
-        fprintf(stderr,"Error: Could not open/parse file %s\n",hyperbolic_datafile);
-        exit(-1);
-    } 
+  t_Table tpa, tph;
+  int status = 0;
+  if ((status = Table_Read (&tpa, parabolic_datafile, 0)) < 1) {
+    fprintf (stderr, "Error: Could not open/parse file %s\n", parabolic_datafile);
+    exit (-1);
+  }
+  if ((status = Table_Read (&tph, hyperbolic_datafile, 0)) < 1) {
+    fprintf (stderr, "Error: Could not open/parse file %s\n", hyperbolic_datafile);
+    exit (-1);
+  }
 
-    /*extract relevant numbers from the tables*/
-    RP=Table_Index(tpa,shellnumber,0)*1e-3;
-    RMP=Table_Index(tpa,shellnumber,1)*1e-3;
-    PL=Table_Index(tpa,shellnumber,5)*1e-3;
-    Pcoat=Table_Index(tpa,shellnumber,7);
-    RH=Table_Index(tph,shellnumber,1)*1e-3;
-    RMH=Table_Index(tph,shellnumber,0)*1e-3;
-    HL=Table_Index(tph,shellnumber,5)*1e-3;
-    Hcoat=Table_Index(tph,shellnumber,7);
-    PHH=(Table_Index(tph,shellnumber,9)-Table_Index(tph,shellnumber,8))*1e-3;
-    PHP=(Table_Index(tpa,shellnumber,9)-Table_Index(tpa,shellnumber,8))*1e-3;
+  /*extract relevant numbers from the tables*/
+  RP = Table_Index (tpa, shellnumber, 0) * 1e-3;
+  RMP = Table_Index (tpa, shellnumber, 1) * 1e-3;
+  PL = Table_Index (tpa, shellnumber, 5) * 1e-3;
+  Pcoat = Table_Index (tpa, shellnumber, 7);
+  RH = Table_Index (tph, shellnumber, 1) * 1e-3;
+  RMH = Table_Index (tph, shellnumber, 0) * 1e-3;
+  HL = Table_Index (tph, shellnumber, 5) * 1e-3;
+  Hcoat = Table_Index (tph, shellnumber, 7);
+  PHH = (Table_Index (tph, shellnumber, 9) - Table_Index (tph, shellnumber, 8)) * 1e-3;
+  PHP = (Table_Index (tpa, shellnumber, 9) - Table_Index (tpa, shellnumber, 8)) * 1e-3;
 
-    if(!FLd){
-        FLd=FL;
-    }
-    #pragma acc update device(alphax)
+  if (!FLd) {
+    FLd = FL;
+  }
+  #pragma acc update device(alphax)
 %}
 /* instrument is defined as a sequence of components.  */
 TRACE
@@ -147,8 +131,8 @@ COMPONENT Origin = Progress_bar()
 AT (0,0,0) ABSOLUTE
 EXTEND
 %{
-    parascatter=0;
-    hyperscatter=0;
+  parascatter = 0;
+  hyperscatter = 0;
 %}
 
 COMPONENT src = Source_div(
@@ -159,11 +143,11 @@ COMPONENT srcradsym = Arm()
 AT(0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {
-        x=0;
-        double eta=2*M_PI*rand01();
-        rotate(x,y,z, x,y,z, eta, 0,0,1);
-    } while(0);
+  do {
+    x = 0;
+    double eta = 2 * M_PI * rand01 ();
+    rotate (x, y, z, x, y, z, eta, 0, 0, 1);
+  } while (0);
 %}
 
 
@@ -172,11 +156,11 @@ WHEN(alphax!=0) AT(0,0,0) RELATIVE Origin
 ROTATED (0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {    
-        rotate(kx,ky,kz, kx,ky,kz, alphax, 0,1,0);
-        x-=INSTRUMENT_GETPAR(optics_dist)*sin(alphax);
-        SCATTER;
-    }while(0);
+  do {
+    rotate (kx, ky, kz, kx, ky, kz, alphax, 0, 1, 0);
+    x -= INSTRUMENT_GETPAR (optics_dist) * sin (alphax);
+    SCATTER;
+  } while (0);
 %}
 
 COMPONENT detector_pre_optics = PSD_monitor(restore_xray=1, xwidth=3, yheight=1.5, nx=101, ny=51, filename="det_preo.dat")
@@ -194,9 +178,9 @@ COMPONENT Shell_p_1 = Shell_p(
 AT(0,0,-1e-4) RELATIVE misalign
 EXTEND
 %{
-    if (SCATTERED){
-        parascatter=SCATTERED;
-    }
+  if (SCATTERED) {
+    parascatter = SCATTERED;
+  }
 %}
 
 COMPONENT midopdet = PSD_monitor(
@@ -209,9 +193,9 @@ AT(0,0,0) RELATIVE misalign
 GROUP hyperoptics
 EXTEND
 %{
-    if (SCATTERED){
-        hyperscatter=SCATTERED;
-    }
+  if (SCATTERED) {
+    hyperscatter = SCATTERED;
+  }
 %}
 
 COMPONENT big_detector = PSD_monitor(restore_xray=1, xwidth=0.2, yheight=0.2, nx=201, ny=201, filename="bigdet.dat")

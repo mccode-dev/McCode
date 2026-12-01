@@ -38,85 +38,88 @@ DEFINE INSTRUMENT ISIS_OSIRIS(double LAMBDA=6.66, double DLAMBDA=0.1, double GUI
 
 DECLARE
 %{
-  double calcAlpha(double length, double radius) {
+  double
+  calcAlpha (double length, double radius) {
     // calculate angle of arm after curved guide
-    return RAD2DEG * length/radius;
+    return RAD2DEG * length / radius;
   }
 
-  double calcX(double length, double radius) {
+  double
+  calcX (double length, double radius) {
     // calculate position and angle of arm after curved guide
-    double alpha = DEG2RAD * calcAlpha(length, radius);
-    return radius*(1.0-cos(alpha));
+    double alpha = DEG2RAD * calcAlpha (length, radius);
+    return radius * (1.0 - cos (alpha));
   }
 
-  double calcZ(double length, double radius) {
+  double
+  calcZ (double length, double radius) {
     // calculate position and angle of arm after curved guide
-    double alpha = DEG2RAD * calcAlpha(length, radius);
-    return radius*sin(alpha);
+    double alpha = DEG2RAD * calcAlpha (length, radius);
+    return radius * sin (alpha);
   }
 
-  double calcT0(double lambda, double distance) {
+  double
+  calcT0 (double lambda, double distance) {
     // calculate phaseoffset in s of chopper
     double k = 0;
 
-    if(lambda<=0)
+    if (lambda <= 0)
       return 0;
 
-    k = 2*PI/lambda;
-    return distance/(k*K2V);
+    k = 2 * PI / lambda;
+    return distance / (k * K2V);
   }
 
   // BEAM PARAMETERS
   const double MODSIZEX = 0.; // m (use default)
   const double MODSIZEY = 0.; // m (use default)
-  double LAMBDAMIN  =   1.0; // - means use wavelength (AA)
-  double LAMBDAMAX  =  22.0; // - means use wavelength (AA)
+  double LAMBDAMIN = 1.0;     // - means use wavelength (AA)
+  double LAMBDAMAX = 22.0;    // - means use wavelength (AA)
 
   // GUIDE SECTION PARAMETERS
-  const double GUIDEWIDTH      =     0.043; // m
-  const double GUIDEHEIGHT     =     0.065; // m
-  const double GUIDEENDWIDTH   =     0.022; // m
-  const double GUIDEENDHEIGHT  =     0.044; // m
+  const double GUIDEWIDTH = 0.043;     // m
+  const double GUIDEHEIGHT = 0.065;    // m
+  const double GUIDEENDWIDTH = 0.022;  // m
+  const double GUIDEENDHEIGHT = 0.044; // m
 
-  const double DMODGUIDE       =    1.6980; // m
-  const double DSTRAIGHTGUIDE1 =    4.5440; // m (include 6.6 cm space window)
-  const double DCHOPPER1       =    0.0404; // m
-  const double DCURVEDGUIDE1   =    3.6800; // m
-  const double DCHOPPER2       =    0.0404; // m
-  const double DCURVEDGUIDE2   =   21.2977; // m
-  const double CURVERADIUS     = 2050.0000; // m
-  const double DSTRAIGHTGUIDE2 =    0.8656; // m (include 8.76cm+17.8cm space windows)
-  const double DSUPERGUIDE     =    1.5063; // m
-  const double DGUIDETARGET    =    0.2500; // m
+  const double DMODGUIDE = 1.6980;       // m
+  const double DSTRAIGHTGUIDE1 = 4.5440; // m (include 6.6 cm space window)
+  const double DCHOPPER1 = 0.0404;       // m
+  const double DCURVEDGUIDE1 = 3.6800;   // m
+  const double DCHOPPER2 = 0.0404;       // m
+  const double DCURVEDGUIDE2 = 21.2977;  // m
+  const double CURVERADIUS = 2050.0000;  // m
+  const double DSTRAIGHTGUIDE2 = 0.8656; // m (include 8.76cm+17.8cm space windows)
+  const double DSUPERGUIDE = 1.5063;     // m
+  const double DGUIDETARGET = 0.2500;    // m
   double DMODTARGET;
 
   // chopper parameters
-  const double CHOPPERRADIUS  =     0.308; // m
-  const double CHOPPERHEIGHT  =     0.091; // m
+  const double CHOPPERRADIUS = 0.308; // m
+  const double CHOPPERHEIGHT = 0.091; // m
 
-  double CHOPPER1OMEGA  =  50*2*PI; // rad/s
-  double CHOPPER1WINDOW =       66; // deg
+  double CHOPPER1OMEGA = 50 * 2 * PI; // rad/s
+  double CHOPPER1WINDOW = 66;         // deg
 
-  double CHOPPER2OMEGA  = -50*2*PI; // rad/s
-  double CHOPPER2WINDOW =       98; // deg
+  double CHOPPER2OMEGA = -50 * 2 * PI; // rad/s
+  double CHOPPER2WINDOW = 98;          // deg
 
   // TARGET SECTION PARAMETERS
-  const double VANADIUMHEIGHT      =  0.07; // m
+  const double VANADIUMHEIGHT = 0.07; // m
 
   // ANALYZER SECTION PARAMETERS
-  const double ANARADIUS     = 0.9068; // m
-  const double ANAHEIGHT     = 0.01; // m
-  const double ANAWIDTH      = 0.01; // m
-  const double ANAMOSAIC     = 0.8*60; // arc minutes
+  const double ANARADIUS = 0.9068;   // m
+  const double ANAHEIGHT = 0.01;     // m
+  const double ANAWIDTH = 0.01;      // m
+  const double ANAMOSAIC = 0.8 * 60; // arc minutes
   //  const double anad          = 3.354; //
-  const double ANAQ          = 2*PI/3.354; // AA-1
+  const double ANAQ = 2 * PI / 3.354; // AA-1
 
   // He DETECTOR PARAMETERS
-  const double DETECTORDISTANCE = 0.67; //m
+  const double DETECTORDISTANCE = 0.67; // m
   // effective detectorwidth and height: sqrt(3.141*((1.27/2.0)**2))=1.125cm
-  const double DETECTORWIDTH  = 0.01125; //m (half inch)
-  const double DETECTORHEIGHT = 0.01125; //m (half inch)
-
+  const double DETECTORWIDTH = 0.01125;  // m (half inch)
+  const double DETECTORHEIGHT = 0.01125; // m (half inch)
   %}
 
 USERVARS %{
@@ -131,28 +134,23 @@ USERVARS %{
 INITIALIZE
 %{
 
-  DMODTARGET = DMODGUIDE+DSTRAIGHTGUIDE1+DCHOPPER1+DCURVEDGUIDE1+
-    DCHOPPER2+DCURVEDGUIDE2+DSTRAIGHTGUIDE2+DSUPERGUIDE+DGUIDETARGET; // m
+  DMODTARGET = DMODGUIDE + DSTRAIGHTGUIDE1 + DCHOPPER1 + DCURVEDGUIDE1 + DCHOPPER2 + DCURVEDGUIDE2 + DSTRAIGHTGUIDE2 + DSUPERGUIDE + DGUIDETARGET; // m
 
-  if(LAMBDA > 0) {
+  if (LAMBDA > 0) {
 
     // make a narrow interval around the selected LAMBDA
 
-    LAMBDAMIN =  LAMBDA - DLAMBDA;
-    LAMBDAMAX =  LAMBDA + DLAMBDA;
+    LAMBDAMIN = LAMBDA - DLAMBDA;
+    LAMBDAMAX = LAMBDA + DLAMBDA;
     if (LAMBDAMIN < 1.0)
       LAMBDAMIN = 1.0;
-
   }
 
-  printf("\nParameters:\nLambda: %f AA", LAMBDA);
-  printf("\nLambdamin, max: %f AA, %f AA", LAMBDAMIN, LAMBDAMAX);
-  printf("\nDistance from moderator to target: %f", DMODTARGET);
-  printf("\nChopper1 - omega: %f rad/s, window: %f deg",
-	 CHOPPER1OMEGA, CHOPPER1WINDOW);
-  printf("\nChopper2 - omega: %f rad/s, window: %f deg\n\n",
-	 CHOPPER2OMEGA, CHOPPER2WINDOW);
-
+  printf ("\nParameters:\nLambda: %f AA", LAMBDA);
+  printf ("\nLambdamin, max: %f AA, %f AA", LAMBDAMIN, LAMBDAMAX);
+  printf ("\nDistance from moderator to target: %f", DMODTARGET);
+  printf ("\nChopper1 - omega: %f rad/s, window: %f deg", CHOPPER1OMEGA, CHOPPER1WINDOW);
+  printf ("\nChopper2 - omega: %f rad/s, window: %f deg\n\n", CHOPPER2OMEGA, CHOPPER2WINDOW);
   %}
 
 TRACE
@@ -379,7 +377,7 @@ COMPONENT armTarget = Arm()
      AT (0, 0, DSUPERGUIDE+DGUIDETARGET) RELATIVE armSuper
 EXTEND
 %{
-  probTarget = rand01();
+  probTarget = rand01 ();
 %}
 
 COMPONENT lamTarget =
@@ -425,7 +423,7 @@ ROTATED (0, -90, 0) RELATIVE armTarget
 EXTEND
 %{
   // Multiply probability by 3 because we have 3 targets
-  p*=3.0;
+  p *= 3.0;
 %}
 
 /* COMPONENT lamAnalyzer =  */
@@ -451,7 +449,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser1  =
@@ -462,7 +460,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser2  =
@@ -473,7 +471,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser3  =
@@ -484,7 +482,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser4  =
@@ -495,7 +493,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser5  =
@@ -506,7 +504,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser6  =
@@ -517,7 +515,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser7  =
@@ -528,7 +526,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser8  =
@@ -539,7 +537,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser9  =
@@ -550,7 +548,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 0;
+  groupNumber = 0;
 %}
 
 COMPONENT graphite_analyser10  =
@@ -561,7 +559,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser11  =
@@ -572,7 +570,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser12  =
@@ -583,7 +581,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser13  =
@@ -594,7 +592,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser14  =
@@ -605,7 +603,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser15  =
@@ -616,7 +614,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser16  =
@@ -627,7 +625,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser17  =
@@ -638,7 +636,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser18  =
@@ -649,7 +647,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser19  =
@@ -660,7 +658,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 1;
+  groupNumber = 1;
 %}
 
 COMPONENT graphite_analyser20  =
@@ -671,7 +669,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser21  =
@@ -682,7 +680,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser22  =
@@ -693,7 +691,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser23  =
@@ -704,7 +702,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser24  =
@@ -715,7 +713,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser25  =
@@ -726,7 +724,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser26  =
@@ -737,7 +735,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser27  =
@@ -748,7 +746,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser28  =
@@ -759,7 +757,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser29  =
@@ -770,7 +768,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 2;
+  groupNumber = 2;
 %}
 
 COMPONENT graphite_analyser30  =
@@ -781,7 +779,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser31  =
@@ -792,7 +790,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser32  =
@@ -803,7 +801,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser33  =
@@ -814,7 +812,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser34  =
@@ -825,7 +823,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser35  =
@@ -836,7 +834,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser36  =
@@ -847,7 +845,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser37  =
@@ -858,7 +856,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser38  =
@@ -869,7 +867,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 COMPONENT graphite_analyser39  =
@@ -880,7 +878,7 @@ Monochromator_pol(zwidth=ANAWIDTH, yheight=ANAHEIGHT, mosaic=ANAMOSAIC,
      GROUP graphiteAnalyzer
 EXTEND
 %{
-   groupNumber = 3;
+  groupNumber = 3;
 %}
 
 /* COMPONENT graphite_analyser  = */

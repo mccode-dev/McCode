@@ -71,152 +71,164 @@ DEPENDENCY "@NEXUSFLAGS@"
   
 DECLARE
 %{
-  double shell_radii[4] = {0.30, 0.25, 0.20, 0.15};
-  int    nxcheck_status = 0;
+  double shell_radii[4] = { 0.30, 0.25, 0.20, 0.15 };
+  int nxcheck_status = 0;
 
   #if !defined(_WIN32)
   #include <sys/wait.h>
   #endif
 
   /* append ' "arg"' to the command line, returns 0 on overflow */
-  int nxcheck_append(char *cmd, size_t len, const char *arg) {
-    size_t n = strlen(cmd);
-    int    r = snprintf(cmd + n, len - n, " \"%s\"", arg);
+  int
+  nxcheck_append (char* cmd, size_t len, const char* arg) {
+    size_t n = strlen (cmd);
+    int r = snprintf (cmd + n, len - n, " \"%s\"", arg);
     return (r > 0 && (size_t)r < len - n);
   }
 
   /* append one 'comp.par=value' expectation, value formatted from a double */
-  int nxcheck_expect_num(char *cmd, size_t len, const char *key, double v) {
+  int
+  nxcheck_expect_num (char* cmd, size_t len, const char* key, double v) {
     char arg[256];
-    snprintf(arg, sizeof(arg), "%s=%.17g", key, v);
-    return nxcheck_append(cmd, len, arg);
+    snprintf (arg, sizeof (arg), "%s=%.17g", key, v);
+    return nxcheck_append (cmd, len, arg);
   }
 
   /* Check the post-INIT component parameter values in the NeXus file with
      dump_runtime.py (next to this instrument). Returns 0 on success/skip. */
-  int nxcheck_run(void) {
-  #ifndef USE_NEXUS
-    printf("Test_NeXus_comp_par_runtime: compiled without NeXus support, check skipped\n");
+  int
+  nxcheck_run (void) {
+    #ifndef USE_NEXUS
+    printf ("Test_NeXus_comp_par_runtime: compiled without NeXus support, check skipped\n");
     return 0;
-  #else
-    char  cmd[8192] = "";
-    char  script[4096];
-    char *h5;
-    char *py;
-    char *sep;
-    FILE *f;
-    int   ok = 1, ret, code;
-    const char *bender_def = "{0.99, 0.219, 6.07, 0, 0.003}";
-    const char *checks_str[] = {
-      "slit.radius=UNSET",
-      "bender_default.rTopPar={0.99, 0.219, 6.07, 0, 0.003}",
-      "bender_default.rBottomPar={0.99, 0.219, 6.07, 0, 0.003}",
-      "bender_default.rSidesPar={0.99, 0.219, 6.07, 0, 0.003}",
-      "bender_custom.rTopPar={0.95, 0.0218, 4.38, 2, 0.003}",
-      "psd_copy.filename=psd_copy.dat",
-      "psd_copy.nx=10",
-      "psd.xmin=-0.02", "psd.xmax=0.02", "psd.ymin=-0.03", "psd.ymax=0.03",
-      "conics.radii=status:unsupported:pointer",
-      "conics.nshells=4", "conics.focal_length=10",
-      NULL };
+    #else
+    char cmd[8192] = "";
+    char script[4096];
+    char* h5;
+    char* py;
+    char* sep;
+    FILE* f;
+    int ok = 1, ret, code;
+    const char* bender_def = "{0.99, 0.219, 6.07, 0, 0.003}";
+    const char* checks_str[] = { "slit.radius=UNSET",
+                                 "bender_default.rTopPar={0.99, 0.219, 6.07, 0, 0.003}",
+                                 "bender_default.rBottomPar={0.99, 0.219, 6.07, 0, 0.003}",
+                                 "bender_default.rSidesPar={0.99, 0.219, 6.07, 0, 0.003}",
+                                 "bender_custom.rTopPar={0.95, 0.0218, 4.38, 2, 0.003}",
+                                 "psd_copy.filename=psd_copy.dat",
+                                 "psd_copy.nx=10",
+                                 "psd.xmin=-0.02",
+                                 "psd.xmax=0.02",
+                                 "psd.ymin=-0.03",
+                                 "psd.ymax=0.03",
+                                 "conics.radii=status:unsupported:pointer",
+                                 "conics.nshells=4",
+                                 "conics.focal_length=10",
+                                 NULL };
     int i;
 
-    if (!mcformat || !strcasestr(mcformat, "NeXus")) {
-      printf("Test_NeXus_comp_par_runtime: not in NeXus mode (--format=NeXus), check skipped\n");
+    if (!mcformat || !strcasestr (mcformat, "NeXus")) {
+      printf ("Test_NeXus_comp_par_runtime: not in NeXus mode (--format=NeXus), check skipped\n");
       return 0;
     }
     /* complete the NeXus file before reading it. siminfo_close() is idempotent:
        the call generated at the end of finally() then does nothing. */
-    siminfo_close();
+    siminfo_close ();
 
     /* the script lives next to the instrument (also in mctest copies and
        installed examples); fall back to the working directory */
-    strncpy(script, instrument_source, sizeof(script) - 64);
-    script[sizeof(script) - 64] = '\0';
-    sep = strrchr(script, '/');
-    if (!sep) sep = strrchr(script, '\\');
-    if (sep) strcpy(sep + 1, "dump_runtime.py");
-    else     strcpy(script, "dump_runtime.py");
-    if (!(f = fopen(script, "r"))) {
-      strcpy(script, "dump_runtime.py");
-      f = fopen(script, "r");
+    strncpy (script, instrument_source, sizeof (script) - 64);
+    script[sizeof (script) - 64] = '\0';
+    sep = strrchr (script, '/');
+    if (!sep)
+      sep = strrchr (script, '\\');
+    if (sep)
+      strcpy (sep + 1, "dump_runtime.py");
+    else
+      strcpy (script, "dump_runtime.py");
+    if (!(f = fopen (script, "r"))) {
+      strcpy (script, "dump_runtime.py");
+      f = fopen (script, "r");
     }
     if (!f) {
-      fprintf(stderr, "Test_NeXus_comp_par_runtime: dump_runtime.py not found next to %s\n",
-              instrument_source);
+      fprintf (stderr, "Test_NeXus_comp_par_runtime: dump_runtime.py not found next to %s\n", instrument_source);
       return 1;
     }
-    fclose(f);
+    fclose (f);
 
     /* python interpreter, override with MCCODE_PYTHON */
-    py = getenv("MCCODE_PYTHON");
-  #if defined(_WIN32)
-    if (!py) py = "python";
-  #else
-    if (!py) py = "python3";
-  #endif
+    py = getenv ("MCCODE_PYTHON");
+    #if defined(_WIN32)
+    if (!py)
+      py = "python";
+    #else
+    if (!py)
+      py = "python3";
+    #endif
 
-    h5 = mcfull_file(siminfo_name, "h5");
-    snprintf(cmd, sizeof(cmd), "\"%s\"", py);
-    ok = ok && nxcheck_append(cmd, sizeof(cmd), script);
-    ok = ok && nxcheck_append(cmd, sizeof(cmd), h5);
-    strncat(cmd, " --quiet --expect", sizeof(cmd) - strlen(cmd) - 1);
-    free(h5);
+    h5 = mcfull_file (siminfo_name, "h5");
+    snprintf (cmd, sizeof (cmd), "\"%s\"", py);
+    ok = ok && nxcheck_append (cmd, sizeof (cmd), script);
+    ok = ok && nxcheck_append (cmd, sizeof (cmd), h5);
+    strncat (cmd, " --quiet --expect", sizeof (cmd) - strlen (cmd) - 1);
+    free (h5);
 
     /* expectations that follow from the instrument parameters */
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "source.lambda0", INSTRUMENT_GETPAR(lambda));
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "source.dlambda", 0.1*INSTRUMENT_GETPAR(lambda));
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "source.dist",    INSTRUMENT_GETPAR(L1));
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "slit.xmin", -INSTRUMENT_GETPAR(wslit)/2);
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "slit.xmax",  INSTRUMENT_GETPAR(wslit)/2);
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "slit.ymin", -INSTRUMENT_GETPAR(wslit));
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "slit.ymax",  INSTRUMENT_GETPAR(wslit));
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "psd.nx",       INSTRUMENT_GETPAR(npix));
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "psd.ny",     2*INSTRUMENT_GETPAR(npix));
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "psd_copy.ny",2*INSTRUMENT_GETPAR(npix));
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "lmon.Lmin", INSTRUMENT_GETPAR(lambda)-1);
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "lmon.Lmax", INSTRUMENT_GETPAR(lambda)+1);
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "banana.radius",   INSTRUMENT_GETPAR(L1)/3);
-    ok = ok && nxcheck_expect_num(cmd, sizeof(cmd), "banana.xwidth", 2*INSTRUMENT_GETPAR(L1)/3);
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "source.lambda0", INSTRUMENT_GETPAR (lambda));
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "source.dlambda", 0.1 * INSTRUMENT_GETPAR (lambda));
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "source.dist", INSTRUMENT_GETPAR (L1));
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "slit.xmin", -INSTRUMENT_GETPAR (wslit) / 2);
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "slit.xmax", INSTRUMENT_GETPAR (wslit) / 2);
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "slit.ymin", -INSTRUMENT_GETPAR (wslit));
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "slit.ymax", INSTRUMENT_GETPAR (wslit));
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "psd.nx", INSTRUMENT_GETPAR (npix));
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "psd.ny", 2 * INSTRUMENT_GETPAR (npix));
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "psd_copy.ny", 2 * INSTRUMENT_GETPAR (npix));
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "lmon.Lmin", INSTRUMENT_GETPAR (lambda) - 1);
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "lmon.Lmax", INSTRUMENT_GETPAR (lambda) + 1);
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "banana.radius", INSTRUMENT_GETPAR (L1) / 3);
+    ok = ok && nxcheck_expect_num (cmd, sizeof (cmd), "banana.xwidth", 2 * INSTRUMENT_GETPAR (L1) / 3);
     {
       char arg[512];
-      snprintf(arg, sizeof(arg), "psd.filename=%s", INSTRUMENT_GETPAR(monfile));
-      ok = ok && nxcheck_append(cmd, sizeof(cmd), arg);
-      snprintf(arg, sizeof(arg), "bender_custom.rBottomPar=%s", bender_def);
-      ok = ok && nxcheck_append(cmd, sizeof(cmd), arg);
+      snprintf (arg, sizeof (arg), "psd.filename=%s", INSTRUMENT_GETPAR (monfile));
+      ok = ok && nxcheck_append (cmd, sizeof (cmd), arg);
+      snprintf (arg, sizeof (arg), "bender_custom.rBottomPar=%s", bender_def);
+      ok = ok && nxcheck_append (cmd, sizeof (cmd), arg);
     }
     for (i = 0; checks_str[i]; i++)
-      ok = ok && nxcheck_append(cmd, sizeof(cmd), checks_str[i]);
+      ok = ok && nxcheck_append (cmd, sizeof (cmd), checks_str[i]);
     if (!ok) {
-      fprintf(stderr, "Test_NeXus_comp_par_runtime: check command line too long\n");
+      fprintf (stderr, "Test_NeXus_comp_par_runtime: check command line too long\n");
       return 1;
     }
 
-  #if defined(_WIN32)
+    #if defined(_WIN32)
     /* cmd.exe strips the outer pair of quotes when a command has several */
     {
       char wrapped[8200];
-      snprintf(wrapped, sizeof(wrapped), "\"%s\"", cmd);
-      strcpy(cmd, wrapped);
+      snprintf (wrapped, sizeof (wrapped), "\"%s\"", cmd);
+      strcpy (cmd, wrapped);
     }
-  #endif
+    #endif
 
-    printf("Test_NeXus_comp_par_runtime: running %s\n", cmd);
-    fflush(stdout); fflush(stderr);
-    ret = system(cmd);
-  #if defined(_WIN32)
+    printf ("Test_NeXus_comp_par_runtime: running %s\n", cmd);
+    fflush (stdout);
+    fflush (stderr);
+    ret = system (cmd);
+    #if defined(_WIN32)
     code = ret;
-  #else
-    code = (ret != -1 && WIFEXITED(ret)) ? WEXITSTATUS(ret) : -1;
-  #endif
+    #else
+    code = (ret != -1 && WIFEXITED (ret)) ? WEXITSTATUS (ret) : -1;
+    #endif
     if (code == 0)
-      printf("Test_NeXus_comp_par_runtime: NeXus runtime parameter check PASSED\n");
+      printf ("Test_NeXus_comp_par_runtime: NeXus runtime parameter check PASSED\n");
     else
-      fprintf(stderr, "Test_NeXus_comp_par_runtime: NeXus runtime parameter check FAILED (exit %d)%s\n",
-              code, (code == 127 || code == 9009) ? " - python not found, set MCCODE_PYTHON" :
-                    (code == 2) ? " - file could not be checked (h5py installed?)" : "");
+      fprintf (stderr, "Test_NeXus_comp_par_runtime: NeXus runtime parameter check FAILED (exit %d)%s\n", code,
+               (code == 127 || code == 9009) ? " - python not found, set MCCODE_PYTHON"
+               : (code == 2)                 ? " - file could not be checked (h5py installed?)"
+                                             : "");
     return code == 0 ? 0 : 1;
-  #endif
+    #endif
   }
 %}
 
@@ -266,8 +278,9 @@ AT (0, 0, 0.5) RELATIVE bender_custom
 
 FINALLY
 %{
-  MPI_MASTER( nxcheck_status = nxcheck_run(); );
-  if (nxcheck_status) exit(1); /* non-zero exit value signals test failure */
+  MPI_MASTER (nxcheck_status = nxcheck_run (););
+  if (nxcheck_status)
+    exit (1); /* non-zero exit value signals test failure */
 %}
 
 END

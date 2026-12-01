@@ -47,64 +47,59 @@ int PUMA_h = 1, int PUMA_k = 1, int PUMA_l =1)
 
 DECLARE
 %{
-    double PUMA_HFM_radius;
-    double PUMA_DCM_gap;
-    double PUMA_d_hkl;
-    double PUMA_KB_VFM_radius;
-    double PUMA_KB_HFM_radius;
+  double PUMA_HFM_radius;
+  double PUMA_DCM_gap;
+  double PUMA_d_hkl;
+  double PUMA_KB_VFM_radius;
+  double PUMA_KB_HFM_radius;
 %}
 
 USERVARS
 %{
-    int PUMA_scat_before_VFM;
+  int PUMA_scat_before_VFM;
 %}
 
 INITIALIZE
 %{
-    PUMA_HFM_angle *= RAD2DEG/1000;
-    PUMA_KB_angle  *= RAD2DEG/1000;
+  PUMA_HFM_angle *= RAD2DEG / 1000;
+  PUMA_KB_angle *= RAD2DEG / 1000;
 
-    {
-      // HFM mirror
-      double p_HFM = 21.0;
-      PUMA_HFM_radius = 2*p_HFM*PUMA_HFM_focal / ((p_HFM+PUMA_HFM_focal) * (sin(PUMA_HFM_angle/2*DEG2RAD))); // grazing angle is half the deflection
+  {
+    // HFM mirror
+    double p_HFM = 21.0;
+    PUMA_HFM_radius = 2 * p_HFM * PUMA_HFM_focal / ((p_HFM + PUMA_HFM_focal) * (sin (PUMA_HFM_angle / 2 * DEG2RAD))); // grazing angle is half the deflection
 
-      // DCM
-      double DM = 5.4309;
-      PUMA_d_hkl = DM/sqrt((PUMA_h*PUMA_h) + (PUMA_k*PUMA_k) + (PUMA_l*PUMA_l));
-      PUMA_DCM_gap = 0.02;
+    // DCM
+    double DM = 5.4309;
+    PUMA_d_hkl = DM / sqrt ((PUMA_h * PUMA_h) + (PUMA_k * PUMA_k) + (PUMA_l * PUMA_l));
+    PUMA_DCM_gap = 0.02;
 
-      if(!PUMA_DCM_theta && PUMA_E0){
-          double sin_theta = 2 * PI/E2K/PUMA_E0 /2 /PUMA_d_hkl;
-          if(fabs(sin_theta) < 1)
-              PUMA_DCM_theta = asin(sin_theta)*RAD2DEG;
-      }
-      else if (PUMA_DCM_theta && !PUMA_E0)
-          PUMA_E0 = 2*PI/E2K / (2*PUMA_d_hkl*sin(PUMA_DCM_theta*DEG2RAD));
+    if (!PUMA_DCM_theta && PUMA_E0) {
+      double sin_theta = 2 * PI / E2K / PUMA_E0 / 2 / PUMA_d_hkl;
+      if (fabs (sin_theta) < 1)
+        PUMA_DCM_theta = asin (sin_theta) * RAD2DEG;
+    } else if (PUMA_DCM_theta && !PUMA_E0)
+      PUMA_E0 = 2 * PI / E2K / (2 * PUMA_d_hkl * sin (PUMA_DCM_theta * DEG2RAD));
 
-      if(!PUMA_DCM_theta || !PUMA_E0 || PUMA_dE <= 0)
-          exit(fprintf(stderr, "%s: ERROR: Monochromator can't reflect PUMA_E0=%g +/- %g [Kev].\n",
-              NAME_INSTRUMENT, PUMA_E0, PUMA_dE));
+    if (!PUMA_DCM_theta || !PUMA_E0 || PUMA_dE <= 0)
+      exit (fprintf (stderr, "%s: ERROR: Monochromator can't reflect PUMA_E0=%g +/- %g [Kev].\n", NAME_INSTRUMENT, PUMA_E0, PUMA_dE));
 
-      MPI_MASTER(printf("%s: PUMA_E0=%g [keV] PUMA_DCM_theta=%g [deg] (hkl)=(%d %d %d) d=%g [A]\n",
-              NAME_INSTRUMENT, PUMA_E0, PUMA_DCM_theta, PUMA_h,PUMA_k,PUMA_l, PUMA_d_hkl));
-      
-      if (fabs(PUMA_dE/PUMA_E0) > 0.1)
-          PUMA_dE = 3e-2*PUMA_E0;
+    MPI_MASTER (printf ("%s: PUMA_E0=%g [keV] PUMA_DCM_theta=%g [deg] (hkl)=(%d %d %d) d=%g [A]\n", NAME_INSTRUMENT, PUMA_E0, PUMA_DCM_theta, PUMA_h, PUMA_k,
+                        PUMA_l, PUMA_d_hkl));
 
-      // KB VFM
-      double p_KB_VFM = 62.515, q_KB_VFM = 0.785;
-      PUMA_KB_VFM_radius = 2*p_KB_VFM*q_KB_VFM / ((p_KB_VFM+q_KB_VFM) * (sin(PUMA_KB_angle/2*DEG2RAD)));
+    if (fabs (PUMA_dE / PUMA_E0) > 0.1)
+      PUMA_dE = 3e-2 * PUMA_E0;
 
-      // KB HFM
-      double p_KB_HFM = 62.975, q_KB_HFM = 0.325;
-      PUMA_KB_HFM_radius = 2*p_KB_HFM*q_KB_HFM / ((p_KB_HFM+q_KB_HFM) * (sin(PUMA_KB_angle/2*DEG2RAD)));
-      
-      MPI_MASTER(
-        printf("%s: focusing: HFM=%g KB_VFM=%g KB_HFM=%g [m]\n", 
-          NAME_INSTRUMENT, PUMA_HFM_radius, PUMA_KB_VFM_radius, PUMA_KB_HFM_radius);
-      );
-    }
+    // KB VFM
+    double p_KB_VFM = 62.515, q_KB_VFM = 0.785;
+    PUMA_KB_VFM_radius = 2 * p_KB_VFM * q_KB_VFM / ((p_KB_VFM + q_KB_VFM) * (sin (PUMA_KB_angle / 2 * DEG2RAD)));
+
+    // KB HFM
+    double p_KB_HFM = 62.975, q_KB_HFM = 0.325;
+    PUMA_KB_HFM_radius = 2 * p_KB_HFM * q_KB_HFM / ((p_KB_HFM + q_KB_HFM) * (sin (PUMA_KB_angle / 2 * DEG2RAD)));
+
+    MPI_MASTER (printf ("%s: focusing: HFM=%g KB_VFM=%g KB_HFM=%g [m]\n", NAME_INSTRUMENT, PUMA_HFM_radius, PUMA_KB_VFM_radius, PUMA_KB_HFM_radius););
+  }
 %}
 
 TRACE
@@ -270,7 +265,8 @@ AT (0, 0, 0.15) RELATIVE PREVIOUS
 ROTATED (0, PUMA_KB_angle/2, 0) RELATIVE PREVIOUS
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB; 
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT PUMA_KB_VFM_rotated = Arm()
@@ -293,7 +289,8 @@ AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (0, PUMA_KB_angle/2, 0) RELATIVE PREVIOUS
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB; 
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT PUMA_KB_HFM_out = Arm()

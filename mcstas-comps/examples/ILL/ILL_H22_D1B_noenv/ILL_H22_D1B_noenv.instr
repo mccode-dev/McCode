@@ -73,44 +73,42 @@ DECLARE
 
 USERVARS
 %{
-/* flags to separate scattering processes */
-double flag_sample;
-double flag_env;
+  /* flags to separate scattering processes */
+  double flag_sample;
+  double flag_env;
 %}
 
 /* The INITIALIZE section is executed when the simulation starts     */
 /* (C code). You may use them as component parameter values. */
 INITIALIZE
 %{
-/* transfert instrument parameters for components */
-double KI, Vi, EI;
+  /* transfert instrument parameters for components */
+  double KI, Vi, EI;
 
-if (!THETA_M && lambda && DM)
-	THETA_M =asin(lambda/(2*DM))*RAD2DEG;
-else if (THETA_M && !lambda && DM)
-	lambda = fabs(sin(THETA_M*DEG2RAD))*2*DM;
-else if (THETA_M && lambda)
-	DM = fabs(lambda/sin(DEG2RAD*THETA_M)/2.0);
+  if (!THETA_M && lambda && DM)
+    THETA_M = asin (lambda / (2 * DM)) * RAD2DEG;
+  else if (THETA_M && !lambda && DM)
+    lambda = fabs (sin (THETA_M * DEG2RAD)) * 2 * DM;
+  else if (THETA_M && lambda)
+    DM = fabs (lambda / sin (DEG2RAD * THETA_M) / 2.0);
 
-/* test input parameters */
-if (!THETA_M || !DM || !lambda) exit(fprintf(stderr,
-      "%s: ERROR: Monochromator take-off, d-spacing or wavelength is null (THETA_M=%g, DM=%g, lambda=%g). Abort.\n",
-      NAME_INSTRUMENT, THETA_M, DM, lambda));
+  /* test input parameters */
+  if (!THETA_M || !DM || !lambda)
+    exit (fprintf (stderr, "%s: ERROR: Monochromator take-off, d-spacing or wavelength is null (THETA_M=%g, DM=%g, lambda=%g). Abort.\n", NAME_INSTRUMENT,
+                   THETA_M, DM, lambda));
 
-if (RV < 0) RV=2*L2*sin(DEG2RAD*THETA_M);
-KI = 2*PI/lambda;
-Vi = K2V*fabs(KI);
-EI = VS2E*Vi*Vi;
+  if (RV < 0)
+    RV = 2 * L2 * sin (DEG2RAD * THETA_M);
+  KI = 2 * PI / lambda;
+  Vi = K2V * fabs (KI);
+  EI = VS2E * Vi * Vi;
 
-if (verbose) {
-  printf("%s: Detailed D1B configuration\n", NAME_INSTRUMENT);
-  printf("* Incoming beam: lambda=%.4g [Angs] EI=%.4g [meV]  KI=%.4g [Angs-1] Vi=%g [m/s]\n",
-    lambda, EI, KI, Vi);
-  printf("* Monochromator:  DM=%.4g [Angs] RV=%.4g [m] %s, take-off THETA_M=%.4g [deg]\n",
-    DM, RV, (!RV ? "flat" : "curved"), THETA_M);
-  printf("* Sample: '%s' in Al cryostat.\n", Powder);
-}
-
+  if (verbose) {
+    printf ("%s: Detailed D1B configuration\n", NAME_INSTRUMENT);
+    printf ("* Incoming beam: lambda=%.4g [Angs] EI=%.4g [meV]  KI=%.4g [Angs-1] Vi=%g [m/s]\n", lambda, EI, KI, Vi);
+    printf ("* Monochromator:  DM=%.4g [Angs] RV=%.4g [m] %s, take-off THETA_M=%.4g [deg]\n", DM, RV, (!RV ? "flat" : "curved"), THETA_M);
+    printf ("* Sample: '%s' in Al cryostat.\n", Powder);
+  }
 %}
 
 /* Here comes the TRACE section, where the actual      */
@@ -127,8 +125,8 @@ COMPONENT D2B_Mono_Dx = Monitor_nD(
 AT (0, 0, L1) RELATIVE PREVIOUS
 EXTEND 
 %{
-  flag_env=0;
-  flag_sample=0;
+  flag_env = 0;
+  flag_sample = 0;
 %}
 /* TIP: monochromator cradle */
 SPLIT COMPONENT mono_cradle = Arm()
@@ -253,7 +251,7 @@ COMPONENT Sample = PowderN(
     AT (0, 0, L2) RELATIVE mono_out
 EXTEND
 %{
-  flag_sample=SCATTERED;
+  flag_sample = SCATTERED;
 %}
 
 /* COMPONENT COPY(Cryo_4)=COPY(Cryo_4)(concentric = 0) */
