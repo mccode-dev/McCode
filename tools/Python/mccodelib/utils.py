@@ -594,16 +594,16 @@ def parse_params(params_line):
         name = None
         part = part.strip()
         if re.match(r'double ', part):
-            part = part.replace('double ', '').strip()
+            part = part[len('double '):].strip()
         if re.match(r'string ', part):
             tpe = 'string'
-            part = part.replace('string ', '').strip()
+            part = part[len('string '):].strip()
         if re.match(r'vector ', part):
             tpe = 'vector'
-            part = part.replace('vector ', '').strip()
+            part = part[len('vector '):].strip()
         if re.match(r'int ', part):
             tpe = 'int'
-            part = part.replace('int ', '').strip()
+            part = part[len('int '):].strip()
         if re.search(r'"', part):
             m=re.match(r'(.*)\s*=\s*"(.*)"', part)
             dval = '"' + m.group(2) + '"'
