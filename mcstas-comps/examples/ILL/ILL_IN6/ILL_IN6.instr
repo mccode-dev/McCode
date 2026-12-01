@@ -5,7 +5,7 @@
 *         Risoe National Laboratory, Roskilde, Denmark
 *         Institut Laue Langevin, Grenoble, France
 *
-* Instrument: Light_H15_IN6
+* Instrument: ILL_IN6
 *
 * %Identification
 * Written by: <a href="mailto:farhi@ill.fr">Emmanuel Farhi</a>
@@ -53,7 +53,7 @@
 * RATIO: [1]                              Suppressor speed ratio. -1=no suppressor.
 * PHASE: [deg]                            Fermi phase w/r/ to Suppressor. -360=auto
 * M1: [coder values]                      monochromator motor 1 position. -1=auto
-* M2: [coder values]                      monochromator motor 2 positinn. -1=auto
+* M2: [coder values]                      monochromator motor 2 position. -1=auto
 * M3: [coder values]                      monochromator motor 3 position. -1=auto
 * MONITOR: [something    like time in s]  monitor preset
 * CHA_WIDTH: [us]                         channel width. -1=auto
@@ -86,41 +86,41 @@ DEFINE INSTRUMENT ILL_IN6(lambda=4.14, dlambda=0.075, SPEED=-1, M1=-1, M2=-1, M3
 DECLARE
 %{
 
-/* capture flux positions from moderator: 21.4    28.4    61.2 */
+  /* capture flux positions from moderator: 21.4    28.4    61.2 */
 
-/* variables for IN6 */
-  double DM;        /*   mono d-spacing (Angs)  */
+  /* variables for IN6 */
+  double DM; /*   mono d-spacing (Angs)  */
   double mos;
   double RV;
 
-/* Bragg angles of the 3 monochromators */
+  /* Bragg angles of the 3 monochromators */
   double A1;
   double A2;
   double A3;
-  double LME;   /* distance monochromator 2 <--> sample */
+  double LME; /* distance monochromator 2 <--> sample */
   double LMM; /* distance between 2 monochromators    */
   double LED; /* distance sample <--> detector        */
   double LCE; /* distance fermi chopper <--> sample   */
-  double LCC;   /* [m] Chopper1-Chopper2 distance */
+  double LCC; /* [m] Chopper1-Chopper2 distance */
   double Frequency, vi;
   #pragma acc declare create(Frequency)
   double ref_phas, phas_ferm;
 
-  double iTOF_DELAY;   /* time of arrival at sample position, from source */
+  double iTOF_DELAY; /* time of arrival at sample position, from source */
   double iCHA_WIDTH;
   double iTOF_CHA_RESOL;
   double iELPEAK;
   double iRATIO;
-  #pragma acc declare create(iRATIO) 
+  #pragma acc declare create(iRATIO)
   double iSPEED;
   double A2cradle;
   double iPHASE, period;
 
-/* flags per event type */
+  /* flags per event type */
   char flag_ci, flag_co, flag_ct; /* cryo-in/out container */
   char flag_single, flag_multi;
 
-/* monitoring sample env */
+  /* monitoring sample env */
   double ki_x, ki_y, ki_z;
   double kf_x, kf_y, kf_z;
   double dq, dw, vf;
@@ -143,141 +143,175 @@ INITIALIZE
 %{
   /* capture flux positions from moderator: 21.4    28.4    61.2 */
 
-/* variables for IN6 */
-  DM = 3.355;        /*   mono d-spacing (Angs)  */
-  mos= 40;
+  /* variables for IN6 */
+  DM = 3.355; /*   mono d-spacing (Angs)  */
+  mos = 40;
   RV = 3;
 
-/* Bragg angles of the 3 monochromators */
+  /* Bragg angles of the 3 monochromators */
   LME = 2.1;   /* distance monochromator 2 <--> sample */
   LMM = 0.030; /* distance between 2 monochromators    */
   LED = 2.483; /* distance sample <--> detector        */
   LCE = 0.395; /* distance fermi chopper <--> sample   */
   LCC = 0.2;   /* [m] Chopper1-Chopper2 distance */
-  ref_phas=0;
-  dq=0;
-  dw=0;
+  ref_phas = 0;
+  dq = 0;
+  dw = 0;
 
-  double chopper_const = 252.77;  /*constant in chopper SPEED formula*/
+  double chopper_const = 252.77; /*constant in chopper SPEED formula*/
   double Ki, Ei, theta;
   double tmin, tmax;
-  double dE  = 0.0;   /* energy transfer */
+  double dE = 0.0; /* energy transfer */
 
-  Ki = 2*PI/lambda;
-  vi = K2V*fabs(Ki);
-  Ei = VS2E*vi*vi;
+  Ki = 2 * PI / lambda;
+  vi = K2V * fabs (Ki);
+  Ei = VS2E * vi * vi;
 
-/* IN6: calculate theta angles for 3 monochromators*/
-  theta = asin(lambda/DM/2);
-  A2 = theta*2;
+  /* IN6: calculate theta angles for 3 monochromators*/
+  theta = asin (lambda / DM / 2);
+  A2 = theta * 2;
 
-  A1 = atan2(LME*sin(A2),(LME*cos(A2)+LMM))*RAD2DEG;
-  A3 = atan2(LME*sin(A2),(LME*cos(A2)-LMM))*RAD2DEG;
-  A2 *=RAD2DEG;
+  A1 = atan2 (LME * sin (A2), (LME * cos (A2) + LMM)) * RAD2DEG;
+  A3 = atan2 (LME * sin (A2), (LME * cos (A2) - LMM)) * RAD2DEG;
+  A2 *= RAD2DEG;
 
   A2cradle = A2;
 
-  RV = 2*LME*sin(theta);
+  RV = 2 * LME * sin (theta);
 
-  if (A1<0.0) A1=180+A1;
-  if (A2<0.0) A2=180+A2;
-  if (A3<0.0) A3=180+A3;
+  if (A1 < 0.0)
+    A1 = 180 + A1;
+  if (A2 < 0.0)
+    A2 = 180 + A2;
+  if (A3 < 0.0)
+    A3 = 180 + A3;
 
-  if (M1 == 0) A1 = 0; else
-    if (M1>=0) A1 = -0.0210199*M1+178.55; else  M1 = -(A1-178.55)/0.0210199;
-  if (M2 == 0) A2 = 0; else
-    if (M2>=0) A2 = -0.0210302*M2+182.558; else M2 = -(A2-182.558)/0.0210302;
-  if (M3 == 0) A3 = 0; else
-    if (M3>=0) A3 = -0.0206945*M3+187.566; else M3 = -(A3-187.566)/0.0206945;
+  if (M1 == 0)
+    A1 = 0;
+  else if (M1 >= 0)
+    A1 = -0.0210199 * M1 + 178.55;
+  else
+    M1 = -(A1 - 178.55) / 0.0210199;
+  if (M2 == 0)
+    A2 = 0;
+  else if (M2 >= 0)
+    A2 = -0.0210302 * M2 + 182.558;
+  else
+    M2 = -(A2 - 182.558) / 0.0210302;
+  if (M3 == 0)
+    A3 = 0;
+  else if (M3 >= 0)
+    A3 = -0.0206945 * M3 + 187.566;
+  else
+    M3 = -(A3 - 187.566) / 0.0206945;
 
-/* IN6: compute Tof settings from Light.Custom.Light_Custom_IN6_Calc_TOF_Choppers */
+  /* IN6: compute Tof settings from Light.Custom.Light_Custom_IN6_Calc_TOF_Choppers */
   {
-    double el_t_resol  = 0.125;   /* [us] Electronic Time Base */
-    ref_phas    = 0;      /* [deg] Reference Phase */
-    double phase_offset= 0;       /* [deg] Phase Offset (added to Fermi phase) */
-    double el_delay    = 44.875;  /* [us]  Default Electronic Delay */
+    double el_t_resol = 0.125; /* [us] Electronic Time Base */
+    ref_phas = 0;              /* [deg] Reference Phase */
+    double phase_offset = 0;   /* [deg] Phase Offset (added to Fermi phase) */
+    double el_delay = 44.875;  /* [us]  Default Electronic Delay */
 
     double speed, chan_width, dead_time, time_of_flight, trav_time;
     double delta_phase, el_peak_O, delay;
 
-    if (TOF_CHA_RESOL<=0) iTOF_CHA_RESOL=128; else iTOF_CHA_RESOL=TOF_CHA_RESOL;
-    if (RATIO <= 0)       iRATIO = 1;         else iRATIO        =RATIO;
+    if (TOF_CHA_RESOL <= 0)
+      iTOF_CHA_RESOL = 128;
+    else
+      iTOF_CHA_RESOL = TOF_CHA_RESOL;
+    if (RATIO <= 0)
+      iRATIO = 1;
+    else
+      iRATIO = RATIO;
     #pragma acc update device(iRATIO)
-    if (ELPEAK >= 0 && ELPEAK<=iTOF_CHA_RESOL) iELPEAK  = ELPEAK;
-    else iELPEAK=ceil(iTOF_CHA_RESOL/2);
+    if (ELPEAK >= 0 && ELPEAK <= iTOF_CHA_RESOL)
+      iELPEAK = ELPEAK;
+    else
+      iELPEAK = ceil (iTOF_CHA_RESOL / 2);
 
-    speed       = 60*K2V/(DM*cos(theta)*(LCE+(LED*pow((1-dE/Ei),-1.5))));
-    period      = 0.5e6 * 60 * iRATIO/speed;
+    speed = 60 * K2V / (DM * cos (theta) * (LCE + (LED * pow ((1 - dE / Ei), -1.5))));
+    period = 0.5e6 * 60 * iRATIO / speed;
 
-    chan_width  = floor(period/el_t_resol/iTOF_CHA_RESOL)*el_t_resol;
-    dead_time   = period-(iTOF_CHA_RESOL*chan_width);
-    time_of_flight = (0.07+LCC+LCE+LED)/vi*1e6;
-    trav_time   = LCC/vi*1e6;
-    delta_phase = (trav_time/period)*180;
-    phas_ferm   = ref_phas + delta_phase;
-    if (fmod(iRATIO, 2) == 0) phas_ferm *= 2;
-    phas_ferm  += phase_offset;
-    el_peak_O   = floor((time_of_flight + el_delay)/chan_width);
-    delay       =  (el_peak_O-iELPEAK) * chan_width;
-    if (iELPEAK >= el_peak_O) delay +=  period;
-    if (delay <= 1) delay = 2;
+    chan_width = floor (period / el_t_resol / iTOF_CHA_RESOL) * el_t_resol;
+    dead_time = period - (iTOF_CHA_RESOL * chan_width);
+    time_of_flight = (0.07 + LCC + LCE + LED) / vi * 1e6;
+    trav_time = LCC / vi * 1e6;
+    delta_phase = (trav_time / period) * 180;
+    phas_ferm = ref_phas + delta_phase;
+    if (fmod (iRATIO, 2) == 0)
+      phas_ferm *= 2;
+    phas_ferm += phase_offset;
+    el_peak_O = floor ((time_of_flight + el_delay) / chan_width);
+    delay = (el_peak_O - iELPEAK) * chan_width;
+    if (iELPEAK >= el_peak_O)
+      delay += period;
+    if (delay <= 1)
+      delay = 2;
 
-    if (PHASE>-180 && PHASE <360) iPHASE=PHASE;    else iPHASE=-phas_ferm;
-    if (CHA_WIDTH <=0)    iCHA_WIDTH=chan_width;   else iCHA_WIDTH=CHA_WIDTH;
-    if (TOF_DELAY <=0)    iTOF_DELAY=delay;        else iTOF_DELAY=TOF_DELAY;
-    if (SPEED     <0)     iSPEED=speed;            else iSPEED=SPEED;
-    Frequency = iSPEED/60;
+    if (PHASE > -180 && PHASE < 360)
+      iPHASE = PHASE;
+    else
+      iPHASE = -phas_ferm;
+    if (CHA_WIDTH <= 0)
+      iCHA_WIDTH = chan_width;
+    else
+      iCHA_WIDTH = CHA_WIDTH;
+    if (TOF_DELAY <= 0)
+      iTOF_DELAY = delay;
+    else
+      iTOF_DELAY = TOF_DELAY;
+    if (SPEED < 0)
+      iSPEED = speed;
+    else
+      iSPEED = SPEED;
+    Frequency = iSPEED / 60;
     #pragma acc update device(Frequency)
-    printf("Instrument Simulation %s (%s)\n", instrument_name, instrument_source);
-    printf("  using computed monochromator take-off angles: %g %g %g [deg]\n", A1, A2, A3);
-    printf("Wavelength               [AA]  %g\n",  lambda);
-    printf("Neutron velocity         [m/s] %g\n",  vi);
-    printf("Monochr. Bragg angle     [deg] %g\n",  A2/2);
-    printf("Incident Energy          [meV] %g\n",  Ei);
-    printf("Focusing Energy transfer[meV] %g\n",  dE);
-    printf("Travel time: Supp./Fermi [us]  %g\n",  trav_time);
-    printf("Travel time: Supp./Det.  [us]  %g\n",  time_of_flight);
-    printf("TOF Delay                [us]  %g\n",  delay);
-    printf("TOF Dead Time            [us]  %g\n",  dead_time);
-    printf("TOF Period (1 cycle)     [us]  %g\n",  period);
-    printf("TOF Channel width        [us]  %g\n",  chan_width);
-    printf("CHOP Fermi Phase         [deg] %g\n",  iPHASE);
-    printf("CHOP Suppressor Phase    [deg] %g\n",  ref_phas);
-    printf("CHOP Fermi Speed         [rpm] %g\n",  iSPEED);
-    printf("CHOP Suppressor Speed    [rpm] %g\n",  iSPEED/iRATIO);
-    printf("Number of time channels        %g\n",  iTOF_CHA_RESOL);
-    printf("Current Elastic Peak Ch.       %g\n",  iELPEAK);
-    printf("Elast. peak ch. for 0-delay    %g\n",  el_peak_O);
+    printf ("Instrument Simulation %s (%s)\n", instrument_name, instrument_source);
+    printf ("  using computed monochromator take-off angles: %g %g %g [deg]\n", A1, A2, A3);
+    printf ("Wavelength               [AA]  %g\n", lambda);
+    printf ("Neutron velocity         [m/s] %g\n", vi);
+    printf ("Monochr. Bragg angle     [deg] %g\n", A2 / 2);
+    printf ("Incident Energy          [meV] %g\n", Ei);
+    printf ("Focusing Energy transfer[meV] %g\n", dE);
+    printf ("Travel time: Supp./Fermi [us]  %g\n", trav_time);
+    printf ("Travel time: Supp./Det.  [us]  %g\n", time_of_flight);
+    printf ("TOF Delay                [us]  %g\n", delay);
+    printf ("TOF Dead Time            [us]  %g\n", dead_time);
+    printf ("TOF Period (1 cycle)     [us]  %g\n", period);
+    printf ("TOF Channel width        [us]  %g\n", chan_width);
+    printf ("CHOP Fermi Phase         [deg] %g\n", iPHASE);
+    printf ("CHOP Suppressor Phase    [deg] %g\n", ref_phas);
+    printf ("CHOP Fermi Speed         [rpm] %g\n", iSPEED);
+    printf ("CHOP Suppressor Speed    [rpm] %g\n", iSPEED / iRATIO);
+    printf ("Number of time channels        %g\n", iTOF_CHA_RESOL);
+    printf ("Current Elastic Peak Ch.       %g\n", iELPEAK);
+    printf ("Elast. peak ch. for 0-delay    %g\n", el_peak_O);
 
     /* chopper to detector */
-    tmin = time_of_flight*1e-6 - (iCHA_WIDTH*iELPEAK-iTOF_DELAY)*1e-6;
+    tmin = time_of_flight * 1e-6 - (iCHA_WIDTH * iELPEAK - iTOF_DELAY) * 1e-6;
   }
 
+  /* distance to cover to detector from chopper: LCE+LED
+       Center time on 0 at Fermi center
+       LCE     from chopper to sample pos
+       LED     from sample to detector
+       propagation time t_p =(LCE+LED)/vi;
+       falls on ELPEAK channel.
+       Tmin = t_p-iCHA_WIDTH*1e-6*iELPEAK
+       Tmax = Tmin +N_CHan...
+    */
 
- /* distance to cover to detector from chopper: LCE+LED
-      Center time on 0 at Fermi center
-      LCE     from chopper to sample pos
-      LED     from sample to detector
-      propagation time t_p =(LCE+LED)/vi;
-      falls on ELPEAK channel.
-      Tmin = t_p-iCHA_WIDTH*1e-6*iELPEAK
-      Tmax = Tmin +N_CHan...
-   */
+  tmax = tmin + iTOF_CHA_RESOL * iCHA_WIDTH * 1e-6;
 
+  printf ("Time window:                   min=%g max=%g delay=%g tof-width=%g [ms]\n", tmin * 1000, tmax * 1000, iTOF_DELAY * 1e-3, (tmax - tmin) * 1000);
 
-  tmax = tmin+iTOF_CHA_RESOL*iCHA_WIDTH*1e-6;
+  sprintf (opt2, "kxy limits=[0 5] bins=50, energy limits=[%g %g] bins=40, banana, parallel", (Ei - 20 < 0 ? 0 : Ei - 20), Ei + 20);
+  sprintf (opt1, "angle limits=[0 180] bins=180, energy limits=[%g %g] bins=40, banana, parallel", (Ei - 20 < 0 ? 0 : Ei - 20), Ei + 20);
 
-  printf("Time window:                   min=%g max=%g delay=%g tof-width=%g [ms]\n", tmin*1000, tmax*1000, iTOF_DELAY*1e-3, (tmax-tmin)*1000);
+  sprintf (opt3, "user1 limits=[0.5,3.5] bins=9, lambda limits=[%g %g] bins=20, square, per cm2", 0.97 * lambda, 1.03 * lambda);
 
-  sprintf(opt2, "kxy limits=[0 5] bins=50, energy limits=[%g %g] bins=40, banana, parallel",
-  (Ei-20 < 0 ? 0 : Ei-20), Ei+20);
-  sprintf(opt1, "angle limits=[0 180] bins=180, energy limits=[%g %g] bins=40, banana, parallel",
-  (Ei-20 < 0 ? 0 : Ei-20), Ei+20);
-
-  sprintf(opt3,"user1 limits=[0.5,3.5] bins=9, lambda limits=[%g %g] bins=20, square, per cm2",0.97*lambda,1.03*lambda);
-
-  sprintf(optL,"lambda limits=[%g %g] bins=50",lambda-dlambda,lambda+dlambda);
-  sprintf(optT,"t slit limits=[%g %g]",tmin, tmax);
+  sprintf (optL, "lambda limits=[%g %g] bins=50", lambda - dlambda, lambda + dlambda);
+  sprintf (optT, "t slit limits=[%g %g]", tmin, tmax);
 %}
 
 /* -------------------------------- TRACE -------------------------------- */
@@ -308,7 +342,7 @@ SPLIT COMPONENT Cradle = Arm()
 AT (0,0,0.15) RELATIVE PREVIOUS
 EXTEND
 %{
-  monok_index=0;
+  monok_index = 0;
 %}
 /* triple-monochromator description:
  *   7 blades, vertically focusing RV=3 m, fixed.
@@ -326,7 +360,9 @@ COMPONENT Mono1 = Monochromator_curved(
 AT (0,0, -LMM) RELATIVE Cradle ROTATED (0,A1/2,0) RELATIVE Cradle
 EXTEND
 %{
-  if (SCATTERED) { monok_index=1; }
+  if (SCATTERED) {
+    monok_index = 1;
+  }
 %}
 
 COMPONENT Mono2 = Monochromator_curved(
@@ -338,7 +374,9 @@ COMPONENT Mono2 = Monochromator_curved(
 AT (0,0, 0) RELATIVE Cradle ROTATED (0,A2/2,0) RELATIVE Cradle
 EXTEND
 %{
-  if (SCATTERED) { monok_index=2; }
+  if (SCATTERED) {
+    monok_index = 2;
+  }
 %}
 
 COMPONENT Mono3 = Monochromator_curved(
@@ -350,7 +388,9 @@ COMPONENT Mono3 = Monochromator_curved(
 AT (0,0, +LMM) RELATIVE Cradle ROTATED (0,A3/2,0) RELATIVE Cradle
 EXTEND
 %{
-  if (SCATTERED) { monok_index=3; }
+  if (SCATTERED) {
+    monok_index = 3;
+  }
 %}
 
 /* sample position direction  */
@@ -373,18 +413,18 @@ COMPONENT Mon_SuppInT = Monitor_nD(
 AT (0,0,-0.07-0.001) RELATIVE SuppPos
 EXTEND
 %{
-  double Vi=sqrt(vx*vx+vy*vy+vz*vz); /* K2V*2*PI/sLambda; */
-  double ratio=PI*Frequency/iRATIO/atan(0.052/0.14);
-  //The opening angle for one neutron times number of openings to total closed angle.
+  double Vi = sqrt (vx * vx + vy * vy + vz * vz); /* K2V*2*PI/sLambda; */
+  double ratio = PI * Frequency / iRATIO / atan (0.052 / 0.14);
+  // The opening angle for one neutron times number of openings to total closed angle.
   if (iRATIO && Vi) {
     /* we fisrt put all events in the Fermi time transmission window */
     /* Fermi opening time is atan(w/length)/PI/frequency */
-    double Tfermi=atan2(0.052,0.14)/Frequency/PI; /* opening time for Fermi [s] */
-    t  = -(0.071/Vi)+(rand01()-0.5)*Tfermi;    /* center time on DELAY at Fermi position */
+    double Tfermi = atan2 (0.052, 0.14) / Frequency / PI; /* opening time for Fermi [s] */
+    t = -(0.071 / Vi) + (rand01 () - 0.5) * Tfermi;       /* center time on DELAY at Fermi position */
 
     /* geometric integrated transmission of Fermi=0.55 % */
     /* 2 sides*angular opening = 2*atan2(0.031/136,0.013)*RAD2DEG/360 */
-    p *= 4*atan2(0.052,0.14)*RAD2DEG/360;
+    p *= 4 * atan2 (0.052, 0.14) * RAD2DEG / 360;
   }
 %}
 
@@ -454,7 +494,8 @@ SPLIT COMPONENT Sample=Isotropic_Sqw(
 ) AT (0, 0, 0) RELATIVE sample_pos
 EXTEND
 %{
-  if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT Out = PSD_monitor_4PI(filename="out")

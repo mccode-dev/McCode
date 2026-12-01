@@ -13,7 +13,7 @@
 
 ```text
 An instrument with a single field box with a 1 mT magnetic field along the y-axis.
-A neutron beam polarized aling the x-axis is emitted with central wavelength such
+A neutron beam polarized align the x-axis is emitted with central wavelength such
 that the  polarization is rotated pihalfturns radians in the field.
 ```
 
@@ -27,7 +27,7 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| pihalfturns |  | beam polarization (for the cetral wavelength) is rotated pihalfturns by the field | 1 |
+| pihalfturns |  | beam polarization (for the central wavelength) is rotated pihalfturns by the field | 1 |
 | BOX |  | flag to select between 0:Pol_FieldBox and 1:Pol_constBfield | 0 |
 
 ## Links

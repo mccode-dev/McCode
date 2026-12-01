@@ -42,9 +42,9 @@ Parameters in **boldface** are required; the others are optional.
 | order | 1 | order for scattering in sample. O=all, 1=single | 0 |
 | wspot | meV | energy of dirac resolution spots | 1 |
 | ttspot | deg | direction of dirac resolution spots | 45 |
-| nspots | 1 | number of direc resolution spots | 0 |
+| nspots | 1 | number of direction resolution spots | 0 |
 | RESO | 1 | flag to indicate constant Q-e dirac grid ala IN4 model | 1 |
-| RECALC | 1 | flag to indicate if RESO table needs to be re-caclulated | 0 |
+| RECALC | 1 | flag to indicate if RESO table needs to be re-calculated | 0 |
 
 ## Links
 

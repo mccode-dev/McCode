@@ -15,7 +15,7 @@ Brookhaven reactor*
 ```text
 This instrument is a simple model of the thermal H8 triple-axis
 spectrometer from former Brookhaven reactor. It has an (polarizing)
-monochromator and a (polarizaing) analyzer. The sample is a vanadium
+monochromator and a (polarizing) analyzer. The sample is a vanadium
 cylinder.
 Three cases can be done:
 -1) Spin flip (flipper is inserted): Up->Down

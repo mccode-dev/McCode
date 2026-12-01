@@ -12,7 +12,7 @@
 ## Description
 
 ```text
-Bispectral switch conisting of Si blades with supermirror coating and Cu walls,
+Bispectral switch consisting of Si blades with supermirror coating and Cu walls,
 with different coatings. Materials are simulated using NCrystal.
 
 Example: mcrun Bispectral.instr l_min=0.5 l_max=6.0

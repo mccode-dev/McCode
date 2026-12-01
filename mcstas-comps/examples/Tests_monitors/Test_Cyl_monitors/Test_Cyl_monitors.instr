@@ -1,7 +1,7 @@
 /*******************************************************************************
 *         McStas instrument definition URL=http://www.mcstas.org
 *
-* Instrument: Test Monitor_nD against basic monitors
+* Instrument: Test_Cyl_monitors Monitor_nD against basic monitors
 *
 * %Identification
 * Written by: P. Willendrup
@@ -39,8 +39,8 @@
 * L1:         [m] Source-sample distance
 * bins:       [ ] Number of bins on monitors
 * omega:    [deg] Focusing angle wrt. sample
-* thmin:    [deg] Minimum angle mesured
-* thmax:    [deg] Maximum angle mesured
+* thmin:    [deg] Minimum angle measured
+* thmax:    [deg] Maximum angle measured
 * focus_aw: [deg] Angular width of focusing from sample
 * focus_ah: [deg] Angular height of focusing from sample
 * focus_xw:   [m] Width of focusing from sample
@@ -67,33 +67,34 @@ DECLARE %{
 /* (C code). You may use them as component parameter values.         */
 INITIALIZE
 %{
-  V=K2V*(2*PI/lambda);
-  E=VS2E*V*V;
-  T=L1/V;
-  sprintf(cylopts,"banana, theta limits=[%g %g] bins=%i",thmin,thmax,bins);
-  sprintf(psdopts,"banana, theta limits=[%g %g] bins=%i, y bins=%i",thmin,thmax,bins,bins);
-  sprintf(tofopts,"banana, theta limits=[%g %g] bins=%i, tof limits=[0 0.03] bins=%i",thmin,thmax,bins,bins);
+  V = K2V * (2 * PI / lambda);
+  E = VS2E * V * V;
+  T = L1 / V;
+  sprintf (cylopts, "banana, theta limits=[%g %g] bins=%i", thmin, thmax, bins);
+  sprintf (psdopts, "banana, theta limits=[%g %g] bins=%i, y bins=%i", thmin, thmax, bins, bins);
+  sprintf (tofopts, "banana, theta limits=[%g %g] bins=%i, tof limits=[0 0.03] bins=%i", thmin, thmax, bins, bins);
 
   if (focus_ah && focus_aw && !focus_yh && !focus_xw) {
     // calculate PSD monitor size
-    xwidth = 1.05*sin(DEG2RAD*focus_aw);
-    yheight = 1.05*sin(DEG2RAD*focus_ah);
-    tindex=2;
+    xwidth = 1.05 * sin (DEG2RAD * focus_aw);
+    yheight = 1.05 * sin (DEG2RAD * focus_ah);
+    tindex = 2;
   } else if (!focus_ah && !focus_aw && focus_yh && focus_xw) {
     // just focus to the monitor
-    xwidth = 1.05*focus_xw;
-    yheight = 1.05*focus_yh;
-    tindex=2;
+    xwidth = 1.05 * focus_xw;
+    yheight = 1.05 * focus_yh;
+    tindex = 2;
   } else {
-    printf("Running without focusing!\n");
+    printf ("Running without focusing!\n");
     focus_xw = 0;
     focus_yh = 0;
     focus_aw = 0;
     focus_ah = 0;
-    xwidth=1; yheight=1;
-    tindex=0;
+    xwidth = 1;
+    yheight = 1;
+    tindex = 0;
   }
-  printf("Monitor size is %g x %g \n",xwidth,yheight);
+  printf ("Monitor size is %g x %g \n", xwidth, yheight);
   #pragma acc update device(tindex)
 %}
 

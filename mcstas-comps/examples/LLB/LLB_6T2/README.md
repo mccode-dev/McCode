@@ -18,7 +18,7 @@ It works at 0.9 and 2.4AA without polarization and at 1.4AA with incident polari
 (optional FeCo supermirror) and polarization analysis (P//z).
 
 Monochromators:
-PG       002 DM=3.355 AA (Highly Oriented Pyrolythic Graphite)
+PG       002 DM=3.355 AA (Highly Oriented Pyrolytic Graphite)
 Cu       220 DM=1.278 AA
 ```
 
