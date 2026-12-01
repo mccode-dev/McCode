@@ -31,7 +31,7 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | lambda | AA | Central wavelength emitted from source | 5 |
-| dlambda | AA | Witdth of wavelength spectrom emitted from source | 9.8 |
+| dlambda | AA | Width of wavelength spectrom emitted from source | 9.8 |
 | L1 | m | Source-sample distance | 30 |
 | directbeam | 1 | Suppress direct beam or not | 0 |
 | beamstop |  | Toggle beamstop | 0 |

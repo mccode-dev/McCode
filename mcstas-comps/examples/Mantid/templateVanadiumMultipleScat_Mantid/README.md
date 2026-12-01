@@ -14,6 +14,9 @@ a McStas simulation to Mantid (using NeXus output).*
 
 ```text
 Instrument demonstrating how to bring multiple scattering information from
+A small Incoherent (vanadium) sample is followed by two event-mode Monitor_nD detectors:
+one records neutrons scattered more than once, in Mantid NeXus format, the other neutrons
+scattered exactly once. Run with --format=NeXus --IDF.
 a McStas simulation to Mantid (using NeXus output).
 ```
 

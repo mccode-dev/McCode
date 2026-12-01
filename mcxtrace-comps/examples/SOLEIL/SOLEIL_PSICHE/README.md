@@ -39,7 +39,7 @@ Parameters in **boldface** are required; the others are optional.
 | PSICHE_DCM_present | 1 | Allow the monochromator in place (1) or removed (0, white beam) | 0 |
 | PSICHE_sample_theta | deg | Rotation of the sample stage | 0 |
 | PSICHE_sample_material | str | Absorption data file for the sample | "Ag" |
-| PSICHE_sample_geometry | str | OFF/PLY file name for sample 3D geometry, or emty for a box | "wire.ply" |
+| PSICHE_sample_geometry | str | OFF/PLY file name for sample 3D geometry, or empty for a box | "wire.ply" |
 | PSICHE_dcm_theta | deg | Rotation angle of the DCM. 0=set from energy PSICHE_E0 | 0 |
 
 ## Links

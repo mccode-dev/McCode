@@ -1,6 +1,6 @@
 # The `Test_Source_quasi` Instrument
 
-*McStas: Test instrument to show that the quasi-stcohastic source component works*
+*McStas: Test instrument to show that the quasi-stochastic source component works*
 
 ## Identification
 

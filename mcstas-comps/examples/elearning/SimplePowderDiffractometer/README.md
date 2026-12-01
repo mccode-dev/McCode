@@ -6,7 +6,7 @@
 
 - **Site:** elearning
 - **Author:** Linda Udby <udby@nbi.dk>
-- **Origin:** Your institution
+- **Origin:** NBI
 - **Date:** 26/02/2015
 
 ## Description
@@ -14,7 +14,7 @@
 ```text
 A simple monochromatic powder diffractometer with variable bandwidth, collimation, aluminium sample container and powder sample.
 The sample container (Al can) is optional.
-A banana detector records scattering agles [20,100]
+A banana detector records scattering angles [20,100]
 
 Example: mcrun SimplePowderDIffractometer.instr coll=40, container=1
 ```
@@ -29,7 +29,7 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| lambda0 | AA | The mean value of  incoming wavelegths (Gaussian distribution) | 1 |
+| lambda0 | AA | The mean value of  incoming wavelengths (Gaussian distribution) | 1 |
 | dlambda | AA | Gaussian sigma of incoming wavelength distribution | 0.005 |
 | coll | arcmin | horizontal collimation | 120 |
 | container | 1 | When >0 a 2mm thick Al pressed powder can is inserted around the sample | 0 |

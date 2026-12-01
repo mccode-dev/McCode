@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail if a .comp/.instr header lacks %P, has an empty or repeated description for an
+"""Fail if a .comp/.instr header lacks %D or %P, has an empty %D or one that only repeats the short description, an empty or repeated description for an
 input parameter, or documents an input that is not a parameter. Also fail if a .comp
 is not formatted with mccode-clangformat.
 
@@ -64,6 +64,18 @@ for f in sys.argv[1:]:
         else:
             _, params = utils.parse_define_instr(utils.read_define_instr(fh))
             extra, inherits = included_params(f), None
+    if '%D' not in header:
+        print(f'{f}: header has no %D (%Description) section')
+        bad += 1
+    else:
+        h = utils.parse_header(header)
+        norm = lambda s: re.sub(r'\W+', ' ', s or '').strip().lower()
+        if not norm(h.description):
+            print(f'{f}: %D (%Description) section is empty')
+            bad += 1
+        elif norm(h.description) == norm(h.short_descr):
+            print(f'{f}: %D (%Description) only repeats the short description')
+            bad += 1
     if params and '%P' not in header:
         print(f'{f}: header has no %P section for its {len(params)} parameter(s)')
         bad += 1

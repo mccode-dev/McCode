@@ -25,7 +25,7 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| a_distance_error | m | Logitudinal offset of source. | 0.0 |
+| a_distance_error | m | Longitudinal offset of source. | 0.0 |
 | figure_radius_multiplier |  | Extra multiplicative factor to the crystal curvature. | 1.0 |
 | lattice_radius_multiplier |  | Extra factor to the lattice curvature. Currently IGNORED. | 1.0 |
 | beam_hor | m | Beam width of source. | 0.01 |
@@ -43,7 +43,7 @@ Parameters in **boldface** are required; the others are optional.
 | emin | keV | Lower energy to be simulated. | 8.047 |
 | emax | keV | i                   Upper energy to be simulated. | 8.0471 |
 | take_off | deg | Take off angle of source. | 6.0 |
-| use_flat_source |  | Use a soimplified flat source approximation. | 0 |
+| use_flat_source |  | Use a simplified flat source approximation. | 0 |
 | use_si_crystal |  | Activate the monochromator crystal. | 1 |
 | si_hh |  | 1st Miller index (h) of monochromator crystal. | 3 |
 | si_kk |  | 2nd index (k) of monochromator crystal. | 3 |

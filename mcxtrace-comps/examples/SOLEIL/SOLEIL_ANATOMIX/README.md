@@ -72,7 +72,7 @@ Parameters in **boldface** are required; the others are optional.
 | ANATOMIX_Emono | keV | Energy selected at the monochromator. When 0, it is set to E0. | 0 |
 | ANATOMIX_dE | keV | Energy spread at the Undulator. | 1 |
 | ANATOMIX_ANGLE | deg | Rotation angle of the sample stage. | 0 |
-| ANATOMIX_sample |  |  | "wire.ply" |
+| ANATOMIX_sample | str | Sample geometry file, OFF/PLY format. | "wire.ply" |
 
 ## Links
 

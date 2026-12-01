@@ -29,7 +29,7 @@ Parameters in **boldface** are required; the others are optional.
 | DXUS | m | Horizontal opening of the user slit. | 1e-2 |
 | DYUS | m | Vertical opening of the user slit. | 1e-2 |
 | MONO |  | Flag enabling the Crystal monochromator. | 1 |
-| MLMONO |  | Flag enabling the mulitlayer monochromator. | 1 |
+| MLMONO |  | Flag enabling the multilayer monochromator. | 1 |
 | U2SRC |  | Flag enabling wide source model. | 1 |
 | U3SRC |  | Flag enabling the narrow source model. Overrides U2SRC. | 0 |
 | RX | deg | X-rotation of the sample goniometer. | 0 |

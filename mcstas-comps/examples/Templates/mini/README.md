@@ -13,6 +13,8 @@
 
 ```text
 Minimalistic instrument for testing GPU implementation
+A Source_simple, a slit and a PSD monitor: the smallest instrument that exercises
+source, propagation and monitor code.
 ```
 
 ## Examples

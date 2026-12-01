@@ -17,7 +17,7 @@ of X-ray scattering from surfaces and interfaces of hard and soft matter in
 various environments in the 5-20 keV energy range. To be sensitive to the
 surface all the studies are performed in grazing-incidence geometry. The
 beamline is equipped with two experimental hutches, which ae dedicated to the
-study of surfaces, interfaces and nano-objets prepared:
+study of surfaces, interfaces and nano-objects prepared:
 
 - in-situ under UHV (Ultra High Vacuum, i.e. 10-10 mbar) conditions. A
 diffractometer allows to measure X-ray scattering from samples under UHV;
@@ -67,7 +67,7 @@ Parameters in **boldface** are required; the others are optional.
 | SIXS_sample_bulk | str | Reflection/structure data file for the single crystal bulk | "Si.lau" |
 | SIXS_sample_thickness | m | The single crystal thin layer coating thickness | 50e-10 |
 | SIXS_sample_angle | deg | The sample tilt angle (around X axis) | 0.175 |
-| splits |  |  | 10 |
+| splits | 1 | Number of SPLIT repetitions at the sample | 10 |
 
 ## Links
 

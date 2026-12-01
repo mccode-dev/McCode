@@ -5,14 +5,14 @@
 ## Identification
 
 - **Site:** Tests_optics
-- **Author:** Your name (email)
-- **Origin:** Your institution
-- **Date:** Current Date
+- **Author:** Erik B Knudsen
+- **Origin:** DTU Physics
+- **Date:** Dec 2014
 
 ## Description
 
 ```text
-Tests the correct working of the mulitlyer_elliptic component both using a
+Tests the correct working of the Multilayer_elliptic component both using a
 reflectivity file and the kinematical approximation.
 ```
 

@@ -12,7 +12,7 @@
 ## Description
 
 ```text
-This model decribes a simiplified H142 cold guide at the ILL, with D33.
+This model describes a simplified H142 cold guide at the ILL, with D33.
 
 The D33 Massive dynamic q-range small-angle diffractometer is a Small-Angle Neutron
 Scattering instrument for the characterization of samples with typical sizes

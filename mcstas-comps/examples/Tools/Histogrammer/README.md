@@ -39,7 +39,7 @@ Parameters in **boldface** are required; the others are optional.
 |------|------|-------------|---------|
 | filename | string | Input MCPL event file | 0 |
 | options | string | Specifies the histogramming rules used by Monitor_nD. It <b>MUST</b> contain the 'previous' word - see mcdoc Monitor_nD | "sphere theta phi outgoing previous" |
-| xwidth | m | Horizontal width of detector, or diameter for banana,cylinder and shpere geometry | 0.1 |
+| xwidth | m | Horizontal width of detector, or diameter for banana,cylinder and sphere geometry | 0.1 |
 | yheight | m | Vertical height of detector, for plate, cylinder, banana shape | 0.1 |
 
 ## Links

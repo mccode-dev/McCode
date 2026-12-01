@@ -28,7 +28,7 @@ Parameters in **boldface** are required; the others are optional.
 |------|------|-------------|---------|
 | TL | m | length of capillary tube | 0.1 |
 | TR | m | radius of capillary tube | 1e-4 |
-| L1 | m | disatnce from source to capillary tube entrance | 3 |
+| L1 | m | distance from source to capillary tube entrance | 3 |
 
 ## Links
 

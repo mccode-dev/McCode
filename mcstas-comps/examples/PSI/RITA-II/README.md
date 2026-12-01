@@ -15,13 +15,13 @@
 This instrument is model of RITA-II at the RNR13 guide at SINQ, PSI as of 2009. The energy and q-resolution as been verified against measured data in 2- and 3-axis modes. See Udby et al., Nuclear Instruments and Methods 634 (2011) s138-.<br>
 The model is based on the following components in downstream order
 <ul>
-<li> The SINQ source in 2009 - tested up to Ei=15 meV versus measurements. The spectrum of genereated rays is controlled by the BPL and BPH parameters.</li>
+<li> The SINQ source in 2009 - tested up to Ei=15 meV versus measurements. The spectrum of generated rays is controlled by the BPL and BPH parameters.</li>
 <li> The RNR13 guide with average m-value based on color-codes on guide pieces and gaps as measured/from technical drawings.</li>
 <li> The Druckal monochromator: 5 slabs of PG(002) with vertically focusing option. The horizontal rotation angle (A1) and  scattering angle (A2) can either be set by user input or calculated automatically from EI/KI. </li>
 <li> Optional filter after the monochromator, before the sample. </li>
 <li> Variable linear collimator after the monochromator, before the sample. </li>
 <li> Optional perspex attenuation. </li>
-<li> Inbound Diaphagm slit. </li>
+<li> Inbound Diaphragm slit. </li>
 <li> Sample: Incoherent scatterer, powder or single crystal from reflection list. </li>
 <li> Outbound Diaphragm slit. </li>
 <li> Optional filter after the sample, with radial collimator.</li>
@@ -101,7 +101,7 @@ Parameters in **boldface** are required; the others are optional.
 | SAMPLE | 1 | 1 is incoherent scatterer, 2 is powder, 3 is single crystal. | 1 |
 | SAMPLEFILE | string | Name of samplefile (with reflectionlist etc) | "default" |
 | MOS | arcmin | Isotropic 'mosaicity' of single crystal | 100 |
-| DD_D |  | spead of lattice parameter | 1e-3 |
+| DD_D |  | speed of lattice parameter | 1e-3 |
 | SAMPLESIZE | m | Length, height and width of single crystal sample, or radius and height of phonon sample | 0.01 |
 | BARNS | 1 | If set the flag indicates that reflection list structure factors are in units of barns, otherwise fm^2 | 1 |
 | AAX | AA | x-coordinate of unit cell vector a, single_crystal | -4.95 |
@@ -113,8 +113,8 @@ Parameters in **boldface** are required; the others are optional.
 | CCX | AA | x-coordinate of unit cell vector c, single_crystal | 0 |
 | CCY | AA | y-coordinate of unit cell vector c, single_crystal | 4.95 |
 | CCZ | AA | z-coordinate of unit cell vector c, single_crystal | 0 |
-| A1 | deg | Monohromator rotation angle | 0 |
-| A2 | deg | Monohromator take-off angle | 0 |
+| A1 | deg | Monochromator rotation angle | 0 |
+| A2 | deg | Monochromator take-off angle | 0 |
 | A3 | deg | Sample rotation angle | 0 |
 | A4 | deg | Sample take-off angle | 0 |
 | A6 | deg | Analyzer take-off angle | 0 |
@@ -142,7 +142,7 @@ Parameters in **boldface** are required; the others are optional.
 | REP | 1 | Repetition factor of MCPL_input or Monochromator/Sample/Analyzer SPLITs | 1 |
 | VIRTUALOUT | 1 | If set, flag indicates that a Virtual source is created after the monochromator collimator | 0 |
 | VIRTUALIN | 1 | If set, flag to indicates that Virtual source is used after the monochromator collimator | 0 |
-| SOURCEFILE | string | Name of file to be used/genereated as virtual input/output | "Vin_default.mcpl.gz" |
+| SOURCEFILE | string | Name of file to be used/generated as virtual input/output | "Vin_default.mcpl.gz" |
 | verbose | 1 | print TAS configuration. 0 to be quiet | 1 |
 
 ## Links
