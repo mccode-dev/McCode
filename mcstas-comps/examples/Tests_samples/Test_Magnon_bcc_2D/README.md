@@ -12,7 +12,10 @@
 ## Description
 
 ```text
-
+A fraction inelastic of the rays scatter from Magnon_bcc (spin waves of a
+BCC ferro- or antiferromagnet), the rest from Single_crystal. Event
+monitors record the rays before and after the sample, and Sqq_w_monitor
+records the scattering against q and energy transfer.
 ```
 
 ## Examples
