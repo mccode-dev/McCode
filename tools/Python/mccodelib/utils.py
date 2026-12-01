@@ -396,11 +396,7 @@ def parse_header(text):
     
     # description
     descr = bites[tag_D]
-    if re.match(r'\%Description', descr):
-        descr = descr.replace('%Description', '').strip()
-    elif re.match(r'\%D', descr):
-        descr = descr.replace('%D', '').strip()
-    info.description = descr
+    info.description = re.sub(r'^%D\w*:?', '', descr).strip()  # %D, %Description, %DESCRIPTION
     
     # test / example
     tst = bites[tag_E]

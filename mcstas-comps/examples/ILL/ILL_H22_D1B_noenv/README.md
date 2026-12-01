@@ -18,7 +18,7 @@ D1B is a two-axis spectrometer dedicated to diffraction experiments requesting a
 high neutron flux. A great number of experiments performed on D1B concern the
 determination of magnetic structures. At small angles where the magnetic peaks
 are expected, a high spatial resolution can be achieved, the FWHM reaches 0.2°
-(for a sample with = 8 mm). Three pyrolitic graphite monochromators focusing
+(for a sample with = 8 mm). Three pyrolytic graphite monochromators focusing
 onto the sample position provide a flux of 6.5·106 n cm-2s-1. A second
 wavelength with = 1.28 Å is available by using a germanium monochromator. D1B is
 equipped with 3He/Xe position-sensitive detector composed of a system of
@@ -52,7 +52,7 @@ Parameters in **boldface** are required; the others are optional.
 | L1 | m | Source-Monochromator distance | 0.25 |
 | L2 | m | Monochromator-Sample distance | 3.0 |
 | L3 | m | Sample-Detector distance | 1.500 |
-| TRAS_X | m | Additional monochromator translation along X, left/righ w.r.t beam | -0 |
+| TRAS_X | m | Additional monochromator translation along X, left/right w.r.t beam | -0 |
 | TRAS_Z | m | Additional monochromator translation along Z, along guide | 0 |
 | TILT | deg | Monochromator additional tilt, for rocking curves | 0 |
 | THETA_M | deg | Mono takeoff angle | 22.11 |

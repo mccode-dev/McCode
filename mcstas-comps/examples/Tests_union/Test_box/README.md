@@ -12,7 +12,7 @@
 ## Description
 
 ```text
-One of the union geometries that can be used in conjuction
+One of the union geometries that can be used in conjunction
 with the others to create a complex geometry. The priority needs to
 be set, and when two or more geometries overlap, the one with highest
 priority determines what material is simulated in that region.

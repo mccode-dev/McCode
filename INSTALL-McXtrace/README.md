@@ -1,4 +1,4 @@
-# Installation instructions for McXtrace 3.10.4
+# Installation instructions for McXtrace 3.10.5
 
 For a description of the release changes please consult the [McCode release notes](RELEASE_NOTES.md)
 

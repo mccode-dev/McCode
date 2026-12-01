@@ -15,13 +15,6 @@
 Simple test instrument for Single_crystal_inelastic in Horace mode
 
 Example: mcrun Test_Single_crystal_inelastic.instr
-
-once your instrument is written and functional:
-- replace INSTRUMENT_SITE entry above with your Institution name as a single word
-- rename the instrument name after DEFINE INSTRUMENT below
-- update the parameter help in the following Parameters section
-- update the instrument description, and better add a usage example with a
-sensible parameter set.
 ```
 
 ## Examples

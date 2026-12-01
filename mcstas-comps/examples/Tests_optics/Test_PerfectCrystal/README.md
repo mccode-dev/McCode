@@ -16,7 +16,7 @@ A near-parallel beam hits a flat Si(111) crystal at normal incidence. The
 backscattered spectrum is recorded upstream. PerfectCrystal (crystal=0) uses an
 Ewald curve with plateau width dtauovertau. NCrystal_sample (crystal=1) uses a
 mosaic single crystal; at backscattering its acceptance is a one-sided band of
-relative width about mos^2/2 below 2d, so mos=0.35 deg matches the Darwin width.
+relative width about <span class="latex">$\mathrm{mos}^2/2$</span> below 2d, so mos=0.35 deg matches the Darwin width.
 Both give the same peak wavelength (2d=6.2708 AA) and plateau reflectivity
 (R=1); the line shapes differ.
 ```

@@ -42,7 +42,7 @@ Parameters in **boldface** are required; the others are optional.
 | sigma_abs | barn | Sample absorption xs | 1 |
 | frac_scatt | 1 | Fraction of neutrons to scatter in the sample | 0 |
 | div_v | deg | Source vertical divergence (angular height) | 1e-4 |
-| div_h | deg | Source horisontal divergence (angular width) | 1e-4 |
+| div_h | deg | Source horizontal divergence (angular width) | 1e-4 |
 | source_w | m | Source width | 0.4 |
 | source_h | m | Source height | 0.2 |
 | det_w | m | Detector width | 0.25 |

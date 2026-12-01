@@ -49,7 +49,7 @@ Parameters in **boldface** are required; the others are optional.
 | Moz | arcmin | Mosaicity | 40 |
 | reflections | str | input-file for Single_crystal (Mono=6) | "C_graphite.lau" |
 | NXrefs | str | input-file for NCrystal (Mono=7) | "C_sg194_pyrolytic_graphite.ncmat" |
-| DM | AA | Mono lattice spacing (should be chosen compatible with file-unput when Mono=6/7 | 3.3539 |
+| DM | AA | Mono lattice spacing (should be chosen compatible with file-input when Mono=6/7 | 3.3539 |
 | PG | 1 | PG-mode for Single_crystal (range 0-1) | 0 |
 | powder | 1 | Powder-mode for Single_crystal | 0 |
 | order | 1 | Maximum order of scattering in Single_crystal | 0 |
@@ -65,7 +65,7 @@ Parameters in **boldface** are required; the others are optional.
 | recip | 1 | Flag to indicate if ax/y/z, bx/y/z, cx/y/z lattice corrdinates are in direct (=0) or reciprocal space units | 0 |
 | dthick | m | Thickness of mono slab in Mono=6/7 cases | 0.0015 |
 | p_transmit | 1 | Probability of transmission in Single_crystal Mono=6 case | 0.001 |
-| lambda | AA | Target mochromator wavelength | 2.0 |
+| lambda | AA | Target monochromator wavelength | 2.0 |
 
 ## Links
 

@@ -20,7 +20,7 @@ industry, nuclear field , metallurgy) among which the science of materials and
 chemistry hold a predominant position. In particular, in situ studies of the
 transformations in materials at ultra-high temperature will be the domain of
 excellence of this line. The interest of coupled absorption, or coupled -
-diffraction measurements on powders or monocristalssingle crystals, is to ensure
+diffraction measurements on powders or single crystals, is to ensure
 that both experiments are carried out on the same zone of the sample, in
 absolutely identical physico-chemical conditions (temperature, pressure,
 reactive atmosphere around the sample), which is very important for establishing
@@ -59,7 +59,7 @@ Parameters in **boldface** are required; the others are optional.
 | DIFFABS_M2_radius | m | Curvature radius of M2 mirror (Rh, 1300x100) sagittal. Positive=mirror is focusing. 0=flat. | 1400 |
 | DIFFABS_DCM_theta | deg | Rotation angle of DCM crystals. When left as 0, it is set automatically from DIFFABS_E0. | 0 |
 | DIFFABS_sample | str | Sample structure file, LAU/CIF format. | "LaB6_660b_AVID2.hkl" |
-| splits |  |  | 10 |
+| splits | 1 | Number of SPLIT repetitions at the sample | 10 |
 
 ## Links
 

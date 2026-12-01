@@ -13,6 +13,9 @@
 
 ```text
 Validation of Union single crystal against standard single_crystal.
+comp_select selects a cylinder built from Union components (Single_crystal_process and
+Incoherent_process) or Single_crystal with the same parameters. Both should give the same
+results on the 4π, banana and linear monitors.
 ```
 
 ## Examples
@@ -28,11 +31,11 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | comp_select | 1 | 1: Union components, 2: Single crystal | 1 |
-| material_data_file | string | Sample material defintion | "YBaCuO.lau" |
+| material_data_file | string | Sample material definition | "YBaCuO.lau" |
 | sigma_inc | barns | Sample incoherent cross-section | 2.105 |
 | my_absorption_union | m^-1 | Sample mass-absorption coefficient | 8.55 |
 | sigma_abs_sc | banrs | Sample absorption cross-section | 0 |
-| delta_d_d |  | Sample latttice spacing variation | 1e-4 |
+| delta_d_d |  | Sample lattice spacing variation | 1e-4 |
 | mosaic | arcmin | Sample mosaicity | 5 |
 | unit_cell_volume | AA | Sample unit cell volume | 173.28 |
 | lam0 | AA | Source mean wavelength | 7 |

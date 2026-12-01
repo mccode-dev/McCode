@@ -15,12 +15,12 @@
 This is a template instrument for a Johann spectrometer intended
 for easy inclusion in other "real" instrument simulations.
 
-The source is a divergent line like source which illumnates the
+The source is a divergent line like source which illuminates the
 full crystal. The analyzer crystal itself is modelled as a single
 bent crystal curved to a primary radius of 2*Rowland-radius.
 
 To include a Johann spectrometer in an instrument the sample should be put where
-source is in this template. and otherwis copy-paste.
+source is in this template. and otherwise copy-paste.
 ```
 
 ## Examples

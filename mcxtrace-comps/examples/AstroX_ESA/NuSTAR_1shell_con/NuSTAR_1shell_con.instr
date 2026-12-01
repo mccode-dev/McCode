@@ -33,14 +33,14 @@
 *
 * %Parameters
 * FL: [m] The focal length of the optical system
-* optics_dist: [m] The distance between souce and optic. In space this would be quite large :-).
+* optics_dist: [m] The distance between source and optic. In space this would be quite large :-).
 * SRC_POS_X: [m] Displacement of source along X
 * SRC_POS_Y: [m] Displacement of source along Y
 * offaxis_angle: [arcmin] Angle of collimated light from source
 * reflectivity: [ ] Data file containing reflectivities (such as from IMD)
 * E0: [keV] Central energy of X-rays
 * dE: [keV] Half spread of energy spectrum to be emitted from source
-* shellnumber: [ ] The row number for the miror module. This defines the shell.
+* shellnumber: [ ] The row number for the mirror module. This defines the shell.
 * FLd: [m] Detectors distance
 * parabolic_datafile: [str] Data file describing the parabolic (primary) section
 * hyperbolic_datafile: [str] Data file describing the hyperbolic (secondary) section
@@ -64,36 +64,20 @@ DEFINE INSTRUMENT NuSTAR_1shell_con(FL=10.12,FLd=0, optics_dist=10,
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-    double RP,RMP,PL,RH,RMH,HL,PHP,PHH, AP, AH;
-    int Pcoat,Hcoat;
+  double RP, RMP, PL, RH, RMH, HL, PHP, PHH, AP, AH;
+  int Pcoat, Hcoat;
 
-    double src_pos_x;
-    double src_pos_y;
-    #pragma acc declare create(alphax)
-    double alphax,alphay;
+  double src_pos_x;
+  double src_pos_y;
+  #pragma acc declare create(alphax)
+  double alphax, alphay;
 
-    double pore_width=0.83e-3;
+  double pore_width = 0.83e-3;
 
-    char *coatings[]={
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt",
-        "mirror_coating_unity.txt"
-    };
-
+  char* coatings[] = { "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt",
+                       "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt",
+                       "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt", "mirror_coating_unity.txt",
+                       "mirror_coating_unity.txt", "mirror_coating_unity.txt" };
 %}
 
 USERVARS %{
@@ -109,47 +93,47 @@ USERVARS %{
 /* (C code). You may use them as component parameter values.         */
 INITIALIZE
 %{
-    src_pos_x=SRC_POS_X;
-    src_pos_y=SRC_POS_Y;
-    if (offaxis_angle){
-        alphax=offaxis_angle * MIN2RAD;
-    }
-    alphay=(src_pos_y)/optics_dist;
+  src_pos_x = SRC_POS_X;
+  src_pos_y = SRC_POS_Y;
+  if (offaxis_angle) {
+    alphax = offaxis_angle * MIN2RAD;
+  }
+  alphay = (src_pos_y) / optics_dist;
 
-    t_Table tpa,tph;
-    int status=0;    
-    if( (status=Table_Read(&tpa,parabolic_datafile,0))<1){
-        fprintf(stderr,"Error: Could not open/parse file %s\n",parabolic_datafile);
-        exit(-1);
-    } 
-    if( (status=Table_Read(&tph,hyperbolic_datafile,0))<1){
-        fprintf(stderr,"Error: Could not open/parse file %s\n",hyperbolic_datafile);
-        exit(-1);
-    } 
+  t_Table tpa, tph;
+  int status = 0;
+  if ((status = Table_Read (&tpa, parabolic_datafile, 0)) < 1) {
+    fprintf (stderr, "Error: Could not open/parse file %s\n", parabolic_datafile);
+    exit (-1);
+  }
+  if ((status = Table_Read (&tph, hyperbolic_datafile, 0)) < 1) {
+    fprintf (stderr, "Error: Could not open/parse file %s\n", hyperbolic_datafile);
+    exit (-1);
+  }
 
-    /*extract relevant numbers from the tables*/
-    RP=Table_Index(tpa,shellnumber,0)*1e-3;
-    RMP=Table_Index(tpa,shellnumber,1)*1e-3;
-    AP=Table_Index(tpa,shellnumber,4);
-    PL=Table_Index(tpa,shellnumber,5)*1e-3;
-    Pcoat=Table_Index(tpa,shellnumber,7);
-    RH=Table_Index(tph,shellnumber,1)*1e-3;
-    RMH=Table_Index(tph,shellnumber,0)*1e-3;
-    AH=Table_Index(tph,shellnumber,4);
-    HL=Table_Index(tph,shellnumber,5)*1e-3;
-    Hcoat=Table_Index(tph,shellnumber,7);
-    PHH=(Table_Index(tph,shellnumber,9)-Table_Index(tph,shellnumber,8))*1e-3;
-    PHP=(Table_Index(tpa,shellnumber,9)-Table_Index(tpa,shellnumber,8))*1e-3;
+  /*extract relevant numbers from the tables*/
+  RP = Table_Index (tpa, shellnumber, 0) * 1e-3;
+  RMP = Table_Index (tpa, shellnumber, 1) * 1e-3;
+  AP = Table_Index (tpa, shellnumber, 4);
+  PL = Table_Index (tpa, shellnumber, 5) * 1e-3;
+  Pcoat = Table_Index (tpa, shellnumber, 7);
+  RH = Table_Index (tph, shellnumber, 1) * 1e-3;
+  RMH = Table_Index (tph, shellnumber, 0) * 1e-3;
+  AH = Table_Index (tph, shellnumber, 4);
+  HL = Table_Index (tph, shellnumber, 5) * 1e-3;
+  Hcoat = Table_Index (tph, shellnumber, 7);
+  PHH = (Table_Index (tph, shellnumber, 9) - Table_Index (tph, shellnumber, 8)) * 1e-3;
+  PHP = (Table_Index (tpa, shellnumber, 9) - Table_Index (tpa, shellnumber, 8)) * 1e-3;
 
-    if (RMH!=RMP){
-        printf("aaargh %g %g   %g %g \n",RP, RMP,RMH, RH);
-        //exit(-1);
-    }
-    if(!FLd){
-        FLd=FL;
-    }
-    printf("fff: %g %g\n",FL,FLd);
-    #pragma acc update device(alphax)
+  if (RMH != RMP) {
+    printf ("aaargh %g %g   %g %g \n", RP, RMP, RMH, RH);
+    // exit(-1);
+  }
+  if (!FLd) {
+    FLd = FL;
+  }
+  printf ("fff: %g %g\n", FL, FLd);
+  #pragma acc update device(alphax)
 %}
 /* instrument is defined as a sequence of components.  */
 TRACE
@@ -165,11 +149,11 @@ COMPONENT Origin = Progress_bar()
 AT (0,0,0) ABSOLUTE
 EXTEND
 %{
-    parascatter=0;
-    hyperscatter=0;
-    nid++;
-    hyperref=1;
-    pararef=1;
+  parascatter = 0;
+  hyperscatter = 0;
+  nid++;
+  hyperref = 1;
+  pararef = 1;
 %}
 
 COMPONENT src = Source_div(
@@ -180,11 +164,11 @@ COMPONENT srcradsym = Arm()
 AT(0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {
-        x=0;
-        double eta=2*M_PI*rand01();
-        rotate(x,y,z, x,y,z, eta, 0,0,1);
-    } while(0);
+  do {
+    x = 0;
+    double eta = 2 * M_PI * rand01 ();
+    rotate (x, y, z, x, y, z, eta, 0, 0, 1);
+  } while (0);
 %}
 
 
@@ -193,11 +177,11 @@ WHEN(alphax!=0) AT(0,0,0) RELATIVE Origin
 ROTATED (0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {    
-        rotate(kx,ky,kz, kx,ky,kz, alphax, 0,1,0);
-        x-=INSTRUMENT_GETPAR(optics_dist)*sin(alphax);
-        SCATTER;
-    }while(0);
+  do {
+    rotate (kx, ky, kz, kx, ky, kz, alphax, 0, 1, 0);
+    x -= INSTRUMENT_GETPAR (optics_dist) * sin (alphax);
+    SCATTER;
+  } while (0);
 %}
 
 COMPONENT detector_pre_optics = PSD_monitor(restore_xray=1, xwidth=3, yheight=1.5, nx=101, ny=51, filename="det_preo.dat")
@@ -207,7 +191,7 @@ COMPONENT optics_centre = Arm()
 AT(0,0,optics_dist) RELATIVE Origin
 EXTEND
 %{
-    pstore=p;
+  pstore = p;
 %}
 
 COMPONENT misalign = Arm()
@@ -215,8 +199,8 @@ AT(0,0,0) RELATIVE optics_centre
 ROTATED (drx/3600.0, dry/3600.0, drz/3600.0) RELATIVE optics_centre
 EXTEND
 %{
-    //printf("%ld %g %g \n",nid,RP,RMP);
-    //printf("%ld %g %g \n",nid,RH,RMH);
+  // printf("%ld %g %g \n",nid,RP,RMP);
+  // printf("%ld %g %g \n",nid,RH,RMH);
 %}
 
 COMPONENT Shell_p_1 = Shell_c(
@@ -224,11 +208,11 @@ COMPONENT Shell_p_1 = Shell_c(
 AT(0,0,-1e-4) RELATIVE misalign
 EXTEND
 %{
-    if (SCATTERED){
-        parascatter=SCATTERED;
-        pararef=p/pstore;
-    }
-    //printf("1: %g %g %g\n",alpha,radius_1,radius_2);
+  if (SCATTERED) {
+    parascatter = SCATTERED;
+    pararef = p / pstore;
+  }
+  // printf("1: %g %g %g\n",alpha,radius_1,radius_2);
 %}
 
 COMPONENT midopdet = PSD_monitor(
@@ -241,11 +225,11 @@ AT(0,0,0) RELATIVE misalign
 GROUP hyperoptics
 EXTEND
 %{
-    if (SCATTERED){
-        hyperscatter=SCATTERED;
-        hyperref=p/(pstore*pararef);
-    }
-    //printf("2: %g %g %g\n",alpha,radius_1,radius_2);
+  if (SCATTERED) {
+    hyperscatter = SCATTERED;
+    hyperref = p / (pstore * pararef);
+  }
+  // printf("2: %g %g %g\n",alpha,radius_1,radius_2);
 %}
 
 //COMPONENT fourpi = PSD_monitor_4PI(restore_xray=1,filename="sphere.dat", radius=2, nx=51,ny=51)

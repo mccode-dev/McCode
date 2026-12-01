@@ -25,7 +25,7 @@
 * ...
 *
 * index: a running number identifying the mirror module within a petal.
-* row: the a running number for which row (ring) this mirror module belongs to (n.b. this is used as an index inot the geomfile).
+* row: the a running number for which row (ring) this mirror module belongs to (n.b. this is used as an index into the geomfile).
 * X: The x-coordinate of the mirror module (ignored because redundant with R,alpha)
 * Y: The y-coordinate of the mirror module (ignored because redundant with R,alpha)
 * R: The radial position of the mirror module
@@ -45,7 +45,7 @@
 *
 * %Parameters
 * FL: [m] The focal length of the optical system
-* optics_dist: [m] The distance between souce and optic. In space this would be quite large :-).
+* optics_dist: [m] The distance between source and optic. In space this would be quite large :-).
 * SRC_POS_X: [m] Displacement of source along X
 * SRC_POS_Y: [m] Displacement of source along Y
 * offaxis_angle: [arcmin] Angle of collimated light from source
@@ -68,8 +68,8 @@
 * dHry:     [arcsec] Rotational misalignment of hyperbolic pore around y.
 * dHrz:     [arcsec] Rotational misalignment of hyperbolic pore around z.
 * Hyper:    [ ] If non-zero the secondary mirror (hyperbolic) is active. Useful for debugging.
-* Para:     [ ] If non-zero the primary mirror is acive (parabolic) is active. Useful for debugging.
-* ringfile: [ ] File which contains deatiled plate descriptions.
+* Para:     [ ] If non-zero the primary mirror is active (parabolic) is active. Useful for debugging.
+* ringfile: [ ] File which contains detailed plate descriptions.
 *
 * %Link
 * <a href="http://www.cosmos.esa.int/web/athena">The ATHENA web pages @ ESA</a>
@@ -91,29 +91,29 @@ DEPENDENCY "-DDATPATH=GETPATH(data/)"
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-    double PX[1024],PY[1024], PR[1024], PA[1024];
-    int IDX[2014],ROW[2014], RIDX[1024];
-    double PRP[1024],PRM[1024],PRH[1024],PRL[1024],PRW[1024];
+  double PX[1024], PY[1024], PR[1024], PA[1024];
+  int IDX[2014], ROW[2014], RIDX[1024];
+  double PRP[1024], PRM[1024], PRH[1024], PRL[1024], PRW[1024];
 
-    double src_pos_x;
-    double src_pos_y;
-    #pragma acc declare create(alphax)
-    double alphax,alphay;
-    
-    double pore_width=0.83e-3;
-    double pore_height=0.605e-3;
+  double src_pos_x;
+  double src_pos_y;
+  #pragma acc declare create(alphax)
+  double alphax, alphay;
 
-    #define QUOTE(name) #name
-    #define STR(macro) QUOTE(macro)
+  double pore_width = 0.83e-3;
+  double pore_height = 0.605e-3;
 
-    #ifndef DATPATH
-    #define DATPATH=/usr/share/mcxtrace/3.1/data/
-    #endif
+  #define QUOTE(name) #name
+  #define STR(macro) QUOTE(macro)
 
-    #define DATAPATH STR(DATPATH)
+  #ifndef DATPATH
+  #define DATPATH=/usr/share/mcxtrace/3.1/data/
+  #endif
 
-    char fullpath_positionfile[128];
-    char fullpath_geomfile[128];
+  #define DATAPATH STR(DATPATH)
+
+  char fullpath_positionfile[128];
+  char fullpath_geomfile[128];
 %}
 
 USERVARS %{
@@ -129,44 +129,44 @@ USERVARS %{
 /* (C code). You may use them as component parameter values.         */
 INITIALIZE
 %{
-    src_pos_x=SRC_POS_X;
-    src_pos_y=SRC_POS_Y;
-    if (offaxis_angle){
-        alphax=offaxis_angle * MIN2RAD;
-    }
-    alphay=(src_pos_y)/optics_dist;
+  src_pos_x = SRC_POS_X;
+  src_pos_y = SRC_POS_Y;
+  if (offaxis_angle) {
+    alphax = offaxis_angle * MIN2RAD;
+  }
+  alphay = (src_pos_y) / optics_dist;
 
-    sprintf(fullpath_positionfile,"%s/%s",DATAPATH,positionfile);
+  sprintf (fullpath_positionfile, "%s/%s", DATAPATH, positionfile);
 
-    FILE *fp=fopen(fullpath_positionfile,"rb");
-    if (fp==NULL){
-        fprintf(stderr,"Error: Cannot open file \'%s\'. Aborting.\n",fullpath_positionfile);
-        exit(-1);
-    }
-    int ii=0;
-    char line[1024];
-    fgets(line,1023,fp);
-    while (!feof(fp)){
-        fscanf(fp,"%d %d %lf %lf %lf %lf\n",IDX+ii, ROW+ii, PX+ii, PY+ii, PR+ii, PA+ii);
-        ii++;
-    }
-    fclose(fp);
+  FILE* fp = fopen (fullpath_positionfile, "rb");
+  if (fp == NULL) {
+    fprintf (stderr, "Error: Cannot open file \'%s\'. Aborting.\n", fullpath_positionfile);
+    exit (-1);
+  }
+  int ii = 0;
+  char line[1024];
+  fgets (line, 1023, fp);
+  while (!feof (fp)) {
+    fscanf (fp, "%d %d %lf %lf %lf %lf\n", IDX + ii, ROW + ii, PX + ii, PY + ii, PR + ii, PA + ii);
+    ii++;
+  }
+  fclose (fp);
 
-    sprintf(fullpath_geomfile,"%s/%s",DATAPATH,geomfile);
+  sprintf (fullpath_geomfile, "%s/%s", DATAPATH, geomfile);
 
-    fp=fopen(fullpath_geomfile,"rb");
-    if (fp==NULL){
-        fprintf(stderr,"Error: Cannot open file \'%s\'. Aborting.\n",fullpath_geomfile);
-        exit(-1);
-    }
-    fgets(line,1023,fp);
-    ii=0;
-    while (!feof(fp)){
-        fscanf(fp,"%d %lf %lf %lf %lf %lf\n",RIDX+ii,PRL+ii, PRH+ii, PRM+ii, PRP+ii, PRW+ii);
-        ii++;
-    }
-    fclose(fp);
-    #pragma acc update device(alphax)
+  fp = fopen (fullpath_geomfile, "rb");
+  if (fp == NULL) {
+    fprintf (stderr, "Error: Cannot open file \'%s\'. Aborting.\n", fullpath_geomfile);
+    exit (-1);
+  }
+  fgets (line, 1023, fp);
+  ii = 0;
+  while (!feof (fp)) {
+    fscanf (fp, "%d %lf %lf %lf %lf %lf\n", RIDX + ii, PRL + ii, PRH + ii, PRM + ii, PRP + ii, PRW + ii);
+    ii++;
+  }
+  fclose (fp);
+  #pragma acc update device(alphax)
 %}
 /* instrument is defined as a sequence of components.  */
 TRACE
@@ -182,11 +182,11 @@ COMPONENT Origin = Progress_bar()
 AT (0,0,0) ABSOLUTE
 EXTEND
 %{
-    parascatter=0;
-    hyperscatter=0;
-    nid++;
-    hyperref=1;
-    pararef=1;
+  parascatter = 0;
+  hyperscatter = 0;
+  nid++;
+  hyperref = 1;
+  pararef = 1;
 %}
 
 COMPONENT srca = Arm()
@@ -202,11 +202,11 @@ AT(0,0,0) RELATIVE Origin
 ROTATED (0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {    
-        rotate(kx,ky,kz, kx,ky,kz, alphax, 0,1,0);
-        x-=INSTRUMENT_GETPAR(optics_dist)*sin(alphax);
-        SCATTER;
-    }while(0);
+  do {
+    rotate (kx, ky, kz, kx, ky, kz, alphax, 0, 1, 0);
+    x -= INSTRUMENT_GETPAR (optics_dist) * sin (alphax);
+    SCATTER;
+  } while (0);
 %}
 
 COMPONENT detector_pre_optics = PSD_monitor(restore_xray=1, xwidth=3, yheight=3, nx=51, ny=51, filename="det_preo.dat")
@@ -216,7 +216,7 @@ COMPONENT optics_centre = Arm()
 AT(0,0,optics_dist) RELATIVE Origin
 EXTEND
 %{
-    pstore=p;
+  pstore = p;
 %}
 
 COMPONENT a_1 = Arm()
@@ -238,10 +238,10 @@ WHEN(Para) AT(0,0,0) RELATIVE ref_p
 ROTATED (0.0,0.0,0.0) RELATIVE ref_p
 EXTEND
 %{
-    if (SCATTERED){
-        parascatter=SCATTERED;
-        pararef=p/pstore;
-    }
+  if (SCATTERED) {
+    parascatter = SCATTERED;
+    pararef = p / pstore;
+  }
 %}
 
 COMPONENT misalign_rot_h = Arm()
@@ -257,10 +257,10 @@ WHEN (Hyper) AT(0,0,0) RELATIVE ref_h
 ROTATED (0.0,0.0,0.0) RELATIVE ref_h
 EXTEND
 %{
-    if (SCATTERED){
-        hyperscatter=SCATTERED;
-        hyperref=p/(pstore*pararef);
-    }
+  if (SCATTERED) {
+    hyperscatter = SCATTERED;
+    hyperref = p / (pstore * pararef);
+  }
 %}
 
 COMPONENT detector_post_optics = PSD_monitor(restore_xray=1,xwidth=3, yheight=3, nx=101, ny=101, filename="det_posto.dat")

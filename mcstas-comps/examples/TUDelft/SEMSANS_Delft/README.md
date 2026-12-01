@@ -20,7 +20,7 @@ An essential component is the realistic SANS sample, describing both the scatter
 For a full SEMSANS scan the applied magnetic field By has to be scanned.
 It is best to run it twice with the analyser in up and down orientation.
 In principle the sample can be removed to study the empty beam instrument, which with this idealised setup have perfect polarisation.
-It is possible to monitor the evolution of the polarisation with several polarisation monitors that have beeen commented in this version.
+It is possible to monitor the evolution of the polarisation with several polarisation monitors that have been commented in this version.
 The foil-angle, thickness and wavelength yield now matched parameters to have the SESANS working.
 These parameter and the sphere radius match now with the magnetic fields below to get a good measurement range.
 A pretty high number of neutrons is needed to get good statistics in the fine position sensitive detector.
