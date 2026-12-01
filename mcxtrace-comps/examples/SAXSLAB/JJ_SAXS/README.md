@@ -13,7 +13,7 @@
 
 ```text
 This is a very sketchy model of a SAXS-system, related to the old design of JJ X-ray systems.
-It has been superseeded by the SAXS_saxslab model.
+It has been superseded by the SAXS_saxslab model.
 ```
 
 ## Examples

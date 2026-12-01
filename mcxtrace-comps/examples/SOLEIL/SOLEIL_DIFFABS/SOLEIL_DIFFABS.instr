@@ -22,7 +22,7 @@
 * chemistry hold a predominant position. In particular, in situ studies of the
 * transformations in materials at ultra-high temperature will be the domain of
 * excellence of this line. The interest of coupled absorption, or coupled -
-* diffraction measurements on powders or monocristalssingle crystals, is to ensure
+* diffraction measurements on powders or single crystals, is to ensure
 * that both experiments are carried out on the same zone of the sample, in
 * absolutely identical physico-chemical conditions (temperature, pressure,
 * reactive atmosphere around the sample), which is very important for establishing
@@ -73,38 +73,41 @@ DECLARE
 
 INITIALIZE
 %{
-  
+
   // DCM
   {
-    double DM= 5.4309;     // Si d-spacing
-    double d = DM/sqrt(3); // <111> reflection |<111>|=3
-    DIFFABS_dcm_gap  = 0.01;       // gap between the 2 monochromator crystals
+    double DM = 5.4309;       // Si d-spacing
+    double d = DM / sqrt (3); // <111> reflection |<111>|=3
+    DIFFABS_dcm_gap = 0.01;   // gap between the 2 monochromator crystals
 
     if (!DIFFABS_DCM_theta && DIFFABS_E0) {
-    // n.lambda = 2 d sin(theta) = 2*PI/E2K / DIFFABS_E0 with n=ORDER=1
-    double sin_theta = 2*PI/E2K/DIFFABS_E0 / 2 / d;
-    if (fabs(sin_theta) < 1)
-      DIFFABS_DCM_theta = asin(sin_theta)*RAD2DEG;
+      // n.lambda = 2 d sin(theta) = 2*PI/E2K / DIFFABS_E0 with n=ORDER=1
+      double sin_theta = 2 * PI / E2K / DIFFABS_E0 / 2 / d;
+      if (fabs (sin_theta) < 1)
+        DIFFABS_DCM_theta = asin (sin_theta) * RAD2DEG;
     } else if (DIFFABS_DCM_theta && !DIFFABS_E0)
-      DIFFABS_E0 = 2*PI/E2K / (2*d*sin(DIFFABS_DCM_theta*DEG2RAD));
-      
+      DIFFABS_E0 = 2 * PI / E2K / (2 * d * sin (DIFFABS_DCM_theta * DEG2RAD));
+
     // M1 mirror
     if (!DIFFABS_M1_angle) {
-      if (19   <= DIFFABS_E0)               DIFFABS_M1_angle=2.4;
-      if (12.5 <= DIFFABS_E0 && DIFFABS_E0 < 19)    DIFFABS_M1_angle=3;
-      if (6.5  <= DIFFABS_E0 && DIFFABS_E0 < 12.5)  DIFFABS_M1_angle=5;
-      if (DIFFABS_E0   < 6.5)               DIFFABS_M1_angle=6;
+      if (19 <= DIFFABS_E0)
+        DIFFABS_M1_angle = 2.4;
+      if (12.5 <= DIFFABS_E0 && DIFFABS_E0 < 19)
+        DIFFABS_M1_angle = 3;
+      if (6.5 <= DIFFABS_E0 && DIFFABS_E0 < 12.5)
+        DIFFABS_M1_angle = 5;
+      if (DIFFABS_E0 < 6.5)
+        DIFFABS_M1_angle = 6;
     }
   }
-  
-  if (!DIFFABS_DCM_theta || !DIFFABS_E0 || DIFFABS_dE <=0)
-     exit(fprintf(stderr, "%s: ERROR: Monochromator can not reflect DIFFABS_E0=%g +/- %g [keV]. Aborting.\n", NAME_INSTRUMENT, DIFFABS_E0, DIFFABS_dE));
-  MPI_MASTER(
-  printf("%s: DIFFABS_E0=%g [keV] DIFFABS_M1_angle=%g [mrad] %g [deg]\n", NAME_INSTRUMENT, DIFFABS_E0, DIFFABS_M1_angle, DIFFABS_M1_angle*RAD2DEG/1000);
-  printf("%s: Monochromator theta=%g [deg]\n",            NAME_INSTRUMENT, DIFFABS_DCM_theta);
-  );
-  
-  DIFFABS_M1_angle *= RAD2DEG/1000;
+
+  if (!DIFFABS_DCM_theta || !DIFFABS_E0 || DIFFABS_dE <= 0)
+    exit (fprintf (stderr, "%s: ERROR: Monochromator can not reflect DIFFABS_E0=%g +/- %g [keV]. Aborting.\n", NAME_INSTRUMENT, DIFFABS_E0, DIFFABS_dE));
+  MPI_MASTER (printf ("%s: DIFFABS_E0=%g [keV] DIFFABS_M1_angle=%g [mrad] %g [deg]\n", NAME_INSTRUMENT, DIFFABS_E0, DIFFABS_M1_angle,
+                      DIFFABS_M1_angle* RAD2DEG / 1000);
+              printf ("%s: Monochromator theta=%g [deg]\n", NAME_INSTRUMENT, DIFFABS_DCM_theta););
+
+  DIFFABS_M1_angle *= RAD2DEG / 1000;
 %}
 
 // -----------------------------------------------------------------------------
@@ -190,7 +193,8 @@ AT (0, 0, 0)               RELATIVE DIFFABS_DCM_location
 ROTATED (-DIFFABS_DCM_theta, 0, 0) RELATIVE DIFFABS_DCM_location
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT DIFFABS_arm_crystal1 = Arm()
@@ -204,7 +208,8 @@ AT (0, DIFFABS_dcm_gap, DIFFABS_DCM_theta ? DIFFABS_dcm_gap/tan(DIFFABS_DCM_thet
 ROTATED (DIFFABS_DCM_theta, 0, 0) RELATIVE DIFFABS_arm_crystal1
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT DIFFABS_arm_crystal2 = Arm()

@@ -15,7 +15,7 @@
 This instrument simply has a lab source, a few monitors and a set of components
 to model material absorption. Material is chosen to be Mn (K-edge 6.5 keV).
 
-This test compares the folowwing components:
+This test compares the following components:
 - index=1: Filter
 - index=2: Absorption_sample
 - index=3: Abs_objects

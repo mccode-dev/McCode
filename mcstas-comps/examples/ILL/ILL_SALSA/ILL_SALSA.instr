@@ -13,12 +13,15 @@
 * 
 * Instrument ILL_SALSA
 * 
+* Instrument: ILL_SALSA
+*
 * %Identification
 * Written by: Daniel Lomholt Christensen
 * Date: 14:28:08 on January 23, 2024
 * Origin: ILL, Grenoble, France
 * %INSTRUMENT_SITE: ILL
 *
+* Residual-stress diffractometer SALSA at the ILL
 *
 * %DESCRIPTION
 * SALSA is a instrument developed mainly for measuring residual stress
@@ -31,7 +34,7 @@
 * The horizontal collimator {0: 0.6mm, 1: 2mm, 2: 4mm}
 * The depth collimator {0: 0.6mm, 1: 2mm, 2: 4mm}
 *
-* The instument showcases the Monochromator_bent component, 
+* The instrument showcases the Monochromator_bent component, 
 * and the focusing use of the Collimator_radial component.
 *
 * Some of the monitors used in this instrument are not actually present in the real instrument. 
@@ -80,133 +83,131 @@ int Debug=0)
 
 DECLARE 
 %{
-double gQc;
-double gAlpha;
-double gW;
+  double gQc;
+  double gAlpha;
+  double gW;
 
-    /* Thermal (H2x) source parameters */
-    /* guide coating parameters */
-    double gR0          = 1;
-    /* gaps and Al windows parameters */
-    double Al_thickness = 0.002;
-    double gGap         = 0.001;
-    /* guide curvatures */
-    double gRh          = -27000; /* clockwise */
-    /* guide section parameters (total length/number of elements) */
-    double L_H22_3 =7.5/7,    Rh_H22_3 =0;
-    double L_H22_4 =15/15,    Rh_H22_4 =0;
-    double L_H22_5 =4.75 /5,  Rh_H22_5 =0;
-    double L_H22_6 =60/60,    Rh_H22_6 =0;
+  /* Thermal (H2x) source parameters */
+  /* guide coating parameters */
+  double gR0 = 1;
+  /* gaps and Al windows parameters */
+  double Al_thickness = 0.002;
+  double gGap = 0.001;
+  /* guide curvatures */
+  double gRh = -27000; /* clockwise */
+  /* guide section parameters (total length/number of elements) */
+  double L_H22_3 = 7.5 / 7, Rh_H22_3 = 0;
+  double L_H22_4 = 15 / 15, Rh_H22_4 = 0;
+  double L_H22_5 = 4.75 / 5, Rh_H22_5 = 0;
+  double L_H22_6 = 60 / 60, Rh_H22_6 = 0;
 
-    /* capture flux positions from moderator: 21.4    28.4    61.2 */
+  /* capture flux positions from moderator: 21.4    28.4    61.2 */
 
-double* mono_sandwich_x;
-double* mono_sandwich_y;
-double* mono_sandwich_z;
-double* mono_sandwich_rot_x;
-double* mono_sandwich_rot_y;
-double* mono_sandwich_rot_z;
-int vertical_collimator;
-int horizontal_collimator;
-int outgoing_collimator;
-double primary_collimator_vertical_data[21] = {0.158,0.112,0.483,0.104,0.616,110,0.158,0.12,0.382,0.096,0.6169,60};
-double primary_collimator_horizontal_data[28] = {0.1155,0.0664,0.449,0.0435,0.15,130,0.11695,0.0664,0.453,0.0439,0.15,39,0.112,0.09,0.2225,0.072,0.38,65,0.1193,0.093,0.232,0.0653,0.37004,20};
-double secondary_collimator_data[28] = {0.132,0.0695,0.459,0.055,0.15,39,12,0.2607,0.1119,0.61,0.0638,0.2,39,12,0.279,0.16,0.499,0.0805,0.4,39,12,0.3061,0.1713,0.49716,0.126,0.50284,39,12};
+  double* mono_sandwich_x;
+  double* mono_sandwich_y;
+  double* mono_sandwich_z;
+  double* mono_sandwich_rot_x;
+  double* mono_sandwich_rot_y;
+  double* mono_sandwich_rot_z;
+  int vertical_collimator;
+  int horizontal_collimator;
+  int outgoing_collimator;
+  double primary_collimator_vertical_data[21] = { 0.158, 0.112, 0.483, 0.104, 0.616, 110, 0.158, 0.12, 0.382, 0.096, 0.6169, 60 };
+  double primary_collimator_horizontal_data[28] = { 0.1155, 0.0664, 0.449,  0.0435, 0.15, 130, 0.11695, 0.0664, 0.453, 0.0439, 0.15,    39,
+                                                    0.112,  0.09,   0.2225, 0.072,  0.38, 65,  0.1193,  0.093,  0.232, 0.0653, 0.37004, 20 };
+  double secondary_collimator_data[28] = { 0.132, 0.0695, 0.459, 0.055,  0.15, 39, 12, 0.2607, 0.1119, 0.61,    0.0638, 0.2,     39, 12,
+                                           0.279, 0.16,   0.499, 0.0805, 0.4,  39, 12, 0.3061, 0.1713, 0.49716, 0.126,  0.50284, 39, 12 };
 %}
 
 INITIALIZE 
 %{
-    // Start of initialize for generated ILL_SALSA
-    gQc = 0.021;
-    gAlpha = 4.07;
-    gW = 1.0/300.0;
+  // Start of initialize for generated ILL_SALSA
+  gQc = 0.021;
+  gAlpha = 4.07;
+  gW = 1.0 / 300.0;
 
-    /* Element rotations = Element length / Curvature Radius * RAD2DEG */
-    if (gRh) {
-      Rh_H22_3  = L_H22_3 /gRh*RAD2DEG;
-      Rh_H22_4  = L_H22_4 /gRh*RAD2DEG;
-      Rh_H22_5  = L_H22_5 /gRh*RAD2DEG;
-      Rh_H22_6  = L_H22_6 /gRh*RAD2DEG;
-    }
-    printf("Instrument: ILL_H22 (H22@ILL thermal guide).\n");
-    mono_sandwich_x = (double*)malloc(lamellas*monochromator_slabs*sizeof(double));
-    mono_sandwich_y = (double*)malloc(lamellas*monochromator_slabs*sizeof(double));
-    mono_sandwich_z = (double*)malloc(lamellas*monochromator_slabs*sizeof(double));
-    mono_sandwich_rot_x = (double*)malloc(lamellas*monochromator_slabs*sizeof(double));
-    mono_sandwich_rot_y = (double*)malloc(lamellas*monochromator_slabs*sizeof(double));
-    mono_sandwich_rot_z = (double*)malloc(lamellas*monochromator_slabs*sizeof(double));
-    if (NULL == mono_sandwich_x || NULL == mono_sandwich_y || NULL == mono_sandwich_z
-          || NULL == mono_sandwich_rot_x || NULL == mono_sandwich_rot_y || NULL == mono_sandwich_rot_z){
-      free(mono_sandwich_x);
-      free(mono_sandwich_y);
-      free(mono_sandwich_z);
-      free(mono_sandwich_rot_x);
-      free(mono_sandwich_rot_y);
-      free(mono_sandwich_rot_z);
-      printf("ERROR: monochromator not properly allocated. Exiting\n");
-      exit(-1);
-    }
-    //FOCUSING MONOCHROMATOR ARRRAY
-    double gap = 0.0001;
-    double total_mono_height = 0.209;
-    double mono_thickness = 0.0005;
-    double total_mono_thickness = (mono_thickness + gap)*lamellas;
-    double angle_min = asin(total_mono_height/vertical_mono_radius)*RAD2DEG;
-    for (int i=0; i< monochromator_slabs;i++){
-        for (int j=0;j<lamellas;j++){
-            mono_sandwich_rot_x[i*lamellas + j] = 0;
-            mono_sandwich_rot_y[i*lamellas + j] = 0;
-            mono_sandwich_rot_z[i*lamellas + j] = angle_min/2 - angle_min*i/monochromator_slabs;
-            
-            mono_sandwich_x[i*lamellas + j] = total_mono_thickness * j / lamellas
-                                                - total_mono_thickness/2;
-            mono_sandwich_y[i*lamellas + j] = total_mono_height*i/monochromator_slabs 
-                                            - total_mono_height/2;
-            mono_sandwich_z[i*lamellas + j] = 0;     
-        }
-    }
+  /* Element rotations = Element length / Curvature Radius * RAD2DEG */
+  if (gRh) {
+    Rh_H22_3 = L_H22_3 / gRh * RAD2DEG;
+    Rh_H22_4 = L_H22_4 / gRh * RAD2DEG;
+    Rh_H22_5 = L_H22_5 / gRh * RAD2DEG;
+    Rh_H22_6 = L_H22_6 / gRh * RAD2DEG;
+  }
+  printf ("Instrument: ILL_H22 (H22@ILL thermal guide).\n");
+  mono_sandwich_x = (double*)malloc (lamellas * monochromator_slabs * sizeof (double));
+  mono_sandwich_y = (double*)malloc (lamellas * monochromator_slabs * sizeof (double));
+  mono_sandwich_z = (double*)malloc (lamellas * monochromator_slabs * sizeof (double));
+  mono_sandwich_rot_x = (double*)malloc (lamellas * monochromator_slabs * sizeof (double));
+  mono_sandwich_rot_y = (double*)malloc (lamellas * monochromator_slabs * sizeof (double));
+  mono_sandwich_rot_z = (double*)malloc (lamellas * monochromator_slabs * sizeof (double));
+  if (NULL == mono_sandwich_x || NULL == mono_sandwich_y || NULL == mono_sandwich_z || NULL == mono_sandwich_rot_x || NULL == mono_sandwich_rot_y
+      || NULL == mono_sandwich_rot_z) {
+    free (mono_sandwich_x);
+    free (mono_sandwich_y);
+    free (mono_sandwich_z);
+    free (mono_sandwich_rot_x);
+    free (mono_sandwich_rot_y);
+    free (mono_sandwich_rot_z);
+    printf ("ERROR: monochromator not properly allocated. Exiting\n");
+    exit (-1);
+  }
+  // FOCUSING MONOCHROMATOR ARRRAY
+  double gap = 0.0001;
+  double total_mono_height = 0.209;
+  double mono_thickness = 0.0005;
+  double total_mono_thickness = (mono_thickness + gap) * lamellas;
+  double angle_min = asin (total_mono_height / vertical_mono_radius) * RAD2DEG;
+  for (int i = 0; i < monochromator_slabs; i++) {
+    for (int j = 0; j < lamellas; j++) {
+      mono_sandwich_rot_x[i * lamellas + j] = 0;
+      mono_sandwich_rot_y[i * lamellas + j] = 0;
+      mono_sandwich_rot_z[i * lamellas + j] = angle_min / 2 - angle_min * i / monochromator_slabs;
 
-    if (vertical_focus == 2) 
-        vertical_collimator = 0;
-    else if (vertical_focus == 4) 
-        vertical_collimator = 1;
-    else if (vertical_focus == 10) 
-        vertical_collimator = 2;
-    else{
-        exit(printf("Vertical_collimator: incorrect focus=%g \n ", vertical_focus));
+      mono_sandwich_x[i * lamellas + j] = total_mono_thickness * j / lamellas - total_mono_thickness / 2;
+      mono_sandwich_y[i * lamellas + j] = total_mono_height * i / monochromator_slabs - total_mono_height / 2;
+      mono_sandwich_z[i * lamellas + j] = 0;
     }
+  }
 
-    if (horizontal_focus == 0.6) 
-        horizontal_collimator = 0;
-    else if (horizontal_focus == 2) 
-        horizontal_collimator = 1;
-    else if (horizontal_focus == 4) 
-        horizontal_collimator = 2;
-    else{
-        exit(printf("Horizontal_collimator: incorrect focus=%g \n ", vertical_focus));
-    }
-    
+  if (vertical_focus == 2)
+    vertical_collimator = 0;
+  else if (vertical_focus == 4)
+    vertical_collimator = 1;
+  else if (vertical_focus == 10)
+    vertical_collimator = 2;
+  else {
+    exit (printf ("Vertical_collimator: incorrect focus=%g \n ", vertical_focus));
+  }
 
-    primary_collimator_vertical_data[3 + 6*vertical_collimator] = asin(primary_collimator_vertical_data[3 + 6*vertical_collimator]/
-    (2*primary_collimator_vertical_data[4 + 6*vertical_collimator]))*RAD2DEG;
-    
+  if (horizontal_focus == 0.6)
+    horizontal_collimator = 0;
+  else if (horizontal_focus == 2)
+    horizontal_collimator = 1;
+  else if (horizontal_focus == 4)
+    horizontal_collimator = 2;
+  else {
+    exit (printf ("Horizontal_collimator: incorrect focus=%g \n ", vertical_focus));
+  }
 
-    primary_collimator_horizontal_data[3 + 6*horizontal_collimator] = asin(primary_collimator_horizontal_data[3 + 6*horizontal_collimator]/
-    (2*primary_collimator_horizontal_data[4 + 6*horizontal_collimator]))*RAD2DEG;
-    
-if (outgoing_focus == 0.6) 
-        outgoing_collimator = 0;
-    else if (outgoing_focus == 2) 
-        outgoing_collimator = 1;
-    else if (outgoing_focus == 4) 
-        outgoing_collimator = 2;
-    else{
-        exit(printf("Outgoing_collimator: incorrect focus=%g \n ", vertical_focus));
-    }
+  primary_collimator_vertical_data[3 + 6 * vertical_collimator]
+      = asin (primary_collimator_vertical_data[3 + 6 * vertical_collimator] / (2 * primary_collimator_vertical_data[4 + 6 * vertical_collimator])) * RAD2DEG;
 
-    secondary_collimator_data[3 + 7*outgoing_collimator] = asin(secondary_collimator_data[3 + 7*outgoing_collimator]/
-    (2*secondary_collimator_data[4 + 7*outgoing_collimator]))*RAD2DEG;
-    
+  primary_collimator_horizontal_data[3 + 6 * horizontal_collimator]
+      = asin (primary_collimator_horizontal_data[3 + 6 * horizontal_collimator] / (2 * primary_collimator_horizontal_data[4 + 6 * horizontal_collimator]))
+        * RAD2DEG;
+
+  if (outgoing_focus == 0.6)
+    outgoing_collimator = 0;
+  else if (outgoing_focus == 2)
+    outgoing_collimator = 1;
+  else if (outgoing_focus == 4)
+    outgoing_collimator = 2;
+  else {
+    exit (printf ("Outgoing_collimator: incorrect focus=%g \n ", vertical_focus));
+  }
+
+  secondary_collimator_data[3 + 7 * outgoing_collimator]
+      = asin (secondary_collimator_data[3 + 7 * outgoing_collimator] / (2 * secondary_collimator_data[4 + 7 * outgoing_collimator])) * RAD2DEG;
 %}
 
 TRACE 
@@ -2357,7 +2358,7 @@ AT (0,0,1.25) RELATIVE arm_collimator_out
 
 FINALLY 
 %{
-// Start of finally for generated ILL_SALSA
+  // Start of finally for generated ILL_SALSA
 %}
 
 END

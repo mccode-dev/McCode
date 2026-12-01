@@ -22,7 +22,7 @@
 * (optional FeCo supermirror) and polarization analysis (P//z).
 *
 * Monochromators:
-* PG       002 DM=3.355 AA (Highly Oriented Pyrolythic Graphite)
+* PG       002 DM=3.355 AA (Highly Oriented Pyrolytic Graphite)
 * Cu       220 DM=1.278 AA
 *
 * %Parameters
@@ -42,102 +42,107 @@ DEFINE INSTRUMENT LLB_6T2(lambda=1.0, phi=0, gamma=0, nu=0, monok=0, string samp
 
 DECLARE
 %{
-    double f_dist;
-    double s_w, s_h, b_in_r, b_out_r, c_w, c_h;
-    double b2mon, mon2col, col2samp;
-    double b_length, c_length;
-    double monoc_ang, monoc_d;
-    double l_test;
-    double dlambda0;
-    double sT1, sT2, sT3, sI1, sI2, sI3;
-    double coll_det;
+  double f_dist;
+  double s_w, s_h, b_in_r, b_out_r, c_w, c_h;
+  double b2mon, mon2col, col2samp;
+  double b_length, c_length;
+  double monoc_ang, monoc_d;
+  double l_test;
+  double dlambda0;
+  double sT1, sT2, sT3, sI1, sI2, sI3;
+  double coll_det;
 %}
 
 INITIALIZE
 %{
-	/****************************************************************
-	*
-	*  SET Source parameters (thermal moderator)
-	*
-	****************************************************************/
-    sT1=313.;	sI1=8.05e12;
-    sT2=60.; 	sI2=0.*0.55*0.697674e+13;
-    sT3=20. ; 	sI3=0.*0.15*0.697674e+13;
-    s_w=0.1;
-    s_h=0.15;
+  /****************************************************************
+   *
+   *  SET Source parameters (thermal moderator)
+   *
+   ****************************************************************/
+  sT1 = 313.;
+  sI1 = 8.05e12;
+  sT2 = 60.;
+  sI2 = 0. * 0.55 * 0.697674e+13;
+  sT3 = 20.;
+  sI3 = 0. * 0.15 * 0.697674e+13;
+  s_w = 0.1;
+  s_h = 0.15;
 
-    /****************************************************************
-	*
-	*  SET Distances and dimensions
-	*
-	****************************************************************/
-    // Thermal moderator surface to barillet
-    f_dist = 2.91;
+  /****************************************************************
+   *
+   *  SET Distances and dimensions
+   *
+   ****************************************************************/
+  // Thermal moderator surface to barillet
+  f_dist = 2.91;
 
-    // Barillet in full opening configuration
-    b_length = 0.695;
-	b_in_r   = 0.10/2.0;
-	b_out_r  = 0.12/2.0;
+  // Barillet in full opening configuration
+  b_length = 0.695;
+  b_in_r = 0.10 / 2.0;
+  b_out_r = 0.12 / 2.0;
 
-    // Barillet to Monochromator
-    b2mon    = 0.75;
+  // Barillet to Monochromator
+  b2mon = 0.75;
 
-    // Monochromator to preliminary collimation
-    mon2col = 0.80;
+  // Monochromator to preliminary collimation
+  mon2col = 0.80;
 
-    // Preliminary collimation parameters
-    c_length = 0.30;
-    c_w      = 0.02;
-    c_h      = 0.05;
+  // Preliminary collimation parameters
+  c_length = 0.30;
+  c_w = 0.02;
+  c_h = 0.05;
 
-    // Preliminary collimation to sample position
-    col2samp = 1.2;
+  // Preliminary collimation to sample position
+  col2samp = 1.2;
 
-    /****************************************************************
-	*
-	*  SET Monochromators parameters
-	*
-	****************************************************************/
-    // Cu Monochromator
-    if(monok==1){
-    	monoc_d=1.278;
-    	monoc_ang=asin(lambda/(2.*monoc_d))*180./PI;
-    	dlambda0=lambda/5.;
-	}
-    // Test mode for debugging purpose
-    else if(monok==5){
-    	monoc_d=1e4;
-    	monoc_ang=20.;
-    	lambda=10;
-    	dlambda0=lambda;
-    }
-    // PG Monochromator
-    else{
-    	monoc_d=3.355;
-    	monoc_ang=asin(lambda/(2*monoc_d))*180./PI;
-    	dlambda0=lambda/5.;
-    }
+  /****************************************************************
+   *
+   *  SET Monochromators parameters
+   *
+   ****************************************************************/
+  // Cu Monochromator
+  if (monok == 1) {
+    monoc_d = 1.278;
+    monoc_ang = asin (lambda / (2. * monoc_d)) * 180. / PI;
+    dlambda0 = lambda / 5.;
+  }
+  // Test mode for debugging purpose
+  else if (monok == 5) {
+    monoc_d = 1e4;
+    monoc_ang = 20.;
+    lambda = 10;
+    dlambda0 = lambda;
+  }
+  // PG Monochromator
+  else {
+    monoc_d = 3.355;
+    monoc_ang = asin (lambda / (2 * monoc_d)) * 180. / PI;
+    dlambda0 = lambda / 5.;
+  }
 
+  /****************************************************************
+   *
+   *  DISPLAY Errors
+   *
+   ****************************************************************/
+  fprintf (stderr, "Monoc_ang=%3.2f\n", monoc_ang);
+  if ((lambda >= 2 * monoc_d) || (lambda < 0))
+    exit (printf ("Lambda (%g [AA]) out of range (0 -> 6.7 [AA]).\n", lambda));
 
-    /****************************************************************
-	*
-	*  DISPLAY Errors
-	*
-	****************************************************************/
-    fprintf(stderr,"Monoc_ang=%3.2f\n",monoc_ang);
-    if((lambda>=2*monoc_d) || (lambda<0)) exit(printf("Lambda (%g [AA]) out of range (0 -> 6.7 [AA]).\n", lambda));
+  // Motors boundaries check
+  if ((nu > 26) || (nu < -5))
+    exit (printf ("nu (%g [Deg]) out of range (-5 -> 26 deg.).\n", nu));
+  if ((gamma > 140) || (gamma < -28))
+    exit (printf ("gamma (%g [Deg]) out of range (-28 -> 140 deg.).\n", gamma));
 
-    // Motors boundaries check
-    if((nu>26) || (nu<-5)) exit(printf("nu (%g [Deg]) out of range (-5 -> 26 deg.).\n", nu));
-    if((gamma>140) || (gamma<-28)) exit(printf("gamma (%g [Deg]) out of range (-28 -> 140 deg.).\n", gamma));
-
-    /****************************************************************
-	*
-	*  SET Misceanellous parameters
-	*
-	****************************************************************/
-    // radius of single counter collimator
-    coll_det=0.01;
+  /****************************************************************
+   *
+   *  SET Misceanellous parameters
+   *
+   ****************************************************************/
+  // radius of single counter collimator
+  coll_det = 0.01;
 %}
 
 TRACE

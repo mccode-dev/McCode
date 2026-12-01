@@ -23,7 +23,7 @@ SAXSLiposomes             SAMPLE=4
 SAXSNanodiscs             SAMPLE=5
 SAXSNanodiscsWithTags     SAMPLE=6
 SAXSPDB                   SAMPLE=7 (very slow, rather use SAXSPDBFast)
-SAXSCurve                 SAMPLE=8 (inactivated)
+SAXSCurve                 SAMPLE=8 (mock sphere curve, R=50 AA: reproduces SAMPLE=0)
 SAXSNanodiscsFast         SAMPLE=9
 SAXSNanodiscsWithTagsFast SAMPLE=10
 SAXSPDBFast               SAMPLE=11
@@ -39,6 +39,7 @@ SAXSPDBFast               SAMPLE=11
 - **Test: SAMPLE=5 Ncount=1e4 Detector: PSDMonitor_I=1.2001e-14**
 - **Test: SAMPLE=6 Ncount=1e4 Detector: PSDMonitor_I=1.2400e-14**
 - **Test: SAMPLE=7 Ncount=1e4 Detector: PSDMonitor_I=5.54e-14**
+- **Test: SAMPLE=8 Detector: PSDMonitor_I=2.78642e-14**
 - **Test: SAMPLE=9 Detector: PSDMonitor_I=1.11073e-14**
 - **Test: SAMPLE=10 Detector: PSDMonitor_I=1.02884e-14**
 - **Test: SAMPLE=11 Detector: PSDMonitor_I=5.47707e-15**

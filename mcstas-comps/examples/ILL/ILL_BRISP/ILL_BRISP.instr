@@ -28,7 +28,7 @@
 * Time-of-Flight technique: for an efficient data collection allowing also for
 *   accurate neutron measurements as a function of external parameters such as
 *   temperature, pressure and magnetic field.
-* Carefull optimization of monochromator-collimators-Fermi chopper:  leading to
+* Careful optimization of monochromator-collimators-Fermi chopper:  leading to
 *   0.5 meV energy resolution and 0.02 Å-1 Q resolution in a typical
 *   configuration (20 meV incident energy and 4 m sample-detector distance),
 *   along with acceptable counting rates (flux at the sample 104 n s-1 cm-2).
@@ -91,18 +91,17 @@ DEFINE INSTRUMENT ILL_BRISP(DM=3.355, string coh="V.lau", string inc="NULL", str
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-  double LCE      = 1.0;       /* distance fermi chopper <--> sample   */
-  double LME;                  /* distance monochromator <--> sample   */
+  double LCE = 1.0; /* distance fermi chopper <--> sample   */
+  double LME;       /* distance monochromator <--> sample   */
 
-  double lambda   =0;
-  double A1       =17.5;
-  double RATIO    =4;
+  double lambda = 0;
+  double A1 = 17.5;
+  double RATIO = 4;
 
   double Ei;
   #pragma acc declare create(Ei)
   double lsd;
   double RH, RV;
-  
 %}
 
 USERVARS %{
@@ -122,44 +121,43 @@ USERVARS %{
 INITIALIZE
 %{
   double Ki, vi;
-  double RPM    =14960;	       /* Fermi chopper rotation speed, Disk=RPM/RATIO [rpm] */
+  double RPM = 14960; /* Fermi chopper rotation speed, Disk=RPM/RATIO [rpm] */
 
-  LME = 5.540+LCE;
-  LCC = LME-LCE-1.5;
-  lsd=LSD;
+  LME = 5.540 + LCE;
+  LCC = LME - LCE - 1.5;
+  lsd = LSD;
 
-  lambda= sin(A1*DEG2RAD)*2*DM;
+  lambda = sin (A1 * DEG2RAD) * 2 * DM;
 
-  Ki = 2*PI/lambda;
-  vi = K2V*fabs(Ki);
-  Ei = VS2E*vi*vi;
+  Ki = 2 * PI / lambda;
+  vi = K2V * fabs (Ki);
+  Ei = VS2E * vi * vi;
   #pragma acc update device(Ei)
 
-  DELAY   = LCC/vi;           /* neutron propagation time between choppers [s] */
+  DELAY = LCC / vi; /* neutron propagation time between choppers [s] */
 
-  printf("Instrument ILL_BRISP:\n\tTime of Flight Neutron Spectrometer for Small Angle Inelastic Scattering\n");
-  printf("Monochr. Bragg angle     [deg] %g\n",  A1);
-  printf("Wavelength               [AA]  %g\n",  lambda);
-  printf("Neutron velocity         [m/s] %g\n",  vi);
-  printf("Incident Energy          [meV] %g\n",  Ei);
+  printf ("Instrument ILL_BRISP:\n\tTime of Flight Neutron Spectrometer for Small Angle Inelastic Scattering\n");
+  printf ("Monochr. Bragg angle     [deg] %g\n", A1);
+  printf ("Wavelength               [AA]  %g\n", lambda);
+  printf ("Neutron velocity         [m/s] %g\n", vi);
+  printf ("Incident Energy          [meV] %g\n", Ei);
 
-  printf("Travel time: Disk./Fermi [us]  %g\n",  DELAY*1e6);
-  printf("CHOP Disk  Speed         [rpm] %g\n",  RPM/RATIO);
-  printf("CHOP Fermi Speed         [rpm] %g        (%g [Hz], %g [rad/s])\n",
-                                                 RPM, RPM/60, RPM/60*2*PI);
-  printf("CHOP Disk  Phase         [deg] %g\n",  DELAY*RPM/60*360);
-  printf("CHOP Fermi Phase         [deg] %g\n",  0.0);
+  printf ("Travel time: Disk./Fermi [us]  %g\n", DELAY * 1e6);
+  printf ("CHOP Disk  Speed         [rpm] %g\n", RPM / RATIO);
+  printf ("CHOP Fermi Speed         [rpm] %g        (%g [Hz], %g [rad/s])\n", RPM, RPM / 60, RPM / 60 * 2 * PI);
+  printf ("CHOP Disk  Phase         [deg] %g\n", DELAY* RPM / 60 * 360);
+  printf ("CHOP Fermi Phase         [deg] %g\n", 0.0);
 
-  printf("Dist. Monochromator-Fermi [m]  %g\n",  LME-LCE);
-  printf("Dist. Disk-Fermi          [m]  %g\n",  LCC);
-  printf("Dist. Sample-Detector     [m]  %g\n",  LSD);
+  printf ("Dist. Monochromator-Fermi [m]  %g\n", LME - LCE);
+  printf ("Dist. Disk-Fermi          [m]  %g\n", LCC);
+  printf ("Dist. Sample-Detector     [m]  %g\n", LSD);
 
-  Frequency=RPM/60; /* [rpm/60=rps=Hz]  */
+  Frequency = RPM / 60; /* [rpm/60=rps=Hz]  */
 
-  double L=LME;
+  double L = LME;
 
-  RV = 2*L*sin(DEG2RAD*A1);
-  RH = 2*L/sin(DEG2RAD*A1);
+  RV = 2 * L * sin (DEG2RAD * A1);
+  RH = 2 * L / sin (DEG2RAD * A1);
 %}
 
 TRACE
@@ -337,8 +335,8 @@ COMPONENT Detector_pre = Arm()
 AT(0,0,0) RELATIVE PREVIOUS
 EXTEND
 %{
-  Q=V2K*sqrt( (vx-vix)*(vx-vix)+(vy-viy)*(vy-viy)+(vz-viz)*(vz-viz) );
-  dE=Ef-Ei;
+  Q = V2K * sqrt ((vx - vix) * (vx - vix) + (vy - viy) * (vy - viy) + (vz - viz) * (vz - viz));
+  dE = Ef - Ei;
 %}
 
 COMPONENT Detector=Monitor_nD(  /* SANS XY detector */

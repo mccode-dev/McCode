@@ -36,7 +36,7 @@ Parameters in **boldface** are required; the others are optional.
 | Guide3_depth | m | Depth of third guide/precession field section | 3.315000e-01 |
 | Guide4_depth | m | Depth of fourth guide/precession field section | 5.650000e-02 |
 | Bguide | T | Field strength of guide/precession field | -5.000000e-04 |
-| Bextra | T | Field strength of extra field in guide field 1 to acheive echo | -2.120000e-02 |
+| Bextra | T | Field strength of extra field in guide field 1 to achieve echo | -2.120000e-02 |
 | Bt2 | T | Field in first triangular coil | -4.440000e-03 |
 | Bt1 | T | Field in second triangular coil | -2.560000e-03 |
 | DLambda | AA | Wavelength spread from source (half of it) | 4.166366e+00 |

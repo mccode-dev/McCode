@@ -17,6 +17,9 @@
 *
 * %Description
 * Validation of Union powder against standard PowderN component. 
+* comp_select selects a cylinder built from Union components (Powder_process and
+* Incoherent_process) or PowderN with the same parameters. Both should give the same
+* results on the 4π, banana and linear monitors.
 *
 * %Test: comp_select=1 Detector: detectors_m4pi_I=67635.2
 * %Test: comp_select=2 Detector: detectors_m4pi_I=67635.2
@@ -59,7 +62,7 @@ DEFINE INSTRUMENT Powder_validation(
 
 USERVARS
 %{
-int single_scattering_flag;
+  int single_scattering_flag;
 %}
 
 TRACE
@@ -98,8 +101,10 @@ WHEN(comp_select == 1)
 AT(0,0,1) RELATIVE a1
 EXTEND
 %{
-if (number_of_scattering_events == 1) single_scattering_flag = 1;
-else single_scattering_flag = 0;
+  if (number_of_scattering_events == 1)
+    single_scattering_flag = 1;
+  else
+    single_scattering_flag = 0;
 %}
 
 COMPONENT cylinder_sample_powder = PowderN(reflections=material_data_file, radius=sample_radius, yheight=sample_height, pack=pack, p_interact=0.8, thickness=0, d_phi=d_phi)
@@ -108,8 +113,10 @@ AT (0,0,0) RELATIVE sample_position
 ROTATED (0,0,0) RELATIVE sample_position
 EXTEND
 %{
-if (SCATTERED) single_scattering_flag = 1;
-else single_scattering_flag = 0;
+  if (SCATTERED)
+    single_scattering_flag = 1;
+  else
+    single_scattering_flag = 0;
 %}
 
 COMPONENT detectors_m4pi = PSD_monitor_4PI(radius=1, nx=180, ny=180, filename="4Pi_events.dat",restore_neutron=1)

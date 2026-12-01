@@ -16,7 +16,7 @@ Test instrument for validation of magnitude of multiple scattering in Incoherent
 The instrument considers "thin" and "thick" sample conditions.
 
 
-For the thin sample conditions, the following analytical calulations find the
+For the thin sample conditions, the following analytical calculations find the
 Neutron intensity at the detector to be 27.12:
 <div class="latex">
 $$

@@ -40,7 +40,7 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | FL | m | The focal length of the optical system | 12 |
-| optics_dist | m | The distance between souce and optic. In space this would be quite large :-). | 10 |
+| optics_dist | m | The distance between source and optic. In space this would be quite large :-). | 10 |
 | XWidth | m | The width of the user detector default is that of the ATHENA WFI large area detector | 0.13312 |
 | YHeight | m | The height of the user detector default is that of the ATHENA WFI large area detector | 0.13312 |
 | NX |  | Number of pixels along X in the user detector | 1024 |
@@ -49,7 +49,7 @@ Parameters in **boldface** are required; the others are optional.
 | reflectivity |  | Data file containing reflectivities (such as from IMD) | "mirror_coating_unity.txt" |
 | E0 | keV | Central energy of X-rays | 5 |
 | dE | keV | Half spread of energy spectrum to be emitted from source | 0.001 |
-| shellnumber |  | The row number for the miror module. This defines the shell. | 1 |
+| shellnumber |  | The row number for the mirror module. This defines the shell. | 1 |
 | geomfile |  | File which contains the geometry of the pores (i.e. radii,lengths) | "ATHENA_rings_1_20.dat" |
 
 ## Links

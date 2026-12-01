@@ -1,4 +1,4 @@
-# The `` Instrument
+# The `Test_NeXus_output` Instrument
 
 *McStas: Regression test of the NeXus writer of the McCode runtime.*
 
@@ -39,6 +39,8 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
+| tag | str | String stored in the NeXus file, containing '%' | "50%% done" |
+| longname | str | File name of the 'lmon' monitor | "lmon" |
 
 ## Links
 

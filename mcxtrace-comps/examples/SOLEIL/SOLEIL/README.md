@@ -27,7 +27,7 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| splits | 1 | shared SPLIT level. | 1 |
+| splits | 1 | Number of SPLIT repetitions at the sample of each beamline (shared) | 1 |
 
 ## Links
 

@@ -14,7 +14,7 @@
 * %Description
 * Instrument to study radiographic imaging of a LiFePO4 battery under charge/discharge. Developed for PaNOSC (EU H2020 GA No. 823852).
 *
-* Nota Bene: For simpification, this version of the instrument does <strong>NOT</strong> currently react to setting "battery_charge".
+* Nota Bene: For simplification, this version of the instrument does <strong>NOT</strong> currently react to setting "battery_charge".
 *
 * Radiography_Lithium_Battery was derived from Radiography_absorbing_edge. by Linda Udby and Peter Willendrup.
 *
@@ -37,109 +37,103 @@ DEFINE INSTRUMENT Radiography_Lithium_Battery(D=0.01,L=5, l=0.10, sample_used=0,
 
 DECLARE
 %{
-  double L0  = 5.0;   
-double thickness_one_layer_um;
-double thickness_one_layer_m;
-double thickness_all_layers_um;
-double battery_thickness_um;
-double battery_thickness_m;
+  double L0 = 5.0;
+  double thickness_one_layer_um;
+  double thickness_one_layer_m;
+  double thickness_all_layers_um;
+  double battery_thickness_um;
+  double battery_thickness_m;
 
-double negative_foil_thickness_m;
-double negative_electrode_thickness_m;
-double seperator_thickness_m;
-double positive_electrode_thickness_m;
-double positive_foil_thickness_m;
+  double negative_foil_thickness_m;
+  double negative_electrode_thickness_m;
+  double seperator_thickness_m;
+  double positive_electrode_thickness_m;
+  double positive_foil_thickness_m;
 
-double LiC6_inc,LiC6_abs;
-double LiFePO4_inc,LiFePO4_abs;
+  double LiC6_inc, LiC6_abs;
+  double LiFePO4_inc, LiFePO4_abs;
 
+  // Remember to add generated include declare section
+  #include "./generated_includes/battery_stack_declare.c"
 
-// Remember to add generated include declare section
-#include "./generated_includes/battery_stack_declare.c"
+  double battery_width;
+  double battery_depth;
+  double negative_foil_thickness_um;
+  double negative_electrode_thickness_um;
+  double seperator_thickness_um;
+  double positive_electrode_thickness_um;
+  double positive_foil_thickness_um;
+  double end_safety;
 
-double battery_width;
-double battery_depth;
-double negative_foil_thickness_um;
-double negative_electrode_thickness_um;
-double seperator_thickness_um;
-double positive_electrode_thickness_um;
-double positive_foil_thickness_um;
-double end_safety;
+  double sample_xoff; /* Sample x offset */
+  double det_w = 0.10;
+  double det_h = 0.10;
+  double sample_x = 0.10;
+  double sample_y = 0.10;
+  double sigma_inc = 1e-4; /*Smallest possible value close to 0 where the absorption XS is still correctly calculated in the Incoherent component*/
+  double sqrt2 = 1.414214;
+  double frac_interact = 1e-6; // set to something close to zero since we don't want to look at inchorent scattering. But do not set to 0 since then the
+                               // scattering from sigma_inc will be considered
 
-double sample_xoff ; /* Sample x offset */
-double det_w = 0.10;
-double det_h = 0.10;  
-double sample_x=0.10;
-double sample_y=0.10;
-double sigma_inc=1e-4;/*Smallest possible value close to 0 where the absorption XS is still correctly calculated in the Incoherent component*/
-double sqrt2=1.414214;         
-double frac_interact=1e-6; // set to something close to zero since we don't want to look at inchorent scattering. But do not set to 0 since then the scattering from sigma_inc will be considered            
+  double sigma_abs = 5.08;
+  double Vc = 13.827;
+  double sample_z = 0.01;
 
-double sigma_abs=5.08;
-double Vc=13.827;
-double sample_z=0.01;
-
-double Rota=90;
+  double Rota = 90;
 %}
 
 INITIALIZE
 %{
 
 
-sample_xoff  = sample_x/2*sqrt(2); /* Sample x offset */
+  sample_xoff = sample_x / 2 * sqrt (2); /* Sample x offset */
 
-if (sample_used == 1){Rota = 0;}
+  if (sample_used == 1) {
+    Rota = 0;
+  }
 
-battery_width=0.02;
-battery_depth=0.01;
-negative_foil_thickness_um=100;
-negative_electrode_thickness_um=150;
-seperator_thickness_um=80;
-positive_electrode_thickness_um=190;
-positive_foil_thickness_um=95;
-end_safety=0.0001;
+  battery_width = 0.02;
+  battery_depth = 0.01;
+  negative_foil_thickness_um = 100;
+  negative_electrode_thickness_um = 150;
+  seperator_thickness_um = 80;
+  positive_electrode_thickness_um = 190;
+  positive_foil_thickness_um = 95;
+  end_safety = 0.0001;
 
-negative_foil_thickness_m=negative_foil_thickness_um * 1E-6;
-negative_electrode_thickness_m=negative_electrode_thickness_um * 1E-6;
-seperator_thickness_m=seperator_thickness_um * 1E-6;
-positive_electrode_thickness_m=positive_electrode_thickness_um * 1E-6;
-positive_foil_thickness_m=positive_foil_thickness_um * 1E-6;
+  negative_foil_thickness_m = negative_foil_thickness_um * 1E-6;
+  negative_electrode_thickness_m = negative_electrode_thickness_um * 1E-6;
+  seperator_thickness_m = seperator_thickness_um * 1E-6;
+  positive_electrode_thickness_m = positive_electrode_thickness_um * 1E-6;
+  positive_foil_thickness_m = positive_foil_thickness_um * 1E-6;
 
-// Calculate layer thickness
-thickness_one_layer_um=2*negative_electrode_thickness_um+negative_foil_thickness_um+2*seperator_thickness_um+2*positive_electrode_thickness_um+positive_foil_thickness_um;
-thickness_one_layer_m = thickness_one_layer_um * 1E-6;
+  // Calculate layer thickness
+  thickness_one_layer_um = 2 * negative_electrode_thickness_um + negative_foil_thickness_um + 2 * seperator_thickness_um + 2 * positive_electrode_thickness_um
+                           + positive_foil_thickness_um;
+  thickness_one_layer_m = thickness_one_layer_um * 1E-6;
 
-thickness_all_layers_um=number_of_layers*thickness_one_layer_um;
+  thickness_all_layers_um = number_of_layers * thickness_one_layer_um;
 
-// Add extra layer of seperator on top
-battery_thickness_um = thickness_all_layers_um + seperator_thickness_um;
-battery_thickness_m = battery_thickness_um * 1E-6;
+  // Add extra layer of seperator on top
+  battery_thickness_um = thickness_all_layers_um + seperator_thickness_um;
+  battery_thickness_m = battery_thickness_um * 1E-6;
 
+  // Li content in LiC6 part depends on charge level, and thus do the cross sections for incoherent / absorption
 
+  // LiC6 attenuation factors (inc,abs) (1.5562,118.5159)
+  // C6 attenuation factors (inc,abs) (0.0113,0.0397)
 
-// Li content in LiC6 part depends on charge level, and thus do the cross sections for incoherent / absorption
+  LiC6_inc = 0.0113 + battery_charge * (1.5562 - 0.0113);
+  LiC6_abs = 0.0397 + battery_charge * (118.5159 - 0.0397);
 
-//LiC6 attenuation factors (inc,abs) (1.5562,118.5159)
-//C6 attenuation factors (inc,abs) (0.0113,0.0397)
+  // LiFePO4 attenuation factors (inc,abs) (1.8253,100.6390)
+  // FePO4 attenuation factors (inc,abs) (0.0221,0.43554)
 
-LiC6_inc = 0.0113 + battery_charge*(1.5562-0.0113);
-LiC6_abs = 0.0397 + battery_charge*(118.5159-0.0397);
+  LiFePO4_inc = 1.8253 - battery_charge * (1.8253 - 0.0221);
+  LiFePO4_abs = 100.6390 - battery_charge * (100.6390 - 0.43554);
 
-//LiFePO4 attenuation factors (inc,abs) (1.8253,100.6390)
-//FePO4 attenuation factors (inc,abs) (0.0221,0.43554)
-
-LiFePO4_inc = 1.8253 - battery_charge*(1.8253-0.0221);
-LiFePO4_abs = 100.6390 - battery_charge*(100.6390-0.43554);
-
-
-// Remember to add generated include initialize section
-#include "./generated_includes/battery_stack_initialize.c"
-
-
-
-
-
-
+  // Remember to add generated include initialize section
+  #include "./generated_includes/battery_stack_initialize.c"
 %}
 
 TRACE

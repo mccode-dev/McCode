@@ -74,7 +74,7 @@ Parameters in **boldface** are required; the others are optional.
 | dcm_order | 1 | DCM Bragg orders: 1 = first order only, 0 = all orders (lambda/2, lambda/3 contamination, all with the same r0 -> overestimated) | 1 |
 | sel_alpha | deg | Velocity selector twist angle (sets dl/l; assumed value) | 26 |
 | dcm_mosaic | arcmin | DCM crystal mosaic (sets dl/l; assumed value) | 60 |
-| direct_focus | 1 | 1: source illuminates the H52 entrance directly (efficient), | 1 |
+| direct_focus | 1 | 1: source illuminates the H52 entrance directly (efficient), - 0: full H5 window as in ILL_H5_new (includes H5 wall reflections) | 1 |
 
 ## Links
 
