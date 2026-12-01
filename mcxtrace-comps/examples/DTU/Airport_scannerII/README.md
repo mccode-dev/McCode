@@ -1,4 +1,4 @@
-# The `Airp_scannerII` Instrument
+# The `Airport_scannerII` Instrument
 
 *McXtrace: Example instrument to display how to use the absorption multiobject component*
 
@@ -13,7 +13,7 @@
 
 ```text
 This instrument simply has a lab source, a few monitors and a multi-off object scene
-by means of the Abs_objects component. By supliying a control file and a set of
+by means of the Abs_objects component. By supplying a control file and a set of
 off/ply-files a scene is put together which may be used for tomography style
 simulations. The default input file contains a single object: a mechanical socket.
 ```

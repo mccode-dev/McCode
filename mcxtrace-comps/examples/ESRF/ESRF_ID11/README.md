@@ -13,6 +13,9 @@
 
 ```text
 Model of the ESRF ID11 Transfocator based beamline.
+A source (divergent rectangular or Gaussian, chosen with SOURCE) is focused by three
+Lens_simple transfocators: Be or Al lenses at 31.5 m, Al lenses at 92.25 m and a Si
+nanofocus chip at 94 m. PSD and wavelength monitors sit at the EH1 and EH3 sample positions.
 ```
 
 ## Examples

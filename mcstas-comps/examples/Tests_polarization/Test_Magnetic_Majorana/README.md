@@ -19,7 +19,7 @@ Pol_Bfield with a so called Majorana field.
 See:
 Seeger et al. NIM A: Volume 457, Issues 1-2 , 11 January 2001, Pages 338-346
 
-Note that there are some sytematic fluctuation with the current solution.
+Note that there are some systematic fluctuation with the current solution.
 ```
 
 ## Examples

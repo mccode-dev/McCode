@@ -31,7 +31,7 @@ Parameters in **boldface** are required; the others are optional.
 |------|------|-------------|---------|
 | chopper | int | chopper=0 selects DiskChopper, chopper=1 selects a rotating Slit | 0 |
 | lambda | AA | Mean wavelength produced from the source | 10 |
-| dlambda | AA | Halfwidth of wavelenghts produced from the source | 9.9 |
+| dlambda | AA | Halfwidth of wavelengths produced from the source | 9.9 |
 | deltay | m | Position of centre of rotation vs. beam in slit case | 0.19 |
 | dx | m | Width of the slit | 0.016 |
 | nu | Hz | Chopper frequency | 10 |

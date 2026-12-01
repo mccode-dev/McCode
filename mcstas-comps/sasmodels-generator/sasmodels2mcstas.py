@@ -353,7 +353,7 @@ END\n\n"""
                             content_pd += f"    trace_{name} = (randnorm()*pd_{name}+1.0)*{name};\n"
                             content_pd0 += f"    double trace_{name}={name};\n"
                             pd_condition += f" pd_{name}!=0.0 ||"
-                            pd_def += f"* pd_{name}: [] (0,inf) defined as (dx/x), where x is de mean value and dx the standard devition of the variable.\n"
+                            pd_def += f"* pd_{name}: [] (0,inf) defined as (dx/x), where x is the mean value and dx the standard deviation of the variable.\n"
                             pd_init += f"        pd_{name}=0.0,\n"
                             break
 
@@ -375,7 +375,7 @@ END\n\n"""
                         content_pd20 += (
                             f"    double trace_{name}={name}, d{name}=0.0;\n"
                         )
-                        pd_def += f"* pd_{name}: [] (0,360) defined as (dx/x), where x is de mean value and dx the standard devition of the variable.\n"
+                        pd_def += f"* pd_{name}: [] (0,360) defined as (dx/x), where x is the mean value and dx the standard deviation of the variable.\n"
                         pd_init += f"        pd_{name}=0.0,\n"
                         pd_condition_ang += f" pd_{name}!=0.0 ||"
                         n_pd_angles += 1
@@ -399,7 +399,7 @@ END\n\n"""
 *         Risoe National Laboratory, Roskilde, Denmark
 *         Institut Laue Langevin, Grenoble, France
 *
-* Component: SasView_{MODELS[i]}
+* Component: SasView_{MODELS[i]}{suffix}
 *
 * %Identification
 * Written by: Jose Robledo
@@ -797,7 +797,7 @@ def generate_tests():
                     for pd_par in ["rg", "length", "thick", "radius"]:
                         if pd_par in name and not vec:
                             pd_pars.append(name)
-                            pd_def += f"* pd_{name}: [] (0,inf) defined as (dx/x), where x is de mean value and dx the standard devition of the variable.\n"
+                            pd_def += f"* pd_{name}: [] (0,inf) defined as (dx/x), where x is the mean value and dx the standard deviation of the variable.\n"
                             pd_init += f"      pd_{name}=0.0,\n"
                             pd_args += f"pd_{name}=pd_{name}, "
 
@@ -809,7 +809,7 @@ def generate_tests():
                         content2 += f"      {name}={angle},\n"
                         func_param_str += f"{name}={name}, "
                         pd_angles.append(name)
-                        pd_def += f"* pd_{name}: [] (0,360) defined as (dx/x), where x is de mean value and dx the standard devition of the variable.\n"
+                        pd_def += f"* pd_{name}: [] (0,360) defined as (dx/x), where x is the mean value and dx the standard deviation of the variable.\n"
                         pd_init += f"      pd_{name}=0.0,\n"
                         pd_args += f"pd_{name}=pd_{name}, "
 

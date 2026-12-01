@@ -1,4 +1,4 @@
-# The `Demo_shape_primitives_simple` Instrument
+# The `Demo_shape_primitives` Instrument
 
 *McXtrace: Demonstration instrument of some shapes used for mcdisplay*
 

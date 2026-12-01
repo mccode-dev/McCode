@@ -7,7 +7,7 @@
 - **Site:** Tests_polarization
 - **Author:** Erik B Knudsen (erkn@fysik.dtu.dk)
 - **Origin:** DTU Physics
-- **Date:** Current Date
+- **Date:** Oct 2009
 
 ## Description
 

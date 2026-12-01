@@ -1,6 +1,6 @@
 # The `Radiography_absorbing_edge` Instrument
 
-*McStas: Instrument to study radiographic imaging of an absobing edge sample used for "Spacial resolution in neutron imaging" Moodle quiz in the Virtual Neutrons for Teaching project
+*McStas: Instrument to study radiographic imaging of an absorbing edge sample used for "Spatial resolution in neutron imaging" Moodle quiz in the Virtual Neutrons for Teaching project
 http://vnt.nmi3.org/moodle/mod/quiz/view.php?id=56*
 
 ## Identification
@@ -13,7 +13,7 @@ http://vnt.nmi3.org/moodle/mod/quiz/view.php?id=56*
 ## Description
 
 ```text
-Instrument to study radiographic imaging of an absobing edge sample used for "Spacial resolution in neutron imaging" Moodle quiz in the Virtual Neutrons for Teaching project
+Instrument to study radiographic imaging of an absorbing edge sample used for "Spatial resolution in neutron imaging" Moodle quiz in the Virtual Neutrons for Teaching project
 http://vnt.nmi3.org/moodle/mod/quiz/view.php?id=56
 
 Example: mcrun  Radiography_absorbing_edge.instr -n5e8 l=0.2 -d EdgeImaging

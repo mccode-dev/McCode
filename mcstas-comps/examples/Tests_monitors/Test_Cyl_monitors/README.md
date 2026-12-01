@@ -47,8 +47,8 @@ Parameters in **boldface** are required; the others are optional.
 | L1 | m | Source-sample distance | 10 |
 | bins |  | Number of bins on monitors | 100 |
 | omega | deg | Focusing angle wrt. sample | 90 |
-| thmin | deg | Minimum angle mesured | -180 |
-| thmax | deg | Maximum angle mesured | 180 |
+| thmin | deg | Minimum angle measured | -180 |
+| thmax | deg | Maximum angle measured | 180 |
 | focus_aw | deg | Angular width of focusing from sample | 10 |
 | focus_ah | deg | Angular height of focusing from sample | 2 |
 | focus_xw | m | Width of focusing from sample | 0 |

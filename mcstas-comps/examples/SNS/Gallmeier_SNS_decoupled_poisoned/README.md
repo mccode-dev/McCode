@@ -13,6 +13,8 @@
 
 ```text
 Simple instrumentfile for estimating SNS brilliance, moderator is a the Gallmeier SNS_source_analytic applying Ikeda-Carpenter vs. Pade function fits to MCNPX tables.
+The source is followed directly by a Brilliance_monitor, which records the peak and
+mean brilliance between Lambda_min and Lambda_max.
 ```
 
 ## Examples

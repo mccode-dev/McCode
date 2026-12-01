@@ -107,7 +107,11 @@ double FormfactorCylinder(double q, double MajorSemiAxis, double MinorSemiAxis, 
 
 		// Computation
 		Dummy1 = (q * q) * (r * r);
-		Dummy2 = 2 * ((exp(-Dummy1) + Dummy1 - 1) / (Dummy1 * Dummy1));
+		// Series for small Dummy1, where the closed form cancels
+		if (Dummy1 < 1e-3)
+			Dummy2 = 1 - Dummy1 / 3 + Dummy1 * Dummy1 / 12;
+		else
+			Dummy2 = 2 * ((exp(-Dummy1) + Dummy1 - 1) / (Dummy1 * Dummy1));
 
 		ReturnValue = Dummy2;
 
@@ -135,7 +139,11 @@ double FormfactorCylinder(double q, double MajorSemiAxis, double MinorSemiAxis, 
 		double ReturnValue;
 
 		// Computation
-		ReturnValue = (1.0 - exp(-pow(x, 2))) / pow(x, 2);
+		// Series for small x, where the closed form cancels
+		if (x * x < 1e-3)
+			ReturnValue = 1 - x * x / 2 + x * x * x * x / 6;
+		else
+			ReturnValue = (1.0 - exp(-pow(x, 2))) / pow(x, 2);
 
 		return ReturnValue;
 	}

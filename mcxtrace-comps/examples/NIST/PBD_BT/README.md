@@ -6,8 +6,8 @@
 
 - **Site:** NIST
 - **Author:** Marcus H. Mendenhall (marcus.mendenhall@nist.gov)
-- **Origin:** Your institution
-- **Date:** Current Date
+- **Origin:** NIST
+- **Date:** Jan 2019
 
 ## Description
 
@@ -39,7 +39,7 @@ Parameters in **boldface** are required; the others are optional.
 | mono_rotation | deg | Rotation angle of the monochromator crystal. | 0.0 |
 | use_mono |  | Flag enabling/disabling the monochromator. | 1 |
 | mono_detuning_seconds | arcsec | Detuning angle for the monochromator crystal(s). | 34 |
-| mono_misalignment_angle_arcsec | arcsec | Mislignment of the monochromator. | 0 |
+| mono_misalignment_angle_arcsec | arcsec | Misalignment of the monochromator. | 0 |
 | mono_incident_angle_deg | deg | Nominal angle of incidence for beam vs. monochromator. | 3.0 |
 | slit_1_vert | m | 1st aperture vertical. | 0.001 |
 | slit_1_hor | m | 1st aperture horizontal. | 0.0015 |
@@ -47,7 +47,7 @@ Parameters in **boldface** are required; the others are optional.
 | slit_2_hor | m | 2nd aperture horizontal. | 0.002 |
 | emin | keV | Minimal energy to sample. | 8.046 |
 | emax | keV | Maximal energy to sample. | 8.050 |
-| omega | deg | Sample roation around the Y-axis. | 106.715 |
+| omega | deg | Sample rotation around the Y-axis. | 106.715 |
 | theta | deg | Sample rotation around the X-axis. | -160.0725 |
 | crystal_central_angle | deg | sample_crystal_angle. | 53.355 |
 | hh |  | 1st Miller index of the sample crystal reflection under study. | 4 |

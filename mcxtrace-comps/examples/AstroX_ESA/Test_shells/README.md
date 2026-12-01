@@ -12,7 +12,7 @@
 ## Description
 
 ```text
-Single shell example telescope using a combinatiopn of parabolic/hyperbolic shell
+Single shell example telescope using a combination of parabolic/hyperbolic shell
 optical plates covering the full circle. Reflectivity is 1 for all energies.
 
 Example: Test_shells.instr shell_type=1

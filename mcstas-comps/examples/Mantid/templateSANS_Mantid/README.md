@@ -13,7 +13,7 @@ etc. Will be developed further at later time.*
 ## Description
 
 ```text
-Very simple test instrument for the Sans_spheres componen
+Very simple test instrument for the Sans_spheres component
 
 Modified to show a proof of concept method for storing a 'Mantid friendly' type of NeXus file.
 

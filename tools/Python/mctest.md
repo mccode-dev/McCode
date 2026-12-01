@@ -64,6 +64,7 @@ targets, and where that can mislead, is explained in
 | `--compilemax S` | max seconds allowed per compilation (default: 1800; x100 with `--lint`) |
 | `--runmax S` | max seconds allowed per test run (default: 3600) |
 | `--displaymax S` | max seconds allowed per test display run (default: 60) |
+| `--displayncount N` | ncount for the display runs, i.e. rays shown (default: `1e3`; 0 with `--openacc`) |
 | `--nsigma N` | accept a test value (each point of a scan) within N × the combined error bar `sqrt(ERR_test² + ERR_target²)`, when the target line gives `NAME_ERR`; targets without it are assumed to come from the unscaled ncount (`√(1+F)·ERR_test` with `--statfactor F`, `√2·ERR_test` by default) and are also accepted within 20 %. Error bars from fewer than 100 effective events `(I/ERR)²` are not used: the 20 % rule applies |
 | `--statfactor F` | scale the ncount of every test (and per scan point) by F, e.g. `0.01` for quick runs or `100` for reference-quality ones; with `--nsigma`/`--pvalue`, a target without `NAME_ERR` is assumed to come from the unscaled ncount (combined error bar `√(1+F)·ERR_test`) |
 | `--pvalue P` | as `--nsigma`, given as a two-sided Gaussian p-value (e.g. `0.0027` = 3σ, `5.7e-7` = 5σ) |

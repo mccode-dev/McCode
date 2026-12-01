@@ -46,7 +46,7 @@ Parameters in **boldface** are required; the others are optional.
 | Delta_Rho | cm^-2 | Scattering length density | 6e10 |
 | frac_dir | 1 | Fraction of statistics for direct beam | 0.03 |
 | frac_inc | 1 | Fraction of statistics for incoherent scattering in scattered beam | 0.01 |
-| modnum | int | Sample "modle number" from SANS_benchmark2 | 1 |
+| modnum | int | Sample "model number" from SANS_benchmark2 | 1 |
 
 ## Links
 
