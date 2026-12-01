@@ -67,9 +67,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT ILL_D2B(lambda=1.594, DM=0, string Powder="Na2Ca3Al2F14.laz",
-	RV=-1, L1=16.05, L2=2.645, L3=1.3, verbose=1, ALPHA1=18,ALPHA2=11,ALPHA3=5,
-	ETA=12, THETA_M=67.5, TILT=0, SM=1, Dheight=0.3,coating=0)
+DEFINE INSTRUMENT ILL_D2B(
+  lambda = 1.594, DM = 0, string Powder = "Na2Ca3Al2F14.laz", RV = -1, L1 = 16.05, L2 = 2.645, L3 = 1.3, verbose = 1, ALPHA1 = 18, ALPHA2 = 11, ALPHA3 = 5,
+  ETA = 12, THETA_M = 67.5, TILT = 0, SM = 1, Dheight = 0.3, coating = 0)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -152,135 +152,120 @@ INITIALIZE
 TRACE
 
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* source with constant flux. Directly send neutron events to monochromator area */
-COMPONENT Source = Source_gen(dist = 11, focus_xw = fabs(0.05*fabs(sin(DEG2RAD*THETA_M))), focus_yh = 0.3, radius=0.11,
-	lambda0 = lambda, dlambda = lambda*0.01,
-	T1=683.7,I1=0.5874e+13,T2=257.7,I2=2.5099e+13,T3=16.7 ,I3=1.0343e+12)
-  AT (0, 0, 0) RELATIVE Origin
+COMPONENT Source = Source_gen(
+  dist = 11, focus_xw = fabs(0.05*fabs(sin(DEG2RAD*THETA_M))), focus_yh = 0.3, radius = 0.11, lambda0 = lambda, dlambda = lambda*0.01, T1 = 683.7,
+  I1 = 0.5874e+13, T2 = 257.7, I2 = 2.5099e+13, T3 = 16.7, I3 = 1.0343e+12)
+AT (0, 0, 0) RELATIVE Origin
 
 /* octogonal slit, and further rectangular slits */
-COMPONENT Win0 = Slit(radius = 0.11)                   AT (0, 0, 2.462) RELATIVE Origin
-COMPONENT Oct1 = Slit(xwidth = 0.15, yheight = 0.15)   AT (0, 0, 2.512) RELATIVE Origin
-COMPONENT Oct2 = Slit(xwidth = 0.177, yheight = 0.177) AT (0, 0, 2.512) RELATIVE Origin ROTATED (0,0,45) RELATIVE Origin
-COMPONENT Win1 = Slit(radius = 0.0565)  AT (0, 0, 3.5321) RELATIVE Origin
-COMPONENT Win2 = Slit(radius = 0.0555)  AT (0, 0, 4.0421) RELATIVE Origin
-COMPONENT Win3 = Slit(radius = 0.0575)  AT (0, 0, 4.087)  RELATIVE Origin
-COMPONENT Win4 = Slit(radius = 0.0575)  AT (0, 0, 4.999)  RELATIVE Origin
-COMPONENT Win5 = Slit(radius = 0.0625)  AT (0, 0, 5.006)  RELATIVE Origin
-COMPONENT Win6 = Slit(radius = 0.0625)  AT (0, 0, 5.151)  RELATIVE Origin
+COMPONENT Win0 = Slit(radius = 0.11)
+AT (0, 0, 2.462) RELATIVE Origin
+COMPONENT Oct1 = Slit(xwidth = 0.15, yheight = 0.15)
+AT (0, 0, 2.512) RELATIVE Origin
+COMPONENT Oct2 = Slit(xwidth = 0.177, yheight = 0.177)
+AT (0, 0, 2.512) RELATIVE Origin
+ROTATED (0, 0, 45) RELATIVE Origin
+COMPONENT Win1 = Slit(radius = 0.0565)
+AT (0, 0, 3.5321) RELATIVE Origin
+COMPONENT Win2 = Slit(radius = 0.0555)
+AT (0, 0, 4.0421) RELATIVE Origin
+COMPONENT Win3 = Slit(radius = 0.0575)
+AT (0, 0, 4.087) RELATIVE Origin
+COMPONENT Win4 = Slit(radius = 0.0575)
+AT (0, 0, 4.999) RELATIVE Origin
+COMPONENT Win5 = Slit(radius = 0.0625)
+AT (0, 0, 5.006) RELATIVE Origin
+COMPONENT Win6 = Slit(radius = 0.0625)
+AT (0, 0, 5.151) RELATIVE Origin
 
-COMPONENT SMguide = Guide(w1=0.07, h1=0.3, m=coating, l=5)
-  WHEN (coating>0)
-  AT (0,0,11) RELATIVE Origin
+COMPONENT SMguide = Guide(w1 = 0.07, h1 = 0.3, m = coating, l = 5)
+WHEN (coating>0)
+AT (0, 0, 11) RELATIVE Origin
 
 /* ALPHA1 collimator */
-COMPONENT Alpha_One = Collimator_linear(
-  xwidth = 0.07, yheight = 0.30, length = 0.70, divergence = ALPHA1, transmission = 1.0)
-  WHEN (ALPHA1>0)
-  AT (0, 0, L1-1.045) RELATIVE Origin
+COMPONENT Alpha_One = Collimator_linear(xwidth = 0.07, yheight = 0.30, length = 0.70, divergence = ALPHA1, transmission = 1.0)
+WHEN (ALPHA1>0)
+AT (0, 0, L1-1.045) RELATIVE Origin
 
 COMPONENT Slit_Mono = Slit(xwidth = 0.05, yheight = 0.3)
-  AT (0, 0, L1-0.1) RELATIVE Origin
+AT (0, 0, L1-0.1) RELATIVE Origin
 
-COMPONENT D2B_Mono_XY = Monitor_nD(
-     options="x y",
-     bins = 40, xwidth = 0.1, yheight = 0.3, restore_neutron=1)
-   AT (0, 0, 0) RELATIVE PREVIOUS
-COMPONENT D2B_ALPHA1_Div = Monitor_nD(
-     options="dx limits=[-0.5 0.5] dy limits=[-1 1]",
-     bins = 40, xwidth = 0.1, yheight = 0.3, restore_neutron=1)
-   AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT D2B_Mono_XY = Monitor_nD(options = "x y", bins = 40, xwidth = 0.1, yheight = 0.3, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT D2B_ALPHA1_Div = Monitor_nD(options = "dx limits=[-0.5 0.5] dy limits=[-1 1]", bins = 40, xwidth = 0.1, yheight = 0.3, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT D2B_Mono_Lambda = Monitor_nD(
-     options=lamopts,
-     bins = 40, xwidth = 0.1, yheight = 0.3, restore_neutron=1)
-   AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT D2B_Mono_Lambda = Monitor_nD(options = lamopts, bins = 40, xwidth = 0.1, yheight = 0.3, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* TIP: monochromator cradle */
 COMPONENT mono_cradle = Arm()
-  AT (0, 0, L1) RELATIVE Origin
+AT (0, 0, L1) RELATIVE Origin
 
 /* TIP: curved monochromator with NH>1 NV>1 et RH>0 RV>0 */
-SPLIT COMPONENT Monok = Monochromator_curved(
-    width = 0.1, height = 0.3, NH = 1, NV = 28, RV=RV,
-    mosaich = ETA, mosaicv = 12, DM = DM)
-  AT (0, 0, 0) RELATIVE mono_cradle
-  ROTATED (0, THETA_M+TILT, 0) RELATIVE mono_cradle
+SPLIT COMPONENT Monok = Monochromator_curved(width = 0.1, height = 0.3, NH = 1, NV = 28, RV = RV, mosaich = ETA, mosaicv = 12, DM = DM)
+AT (0, 0, 0) RELATIVE mono_cradle
+ROTATED (0, THETA_M+TILT, 0) RELATIVE mono_cradle
 
-COMPONENT sphere = PSD_monitor_4PI(filename="sphere", radius=0.5, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE mono_cradle
+COMPONENT sphere = PSD_monitor_4PI(filename = "sphere", radius = 0.5, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE mono_cradle
 
-  
 /* TIP: positioning diffraction direction for monok (order 1) */
 COMPONENT mono_out = Arm()
-  AT (0, 0, 0) RELATIVE mono_cradle
-  ROTATED (0, 2*THETA_M, 0) RELATIVE mono_cradle
+AT (0, 0, 0) RELATIVE mono_cradle
+ROTATED (0, 2*THETA_M, 0) RELATIVE mono_cradle
 
-COMPONENT Shield_Hole = Guide_channeled(
-    w1 = 0.05, h1 = 0.274, w2 = 0.044, h2 = 0.201, l = 0.752, R0 = 0, nslit = 1)
-  AT (0, 0, 0.304) RELATIVE mono_out
+COMPONENT Shield_Hole = Guide_channeled(w1 = 0.05, h1 = 0.274, w2 = 0.044, h2 = 0.201, l = 0.752, R0 = 0, nslit = 1)
+AT (0, 0, 0.304) RELATIVE mono_out
 
 /* ALPHA2 collimator */
-COMPONENT Alpha_Two = Collimator_linear(
-    xwidth = 0.05, yheight = 0.2, length = 0.2, divergence = ALPHA2, transmission = 1.0)
-  WHEN (ALPHA2>0)
-  AT (0, 0, L2-0.25) RELATIVE mono_out
+COMPONENT Alpha_Two = Collimator_linear(xwidth = 0.05, yheight = 0.2, length = 0.2, divergence = ALPHA2, transmission = 1.0)
+WHEN (ALPHA2>0)
+AT (0, 0, L2-0.25) RELATIVE mono_out
 
 COMPONENT Slit_Sample = Slit(xwidth = 0.01, yheight = 0.05)
-  AT (0, 0, L2-0.02) RELATIVE mono_out
+AT (0, 0, L2-0.02) RELATIVE mono_out
 
-COMPONENT D2B_ALPHA2_Div = Monitor_nD(
-     options="dx limits=[-0.5 0.5] dy limits=[-1 1]",
-     bins = 40, xwidth = 0.02, yheight = 0.05, restore_neutron=1)
-   AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT D2B_ALPHA2_Div = Monitor_nD(options = "dx limits=[-0.5 0.5] dy limits=[-1 1]", bins = 40, xwidth = 0.02, yheight = 0.05, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT D2B_Sample_Lambda = Monitor_nD(
-     options=lamopts,
-     bins = 40, xwidth = 0.02, yheight = 0.05, restore_neutron=1)
-   AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT D2B_Sample_Lambda = Monitor_nD(options = lamopts, bins = 40, xwidth = 0.02, yheight = 0.05, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* sample position */
 SPLIT COMPONENT Arm_Sample = Arm()
-  AT (0, 0, L2) RELATIVE mono_out
+AT (0, 0, L2) RELATIVE mono_out
 
-COMPONENT Container_in = PowderN(reflections="V.lau", barns=0, radius = 0.0025+0.00051, thickness = 0.0005, yheight = 0.04,
-                         concentric = 1, p_interact=0.1, d_phi=RAD2DEG*atan2(Dheight+0.05,L3))
-  AT (0, 0, 0) RELATIVE Arm_Sample
+COMPONENT Container_in = PowderN(
+  reflections = "V.lau", barns = 0, radius = 0.0025+0.00051, thickness = 0.0005, yheight = 0.04, concentric = 1, p_interact = 0.1,
+  d_phi = RAD2DEG*atan2(Dheight+0.05, L3))
+AT (0, 0, 0) RELATIVE Arm_Sample
 
-COMPONENT Sample = PowderN(
-    reflections = Powder, radius = 0.0025, d_phi=RAD2DEG*atan2(Dheight+0.05,L3),
-    yheight = 0.04)
-  AT (0, 0, 0) RELATIVE Arm_Sample
+COMPONENT Sample = PowderN(reflections = Powder, radius = 0.0025, d_phi = RAD2DEG*atan2(Dheight+0.05, L3), yheight = 0.04)
+AT (0, 0, 0) RELATIVE Arm_Sample
 
-COMPONENT Container_out = COPY(Container_in)(concentric=0)
-  AT (0, 0, 0) RELATIVE Arm_Sample
+COMPONENT Container_out = COPY(Container_in)(concentric = 0)
+AT (0, 0, 0) RELATIVE Arm_Sample
 
 /* ALPHA3 radial collimator */
 COMPONENT collimador_radial = Collimator_radial(
-    yheight=Dheight, length=.30,
-    divergence=ALPHA3,verbose=1,approx=1,
-    theta_min=-165, theta_max=-5, radius=L3-0.3-0.01)
-  WHEN (ALPHA3>0)
-	AT (0, 0, 0) RELATIVE Sample
+  yheight = Dheight, length = .30, divergence = ALPHA3, verbose = 1, approx = 1, theta_min = -165, theta_max = -5, radius = L3-0.3-0.01)
+WHEN (ALPHA3>0)
+AT (0, 0, 0) RELATIVE Sample
 
 /* perfect detector: 1D(theta) */
-COMPONENT D2B_BananaTheta = Monitor_nD(
-    options = "banana, angle limits=[5 165], bins=3200",
-    radius = L3, yheight = Dheight, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE Sample
+COMPONENT D2B_BananaTheta = Monitor_nD(options = "banana, angle limits=[5 165], bins=3200", radius = L3, yheight = Dheight, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample
 
-COMPONENT D2B_BananaThetaCenter = Monitor_nD(
-    options = "banana, angle limits=[5 165], bins=3200",
-    radius = L3, yheight = 0.1, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE Sample
+COMPONENT D2B_BananaThetaCenter = Monitor_nD(options = "banana, angle limits=[5 165], bins=3200", radius = L3, yheight = 0.1, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample
 
 /* perfect detector: 2D(theta,y) to see diffraction rings */
-COMPONENT D2B_BananaPSD = Monitor_nD(
-    options = "banana, theta limits=[-165 -5] bins=320, y bins=25",
-    radius = L3*1.005, yheight = Dheight)
-  AT (0, 0, 0) RELATIVE Sample
+COMPONENT D2B_BananaPSD = Monitor_nD(options = "banana, theta limits=[-165 -5] bins=320, y bins=25", radius = L3*1.005, yheight = Dheight)
+AT (0, 0, 0) RELATIVE Sample
 
 /* The END token marks the instrument definition end */
 END

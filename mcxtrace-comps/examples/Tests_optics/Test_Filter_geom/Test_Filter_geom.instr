@@ -35,7 +35,7 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT Test_Filter_geom(string filter_mat="Rh.txt",thickness=100e-6,L0=1,DL=0.1, F2=0, int shape=0, refraction=0)
+DEFINE INSTRUMENT Test_Filter_geom(string filter_mat = "Rh.txt", thickness = 100e-6, L0 = 1, DL = 0.1, F2 = 0, int shape = 0, refraction = 0)
 
 DECLARE
 %{
@@ -49,45 +49,33 @@ INITIALIZE
 TRACE
 
 COMPONENT Origin = Progress_bar()
-AT(0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
+COMPONENT Source = Source_div(lambda0 = L0, dlambda = DL, xwidth = thickness*2, yheight = thickness*2)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT Source=Source_div(
-    lambda0=L0,dlambda=DL,  xwidth=thickness*2, yheight=thickness*2
-)
-AT (0,0,0) RELATIVE Origin
+COMPONENT l_mon0 = L_monitor(filename = "l_mon0", nL = 200, xwidth = 0.1, yheight = 0.1, Lmin = L0-1.1*DL, Lmax = L0+1.1*DL)
+AT (0, 0, 1e-6) RELATIVE Source
 
-COMPONENT l_mon0 = L_monitor(
-    filename="l_mon0",nL=200,xwidth=0.1, yheight=0.1, Lmin=L0-1.1*DL, Lmax=L0+1.1*DL
-)
-AT (0,0,1e-6) RELATIVE Source
+COMPONENT filter_box = Filter(material_datafile = filter_mat, xwidth = thickness, yheight = 0.1, zdepth = thickness, refraction = refraction)
+WHEN (shape == 0)
+AT (0, 0, 0.5) RELATIVE Source
 
-COMPONENT filter_box = Filter(
-    material_datafile=filter_mat, xwidth=thickness, yheight=0.1,zdepth=thickness, refraction=refraction
-)
-WHEN (shape == 0) AT (0,0,0.5) RELATIVE Source
+COMPONENT filter_sphere = Filter(material_datafile = filter_mat, radius = thickness, refraction = refraction)
+WHEN (shape == 1)
+AT (0, 0, 0.5) RELATIVE Source
 
-COMPONENT filter_sphere = Filter(
-    material_datafile=filter_mat, radius=thickness, refraction=refraction
-)
-WHEN (shape == 1) AT (0,0,0.5) RELATIVE Source
+COMPONENT filter_cyl = Filter(material_datafile = filter_mat, yheight = 0.1, radius = thickness, refraction = refraction)
+WHEN (shape == 2)
+AT (0, 0, 0.5) RELATIVE Source
 
-COMPONENT filter_cyl = Filter(
-    material_datafile=filter_mat,yheight=0.1,radius=thickness, refraction=refraction
-)
-WHEN (shape == 2) AT (0,0,0.5) RELATIVE Source
+COMPONENT psd1 = PSD_monitor(xwidth = thickness*4, yheight = thickness*4, nx = 512, ny = 512, filename = "psd1", restore_xray = 1)
+AT (0, 0, thickness*2) RELATIVE filter_box
 
-COMPONENT psd1 = PSD_monitor(xwidth = thickness*4, yheight= thickness*4, nx=512, ny=512, filename="psd1", restore_xray=1)
-AT(0,0,thickness*2) RELATIVE filter_box
+COMPONENT psd2 = PSD_monitor(xwidth = thickness*4, yheight = thickness*4, nx = 512, ny = 512, filename = "psd2", restore_xray = 1)
+AT (0, 0, 0.1) RELATIVE filter_box
 
-COMPONENT psd2 = PSD_monitor(xwidth = thickness*4, yheight= thickness*4, nx=512, ny=512, filename="psd2", restore_xray=1)
-AT(0,0,0.1) RELATIVE filter_box
-
-COMPONENT l_mon1 = L_monitor(
-    filename="l_mon1",nL=200,xwidth=0.1, yheight=0.1, Lmin=L0-1.1*DL, Lmax=L0+1.1*DL
-)
-AT (0,0,1) RELATIVE Source
-
-
+COMPONENT l_mon1 = L_monitor(filename = "l_mon1", nL = 200, xwidth = 0.1, yheight = 0.1, Lmin = L0-1.1*DL, Lmax = L0+1.1*DL)
+AT (0, 0, 1) RELATIVE Source
 
 END

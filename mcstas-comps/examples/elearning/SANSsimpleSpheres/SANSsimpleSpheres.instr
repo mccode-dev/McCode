@@ -41,7 +41,8 @@
 *******************************************************************************/
 
 /* Change name of instrument and input parameters with default values */
-DEFINE INSTRUMENT SANSsimpleSpheres(pinhole_rad=0.004,LC=3,LD=3,Lambda=6, DLambda=0.001, R=400, dR=0,PHI=1e-2, Delta_Rho=0.6, BEAMSTOP=1,SAMPLE=1)
+DEFINE INSTRUMENT SANSsimpleSpheres(
+  pinhole_rad = 0.004, LC = 3, LD = 3, Lambda = 6, DLambda = 0.001, R = 400, dR = 0, PHI = 1e-2, Delta_Rho = 0.6, BEAMSTOP = 1, SAMPLE = 1)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -88,61 +89,45 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding a neutron source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
-
+AT (0, 0, 0) ABSOLUTE
 
 COMPONENT source = Source_Maxwell_3(
-    size = 2*pinhole_rad, Lmin = Lambda-DLambda, Lmax = Lambda+DLambda, dist = LC,
-    focus_xw = pinhole_rad, focus_yh = pinhole_rad, T1 = 150.42,
-    T2 = 38.74, T3 = 14.84, I1 = 3.67, I2 =  3.64e11,
-    I3 =  0.95e11)
-  AT (0, 0, 0) RELATIVE Origin
+  size = 2*pinhole_rad, Lmin = Lambda-DLambda, Lmax = Lambda+DLambda, dist = LC, focus_xw = pinhole_rad, focus_yh = pinhole_rad, T1 = 150.42, T2 = 38.74,
+  T3 = 14.84, I1 = 3.67, I2 = 3.64e11, I3 = 0.95e11)
+AT (0, 0, 0) RELATIVE Origin
 
+COMPONENT ArmSlit1 = Arm()
+AT (0, 0, 6-LC+0.001) RELATIVE source
 
-COMPONENT ArmSlit1 = Arm(
-    )
-  AT (0, 0, 6-LC+0.001) RELATIVE source
-
-COMPONENT CircSlit1 = Slit(
-    radius = pinhole_rad)
-  AT (0, 0, 0) RELATIVE ArmSlit1
+COMPONENT CircSlit1 = Slit(radius = pinhole_rad)
+AT (0, 0, 0) RELATIVE ArmSlit1
 
 COMPONENT ArmSlit2 = Arm()
-  AT (0,0,6) RELATIVE source
+AT (0, 0, 6) RELATIVE source
 
-COMPONENT CircSlit2 = Slit(
-    radius = pinhole_rad)
-  AT (0, 0, 0) RELATIVE ArmSlit2
+COMPONENT CircSlit2 = Slit(radius = pinhole_rad)
+AT (0, 0, 0) RELATIVE ArmSlit2
 
-COMPONENT SampleArm =  Arm()
-  AT (0,0,0.05) RELATIVE ArmSlit2
-
+COMPONENT SampleArm = Arm()
+AT (0, 0, 0.05) RELATIVE ArmSlit2
 
 COMPONENT sample = SANSSpheresPolydisperse(
-    R = R, dR = dR, Concentration = conc, DeltaRho = DeltaRho,
-    AbsorptionCrosssection = 0.5, xwidth = 4*pinhole_rad,
-    yheight = 4*pinhole_rad, zdepth = 0.005,
-    SampleToDetectorDistance = LD, DetectorRadius = 1.03*Rdet)
-  WHEN(SAMPLE) AT (0, 0, 0) RELATIVE SampleArm
+  R = R, dR = dR, Concentration = conc, DeltaRho = DeltaRho, AbsorptionCrosssection = 0.5, xwidth = 4*pinhole_rad, yheight = 4*pinhole_rad, zdepth = 0.005,
+  SampleToDetectorDistance = LD, DetectorRadius = 1.03*Rdet)
+WHEN (SAMPLE)
+AT (0, 0, 0) RELATIVE SampleArm
 
-COMPONENT beamstop = Beamstop(
-    radius = 3*pinhole_rad)
-  WHEN(BEAMSTOP)  AT (0, 0, LD-0.01) RELATIVE ArmSlit2
+COMPONENT beamstop = Beamstop(radius = 3*pinhole_rad)
+WHEN (BEAMSTOP)
+AT (0, 0, LD-0.01) RELATIVE ArmSlit2
 
-
-COMPONENT PSD = PSD_monitor(
-    nx = 128, ny = 128, restore_neutron = 1, filename = "PSD.dat",
-    xwidth = 1, yheight = 1)
-  AT (0, 0, LD-0.001) RELATIVE ArmSlit2
-
+COMPONENT PSD = PSD_monitor(nx = 128, ny = 128, restore_neutron = 1, filename = "PSD.dat", xwidth = 1, yheight = 1)
+AT (0, 0, LD-0.001) RELATIVE ArmSlit2
 
 COMPONENT q_monitor = SANSQMonitor(
-    RFilename = "rdetector.dat", qFilename = "qdetector.dat",
-    NumberOfBins = 100, restore_neutron = 1,
-    RadiusDetector = Rdet, DistanceFromSample = LD,
-    LambdaMin = Lambda, Lambda0 = Lambda)
-  AT (0, 0, LD+0.001) RELATIVE ArmSlit2
-
+  RFilename = "rdetector.dat", qFilename = "qdetector.dat", NumberOfBins = 100, restore_neutron = 1, RadiusDetector = Rdet, DistanceFromSample = LD,
+  LambdaMin = Lambda, Lambda0 = Lambda)
+AT (0, 0, LD+0.001) RELATIVE ArmSlit2
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

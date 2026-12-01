@@ -49,18 +49,12 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT Supermirror_thin_substrate(src_x=0.01, src_y=0.09,
-W_Centre=5, W_Half_Width=3, A_FWHM=0.05, Detector_Distance=1, Length=4, Thickness_In_mm=0.5,
-string Mirror_Coated_Side="BothCoated", string Mirror_Plus="FeSiPlus", Mirror_Plus_m=3.5,
-string Mirror_Minus="FeSiMinus", 
-string Absorber_Coated_Side="BothNotCoated",
-string Absorber="Empty",
-Absorber_Thickness_In_Micron=0, 
-string Substrate="GlassNoAttenuation",
-string Initial_Placement_At_Origin="TopFrontEdgeCentre",
-string Tilt_Axis_Location="TopMirrorCentre", 
-Tilt_Angle_First_In_Degree=0.64, Translation_Second_Y=0, Rot_Angle_Third_In_Degree=0,
-string Tracking="DetailTracking" )
+DEFINE INSTRUMENT Supermirror_thin_substrate(
+  src_x = 0.01, src_y = 0.09, W_Centre = 5, W_Half_Width = 3, A_FWHM = 0.05, Detector_Distance = 1, Length = 4, Thickness_In_mm = 0.5,
+  string Mirror_Coated_Side = "BothCoated", string Mirror_Plus = "FeSiPlus", Mirror_Plus_m = 3.5, string Mirror_Minus = "FeSiMinus",
+  string Absorber_Coated_Side = "BothNotCoated", string Absorber = "Empty", Absorber_Thickness_In_Micron = 0, string Substrate = "GlassNoAttenuation",
+  string Initial_Placement_At_Origin = "TopFrontEdgeCentre", string Tilt_Axis_Location = "TopMirrorCentre", Tilt_Angle_First_In_Degree = 0.64,
+  Translation_Second_Y = 0, Rot_Angle_Third_In_Degree = 0, string Tracking = "DetailTracking")
  
 DECLARE
 %{
@@ -151,9 +145,9 @@ TRACE
 // 		 Source 
 // ==============================================
 
-COMPONENT source = Source_div(xwidth=src_x, yheight=src_y, focus_aw=A_FWHM, focus_ah=A_FWHM, lambda0=W_Centre, dlambda=W_Half_Width, gauss=0, flux=1)
-  AT (0, 0, 0) ABSOLUTE
-
+COMPONENT source = Source_div(
+  xwidth = src_x, yheight = src_y, focus_aw = A_FWHM, focus_ah = A_FWHM, lambda0 = W_Centre, dlambda = W_Half_Width, gauss = 0, flux = 1)
+AT (0, 0, 0) ABSOLUTE
 
 COMPONENT supermirror1 = SupermirrorFlat (
 	
@@ -226,60 +220,44 @@ COMPONENT supermirror1 = SupermirrorFlat (
 
 )
   AT (0, 0, 6) RELATIVE PREVIOUS
-  
-  
-COMPONENT Move = Arm() 
-  AT (0, 0, Length+Detector_Distance) RELATIVE PREVIOUS
 
-COMPONENT PSD_after_supermirror_zoom_in = PSD_monitor(   
-    nx = 500, ny = 500, filename = "PSD_after_supermirror_zoom_in.dat", 
-	xwidth = det_zoom_in_x, yheight = det_zoom_in_y, restore_neutron = 1)   
-  AT (0, 0, u) RELATIVE PREVIOUS 
+COMPONENT Move = Arm()
+AT (0, 0, Length+Detector_Distance) RELATIVE PREVIOUS
 
-COMPONENT PSD_after_supermirror = PSD_monitor(   
-    nx = 500, ny = 500, filename = "PSD_after_supermirror.dat", 
-	xwidth = det_x, yheight = det_y, restore_neutron = 1)   
-  AT (0, 0, u) RELATIVE PREVIOUS 
+COMPONENT PSD_after_supermirror_zoom_in = PSD_monitor(
+  nx = 500, ny = 500, filename = "PSD_after_supermirror_zoom_in.dat", xwidth = det_zoom_in_x, yheight = det_zoom_in_y, restore_neutron = 1)
+AT (0, 0, u) RELATIVE PREVIOUS
 
-COMPONENT PSD_after_supermirror_zoom_out = PSD_monitor(   
-    nx = 500, ny = 500, filename = "PSD_after_supermirror_zoom_out.dat", 
-	xwidth = det_zoom_out_x, yheight = det_zoom_out_y, restore_neutron = 1)   
-  AT (0, 0, u) RELATIVE PREVIOUS 
+COMPONENT PSD_after_supermirror = PSD_monitor(nx = 500, ny = 500, filename = "PSD_after_supermirror.dat", xwidth = det_x, yheight = det_y, restore_neutron = 1)
+AT (0, 0, u) RELATIVE PREVIOUS
 
-COMPONENT spectrum = L_monitor(
-   nL = 80, filename = "spectrum.dat", restore_neutron=1,
-   xwidth = det_x, yheight = det_y, Lmin = W_Min, Lmax = W_Max)
-  AT (0, 0, u) RELATIVE PREVIOUS
-  
+COMPONENT PSD_after_supermirror_zoom_out = PSD_monitor(
+  nx = 500, ny = 500, filename = "PSD_after_supermirror_zoom_out.dat", xwidth = det_zoom_out_x, yheight = det_zoom_out_y, restore_neutron = 1)
+AT (0, 0, u) RELATIVE PREVIOUS
+
+COMPONENT spectrum = L_monitor(nL = 80, filename = "spectrum.dat", restore_neutron = 1, xwidth = det_x, yheight = det_y, Lmin = W_Min, Lmax = W_Max)
+AT (0, 0, u) RELATIVE PREVIOUS
+
 COMPONENT Pol_lambda = MeanPolLambda_monitor(
-			xwidth=det_zoom_in_x, yheight=det_zoom_in_y,
-		    nL=200, Lmin = W_Min, Lmax = W_Max,
-		    mx=det_mx, my=det_my, mz=0, filename="pol_lambda.dat")
-     AT (0, 0, u) RELATIVE PREVIOUS
-	 
+  xwidth = det_zoom_in_x, yheight = det_zoom_in_y, nL = 200, Lmin = W_Min, Lmax = W_Max, mx = det_mx, my = det_my, mz = 0, filename = "pol_lambda.dat")
+AT (0, 0, u) RELATIVE PREVIOUS
+
 COMPONENT Polmap_average = PSD_Pol_monitor(
-    nx = det_1D_x, ny = det_1D_y, filename = "Polmap_average.dat", 
-	xwidth = det_x, yheight = det_y,  restore_neutron = 1,
-    mx=det_mx, my=det_my, mz = 0)
-  AT(0, 0, u) RELATIVE PREVIOUS
+  nx = det_1D_x, ny = det_1D_y, filename = "Polmap_average.dat", xwidth = det_x, yheight = det_y, restore_neutron = 1, mx = det_mx, my = det_my, mz = 0)
+AT (0, 0, u) RELATIVE PREVIOUS
 
 COMPONENT Polmap_zoom_in = PSD_Pol_monitor(
-    nx = 500, ny = 500, filename = "Polmap_zoom_in.dat", 
-	xwidth = det_zoom_in_x, yheight = det_zoom_in_y,  restore_neutron = 1,
-    mx=det_mx, my=det_my, mz = 0)
-  AT(0, 0, u) RELATIVE PREVIOUS
+  nx = 500, ny = 500, filename = "Polmap_zoom_in.dat", xwidth = det_zoom_in_x, yheight = det_zoom_in_y, restore_neutron = 1, mx = det_mx, my = det_my, mz = 0)
+AT (0, 0, u) RELATIVE PREVIOUS
 
 COMPONENT Polmap = PSD_Pol_monitor(
-    nx = 500, ny = 500, filename = "Polmap", 
-	xwidth = det_x, yheight = det_y,  restore_neutron = 1,
-    mx=det_mx, my=det_my, mz = 0)
-  AT(0, 0, u) RELATIVE PREVIOUS
+  nx = 500, ny = 500, filename = "Polmap", xwidth = det_x, yheight = det_y, restore_neutron = 1, mx = det_mx, my = det_my, mz = 0)
+AT (0, 0, u) RELATIVE PREVIOUS
 
 COMPONENT Polmap_zoom_out = PSD_Pol_monitor(
-    nx = 500, ny = 500, filename = "Polmap_zoom_out.dat", 
-	xwidth = det_zoom_out_x, yheight = det_zoom_out_y,  restore_neutron = 1,
-    mx=det_mx, my=det_my, mz = 0)
-  AT(0, 0, u) RELATIVE PREVIOUS
+  nx = 500, ny = 500, filename = "Polmap_zoom_out.dat", xwidth = det_zoom_out_x, yheight = det_zoom_out_y, restore_neutron = 1, mx = det_mx, my = det_my,
+  mz = 0)
+AT (0, 0, u) RELATIVE PREVIOUS
 
 FINALLY
 %{

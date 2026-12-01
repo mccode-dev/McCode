@@ -68,11 +68,8 @@
 *******************************************************************************/
 
 DEFINE INSTRUMENT SOLEIL_GALAXIES(
-  GALAXIES_E0=10, GALAXIES_dE=0.1,
-  GALAXIES_hrm=0, string GALAXIES_hrm_ref="Si311",
-  GALAXIES_sec_slits=0.1,
-  GALAXIES_ana_R=1.0, GALAXIES_ana_deg=10, 
-  string GALAXIES_sample="Si.lau", int splits=10)
+  GALAXIES_E0 = 10, GALAXIES_dE = 0.1, GALAXIES_hrm = 0, string GALAXIES_hrm_ref = "Si311", GALAXIES_sec_slits = 0.1, GALAXIES_ana_R = 1.0,
+  GALAXIES_ana_deg = 10, string GALAXIES_sample = "Si.lau", int splits = 10)
 
 DECLARE
 %{
@@ -166,82 +163,74 @@ AT (0, 0, 0) ABSOLUTE
 // U20 undulator, 98 periods, short section. Full undulator ray tracing.
 // K should be tuned with E0 (EXP-OPT-CDC-1029 tab.2: K=1.517 @5 keV 3rd
 // harmonic, K=1.575 @8 keV 5th, K=1.478 @12 keV 7th).
-COMPONENT  GALAXIES_Source_U20 = Undulator(
-    E0 = GALAXIES_E0, dE = GALAXIES_dE,
-    Ee = 2.75, Ie = 0.5,
-    K = GALAXIES_K, Nper = GALAXIES_Nper, lu = GALAXIES_lu,
-    sigex = GALAXIES_sigex, sigey = GALAXIES_sigey,
-    sigepx = GALAXIES_sigepx, sigepy = GALAXIES_sigepy,
-    dist = GALAXIES_DistanceToPrimarySlit)
+COMPONENT GALAXIES_Source_U20 = Undulator(
+  E0 = GALAXIES_E0, dE = GALAXIES_dE, Ee = 2.75, Ie = 0.5, K = GALAXIES_K, Nper = GALAXIES_Nper, lu = GALAXIES_lu, sigex = GALAXIES_sigex,
+  sigey = GALAXIES_sigey, sigepx = GALAXIES_sigepx, sigepy = GALAXIES_sigepy, dist = GALAXIES_DistanceToPrimarySlit)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT  GALAXIES_mon_src_xy = Monitor_nD(
-  options="x y", xwidth=5e-3, yheight=2e-3, bins=128,
-  filename="GALAXIES_mon_src_xy", restore_xray=1)
+COMPONENT GALAXIES_mon_src_xy = Monitor_nD(options = "x y", xwidth = 5e-3, yheight = 2e-3, bins = 128, filename = "GALAXIES_mon_src_xy", restore_xray = 1)
 AT (0, 0, GALAXIES_DistanceToPrimarySlit-0.1) RELATIVE GALAXIES_Source_U20
 
-COMPONENT  GALAXIES_mon_src_e = Monitor_nD(
-  options="energy", xwidth=5e-3, yheight=2e-3, bins=256,
-  min=GALAXIES_E0-GALAXIES_dE*1.2, max=GALAXIES_E0+GALAXIES_dE*1.2, filename="GALAXIES_mon_src_e", restore_xray=1)
+COMPONENT GALAXIES_mon_src_e = Monitor_nD(
+  options = "energy", xwidth = 5e-3, yheight = 2e-3, bins = 256, min = GALAXIES_E0-GALAXIES_dE*1.2, max = GALAXIES_E0+GALAXIES_dE*1.2,
+  filename = "GALAXIES_mon_src_e", restore_xray = 1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 // front end --------------------------------------------------------------------
 // Absorber 2.5 x 2.5 mm^2 at 10 m
-COMPONENT  GALAXIES_absorber = Slit(xwidth=GALAXIES_AbsorberWidth, yheight=GALAXIES_AbsorberHeight)
+COMPONENT GALAXIES_absorber = Slit(xwidth = GALAXIES_AbsorberWidth, yheight = GALAXIES_AbsorberHeight)
 AT (0, 0, GALAXIES_DistanceToAbsorber) RELATIVE GALAXIES_Source_U20
 
 // Diaphragm 1.8 x 0.6 mm^2 at 11.7 m: defines the beamline acceptance
-COMPONENT  GALAXIES_diaphragme = Slit(xwidth=GALAXIES_DiaphragmWidth, yheight=GALAXIES_DiaphragmHeight)
+COMPONENT GALAXIES_diaphragme = Slit(xwidth = GALAXIES_DiaphragmWidth, yheight = GALAXIES_DiaphragmHeight)
 AT (0, 0, GALAXIES_DistanceToDiaphragm) RELATIVE GALAXIES_Source_U20
 
 // Primary slits 2.0 x 0.7 mm^2 at 17 m
-COMPONENT  GALAXIES_fentes_primaires = Slit(xwidth=GALAXIES_PrimarySlitWidth, yheight=GALAXIES_PrimarySlitHeight)
+COMPONENT GALAXIES_fentes_primaires = Slit(xwidth = GALAXIES_PrimarySlitWidth, yheight = GALAXIES_PrimarySlitHeight)
 AT (0, 0, GALAXIES_DistanceToPrimarySlit) RELATIVE GALAXIES_Source_U20
 
-COMPONENT  GALAXIES_mon_prim_xy = COPY(GALAXIES_mon_src_xy)(filename="GALAXIES_mon_prim_xy")
+COMPONENT GALAXIES_mon_prim_xy = COPY(GALAXIES_mon_src_xy)(filename = "GALAXIES_mon_prim_xy")
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 // The double crystal monochromator (Si111, fixed exit) --------------------------
-COMPONENT  GALAXIES_DCM_location = Arm()
+COMPONENT GALAXIES_DCM_location = Arm()
 AT (0, 0, GALAXIES_DistanceToDCM) RELATIVE GALAXIES_Source_U20
 
-COMPONENT  GALAXIES_dcm_xtal0 = Bragg_crystal(
-    length=0.05, width=0.01,
-    h=1, k=1, l=1, material="Si.txt", V=160.1826, crystal_type=2)
+COMPONENT GALAXIES_dcm_xtal0 = Bragg_crystal(length = 0.05, width = 0.01, h = 1, k = 1, l = 1, material = "Si.txt", V = 160.1826, crystal_type = 2)
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-GALAXIES_dcm_theta, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT  GALAXIES_dcm0 = Arm()
+COMPONENT GALAXIES_dcm0 = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-GALAXIES_dcm_theta, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT  GALAXIES_dcm_xtal1 = COPY(GALAXIES_dcm_xtal0)
+COMPONENT GALAXIES_dcm_xtal1 = COPY(GALAXIES_dcm_xtal0)
 AT (0, GALAXIES_DcmGap, GALAXIES_dcm_theta ? GALAXIES_DcmGap/tan(GALAXIES_dcm_theta*DEG2RAD) : 0) RELATIVE GALAXIES_dcm_xtal0
 ROTATED (GALAXIES_dcm_theta, 0, 0) RELATIVE GALAXIES_dcm0
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT  GALAXIES_dcm1 = Arm()
+COMPONENT GALAXIES_dcm1 = Arm()
 AT (0, 0, 0) RELATIVE GALAXIES_dcm_xtal1
 ROTATED (GALAXIES_dcm_theta, 0, 0) RELATIVE GALAXIES_dcm_xtal1
 
-COMPONENT  GALAXIES_mon_dcm_e = COPY(GALAXIES_mon_src_e)(filename="GALAXIES_mon_dcm_e")
+COMPONENT GALAXIES_mon_dcm_e = COPY(GALAXIES_mon_src_e)(filename = "GALAXIES_mon_dcm_e")
 AT (0, 0, 0.2) RELATIVE PREVIOUS
 
-COMPONENT  GALAXIES_mon_dcm_xy = COPY(GALAXIES_mon_src_xy)(filename="GALAXIES_mon_dcm_xy")
+COMPONENT GALAXIES_mon_dcm_xy = COPY(GALAXIES_mon_src_xy)(filename = "GALAXIES_mon_dcm_xy")
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 // M1 spherical mirror at 22 m --------------------------------------------------
 // 5 mrad, face up, Si/B4C/Pd stripes (harmonic rejection + vertical collimation
 // for the channel-cuts). Use the Si stripe below 5 keV, Pd above.
-COMPONENT  GALAXIES_M1_location = Arm()
+COMPONENT GALAXIES_M1_location = Arm()
 AT (0, 0, GALAXIES_DistanceToM1-GALAXIES_DistanceToDCM) RELATIVE GALAXIES_dcm1
 
-COMPONENT  GALAXIES_M1_rotated = Arm()
+COMPONENT GALAXIES_M1_rotated = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-GALAXIES_M1_angle*RAD2DEG/1000, 0, 0) RELATIVE PREVIOUS
 
@@ -270,55 +259,48 @@ AT (0, 0, GALAXIES_DistanceToHRM-GALAXIES_DistanceToM1) RELATIVE GALAXIES_M1_out
 // M2A in the beam. Otherwise M2A is translated out of the beam
 // (in the real line by a TZ translation normal to the surface) and M2B focuses
 // on the RIXS sample.
-COMPONENT  GALAXIES_M2A_location = Arm()
+COMPONENT GALAXIES_M2A_location = Arm()
 AT (0, 0, GALAXIES_DistanceToM2A-GALAXIES_DistanceToHRM) RELATIVE GALAXIES_HRM_gate_in
 
-COMPONENT  GALAXIES_M2A_rotated = Arm()
+COMPONENT GALAXIES_M2A_rotated = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-GALAXIES_M2_angle*RAD2DEG/1000, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT  GALAXIES_M2A = Mirror_toroid(
-    zdepth=GALAXIES_M2_length, xwidth=GALAXIES_M2_width,
-    radius=GALAXIES_M2_Rt, radius_o=GALAXIES_M2_Rs,
-    coating="Pd.txt")
+COMPONENT GALAXIES_M2A = Mirror_toroid(
+  zdepth = GALAXIES_M2_length, xwidth = GALAXIES_M2_width, radius = GALAXIES_M2_Rt, radius_o = GALAXIES_M2_Rs, coating = "Pd.txt")
 AT (0, 0, 0) RELATIVE GALAXIES_M2A_rotated
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT  GALAXIES_M2A_out = Arm()
+COMPONENT GALAXIES_M2A_out = Arm()
 AT (0, 0, 0) RELATIVE GALAXIES_M2A_rotated
 ROTATED (GALAXIES_M2_angle*RAD2DEG/1000, 0, 0) RELATIVE GALAXIES_M2A_rotated
 
 // Secondary slits at the M2A focal plane (HAXPES sample position, 28.2 m).
 // Closing them reduces the KB spot down to ~5x7 um^2 FWHM with 30x30 um^2.
-COMPONENT  GALAXIES_secondary_slits = Slit(
-    xwidth=GALAXIES_sec_slits, yheight=GALAXIES_sec_slits)
+COMPONENT GALAXIES_secondary_slits = Slit(xwidth = GALAXIES_sec_slits, yheight = GALAXIES_sec_slits)
 AT (0, 0, GALAXIES_DistanceToSecSlits-GALAXIES_DistanceToM2A) RELATIVE GALAXIES_M2A_out
 
-COMPONENT  GALAXIES_mon_sec_xy = Monitor_nD(
-  options="x y", xwidth=2e-3, yheight=2e-3, bins=128,
-  filename="GALAXIES_mon_sec_xy", restore_xray=1)
+COMPONENT GALAXIES_mon_sec_xy = Monitor_nD(options = "x y", xwidth = 2e-3, yheight = 2e-3, bins = 128, filename = "GALAXIES_mon_sec_xy", restore_xray = 1)
 AT (0, 0, 0.01) RELATIVE PREVIOUS
 
 // M2B intermediate focus toroid: focus on the RIXS sample (35.5 m) -------------
-COMPONENT  GALAXIES_M2B_location = Arm()
+COMPONENT GALAXIES_M2B_location = Arm()
 AT (0, 0, GALAXIES_DistanceToM2B-GALAXIES_DistanceToSecSlits) RELATIVE GALAXIES_secondary_slits
 
-COMPONENT  GALAXIES_M2B_rotated = Arm()
+COMPONENT GALAXIES_M2B_rotated = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-GALAXIES_M2_angle*RAD2DEG/1000, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT  GALAXIES_M2B = Mirror_toroid(
-    zdepth=GALAXIES_M2_length, xwidth=GALAXIES_M2_width,
-    radius=GALAXIES_M2_Rt, radius_o=GALAXIES_M2_Rs,
-    coating="Pd.txt")
+COMPONENT GALAXIES_M2B = Mirror_toroid(
+  zdepth = GALAXIES_M2_length, xwidth = GALAXIES_M2_width, radius = GALAXIES_M2_Rt, radius_o = GALAXIES_M2_Rs, coating = "Pd.txt")
 AT (0, 0, 0) RELATIVE GALAXIES_M2B_rotated
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT  GALAXIES_M2B_out = Arm()
+COMPONENT GALAXIES_M2B_out = Arm()
 AT (0, 0, 0) RELATIVE GALAXIES_M2B_rotated
 ROTATED (GALAXIES_M2_angle*RAD2DEG/1000, 0, 0) RELATIVE GALAXIES_M2B_rotated
 
@@ -326,22 +308,20 @@ ROTATED (GALAXIES_M2_angle*RAD2DEG/1000, 0, 0) RELATIVE GALAXIES_M2B_rotated
 // VFM (vertical deflection) at 34.1 m: images the secondary slits (28.2 m)
 // onto the sample. HFM (horizontal deflection) at 34.5 m, modelled as in SIXS
 // M2 with a 90 deg rotation to work in the XZ plane.
-COMPONENT  GALAXIES_VFM_location = Arm()
+COMPONENT GALAXIES_VFM_location = Arm()
 AT (0, 0, GALAXIES_DistanceToVFM-GALAXIES_DistanceToM2B) RELATIVE GALAXIES_M2B_out
 
-COMPONENT  GALAXIES_VFM_rotated = Arm()
+COMPONENT GALAXIES_VFM_rotated = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-GALAXIES_KB_angle*RAD2DEG/1000, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT  GALAXIES_VFM = Mirror_curved(
-    length=GALAXIES_KB_length, yheight=GALAXIES_KB_width,
-    coating="Pd.txt", radius=GALAXIES_vfm_radius)
+COMPONENT GALAXIES_VFM = Mirror_curved(length = GALAXIES_KB_length, yheight = GALAXIES_KB_width, coating = "Pd.txt", radius = GALAXIES_vfm_radius)
 AT (0, 0, 0) RELATIVE GALAXIES_VFM_rotated
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT  GALAXIES_VFM_out = Arm()
+COMPONENT GALAXIES_VFM_out = Arm()
 AT (0, 0, 0) RELATIVE GALAXIES_VFM_rotated
 ROTATED (GALAXIES_KB_angle*RAD2DEG/1000, 0, 0) RELATIVE GALAXIES_VFM_rotated
 
@@ -349,29 +329,26 @@ COMPONENT  GALAXIES_HFM_rotated = Arm() // horizontal deflection: YZ -> XZ plane
 AT (0, 0, GALAXIES_DistanceToHFM-GALAXIES_DistanceToVFM) RELATIVE GALAXIES_VFM_out
 ROTATED (-GALAXIES_KB_angle*RAD2DEG/1000, 0, 90) RELATIVE GALAXIES_VFM_out
 
-COMPONENT  GALAXIES_HFM = Mirror_curved(
-    length=GALAXIES_KB_length, yheight=GALAXIES_KB_width,
-    coating="Pd.txt", radius=GALAXIES_hfm_radius)
+COMPONENT GALAXIES_HFM = Mirror_curved(length = GALAXIES_KB_length, yheight = GALAXIES_KB_width, coating = "Pd.txt", radius = GALAXIES_hfm_radius)
 AT (0, 0, 0) RELATIVE GALAXIES_HFM_rotated
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT  GALAXIES_HFM_out = Arm()
+COMPONENT GALAXIES_HFM_out = Arm()
 AT (0, 0, 0) RELATIVE GALAXIES_HFM_rotated
 ROTATED (GALAXIES_KB_angle*RAD2DEG/1000, 0, -90) RELATIVE GALAXIES_HFM_rotated
 
 // The RIXS sample at 35.5 m -----------------------------------------------------
 // Spot monitors placed on both branch paths (they share the sample position).
-COMPONENT  GALAXIES_mon_sample_xy_kb = Monitor_nD(
-  options="x y", xwidth=1e-3, yheight=1e-3, bins=256,
-  filename="GALAXIES_mon_sample_xy", restore_xray=1)
+COMPONENT GALAXIES_mon_sample_xy_kb = Monitor_nD(
+  options = "x y", xwidth = 1e-3, yheight = 1e-3, bins = 256, filename = "GALAXIES_mon_sample_xy", restore_xray = 1)
 AT (0, 0, GALAXIES_DistanceToSample-GALAXIES_DistanceToHFM) RELATIVE GALAXIES_HFM_out
 
-COMPONENT  GALAXIES_mon_sample_e = COPY(GALAXIES_mon_src_e)(filename="GALAXIES_mon_sample_e")
+COMPONENT GALAXIES_mon_sample_e = COPY(GALAXIES_mon_src_e)(filename = "GALAXIES_mon_sample_e")
 AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT  GALAXIES_sample_stage = Arm()
+COMPONENT GALAXIES_sample_stage = Arm()
 AT (0, 0, GALAXIES_DistanceToSample-GALAXIES_DistanceToM2B) RELATIVE GALAXIES_M2B_out
 EXTEND %{
   flag_scatt = 0;
@@ -381,17 +358,15 @@ EXTEND %{
 // For RIXS, an inelastic energy shift may be applied by the user in an EXTEND
 // block after scattering (modify the photon wavelength), to study the
 // spectrometer energy resolution and analyzer acceptance.
-SPLIT splits COMPONENT  GALAXIES_sample = FluoCrystal(
-    material=GALAXIES_sample,
-    xwidth=1e-3, yheight=1e-3, zdepth=1e-3,
-    mosaic=1e-4, p_interact=0.9, flag_kissel=1)
+SPLIT splits COMPONENT GALAXIES_sample = FluoCrystal(
+  material = GALAXIES_sample, xwidth = 1e-3, yheight = 1e-3, zdepth = 1e-3, mosaic = 1e-4, p_interact = 0.9, flag_kissel = 1)
 AT (0, 0, 0) RELATIVE GALAXIES_sample_stage
 EXTEND %{
   if (SCATTERED) flag_scatt++;
   else ABSORB;
 %}
 
-COMPONENT  GALAXIES_sample_out = Arm()
+COMPONENT GALAXIES_sample_out = Arm()
 AT (0, 0, 0) RELATIVE GALAXIES_sample_stage
 EXTEND %{
   if (!flag_scatt) ABSORB;
@@ -400,28 +375,24 @@ EXTEND %{
 // IXS spectrometer ---------------------------------------------------------------
 // Spherical Si analyzer on a Rowland circle of radius ana_R, symmetric
 // geometry: analyzer at 2theta=ana_deg from the sample, detector at 2*ana_deg.
-COMPONENT  GALAXIES_ana_arm = Arm()
+COMPONENT GALAXIES_ana_arm = Arm()
 AT (0, 0, 0) RELATIVE GALAXIES_sample_out
 ROTATED (0, -GALAXIES_ana_deg, 0) RELATIVE GALAXIES_sample_out
 
 // Si(620) analyzer, d=1.01741 AA
-COMPONENT  GALAXIES_analyzer = Bragg_crystal(
-    length=0.1, width=0.05,
-    h=6, k=2, l=0, material="Si.txt", V=160.1826, crystal_type=2)
+COMPONENT GALAXIES_analyzer = Bragg_crystal(length = 0.1, width = 0.05, h = 6, k = 2, l = 0, material = "Si.txt", V = 160.1826, crystal_type = 2)
 AT (0, 0, GALAXIES_ana_R) RELATIVE GALAXIES_ana_arm
 ROTATED (-asin(2*PI/E2K/GALAXIES_E0/(2*(5.4909/sqrt(6*6+2*2))))*RAD2DEG, 0, 0) RELATIVE GALAXIES_ana_arm
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT  GALAXIES_ana_out = Arm()
+COMPONENT GALAXIES_ana_out = Arm()
 AT (0, 0, 0) RELATIVE GALAXIES_analyzer
 ROTATED (asin(2*PI/E2K/GALAXIES_E0/(2*(5.4909/sqrt(40))))*RAD2DEG, 0, 0) RELATIVE GALAXIES_analyzer
 
 // detector at the Rowland focus, symmetric position
-COMPONENT  GALAXIES_IXS_det = Monitor_nD(
-    options="x y", xwidth=0.02, yheight=0.02, bins=128,
-    filename="GALAXIES_IXS_det", restore_xray=0)
+COMPONENT GALAXIES_IXS_det = Monitor_nD(options = "x y", xwidth = 0.02, yheight = 0.02, bins = 128, filename = "GALAXIES_IXS_det", restore_xray = 0)
 AT (0, 0, GALAXIES_ana_R) RELATIVE GALAXIES_ana_out
 
 END

@@ -39,10 +39,9 @@
 * 
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT SOLEIL_MARS(MARS_E0=16.99,
-  string MARS_reflec_material_M12="Pt.dat",
-  string MARS_reflections="LaB6_660b_AVID2.hkl", 
-  MARS_dEr=1e-4,MARS_alpha=0, int splits=10)
+DEFINE INSTRUMENT SOLEIL_MARS(
+  MARS_E0 = 16.99, string MARS_reflec_material_M12 = "Pt.dat", string MARS_reflections = "LaB6_660b_AVID2.hkl", MARS_dEr = 1e-4, MARS_alpha = 0,
+  int splits = 10)
 
 DECLARE
 %{
@@ -133,181 +132,129 @@ REMOVABLE COMPONENT MARS_origin = Progress_bar()
 AT (0, 0, 0) RELATIVE ABSOLUTE
 
 COMPONENT MARS_Source = Bending_magnet(
-    focus_xw=MARS_PrimarySlit1Width,
-    focus_yh=MARS_PrimarySlit1Height,
-    E0=MARS_E0, dE = MARS_dEr*MARS_E0,
-    Ee = 2.75, Ie = 0.5, B = 1.71, sigex=79.6e-6, sigey=25.3e-6,
-    dist=MARS_DistanceToPrimarySlit1
-    )
+  focus_xw = MARS_PrimarySlit1Width, focus_yh = MARS_PrimarySlit1Height, E0 = MARS_E0, dE = MARS_dEr*MARS_E0, Ee = 2.75, Ie = 0.5, B = 1.71, sigex = 79.6e-6,
+  sigey = 25.3e-6, dist = MARS_DistanceToPrimarySlit1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 /*Wavelength*/
 COMPONENT MARS_displaySourceLength = Monitor_nD(
-  xwidth=0.2, yheight=0.2, options="energy",
-  bins=512, min=MARS_E0*(1-MARS_dEr), max=MARS_E0*(1+MARS_dEr)
-)
-AT(0,0,2) RELATIVE MARS_Source
+  xwidth = 0.2, yheight = 0.2, options = "energy", bins = 512, min = MARS_E0*(1-MARS_dEr), max = MARS_E0*(1+MARS_dEr))
+AT (0, 0, 2) RELATIVE MARS_Source
 
 /*Visualise*/
-COMPONENT MARS_displaySource = PSD_monitor(
-	filename="MARS_emon_psd1"
-)
-AT(0,0,10) RELATIVE MARS_Source
+COMPONENT MARS_displaySource = PSD_monitor(filename = "MARS_emon_psd1")
+AT (0, 0, 10) RELATIVE MARS_Source
 
 /* ------------------------------------- Vertical slit 1 */
-COMPONENT MARS_slit1 = Slit(
-    xwidth=MARS_PrimarySlit1Width, 
-    yheight=MARS_PrimarySlit1Height)
+COMPONENT MARS_slit1 = Slit(xwidth = MARS_PrimarySlit1Width, yheight = MARS_PrimarySlit1Height)
 AT (0, 0, MARS_DistanceToPrimarySlit1) RELATIVE MARS_Source
 
 /* -------------------------------------- Horizontal slit 1 */
-COMPONENT MARS_slit2 = Slit(
-    xwidth=MARS_PrimarySlit2Width, 
-    yheight=MARS_PrimarySlit2Height)
+COMPONENT MARS_slit2 = Slit(xwidth = MARS_PrimarySlit2Width, yheight = MARS_PrimarySlit2Height)
 AT (0, 0, MARS_DistanceToPrimarySlit2) RELATIVE MARS_Source
 
-/* -------------------------------------- Mirror M1 */  
+/* -------------------------------------- Mirror M1 */
 
 COMPONENT MARS_M1_arm_translation = Arm()
-AT(0,0,MARS_DistanceSourceToM1) RELATIVE MARS_Source
-
+AT (0, 0, MARS_DistanceSourceToM1) RELATIVE MARS_Source
 
 COMPONENT MARS_M1_arm_rotation_1 = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (0,0, -90) RELATIVE PREVIOUS
-
-COMPONENT MARS_mirror_M1 = Mirror_curved(
-    length = MARS_M12_length,
-    yheight = MARS_M12_width,
-    radius = MARS_RadiusM1,
-    coating=MARS_reflec_material_M12)    
 AT (0, 0, 0) RELATIVE PREVIOUS
-ROTATED (0,MARS_AngleM1, 0) RELATIVE PREVIOUS
+ROTATED (0, 0, -90) RELATIVE PREVIOUS
+
+COMPONENT MARS_mirror_M1 = Mirror_curved(length = MARS_M12_length, yheight = MARS_M12_width, radius = MARS_RadiusM1, coating = MARS_reflec_material_M12)
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, MARS_AngleM1, 0) RELATIVE PREVIOUS
 
 COMPONENT MARS_M1_arm_rotation_2 = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (0,MARS_AngleM1, 0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, MARS_AngleM1, 0) RELATIVE PREVIOUS
 
 COMPONENT MARS_M1_arm_rotation_2_undo = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (0,0, 90) RELATIVE PREVIOUS
-
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, 0, 90) RELATIVE PREVIOUS
 
 COMPONENT MARS_beam_arm_before_crystal = Arm()
-AT(0,0,MARS_DistanceSourceToDCM-MARS_DistanceSourceToM1) RELATIVE PREVIOUS
+AT (0, 0, MARS_DistanceSourceToDCM-MARS_DistanceSourceToM1) RELATIVE PREVIOUS
 
 /*----------------------------------------Monochromator (fixed offset)*/
-COMPONENT MARS_dcm_xtal0 = Bragg_crystal(
-    length=0.04, width=0.05,
-    alpha=MARS_alpha, h=2, k=2, l=0, material="Si.txt",crystal_type=2)    
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (-MARS_calculated_angle,0,0) RELATIVE PREVIOUS
+COMPONENT MARS_dcm_xtal0 = Bragg_crystal(length = 0.04, width = 0.05, alpha = MARS_alpha, h = 2, k = 2, l = 0, material = "Si.txt", crystal_type = 2)
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-MARS_calculated_angle, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT MARS_dcm0 = Arm()
-AT(0,0,0) RELATIVE MARS_dcm_xtal0
-ROTATED (-MARS_calculated_angle,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE MARS_dcm_xtal0
+ROTATED (-MARS_calculated_angle, 0, 0) RELATIVE PREVIOUS
 
 //this dcm is a fixed offset dcm, the second crystal translates itself
 //The  double  crystal  monochromator  (DCM),  manufactured  by  FMB  Oxford,  is  equipped  with  14 independent motorized stages in order to optimize its alignment and then to assure a fixed exit beam over the entire energy range with a constant upward offset of 20 mm with respect to the primary beam. https://iopscience.iop.org/article/10.1088/1742-6596/190/1/012042/pdf
-COMPONENT MARS_dcm_xtal1 = COPY(MARS_dcm_xtal0)(length=0.02)
-AT(0,20e-3, MARS_calculated_angle ? 20e-3/tan(MARS_calculated_angle*DEG2RAD) : 0) RELATIVE MARS_dcm_xtal0
-ROTATED (MARS_calculated_angle,0,0) RELATIVE MARS_dcm0
+COMPONENT MARS_dcm_xtal1 = COPY(MARS_dcm_xtal0)(length = 0.02)
+AT (0, 20e-3, MARS_calculated_angle ? 20e-3/tan(MARS_calculated_angle*DEG2RAD) : 0) RELATIVE MARS_dcm_xtal0
+ROTATED (MARS_calculated_angle, 0, 0) RELATIVE MARS_dcm0
 
-COMPONENT MARS_dcm1 =Arm()
-AT(0,0,0) RELATIVE MARS_dcm_xtal1
-ROTATED (MARS_calculated_angle,0,0) RELATIVE MARS_dcm_xtal1
+COMPONENT MARS_dcm1 = Arm()
+AT (0, 0, 0) RELATIVE MARS_dcm_xtal1
+ROTATED (MARS_calculated_angle, 0, 0) RELATIVE MARS_dcm_xtal1
 
 /*---------------------------------------- BeamMonitor1 */
 COMPONENT MARS_emon_dcm0 = E_monitor(
-	xwidth=MARS_PrimaryBeamMonitorWidth, 
-	yheight=MARS_PrimaryBeamMonitorHeight, 
-	filename="MARS_emon_dcm0", 
-	Emin=MARS_E0-MARS_dEr*MARS_E0, 
-	Emax=MARS_E0+MARS_dEr*MARS_E0, 
-	nE=101)
-AT(0,0,MARS_DistanceToPrimaryBeamMonitor-MARS_DistanceSourceToDCM) RELATIVE MARS_dcm1
-
+  xwidth = MARS_PrimaryBeamMonitorWidth, yheight = MARS_PrimaryBeamMonitorHeight, filename = "MARS_emon_dcm0", Emin = MARS_E0-MARS_dEr*MARS_E0,
+  Emax = MARS_E0+MARS_dEr*MARS_E0, nE = 101)
+AT (0, 0, MARS_DistanceToPrimaryBeamMonitor-MARS_DistanceSourceToDCM) RELATIVE MARS_dcm1
 
 /*Visualise*/
-COMPONENT MARS_displayMono = PSD_monitor(
-	filename="MARS_emon_psd"
-)
-AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT MARS_displayMono = PSD_monitor(filename = "MARS_emon_psd")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 /*Wavelength*/
 COMPONENT MARS_displayMonoLength = E_monitor(
-  xwidth=0.2, yheight=0.2,
-  nE=512, filename="MARS_Output.E", Emin=MARS_E0*(1-MARS_dEr), Emax=MARS_E0*(1+MARS_dEr)
-)
-AT(0,0,0) RELATIVE PREVIOUS
+  xwidth = 0.2, yheight = 0.2, nE = 512, filename = "MARS_Output.E", Emin = MARS_E0*(1-MARS_dEr), Emax = MARS_E0*(1+MARS_dEr))
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-/* -------------------------------------- Toroidal mirror M2 */   
+/* -------------------------------------- Toroidal mirror M2 */
 COMPONENT MARS_M2_arm_translation = Arm()
-AT(0,0,MARS_DistanceSourceToM2-MARS_DistanceToPrimaryBeamMonitor) RELATIVE PREVIOUS
+AT (0, 0, MARS_DistanceSourceToM2-MARS_DistanceToPrimaryBeamMonitor) RELATIVE PREVIOUS
 
 COMPONENT MARS_M2_arm_rotation_1 = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (0,0, 90) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, 0, 90) RELATIVE PREVIOUS
 
-COMPONENT MARS_mirror_M2 = Mirror_curved(
-    length = MARS_M12_length,
-    yheight = MARS_M12_width,
-    radius = MARS_RadiusM2,
-    coating=MARS_reflec_material_M12)    
-AT (0, 0, 0) RELATIVE PREVIOUS   
-ROTATED (0,MARS_AngleM2, 0) RELATIVE PREVIOUS
-
+COMPONENT MARS_mirror_M2 = Mirror_curved(length = MARS_M12_length, yheight = MARS_M12_width, radius = MARS_RadiusM2, coating = MARS_reflec_material_M12)
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, MARS_AngleM2, 0) RELATIVE PREVIOUS
 
 COMPONENT MARS_M2_arm_rotation_2 = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (0,MARS_AngleM2, 0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, MARS_AngleM2, 0) RELATIVE PREVIOUS
 
 COMPONENT MARS_M2_arm_rotation_2_undo = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (0,0,-90) RELATIVE PREVIOUS
-
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, 0, -90) RELATIVE PREVIOUS
 
 /* ------------------------------------- Vertical slit 2 */
-COMPONENT MARS_slitSecon1 = Slit(
-    xwidth=MARS_SecondarySlit1Width, 
-    yheight=MARS_SecondarySlit1Height)
+COMPONENT MARS_slitSecon1 = Slit(xwidth = MARS_SecondarySlit1Width, yheight = MARS_SecondarySlit1Height)
 AT (0, 0, MARS_DistanceToSecondarySlit1-MARS_DistanceSourceToM2) RELATIVE PREVIOUS
 
 /* -------------------------------------- Horizontal slit 2 */
-COMPONENT MARS_slitSecon2 = Slit(
-    xwidth=MARS_SecondarySlit2Width, 
-    yheight=MARS_SecondarySlit2Height)
+COMPONENT MARS_slitSecon2 = Slit(xwidth = MARS_SecondarySlit2Width, yheight = MARS_SecondarySlit2Height)
 AT (0, 0, MARS_DistanceToSecondarySlit2-MARS_DistanceToSecondarySlit1) RELATIVE PREVIOUS
 
 /*---------------------------------------- BeamMonitor2 */
 COMPONENT MARS_emon_dcm1 = E_monitor(
-	xwidth=MARS_SecondaryBeamMonitorWidth, 
-	yheight=MARS_SecondaryBeamMonitorHeight, 
-	filename="MARS_BeamMonitor2", 
-	Emin=MARS_E0-MARS_dEr*MARS_E0, 
-	Emax=MARS_E0+MARS_dEr*MARS_E0, 
-	nE=101)
-AT(0,0,MARS_DistanceToSecondaryBeamMonitor-MARS_DistanceToSecondarySlit2) RELATIVE PREVIOUS
+  xwidth = MARS_SecondaryBeamMonitorWidth, yheight = MARS_SecondaryBeamMonitorHeight, filename = "MARS_BeamMonitor2", Emin = MARS_E0-MARS_dEr*MARS_E0,
+  Emax = MARS_E0+MARS_dEr*MARS_E0, nE = 101)
+AT (0, 0, MARS_DistanceToSecondaryBeamMonitor-MARS_DistanceToSecondarySlit2) RELATIVE PREVIOUS
 
 /*Visualise*/
-COMPONENT MARS_displaySlit2 = PSD_monitor(
-	filename="MARS_emon_psd3"
-)
-AT(0,0,0) RELATIVE PREVIOUS
-
+COMPONENT MARS_displaySlit2 = PSD_monitor(filename = "MARS_emon_psd3")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 /*------------------------------------ Sample */
 // The Rayleigh scattering at MARS_E0 is large, and creates massive background.
 // We ignore it here.
 SPLIT splits COMPONENT MARS_Sample = FluoPowder(
-  material=MARS_reflections,
-  xwidth = 0.005,
-  yheight = 0.05,
-  zdepth = 0.0001,
-  focus_ah=asin(0.02/0.670)*RAD2DEG,
-  focus_aw=180, target_z=1, flag_rayleigh=0,
-  d_phi=asin(0.02/0.670)*RAD2DEG,
-  p_interact=0.99)
+  material = MARS_reflections, xwidth = 0.005, yheight = 0.05, zdepth = 0.0001, focus_ah = asin(0.02/0.670)*RAD2DEG, focus_aw = 180, target_z = 1,
+  flag_rayleigh = 0, d_phi = asin(0.02/0.670)*RAD2DEG, p_interact = 0.99)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 /*------------------------------------- detector */
@@ -318,12 +265,8 @@ COMPONENT MARS_detector_diffraction = Monitor_nD(
 WHEN (0.75 * MARS_E0 < K2E*sqrt(kx*kx+ky*ky+kz*kz)) // model detector energy discrimination
 AT(0,0,0) RELATIVE MARS_Sample
 
-COMPONENT MARS_detector_fluo = Monitor_nD(
-  bins=1024, options="energy", min=0, max=MARS_E0*1.2,
-  radius= 0.670, yheight = 0.02
-)
+COMPONENT MARS_detector_fluo = Monitor_nD(bins = 1024, options = "energy", min = 0, max = MARS_E0*1.2, radius = 0.670, yheight = 0.02)
 WHEN (K2E*sqrt(kx*kx+ky*ky+kz*kz) < 0.95*MARS_E0)
-AT(0,0,0) RELATIVE MARS_Sample
-
+AT (0, 0, 0) RELATIVE MARS_Sample
 
 END

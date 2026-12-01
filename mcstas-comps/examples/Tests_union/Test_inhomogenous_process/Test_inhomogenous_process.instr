@@ -71,9 +71,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_inhomogenous_process(thick=0.01, 
-                      width = 0.03,
-                      string sample="thin")
+DEFINE INSTRUMENT Test_inhomogenous_process(thick = 0.01, width = 0.03, string sample = "thin")
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -147,41 +145,23 @@ INITIALIZE
 TRACE
 
 COMPONENT origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT source = Source_simple(
-    yheight = 0.035,
-    xwidth = 0.035,
-    dist = 10.5,
-    focus_xw = .03,
-    focus_yh = .03,
-    E0 = E_i,
-    dE = 0.1,
-    flux = 1e4) AT (0, 0, 0) RELATIVE origin
+COMPONENT source = Source_simple(yheight = 0.035, xwidth = 0.035, dist = 10.5, focus_xw = .03, focus_yh = .03, E0 = E_i, dE = 0.1, flux = 1e4)
+AT (0, 0, 0) RELATIVE origin
 ROTATED (0, 0, 0) RELATIVE origin
 
-COMPONENT pre_samp_arm = Arm(
-    ) AT (0, 0, 10.475) RELATIVE source
+COMPONENT pre_samp_arm = Arm()
+AT (0, 0, 10.475) RELATIVE source
 
-COMPONENT pre_samp_det = PSD_monitor(
-    nx = 200,
-    ny = 200,
-    filename="pre_det",
-    xwidth = 0.01,
-    yheight = 0.01,
-    restore_neutron = 1
-) AT (0, 0, -thick) RELATIVE pre_samp_arm
+COMPONENT pre_samp_det = PSD_monitor(nx = 200, ny = 200, filename = "pre_det", xwidth = 0.01, yheight = 0.01, restore_neutron = 1)
+AT (0, 0, -thick) RELATIVE pre_samp_arm
 
+COMPONENT unrot_sample_arm = Arm()
+AT (0, 0, 0.025) RELATIVE pre_samp_arm
 
-COMPONENT unrot_sample_arm = Arm(
-
-)
-AT (0,0,0.025) RELATIVE pre_samp_arm
-
-
-COMPONENT arm_sample = Arm(
-    
-) AT (0, 0, 0) RELATIVE unrot_sample_arm
+COMPONENT arm_sample = Arm()
+AT (0, 0, 0) RELATIVE unrot_sample_arm
 ROTATED (0, rot_samples, 0) RELATIVE unrot_sample_arm
 
 //==============================================================================
@@ -189,16 +169,10 @@ ROTATED (0, rot_samples, 0) RELATIVE unrot_sample_arm
 //==============================================================================
 
 // =================== Simple Incoherent component 
-COMPONENT box_sample = Incoherent(
-    xwidth=width,
-    yheight=0.03,
-    zdepth=thick,
-    sigma_inc = 5.08,
-    sigma_abs = 5.08
-) WHEN (is_thin)
+COMPONENT box_sample = Incoherent(xwidth = width, yheight = 0.03, zdepth = thick, sigma_inc = 5.08, sigma_abs = 5.08)
+WHEN (is_thin)
 AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
-
 
 COMPONENT init = Union_init()
 AT (0, 0, 0) RELATIVE arm_sample
@@ -206,267 +180,140 @@ ROTATED (0.0, 0.0, 0.0) RELATIVE arm_sample
 
 // =================== Incoherent process constant
 
-COMPONENT inc_proc = Incoherent_process(
-  sigma = 5.08, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inc_proc = Incoherent_process(sigma = 5.08, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Inco = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc")
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_box = Union_box(
-  priority = 10,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick,
-  material_string = "Inco",
-  number_of_activations = activate_inc
-) AT (0,0, 0) RELATIVE arm_sample
+COMPONENT inc_box = Union_box(priority = 10, xwidth = width, yheight = 0.03, zdepth = thick, material_string = "Inco", number_of_activations = activate_inc)
+AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
-
 
 // =================== Inhomogenous_incoherent_process constant
 
-COMPONENT inho_proc = Inhomogenous_incoherent_process(
-  sigma_expr = "5.08", unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inho_proc = Inhomogenous_incoherent_process(sigma_expr = "5.08", unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inho_inco = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inho_proc"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inho_inco = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inho_proc")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inho_box = Union_box(
-  priority = 10,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick,
-  material_string = "inho_inco",
-  number_of_activations = activate_inho
-) AT (0,0, 0) RELATIVE arm_sample
+  priority = 10, xwidth = width, yheight = 0.03, zdepth = thick, material_string = "inho_inco", number_of_activations = activate_inho)
+AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
 // =================== Incoherent_process Linear
 // Linear means a gradient from 5.08 to 50 over the 10 cm of the box
-COMPONENT inc_proc_0 = Incoherent_process(
-  sigma = 5.08, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inc_proc_0 = Incoherent_process(sigma = 5.08, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Inco_0 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_0"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_0 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_0")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_0 = Union_box(
-  priority = 10,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string ="Inco_0",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20) RELATIVE arm_sample
+  priority = 10, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_0", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_1 = Incoherent_process(
-  sigma = 5.08 + 9.58/2, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inc_proc_1 = Incoherent_process(sigma = 5.08 + 9.58/2, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Inco_1 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_1"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_1 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_1")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_1 = Union_box(
-  priority = 11,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_1",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20 + thick/10*1) RELATIVE arm_sample
+  priority = 11, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_1", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*1) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
+COMPONENT inc_proc_2 = Incoherent_process(sigma = 5.08 + 9.58/2*2, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_2 = Incoherent_process(
-  sigma = 5.08 + 9.58/2*2, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
-
-COMPONENT Inco_2 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_2"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_2 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_2")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_2 = Union_box(
-  priority = 12,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_2",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20 + thick/10*2) RELATIVE arm_sample
+  priority = 12, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_2", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*2) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_3 = Incoherent_process(
-  sigma = 5.08 + 9.58/2*3, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inc_proc_3 = Incoherent_process(sigma = 5.08 + 9.58/2*3, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Inco_3 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_3"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_3 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_3")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_3 = Union_box(
-  priority = 13,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_3",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20 + thick/10*3) RELATIVE arm_sample
+  priority = 13, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_3", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*3) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_4 = Incoherent_process(
-  sigma = 5.08 + 9.58/2*4, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inc_proc_4 = Incoherent_process(sigma = 5.08 + 9.58/2*4, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Inco_4 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_4"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_4 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_4")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_4 = Union_box(
-  priority = 14,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_4",
-  number_of_activations = activate_inc_linear
-) AT (0,0,-thick/2 + thick/20 + thick/10*4 ) RELATIVE arm_sample
+  priority = 14, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_4", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*4) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_5 = Incoherent_process(
-  sigma = 5.08 + 9.58/2*5, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inc_proc_5 = Incoherent_process(sigma = 5.08 + 9.58/2*5, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Inco_5 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_5"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_5 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_5")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_5 = Union_box(
-  priority = 15,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_5",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20 + thick/10*5) RELATIVE arm_sample
+  priority = 15, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_5", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*5) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
+COMPONENT inc_proc_6 = Incoherent_process(sigma = 5.08 + 9.58/2*6, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_6 = Incoherent_process(
-  sigma = 5.08 + 9.58/2*6, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
-
-COMPONENT Inco_6 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_6"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_6 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_6")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_6 = Union_box(
-  priority = 16,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_6",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20 + thick/10*6) RELATIVE arm_sample
+  priority = 16, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_6", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*6) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_7 = Incoherent_process(
-  sigma = 5.08 + 9.58/2*7, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inc_proc_7 = Incoherent_process(sigma = 5.08 + 9.58/2*7, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Inco_7 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_7"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_7 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_7")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_7 = Union_box(
-  priority = 17,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_7",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20 + thick/10*7) RELATIVE arm_sample
+  priority = 17, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_7", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*7) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
+COMPONENT inc_proc_8 = Incoherent_process(sigma = 5.08 + 9.58/2*8, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_8 = Incoherent_process(
-  sigma = 5.08 + 9.58/2*8, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
-
-COMPONENT Inco_8 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_8"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_8 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_8")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_8 = Union_box(
-  priority = 18,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_8",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20 + thick/10*8) RELATIVE arm_sample
+  priority = 18, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_8", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*8) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT inc_proc_9 = Incoherent_process(
-  sigma = 5.08 + 9.58/2*9, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT inc_proc_9 = Incoherent_process(sigma = 5.08 + 9.58/2*9, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Inco_9 = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inc_proc_9"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inco_9 = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inc_proc_9")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inc_box_9 = Union_box(
-  priority = 19,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick/10 - eps,
-  material_string = "Inco_9",
-  number_of_activations = activate_inc_linear
-) AT (0,0, -thick/2 + thick/20 + thick/10*9) RELATIVE arm_sample
+  priority = 19, xwidth = width, yheight = 0.03, zdepth = thick/10 - eps, material_string = "Inco_9", number_of_activations = activate_inc_linear)
+AT (0, 0, -thick/2 + thick/20 + thick/10*9) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
-
-
 
 // =================== Inhomogenous_incoherent_process Linear
 COMPONENT inho_lin_proc = Inhomogenous_incoherent_process(
@@ -476,29 +323,18 @@ COMPONENT inho_lin_proc = Inhomogenous_incoherent_process(
 )
 AT (0,0,0) RELATIVE arm_sample
 
-COMPONENT Inho_lin = Union_make_material(
-    my_absorption =  100*5.08/13.827, 
-    process_string="inho_lin_proc"
-)
-AT (0,0,0) RELATIVE arm_sample
+COMPONENT Inho_lin = Union_make_material(my_absorption = 100*5.08/13.827, process_string = "inho_lin_proc")
+AT (0, 0, 0) RELATIVE arm_sample
 
 COMPONENT inho_lin_box = Union_box(
-  priority = 10,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick,
-  material_string = "Inho_lin",
-  number_of_activations = activate_inho_linear
-) AT (0,0, 0) RELATIVE arm_sample
+  priority = 10, xwidth = width, yheight = 0.03, zdepth = thick, material_string = "Inho_lin", number_of_activations = activate_inho_linear)
+AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
-
 
 // ============================ Inhomogenous + homogenous
 
-COMPONENT only_inc_proc = Incoherent_process(
-  sigma = 5.08, unit_cell_volume = 13.827
-)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT only_inc_proc = Incoherent_process(sigma = 5.08, unit_cell_volume = 13.827)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT only_inho_proc = Inhomogenous_incoherent_process(
   sigma_expr = "9.58/2*((z+0.0045)*1000)", unit_cell_volume = 13.827,
@@ -507,20 +343,12 @@ COMPONENT only_inho_proc = Inhomogenous_incoherent_process(
 )
 AT (0,0,0) RELATIVE arm_sample
 
-COMPONENT inc_and_inho = Union_make_material(
-    my_absorption = 100 * 5.08 / 13.827,
-    process_string = "only_inc_proc,only_inho_proc"
-)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT inc_and_inho = Union_make_material(my_absorption = 100 * 5.08 / 13.827, process_string = "only_inc_proc,only_inho_proc")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT inho_and_inc_box = Union_box(
-  priority = 10,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick,
-  material_string = "inc_and_inho",
-  number_of_activations = activate_inc_and_inho_linear
-) AT (0,0, 0) RELATIVE arm_sample
+  priority = 10, xwidth = width, yheight = 0.03, zdepth = thick, material_string = "inc_and_inho", number_of_activations = activate_inc_and_inho_linear)
+AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
 // ============================ Inhomogenous + homogenous + phononsimple process
@@ -531,29 +359,15 @@ COMPONENT inho_phonon_proc= Inhomogenous_incoherent_process(
 )
 AT (0,0,0) RELATIVE arm_sample
 
+COMPONENT phonon_proc = PhononSimple_process()
+AT (0, 0, 0) RELATIVE arm_sample
 
-
-COMPONENT phonon_proc = PhononSimple_process(
-
-)
-AT (0,0,0) RELATIVE arm_sample
-
-
-
-COMPONENT phonon_mat = Union_make_material(
-    my_absorption = 100 * 5.08 / 13.827,
-    process_string = "inho_phonon_proc,phonon_proc"
-)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT phonon_mat = Union_make_material(my_absorption = 100 * 5.08 / 13.827, process_string = "inho_phonon_proc,phonon_proc")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT phonon_box = Union_box(
-  priority = 10,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick,
-  material_string = "phonon_mat",
-  number_of_activations = activate_phonon
-) AT (0,0, 0) RELATIVE arm_sample
+  priority = 10, xwidth = width, yheight = 0.03, zdepth = thick, material_string = "phonon_mat", number_of_activations = activate_phonon)
+AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
 // ============================ Inhomogenous as a gaussian and heavy side
@@ -565,39 +379,20 @@ COMPONENT gauss = Inhomogenous_incoherent_process(
 )
 AT (0,0,0) RELATIVE arm_sample
 
-COMPONENT gauss_mat = Union_make_material(
-    my_absorption = 100 * 5.08 / 13.827,
-    process_string = "gauss"
-)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT gauss_mat = Union_make_material(my_absorption = 100 * 5.08 / 13.827, process_string = "gauss")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT  gauss_box = Union_box(
-  priority = 163,
-  xwidth=width,
-  yheight = 0.03,
-  zdepth = thick,
-  material_string = "gauss_mat",
-  number_of_activations = activate_gauss
-) AT (0,0, 0) RELATIVE arm_sample
+COMPONENT gauss_box = Union_box(
+  priority = 163, xwidth = width, yheight = 0.03, zdepth = thick, material_string = "gauss_mat", number_of_activations = activate_gauss)
+AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
-
-
-
 
 // =================== Sample environment finalizer
 COMPONENT space_logger = Union_logger_2D_space(
-  D_direction_1 = "x",
-  D_direction_2 = "z",
-  D1_min = -0.02, D1_max = 0.02,
-  D2_min = -0.01, D2_max = 0.01,
-  n1 = 360,
-  n2 = 360,
-  order_total = 1
-)
-AT (0,0,0) RELATIVE arm_sample
+  D_direction_1 = "x", D_direction_2 = "z", D1_min = -0.02, D1_max = 0.02, D2_min = -0.01, D2_max = 0.01, n1 = 360, n2 = 360, order_total = 1)
+AT (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT Sample_environment = Union_master(
- verbal = 0)
+COMPONENT Sample_environment = Union_master(verbal = 0)
 AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0.0, 0.0, 0.0) RELATIVE arm_sample
 
@@ -609,33 +404,15 @@ ROTATED (0.0, 0.0, 0.0) RELATIVE arm_sample
 //===========================  END SAMPLE
 //==============================================================================
 
-COMPONENT arm_det = Arm(
-) AT (0, 0, 0) RELATIVE unrot_sample_arm
-ROTATED (0,90 - rot_samples,0) RELATIVE unrot_sample_arm
+COMPONENT arm_det = Arm()
+AT (0, 0, 0) RELATIVE unrot_sample_arm
+ROTATED (0, 90 - rot_samples, 0) RELATIVE unrot_sample_arm
 
+COMPONENT psd_det = PSD_monitor(nx = 200, ny = 200, filename = "post_det", xwidth = 0.02, yheight = 0.1, restore_neutron = 1)
+AT (0, 0, 0.0151) RELATIVE arm_det
 
-
-
-
-COMPONENT psd_det = PSD_monitor(
-    nx = 200,
-    ny = 200,
-    filename="post_det",
-    xwidth = 0.02,
-    yheight = 0.1,
-    restore_neutron = 1
-) AT (0, 0, 0.0151) RELATIVE arm_det
-
-COMPONENT lin_det = PSD_monitor(
-    nx = 200,
-    ny = 1,
-    filename="lin_det",
-    xwidth = 0.02,
-    yheight = 0.1,
-    restore_neutron = 1
-) AT (0, 0, .0151) RELATIVE arm_det
-
-
+COMPONENT lin_det = PSD_monitor(nx = 200, ny = 1, filename = "lin_det", xwidth = 0.02, yheight = 0.1, restore_neutron = 1)
+AT (0, 0, .0151) RELATIVE arm_det
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

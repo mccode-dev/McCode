@@ -27,7 +27,7 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT Test_Fluorescence(string material="LaB6", E0=39, dE=0.06)
+DEFINE INSTRUMENT Test_Fluorescence(string material = "LaB6", E0 = 39, dE = 0.06)
 
 DECLARE %{
   #ifndef WIN32
@@ -47,52 +47,42 @@ USERVARS %{
 
 TRACE
 
-COMPONENT Origin = Progress_bar(percent=1)
-AT (0,0,0) ABSOLUTE
+COMPONENT Origin = Progress_bar(percent = 1)
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT source1 =  Source_flat(E0=E0, dE=dE, xwidth=1e-3, yheight=1e-3, focus_xw=0.001, focus_yh=0.001, dist=3)
-AT(0,0,0) RELATIVE Origin
+COMPONENT source1 = Source_flat(E0 = E0, dE = dE, xwidth = 1e-3, yheight = 1e-3, focus_xw = 0.001, focus_yh = 0.001, dist = 3)
+AT (0, 0, 0) RELATIVE Origin
 
 COMPONENT sample_mount_point = Arm()
-AT(0,0,3) RELATIVE Origin
+AT (0, 0, 3) RELATIVE Origin
 
-
-COMPONENT sample=Fluorescence(material=material,
-  xwidth=0.001,yheight=0.001,zdepth=0.0001, p_interact=0.99,
-  target_index=1, focus_xw=0.0005, focus_yh=0.0005, flag_lorentzian=1)
-AT (0,0,0) RELATIVE sample_mount_point
+COMPONENT sample = Fluorescence(
+  material = material, xwidth = 0.001, yheight = 0.001, zdepth = 0.0001, p_interact = 0.99, target_index = 1, focus_xw = 0.0005, focus_yh = 0.0005,
+  flag_lorentzian = 1)
+AT (0, 0, 0) RELATIVE sample_mount_point
 EXTEND %{
   if (!SCATTERED) ABSORB;
   Stype=type;
 %}
 
 // ideal detectors
-COMPONENT emon_fluo = E_monitor(
-  xwidth=0.007, yheight=0.007,
-  nE=2001,Emin=0, Emax=1.5*E0,
-  filename="Fluorescence.dat", restore_xray=1)
+COMPONENT emon_fluo = E_monitor(xwidth = 0.007, yheight = 0.007, nE = 2001, Emin = 0, Emax = 1.5*E0, filename = "Fluorescence.dat", restore_xray = 1)
 WHEN (Stype == FLUORESCENCE)
-AT(0,0,0.1) RELATIVE PREVIOUS
+AT (0, 0, 0.1) RELATIVE PREVIOUS
 
-COMPONENT emon_Compton = COPY(emon_fluo)(filename="Compton.dat")
+COMPONENT emon_Compton = COPY(emon_fluo)(filename = "Compton.dat")
 WHEN (Stype == COMPTON)
-AT(0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT emon_Rayleigh = COPY(emon_fluo)(filename="Rayleigh.dat")
+COMPONENT emon_Rayleigh = COPY(emon_fluo)(filename = "Rayleigh.dat")
 WHEN (Stype == RAYLEIGH)
-AT(0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // SDD model
-COMPONENT emon = Fluo_detector(
-  xwidth=0.007, yheight=0.007,
-  nE=2001,Emin=0, Emax=1.5*E0,
-  filename="emon.dat", restore_xray=1)
-AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT emon = Fluo_detector(xwidth = 0.007, yheight = 0.007, nE = 2001, Emin = 0, Emax = 1.5*E0, filename = "emon.dat", restore_xray = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT psd = PSD_monitor(xwidth=0.001, yheight=0.001, nx=100, ny=100, filename="psd.dat")
-AT(0,0,0) RELATIVE PREVIOUS
-
-
-
+COMPONENT psd = PSD_monitor(xwidth = 0.001, yheight = 0.001, nx = 100, ny = 100, filename = "psd.dat")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 END

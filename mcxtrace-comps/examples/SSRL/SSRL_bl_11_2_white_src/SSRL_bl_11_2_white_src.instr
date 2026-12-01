@@ -38,7 +38,7 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT SSRL_bl_11_2_white_src(Etohit=6900,h=2,k=2,l=0,fwhm=0.1,detuning_percentage=0,detuning_rockingcurve=0)
+DEFINE INSTRUMENT SSRL_bl_11_2_white_src(Etohit = 6900, h = 2, k = 2, l = 0, fwhm = 0.1, detuning_percentage = 0, detuning_rockingcurve = 0)
 
 
 DECLARE
@@ -63,111 +63,73 @@ INITIALIZE
 
 TRACE
 
-COMPONENT Origin = Progress_bar(
-) 
+COMPONENT Origin = Progress_bar()
 AT (0, 0, 0) ABSOLUTE
 
-COMPONENT src = Wiggler(
-    E0=22, 
-    dE=1,
-    B=2,
-    Nper=13,
-    Ie=0.1,
-    length=175e-3,
-    Ee=2.4,
-    focus_xw=2*tan(0.0015/2),
-    focus_yh=2*tan(0.00015/2) 
-    )
+COMPONENT src = Wiggler(E0 = 22, dE = 1, B = 2, Nper = 13, Ie = 0.1, length = 175e-3, Ee = 2.4, focus_xw = 2*tan(0.0015/2), focus_yh = 2*tan(0.00015/2))
 AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT slit_mono = Slit(
-    xwidth=0.005,
-    yheight=0.0003
-    )
+COMPONENT slit_mono = Slit(xwidth = 0.005, yheight = 0.0003)
 AT (0, 0, 17.6-0.08) RELATIVE PREVIOUS
 
-COMPONENT mono_loc= Arm()
-AT(0,0,0.08) RELATIVE PREVIOUS
+COMPONENT mono_loc = Arm()
+AT (0, 0, 0.08) RELATIVE PREVIOUS
 
 COMPONENT ray_position= Arm() //ray's position, this is used to place monitors after the dcm
 AT(0,0,0) RELATIVE PREVIOUS
 ROTATED (0,0,0) RELATIVE PREVIOUS
 
-/* -------------------------------------------------------------------------- Double crystal monochromator */ 
-COMPONENT mono_rotation= Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (-90,0,0) RELATIVE PREVIOUS
+/* -------------------------------------------------------------------------- Double crystal monochromator */
+COMPONENT mono_rotation = Arm()
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-90, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT mono_rotation_phi_90= Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-ROTATED (0,0,90) RELATIVE PREVIOUS
+COMPONENT mono_rotation_phi_90 = Arm()
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, 0, 90) RELATIVE PREVIOUS
 
 COMPONENT center_of_rotation= Arm()
 AT(0,0,0.004) RELATIVE PREVIOUS //0.006 works too though
-ROTATED (0,calculated_angle,0) RELATIVE PREVIOUS 
+ROTATED (0,calculated_angle,0) RELATIVE PREVIOUS
 
-SPLIT 10 COMPONENT bragg_crystal_split = Single_crystal(reflections="Si.lau", material_datafile="Si.txt",
-    xwidth=76.2e-3, yheight = 41.275e-3, zdepth=0.001, p_transmit = -1, order = 1, mosaic=1, barns =1,
-    
-    ax=5.43096*0.40824829,
-    ay=-5.43096*0.57735027,
-    az=5.43096*0.70710678,
-
-    bx=-5.43096*0.40824829,
-    by=5.43096*0.57735027,
-    bz=5.43096*0.70710678,
-    
-    cx=5.43096*0.81649658,
-    cy=5.43096*0.57735027,
-    cz=5.43096*0)
+SPLIT 10 COMPONENT bragg_crystal_split = Single_crystal(
+  reflections = "Si.lau", material_datafile = "Si.txt", xwidth = 76.2e-3, yheight = 41.275e-3, zdepth = 0.001, p_transmit = -1, order = 1, mosaic = 1,
+  barns = 1, ax = 5.43096*0.40824829, ay = -5.43096*0.57735027, az = 5.43096*0.70710678, bx = -5.43096*0.40824829, by = 5.43096*0.57735027,
+  bz = 5.43096*0.70710678, cx = 5.43096*0.81649658, cy = 5.43096*0.57735027, cz = 5.43096*0)
 AT (0.0762/2, 0, -0.006/2-(0.001/2)) RELATIVE PREVIOUS
-ROTATED (0,0,0) RELATIVE PREVIOUS    
+ROTATED (0, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   if(!SCATTERED) ABSORB;
 %}
 
-COMPONENT mono_loc_2= Arm()
-AT(-0.09525/2, 0, 0.006/2+(0.001/2)) RELATIVE center_of_rotation
+COMPONENT mono_loc_2 = Arm()
+AT (-0.09525/2, 0, 0.006/2+(0.001/2)) RELATIVE center_of_rotation
 
 //counter clock wise detuning
 COMPONENT detuning_rotation = Arm()
-AT(0,0, 0) RELATIVE PREVIOUS
-ROTATED(0,detuning_rockingcurve+theta_detuning, 0) RELATIVE PREVIOUS //use one or the other, not both.
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, detuning_rockingcurve+theta_detuning, 0) RELATIVE PREVIOUS //use one or the other, not both.
 
-SPLIT 10 COMPONENT bragg_crystal_two_split = COPY(bragg_crystal_split)(
-    xwidth=95.25e-3)
-AT (0,0 ,0) RELATIVE PREVIOUS
-ROTATED (0,0,0) RELATIVE PREVIOUS    
+SPLIT 10 COMPONENT bragg_crystal_two_split = COPY(bragg_crystal_split)(xwidth = 95.25e-3)
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   if(!SCATTERED) ABSORB;
 %}
 
+/* -------------------------------------------------------------------------- Energy monitors */
+COMPONENT EnergyMonitor_first = Monitor_nD(
+  xwidth = 44e-4, yheight = 44e-4, min = 4, max = 40, bins = 500, options = "energy", filename = "EnergyMonitor_first", restore_xray = 1)
+AT (0, 0.006*sin(DEG2RAD*2*calculated_angle)/sin(DEG2RAD*calculated_angle), 18.6-17.6) RELATIVE ray_position
 
-/* -------------------------------------------------------------------------- Energy monitors */ 
-COMPONENT EnergyMonitor_first = Monitor_nD(    
-    xwidth=44e-4,
-    yheight=44e-4,        
-    min=4, 
-    max=40, 
-    bins=500,
-    options="energy",
-    filename="EnergyMonitor_first",
-    restore_xray = 1
-    ) 
-AT (0, 0.006*sin(DEG2RAD*2*calculated_angle)/sin(DEG2RAD*calculated_angle), 18.6-17.6) RELATIVE ray_position    
+COMPONENT EnergyMonitor_second = COPY(EnergyMonitor_first)(xwidth = 2.8e-3, yheight = 2.8e-3, filename = "EnergyMonitor_second")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT EnergyMonitor_second = COPY(EnergyMonitor_first)(
-    xwidth=2.8e-3,yheight=2.8e-3,filename="EnergyMonitor_second") 
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT EnergyMonitor_third = COPY(EnergyMonitor_first)(xwidth = 1e-2, yheight = 1e-2, filename = "EnergyMonitor_third")
+AT (0, 0, 10) RELATIVE PREVIOUS
 
-COMPONENT EnergyMonitor_third = COPY(EnergyMonitor_first)(
-    xwidth=1e-2,yheight=1e-2,filename="EnergyMonitor_third") 
-AT (0,0,10) RELATIVE PREVIOUS
-
-COMPONENT EnergyMonitor_fourth = COPY(EnergyMonitor_first)(
-    xwidth=4.3e-3,yheight=4.3e-3,filename="EnergyMonitor_fourth")  
-AT (0,0,0) RELATIVE PREVIOUS
-
+COMPONENT EnergyMonitor_fourth = COPY(EnergyMonitor_first)(xwidth = 4.3e-3, yheight = 4.3e-3, filename = "EnergyMonitor_fourth")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 END
 

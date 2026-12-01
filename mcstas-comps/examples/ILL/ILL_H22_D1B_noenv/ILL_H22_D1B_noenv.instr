@@ -63,7 +63,10 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT ILL_H22_D1B_noenv(lambda=2.52, dlambda=0.03, DM=0, string Powder="Na2Ca3Al2F14.laz", RV=2.2, L1=0.25, L2=3.0, L3=1.500, TRAS_X=-0, TRAS_Z=0, TILT=0, THETA_M=22.11, R_pitch=.42, R_ri=0.324, R_ro=0.419, R_h=0.090, R_ttmin=-130, R_ttmax=-2, R_present=1, verbose=1, Inc_Cryo=0.02, Trans_Cryo=0.85, Trans_Spl=0.2, Inc_Spl=0.05)
+DEFINE INSTRUMENT ILL_H22_D1B_noenv(
+  lambda = 2.52, dlambda = 0.03, DM = 0, string Powder = "Na2Ca3Al2F14.laz", RV = 2.2, L1 = 0.25, L2 = 3.0, L3 = 1.500, TRAS_X = -0, TRAS_Z = 0, TILT = 0,
+  THETA_M = 22.11, R_pitch = .42, R_ri = 0.324, R_ro = 0.419, R_h = 0.090, R_ttmin = -130, R_ttmax = -2, R_present = 1, verbose = 1, Inc_Cryo = 0.02,
+  Trans_Cryo = 0.85, Trans_Spl = 0.2, Inc_Spl = 0.05)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -119,23 +122,18 @@ TRACE
 
 /* additional horizontal divergence monitor at end of guide */
 /* also defines a static position to orient remaining instrument */
-COMPONENT D2B_Mono_Dx = Monitor_nD(
-  xwidth=0.03, yheight=0.2, restore_neutron=1,
-  options="dx, all auto, per cm2, slit", restore_neutron=1)
+COMPONENT D2B_Mono_Dx = Monitor_nD(xwidth = 0.03, yheight = 0.2, restore_neutron = 1, options = "dx, all auto, per cm2, slit", restore_neutron = 1)
 AT (0, 0, L1) RELATIVE PREVIOUS
-EXTEND 
-%{
+EXTEND %{
   flag_env = 0;
   flag_sample = 0;
 %}
 /* TIP: monochromator cradle */
 SPLIT COMPONENT mono_cradle = Arm()
-  AT (TRAS_X, 0, TRAS_Z) RELATIVE D2B_Mono_Dx
+AT (TRAS_X, 0, TRAS_Z) RELATIVE D2B_Mono_Dx
 
 /* TIP: curved monochromator with NH>1 NV>1 et RH>0 RV>0 */
-COMPONENT Monok = Monochromator_curved(
-    width = 0.060, height = 0.15, NH = 1, NV = 3, RV=RV,
-    mosaich = 20, mosaicv = 20, DM = DM)
+COMPONENT Monok = Monochromator_curved(width = 0.060, height = 0.15, NH = 1, NV = 3, RV = RV, mosaich = 20, mosaicv = 20, DM = DM)
 AT (0, 0, 0) RELATIVE mono_cradle
 ROTATED (0, THETA_M+TILT, 0) RELATIVE mono_cradle
 
@@ -145,16 +143,12 @@ AT (0, 0, 0) RELATIVE D2B_Mono_Dx
 ROTATED (0, 2*THETA_M, 0) RELATIVE D2B_Mono_Dx
 
 /* Monitor a la altura del shutter  */
-COMPONENT D1B_monitor_shutter = Monitor_nD(
-  options="x y", bins=50, xwidth = 0.030,
-  yheight = 0.20)
-AT (0,0,0.75) RELATIVE mono_out
+COMPONENT D1B_monitor_shutter = Monitor_nD(options = "x y", bins = 50, xwidth = 0.030, yheight = 0.20)
+AT (0, 0, 0.75) RELATIVE mono_out
 
 /* filtro de grafito -ocupa toda la linea- */
-COMPONENT filtro_D1B = Filter_graphite(
-	xmin=-0.05, xmax=0.05, ymin=-.10, ymax=.10, length=0.20)
-AT (0,0,0.75) RELATIVE mono_out
-
+COMPONENT filtro_D1B = Filter_graphite(xmin = -0.05, xmax = 0.05, ymin = -.10, ymax = .10, length = 0.20)
+AT (0, 0, 0.75) RELATIVE mono_out
 
 /* Linea propia de D1B, desde el monocromador hasta Slits*/
 /*							distancia desde el monocromador		ancho		alto   */
@@ -163,55 +157,38 @@ AT (0,0,0.75) RELATIVE mono_out
 /*Ventana_2			1436															50			112    */
 /*Ventana_3			1753															50			112    */
 
-
 /* slit fija  */
-COMPONENT slit_fija = Slit(
-  xmin = -0.025, xmax = 0.025,
-  ymin = -0.059, ymax = 0.059)
-  AT (0, 0, 0.9855) RELATIVE mono_out
+COMPONENT slit_fija = Slit(xmin = -0.025, xmax = 0.025, ymin = -0.059, ymax = 0.059)
+AT (0, 0, 0.9855) RELATIVE mono_out
 
 /* ventana 1  */
-COMPONENT ventana_1 = Slit(
-  xmin = -0.025, xmax = 0.025,
-  ymin = -0.056, ymax = 0.056)
-  AT (0, 0, 1.176) RELATIVE mono_out
+COMPONENT ventana_1 = Slit(xmin = -0.025, xmax = 0.025, ymin = -0.056, ymax = 0.056)
+AT (0, 0, 1.176) RELATIVE mono_out
 
 /* ventana 2  */
-COMPONENT ventana_2 = Slit(
-  xmin = -0.025, xmax = 0.025,
-  ymin = -0.056, ymax = 0.056)
-  AT (0, 0, 1.436) RELATIVE mono_out
+COMPONENT ventana_2 = Slit(xmin = -0.025, xmax = 0.025, ymin = -0.056, ymax = 0.056)
+AT (0, 0, 1.436) RELATIVE mono_out
 
 /* ventana 3  */
-COMPONENT ventana_3 = Slit(
-  xmin = -0.025, xmax = 0.025,
-  ymin = -0.056, ymax = 0.056)
-  AT (0, 0, 1.753) RELATIVE mono_out
+COMPONENT ventana_3 = Slit(xmin = -0.025, xmax = 0.025, ymin = -0.056, ymax = 0.056)
+AT (0, 0, 1.753) RELATIVE mono_out
 
 /* Monitor de control que coincide con las cuentas de monitor del D1B. Se ha introducido el comando SPLIT en los dos siguientes */
-COMPONENT monitor_D1B = Monitor_nD(
-     options="auto lambda", bins=50, xwidth = 0.100,
-     yheight = 0.100)
-     AT (0, 0, 2.478) RELATIVE mono_out
+COMPONENT monitor_D1B = Monitor_nD(options = "auto lambda", bins = 50, xwidth = 0.100, yheight = 0.100)
+AT (0, 0, 2.478) RELATIVE mono_out
 
-COMPONENT PSD_D1B = Monitor_nD(
-     options="x y", bins=50, xwidth = 0.100,
-     yheight = 0.100)
-   	 AT (0, 0, 2.478) RELATIVE mono_out
-
+COMPONENT PSD_D1B = Monitor_nD(options = "x y", bins = 50, xwidth = 0.100, yheight = 0.100)
+AT (0, 0, 2.478) RELATIVE mono_out
 
 /* Slits ... Valores anteriores ~ xmin=-0.020, xmax=0.020,  */
-SPLIT COMPONENT slit_D1B = Slit(
-  	xmin=-0.010, xmax=0.010,
-  	ymin = -0.015, ymax = 0.015)
-  	AT (0, 0, 2.5) RELATIVE mono_out
+SPLIT COMPONENT slit_D1B = Slit(xmin = -0.010, xmax = 0.010, ymin = -0.015, ymax = 0.015)
+AT (0, 0, 2.5) RELATIVE mono_out
 EXTEND %{
   flag_sample=flag_env=0;
 %}
 
 /* Definicion del entorno.     */
 /* Se fuerza que la difraccion se concentre en el detector, para aumentar la eficiencia.   */
-
 
 /* COMPONENT Cryo_1 = PowderN(reflections="Al.laz", */
 /*     radius = 0.061, thickness = 0.001, yheight = 0.10, */
@@ -244,13 +221,9 @@ EXTEND %{
 /*   flag_env+=SCATTERED; */
 /* %} */
 
-COMPONENT Sample = PowderN(
-    reflections = Powder, radius = 0.0030,
-    p_transmit=Trans_Spl, p_inc=Inc_Spl,
-    yheight = 0.040, d_phi=RAD2DEG*atan(R_h/L3))
-    AT (0, 0, L2) RELATIVE mono_out
-EXTEND
-%{
+COMPONENT Sample = PowderN(reflections = Powder, radius = 0.0030, p_transmit = Trans_Spl, p_inc = Inc_Spl, yheight = 0.040, d_phi = RAD2DEG*atan(R_h/L3))
+AT (0, 0, L2) RELATIVE mono_out
+EXTEND %{
   flag_sample = SCATTERED;
 %}
 
@@ -283,7 +256,6 @@ EXTEND
 /*   if (!flag_sample && !flag_env) ABSORB;  /\* TIP: perfect beamstop *\/ */
 /* %} */
 
-
 /* se introduce el Collimator radial, he introducido el comando ROC       */
 /* http://www.mcstas.org/download/components/contrib/Collimator_ROC.comp  */
 /* ROC_pitch:  [deg] Angular pitch between the absorbing blades (1)       */
@@ -296,29 +268,22 @@ EXTEND
 /* ROC_present:[1]   Presence flag of this component    (1)       */
 
 COMPONENT collimador_radial = Exact_radial_coll(
-     nslit=ceil(128/R_pitch), radius=R_ri, length=R_ro-R_ri, h_in=R_h, h_out=R_h,
-     theta_min=R_ttmin, theta_max=R_ttmax, verbose=1)
-  WHEN (R_present)
-	AT (0, 0, 0) RELATIVE Sample
+  nslit = ceil(128/R_pitch), radius = R_ri, length = R_ro-R_ri, h_in = R_h, h_out = R_h, theta_min = R_ttmin, theta_max = R_ttmax, verbose = 1)
+WHEN (R_present)
+AT (0, 0, 0) RELATIVE Sample
 
 /* perfect detector: 1D(theta). Se ha modificado los limites. Originalm ~ [-4 -130]*/
-COMPONENT D1B_BananaTheta = Monitor_nD(
-    options = "banana, theta limits=[-130 -2], bins=1280",
-    xwidth = L3*2, yheight = R_h, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE Sample
+COMPONENT D1B_BananaTheta = Monitor_nD(options = "banana, theta limits=[-130 -2], bins=1280", xwidth = L3*2, yheight = R_h, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample
 
-COMPONENT D1B_BananaTheta_Sample = Monitor_nD(
-    options = "banana, theta limits=[-130 -2], bins=1280",
-    xwidth = L3*2, yheight = R_h)
-  WHEN (flag_sample)
-  AT (0, 0, 0) RELATIVE Sample
+COMPONENT D1B_BananaTheta_Sample = Monitor_nD(options = "banana, theta limits=[-130 -2], bins=1280", xwidth = L3*2, yheight = R_h)
+WHEN (flag_sample)
+AT (0, 0, 0) RELATIVE Sample
 
 /* perfect detector: 2D(theta,y) to see diffraction rings. Originalmente: y bins=25 */
 /* COMPONENT BananaPSD = Monitor_nD(  */
 /*    options = "banana, theta limits=[-130 -2] bins=1280, y bins=150",   */
 /*    xwidth = L3*2*1.005, yheight = 0.3) */
 /*  AT (0, 0, 0) RELATIVE Sample*/
-
-
 
 END

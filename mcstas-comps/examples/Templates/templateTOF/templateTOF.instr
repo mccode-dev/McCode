@@ -44,11 +44,9 @@
 * The Samples_Isotropic_Sqw example instrument
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT templateTOF(E0=4.94, dE=0.24, dt=6.4e-6,
-  string coh="Rb_liq_coh.sqw", string inc="Rb_liq_inc.sqw", thickness=1e-4,
-  yheight=0.0168,radius=0.005, string container="Nb.laz",
-  container_thickness=50e-6, string environment="Al.laz",
-  environment_radius=0.025, environment_thickness=2e-3, dt0=0)
+DEFINE INSTRUMENT templateTOF(
+  E0 = 4.94, dE = 0.24, dt = 6.4e-6, string coh = "Rb_liq_coh.sqw", string inc = "Rb_liq_inc.sqw", thickness = 1e-4, yheight = 0.0168, radius = 0.005,
+  string container = "Nb.laz", container_thickness = 50e-6, string environment = "Al.laz", environment_radius = 0.025, environment_thickness = 2e-3, dt0 = 0)
 
 DECLARE
 %{
@@ -94,52 +92,42 @@ INITIALIZE
 
 TRACE
 
-COMPONENT a1 = Progress_bar(percent=5)
-  AT (0,0,0) ABSOLUTE
-EXTEND
-%{
+COMPONENT a1 = Progress_bar(percent = 5)
+AT (0, 0, 0) ABSOLUTE
+EXTEND %{
   flag_single = flag_multi = flag_env = flag_container = 0;
 %}
 
 /* thermal source */
-COMPONENT csource = Source_gen(
-   radius = 0.02, focus_xw = 2*radius, focus_yh = yheight ? yheight : 2*radius, dist = 2.88,
-   E0 = E0, dE = dE/2,
-   T1=300.0,I1=1)
-AT (0,0,0) RELATIVE a1
+COMPONENT csource = Source_gen(radius = 0.02, focus_xw = 2*radius, focus_yh = yheight ? yheight : 2*radius, dist = 2.88, E0 = E0, dE = dE/2, T1 = 300.0, I1 = 1)
+AT (0, 0, 0) RELATIVE a1
 
-COMPONENT SampleIn=Arm()
-AT (0,0,2.88) RELATIVE a1
+COMPONENT SampleIn = Arm()
+AT (0, 0, 2.88) RELATIVE a1
 
 /* sample position */
 /* external shield */
-COMPONENT Environment_in=Isotropic_Sqw(
-  radius = environment_radius, yheight = 0.1, thickness=environment_thickness,
-  Sqw_coh=environment, concentric=1, verbose=0
-) WHEN (environment_thickness > 0)
+COMPONENT Environment_in = Isotropic_Sqw(
+  radius = environment_radius, yheight = 0.1, thickness = environment_thickness, Sqw_coh = environment, concentric = 1, verbose = 0)
+WHEN (environment_thickness > 0)
 AT (0, 0, 0) RELATIVE SampleIn
 EXTEND %{
   if (SCATTERED) flag_env=1;
 %}
 
 /* sample container */
-COMPONENT Container_in=Isotropic_Sqw(
-  radius = radius+0.0001+container_thickness, yheight = yheight, thickness=container_thickness,
-  Sqw_coh=container, concentric=1, verbose=0
-  ) WHEN(yheight && container_thickness > 0)
+COMPONENT Container_in = Isotropic_Sqw(
+  radius = radius+0.0001+container_thickness, yheight = yheight, thickness = container_thickness, Sqw_coh = container, concentric = 1, verbose = 0)
+WHEN (yheight && container_thickness > 0)
 AT (0, 0, 0) RELATIVE SampleIn
-EXTEND
-%{
+EXTEND %{
   if (SCATTERED)
     flag_container = 1;
 %}
 
-COMPONENT Sample_in=Isotropic_Sqw(
-  radius = radius, thickness=thickness, yheight = yheight,
-  Sqw_coh=coh, Sqw_inc=inc, p_interact=0.9
-) AT (0, 0, 0) RELATIVE SampleIn
-EXTEND
-%{
+COMPONENT Sample_in = Isotropic_Sqw(radius = radius, thickness = thickness, yheight = yheight, Sqw_coh = coh, Sqw_inc = inc, p_interact = 0.9)
+AT (0, 0, 0) RELATIVE SampleIn
+EXTEND %{
   if (SCATTERED == 1)
     flag_single = (type == 'c' ? 1 : 2);
   else if (SCATTERED > 1)
@@ -149,23 +137,21 @@ EXTEND
   t = randtriangle () * 2 * _dt0; // we assume that in the real instrument, the chopper is close to sample
 %}
 
-COMPONENT Container_out=COPY(Container_in)(concentric=0)
-WHEN(yheight && container_thickness)
+COMPONENT Container_out = COPY(Container_in)(concentric = 0)
+WHEN (yheight && container_thickness)
 AT (0, 0, 0) RELATIVE SampleIn
-EXTEND
-%{
+EXTEND %{
   if (SCATTERED)
     flag_container = 1;
 %}
 
 /* external shield */
-COMPONENT Environment_out=COPY(Environment_in)(concentric=0)
+COMPONENT Environment_out = COPY(Environment_in)(concentric = 0)
 WHEN (environment_thickness > 0)
 AT (0, 0, 0) RELATIVE SampleIn
 EXTEND %{
   if (SCATTERED) flag_env=1;
 %}
-
 
 COMPONENT SampleOut = Arm()
 AT (0, 0, 0) RELATIVE SampleIn
@@ -173,27 +159,25 @@ AT (0, 0, 0) RELATIVE SampleIn
 /* theta - time detectors */
 /* 2.54 cm det at 1.25 m from sample = 1.16 deg horz coverage */
 
-COMPONENT M_total = Monitor_nD(
- xwidth=2.5, yheight=0.4,
- options=op)
-AT (0,0,0) RELATIVE SampleOut
+COMPONENT M_total = Monitor_nD(xwidth = 2.5, yheight = 0.4, options = op)
+AT (0, 0, 0) RELATIVE SampleOut
 
 /* single coherent */
 COMPONENT M_single_coh = COPY(M_total)
-  WHEN (flag_single == 1)
-AT (0,0,0) RELATIVE SampleOut
+WHEN (flag_single == 1)
+AT (0, 0, 0) RELATIVE SampleOut
 
 /* single incoherent */
 COMPONENT M_single_inc = COPY(M_total)
-  WHEN (flag_single == 2)
-AT (0,0,0) RELATIVE SampleOut
+WHEN (flag_single == 2)
+AT (0, 0, 0) RELATIVE SampleOut
 
 COMPONENT M_multi = COPY(M_total)
-  WHEN (flag_multi)
-AT (0,0,0) RELATIVE SampleOut
+WHEN (flag_multi)
+AT (0, 0, 0) RELATIVE SampleOut
 
 COMPONENT M_env_container = COPY(M_total)
-  WHEN (flag_env || flag_container)
-AT (0,0,0) RELATIVE SampleOut
+WHEN (flag_env || flag_container)
+AT (0, 0, 0) RELATIVE SampleOut
 
 END

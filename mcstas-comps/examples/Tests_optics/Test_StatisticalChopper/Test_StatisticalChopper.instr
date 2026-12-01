@@ -29,38 +29,31 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_StatisticalChopper(lambda=1)
+DEFINE INSTRUMENT Test_StatisticalChopper(lambda = 1)
 
 TRACE
 
-COMPONENT base=Progress_bar()
-AT (0,0,0) ABSOLUTE
-
+COMPONENT base = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
 
 // COMPONENT source1 = Moderator(radius = 0.0707, dist = 18, xw = 0.11, yh = 0.11,
 //                    E0 = 10, E1 = 15, Ec = 9.0, t0 = 37.15, gam = 39.1)
 // AT (0,0,0.01) RELATIVE PREVIOUS
 
-COMPONENT source1 = Source_simple(xwidth=0.026, yheight=0.026,
-  lambda0=lambda, dlambda=0.00001,
-  focus_xw=0.005, focus_yh=0.05, dist=1.2)
-AT (0,0,.001) relative PREVIOUS
+COMPONENT source1 = Source_simple(xwidth = 0.026, yheight = 0.026, lambda0 = lambda, dlambda = 0.00001, focus_xw = 0.005, focus_yh = 0.05, dist = 1.2)
+AT (0, 0, .001) relative PREVIOUS
 EXTEND %{
   t=randpm1()*255/60/1487;
 %}
 
-COMPONENT before_stat_chop =  Monitor_nD(
-         options = "auto time bins=1000",
-         xwidth = 0.11, yheight = 0.11)
-     AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT before_stat_chop = Monitor_nD(options = "auto time bins=1000", xwidth = 0.11, yheight = 0.11)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT chop1 = StatisticalChopper(nu=1487.0*60/255, verbose=1)
-AT (0,0,1) relative PREVIOUS
+COMPONENT chop1 = StatisticalChopper(nu = 1487.0*60/255, verbose = 1)
+AT (0, 0, 1) relative PREVIOUS
 
-COMPONENT after_stat_chop =  Monitor_nD(
-         options = "auto time bins=1001",
-         xwidth = 0.11, yheight = 0.11)
-     AT (0,0,0.01) RELATIVE PREVIOUS
+COMPONENT after_stat_chop = Monitor_nD(options = "auto time bins=1001", xwidth = 0.11, yheight = 0.11)
+AT (0, 0, 0.01) RELATIVE PREVIOUS
 
 SPLIT COMPONENT Sample = Isotropic_Sqw(xwidth=.005, yheight=.05, zdepth=2e-3,
   Sqw_coh="Na2Ca3Al2F14.laz", // Sqw_coh="Rb_liq_coh.sqw", Sqw_inc="Rb_liq_inc.sqw",
@@ -87,18 +80,12 @@ COMPONENT time_mon2 =  Monitor_nD(
 
 /* We now instead provide fixed-binning monitors to allow test to run
    in stable fashion on GPU and using MPI: */
-  
-COMPONENT ChopMon2 = StatisticalChopper_Monitor(
-  options ="banana time limits=[-0.0019 0.0037] bins=500, y bins=100",
-  radius=2,
-  yheight=0.11,
-  comp="chop1",
-  restore_neutron=1)
-AT (0,0,0) RELATIVE PREVIOUS
 
-COMPONENT time_mon2 =  Monitor_nD(
-         options = "banana, time limits=[-0.0019 0.0037] bins=1002",
-         radius=2.1, yheight = 0.11)
-     AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT ChopMon2 = StatisticalChopper_Monitor(
+  options = "banana time limits=[-0.0019 0.0037] bins=500, y bins=100", radius = 2, yheight = 0.11, comp = "chop1", restore_neutron = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
+
+COMPONENT time_mon2 = Monitor_nD(options = "banana, time limits=[-0.0019 0.0037] bins=1002", radius = 2.1, yheight = 0.11)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 END

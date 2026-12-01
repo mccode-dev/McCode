@@ -88,7 +88,9 @@
 * http://www.ill.eu/fr/instruments-support/instruments-groups/instruments/in4c
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT ILL_IN4(lambda=2.2, dlambda=0.1, DM=3.355, ETAM=35, RMH=-1, ratio=4, dE=0, Sapphire_present=1, string sample_coh="Dirac2D.sqw", string sample_inc="NULL", int order=1)
+DEFINE INSTRUMENT ILL_IN4(
+  lambda = 2.2, dlambda = 0.1, DM = 3.355, ETAM = 35, RMH = -1, ratio = 4, dE = 0, Sapphire_present = 1, string sample_coh = "Dirac2D.sqw",
+  string sample_inc = "NULL", int order = 1)
 
 DECLARE %{
   double A1, RMH, RMV=-1.9;
@@ -339,8 +341,8 @@ INITIALIZE %{
 TRACE
 
 COMPONENT Origin = Progress_bar()
-  AT (0, 0, 0) ABSOLUTE
-  EXTEND %{
+AT (0, 0, 0) ABSOLUTE
+EXTEND %{
     flag_source_order = floor(rand01()*order_extend*.99);
     /* tests for consistency */
     int ord=INSTRUMENT_GETPAR(order);
@@ -351,129 +353,106 @@ COMPONENT Origin = Progress_bar()
   %}
 
 COMPONENT Thermal = Source_gen(
-  radius   = 0.10/2,
-  focus_xw = 0.1,
-  focus_yh = 0.1,
-  dist  =5.2,
-  lambda0=lambda, dlambda=dlambda,
-  T1=683.7,I1=0.5874e+13,T2=257.7,I2=2.5099e+13,T3=16.7 ,I3=1.0343e+12,
-  verbose  = 1)
-  WHEN (flag_source_order == 0)
-  AT (0, 0, 0) RELATIVE Origin
+  radius = 0.10/2, focus_xw = 0.1, focus_yh = 0.1, dist = 5.2, lambda0 = lambda, dlambda = dlambda, T1 = 683.7, I1 = 0.5874e+13, T2 = 257.7, I2 = 2.5099e+13,
+  T3 = 16.7, I3 = 1.0343e+12, verbose = 1)
+WHEN (flag_source_order == 0)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT Thermal2 = COPY(Thermal)
-  (lambda0=lambda/2)
-  WHEN (flag_source_order == 1)
-  AT (0, 0, 0) RELATIVE Origin
+COMPONENT Thermal2 = COPY(Thermal)(lambda0 = lambda/2)
+WHEN (flag_source_order == 1)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT Thermal3 = COPY(Thermal)
-  (lambda0=lambda/3)
-  WHEN (flag_source_order == 2)
-  AT (0, 0, 0) RELATIVE Origin
+COMPONENT Thermal3 = COPY(Thermal)(lambda0 = lambda/3)
+WHEN (flag_source_order == 2)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT Thermal4 = COPY(Thermal)
-  (lambda0=lambda/4)
-  WHEN (flag_source_order >= 3)
-  AT (0, 0, 0) RELATIVE Origin
+COMPONENT Thermal4 = COPY(Thermal)(lambda0 = lambda/4)
+WHEN (flag_source_order >= 3)
+AT (0, 0, 0) RELATIVE Origin
 
 /* could we put a guide in pile ? max l=2 */
 
 /* bouchon barillet Phi=100mm, at 5.2 m */
-COMPONENT Obt1 = Monitor_nD(
-  xwidth=0.1, yheight=0.1, options="disk, slit, x y", bins=100)
-  AT (0, 0, 5.2) RELATIVE Thermal
-  EXTEND %{
+COMPONENT Obt1 = Monitor_nD(xwidth = 0.1, yheight = 0.1, options = "disk, slit, x y", bins = 100)
+AT (0, 0, 5.2) RELATIVE Thermal
+EXTEND %{
     p *= order_extend;
   %}
 
-COMPONENT Obt1_lambda = Monitor_nD(xwidth=0.1, yheight=0.1, options="lambda limits=[.1 3.5]", bins=100)
-  AT (0, 0, 0.01) RELATIVE Obt1
+COMPONENT Obt1_lambda = Monitor_nD(xwidth = 0.1, yheight = 0.1, options = "lambda limits=[.1 3.5]", bins = 100)
+AT (0, 0, 0.01) RELATIVE Obt1
 
 /* sapphire filter to remove fast neutrons
    c along beam axis, e=90 60x110 mm
  */
 
-COMPONENT SapphireFilter = Filter_gen(xwidth=0.12, yheight=0.12,
-  filename="Al2O3_sapphire.trm")
-  WHEN (Sapphire_present)
-  AT (0,0,0.2) RELATIVE Obt1
+COMPONENT SapphireFilter = Filter_gen(xwidth = 0.12, yheight = 0.12, filename = "Al2O3_sapphire.trm")
+WHEN (Sapphire_present)
+AT (0, 0, 0.2) RELATIVE Obt1
 
-COMPONENT Win1 = Monitor_nD(
-  xwidth=0.12, yheight=0.12, options="disk, slit, x y", bins=100)
-  AT (0,0, 0.4) RELATIVE Obt1
+COMPONENT Win1 = Monitor_nD(xwidth = 0.12, yheight = 0.12, options = "disk, slit, x y", bins = 100)
+AT (0, 0, 0.4) RELATIVE Obt1
 
-COMPONENT Win1_lambda = Monitor_nD(xwidth=0.06, yheight=0.1, options="lambda limits=[.1 3.5]", bins=100)
-  AT (0, 0, 0.01) RELATIVE Win1
+COMPONENT Win1_lambda = Monitor_nD(xwidth = 0.06, yheight = 0.1, options = "lambda limits=[.1 3.5]", bins = 100)
+AT (0, 0, 0.01) RELATIVE Win1
 
 /* BC1 should be as early as possible. Opening of slits: 22.5 deg i.e. 6 cm */
-COMPONENT BC1  = DiskChopper(radius=0.603/2, nslit=8, isfirst=1,
-  theta_0=22.5, nu=nu/ratio, yheight=0.10, phase=0)
-  AT (0,0, 6.1) RELATIVE Thermal
+COMPONENT BC1 = DiskChopper(radius = 0.603/2, nslit = 8, isfirst = 1, theta_0 = 22.5, nu = nu/ratio, yheight = 0.10, phase = 0)
+AT (0, 0, 6.1) RELATIVE Thermal
 
 /* the "Virtual Source" (which is just a slit) */
 /* the monochromator makes an image of it onto the sample */
-COMPONENT VS   = Slit(xwidth=0.08, yheight=0.20)
-AT (0,0, 0.583) RELATIVE BC1
+COMPONENT VS = Slit(xwidth = 0.08, yheight = 0.20)
+AT (0, 0, 0.583) RELATIVE BC1
 
-COMPONENT BC2_slit = Slit(xwidth=0.07, yheight=.12)
-  AT (0,0, bctr-0.02) RELATIVE BC1
+COMPONENT BC2_slit = Slit(xwidth = 0.07, yheight = .12)
+AT (0, 0, bctr-0.02) RELATIVE BC1
 
-COMPONENT BC2_t = Monitor_nD(
-  xwidth=0.07, yheight=0.12, options="t limits=[0.0001 0.0015]", bins=100)
-  AT (0,0, bctr-0.01) RELATIVE BC1
+COMPONENT BC2_t = Monitor_nD(xwidth = 0.07, yheight = 0.12, options = "t limits=[0.0001 0.0015]", bins = 100)
+AT (0, 0, bctr-0.01) RELATIVE BC1
 
-COMPONENT BC2  = DiskChopper(radius=.643/2, nslit=8, theta_0=22.5,
-  nu=nu/ratio, delay=t12, yheight=0.14)
-AT (0,0, bctr) RELATIVE BC1
+COMPONENT BC2 = DiskChopper(radius = .643/2, nslit = 8, theta_0 = 22.5, nu = nu/ratio, delay = t12, yheight = 0.14)
+AT (0, 0, bctr) RELATIVE BC1
 
 COMPONENT BC2_t_post = COPY(BC2_t)
-  AT (0,0, 0.01) RELATIVE BC2
+AT (0, 0, 0.01) RELATIVE BC2
 
-COMPONENT Cradle = Monitor_nD(
-  options="x y", bins=50, xwidth=.25, yheight=.25, restore_neutron=1)
-  AT (0,0,LRM) RELATIVE Thermal
+COMPONENT Cradle = Monitor_nD(options = "x y", bins = 50, xwidth = .25, yheight = .25, restore_neutron = 1)
+AT (0, 0, LRM) RELATIVE Thermal
 
-COMPONENT Cradle_lambda = Monitor_nD(
-  options="lambda limits=[.1 3.5]", bins=100, xwidth=.25, yheight=.25, restore_neutron=1)
-  AT (0,0,LRM+0.01) RELATIVE Thermal
+COMPONENT Cradle_lambda = Monitor_nD(options = "lambda limits=[.1 3.5]", bins = 100, xwidth = .25, yheight = .25, restore_neutron = 1)
+AT (0, 0, LRM+0.01) RELATIVE Thermal
 
-COMPONENT Cradle_t = Monitor_nD(
-  options="t limits=[0.0005 0.0019]", bins=100, xwidth=.25, yheight=.25,
-  restore_neutron=1)
-  AT (0,0,LRM) RELATIVE Thermal
+COMPONENT Cradle_t = Monitor_nD(options = "t limits=[0.0005 0.0019]", bins = 100, xwidth = .25, yheight = .25, restore_neutron = 1)
+AT (0, 0, LRM) RELATIVE Thermal
 
-COMPONENT Mono_xy = Monitor_nD(
-  options="x y", bins=50, xwidth=.22, yheight=.2, restore_neutron=1)
-  AT (0,0,0) RELATIVE Cradle
-  ROTATED (0, A1, 0) RELATIVE Cradle
+COMPONENT Mono_xy = Monitor_nD(options = "x y", bins = 50, xwidth = .22, yheight = .2, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Cradle
+ROTATED (0, A1, 0) RELATIVE Cradle
 
 SPLIT COMPONENT Mono = Monochromator_curved(
-  width=0.22, height=0.2, NH=11, NV=5, RV=RMV, RH=RMH,
-  DM=DM, mosaic=ETAM, reflect="HOPG.rfl", transmit="HOPG.trm")
-  AT (0,0,0) RELATIVE Cradle
-  ROTATED (0, A1, 0) RELATIVE Cradle
-  EXTEND %{
+  width = 0.22, height = 0.2, NH = 11, NV = 5, RV = RMV, RH = RMH, DM = DM, mosaic = ETAM, reflect = "HOPG.rfl", transmit = "HOPG.trm")
+AT (0, 0, 0) RELATIVE Cradle
+ROTATED (0, A1, 0) RELATIVE Cradle
+EXTEND %{
     if (!SCATTERED) ABSORB; /* remove transmitted beam */
   %}
 
 COMPONENT Mono_out = Arm()
-  AT (0,0,0) RELATIVE Cradle
-  ROTATED (0, 2*A1, 0) RELATIVE Cradle
+AT (0, 0, 0) RELATIVE Cradle
+ROTATED (0, 2*A1, 0) RELATIVE Cradle
 
 COMPONENT Mono_t = COPY(Cradle_t)
-  AT (0,0,0.1*(LMS-LFS)) RELATIVE Mono_out
+AT (0, 0, 0.1*(LMS-LFS)) RELATIVE Mono_out
 
-COMPONENT FC_Pos = Monitor_nD(
-  yheight=0.064, xwidth=0.03, options="t limits=[0.001 0.0023]", bins=100,
-  restore_neutron=1)
-AT (0,0,LMS-LFS) RELATIVE Mono_out
+COMPONENT FC_Pos = Monitor_nD(yheight = 0.064, xwidth = 0.03, options = "t limits=[0.001 0.0023]", bins = 100, restore_neutron = 1)
+AT (0, 0, LMS-LFS) RELATIVE Mono_out
 
-COMPONENT FC_Slit = Slit(yheight=0.064, xwidth=0.03)
-AT (0,0,-0.03) RELATIVE FC_Pos
+COMPONENT FC_Slit = Slit(yheight = 0.064, xwidth = 0.03)
+AT (0, 0, -0.03) RELATIVE FC_Pos
 
-COMPONENT Fermi = FermiChopper(delay=t1F, radius=0.025, nu=-nu,
-   yheight=0.064, xwidth=0.023, nslit=50, length=0.025)
-AT (0,0,0) RELATIVE FC_Pos
+COMPONENT Fermi = FermiChopper(delay = t1F, radius = 0.025, nu = -nu, yheight = 0.064, xwidth = 0.023, nslit = 50, length = 0.025)
+AT (0, 0, 0) RELATIVE FC_Pos
 EXTEND %{
     if (!SCATTERED) ABSORB;
     vix=vx,viy=vy,viz=vz;
@@ -481,19 +460,17 @@ EXTEND %{
 
 /* sample position */
 COMPONENT Sample_pos = Arm()
-  AT (0,0,LMS) RELATIVE Mono_out
+AT (0, 0, LMS) RELATIVE Mono_out
 
 COMPONENT Sample_rot = Arm()
-  AT (0,0,0) RELATIVE Sample_pos
-  ROTATED (0,45,0) RELATIVE Sample_pos
+AT (0, 0, 0) RELATIVE Sample_pos
+ROTATED (0, 45, 0) RELATIVE Sample_pos
 
-SPLIT 100 COMPONENT sample_flux = Monitor_nD(
-    xwidth = 0.06, yheight = 0.06, options = "x y",
-    restore_neutron=1, bins=60)
-  AT (0, 0, 0) RELATIVE Sample_pos
+SPLIT 100 COMPONENT sample_flux = Monitor_nD(xwidth = 0.06, yheight = 0.06, options = "x y", restore_neutron = 1, bins = 60)
+AT (0, 0, 0) RELATIVE Sample_pos
 
 COMPONENT reset = Arm()
-AT (0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   flag_sample = 0;
   flag_env = 0;
@@ -501,98 +478,81 @@ EXTEND %{
   p *= 2; /* compensate for MC choice on 2 samples */
 %}
 
-COMPONENT sample_tof = Monitor_nD(
-  xwidth = 0.1, yheight = 0.1, options = "x, time limits=[0.0018 0.0019]",
-  bins=100, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE Sample_pos
+COMPONENT sample_tof = Monitor_nD(xwidth = 0.1, yheight = 0.1, options = "x, time limits=[0.0018 0.0019]", bins = 100, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample_pos
 
-COMPONENT sample_lambda = Monitor_nD(
-  xwidth = 0.1, yheight = 0.1, options = "lambda limits=[.1 3.5]",
-  bins=300, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE Sample_pos
+COMPONENT sample_lambda = Monitor_nD(xwidth = 0.1, yheight = 0.1, options = "lambda limits=[.1 3.5]", bins = 300, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample_pos
 
-COMPONENT sample_w = Monitor_nD(
-  xwidth = 0.1, yheight = 0.1, options = "energy", min=0, max=2*Ei,
-  bins=100, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE Sample_pos
+COMPONENT sample_w = Monitor_nD(xwidth = 0.1, yheight = 0.1, options = "energy", min = 0, max = 2*Ei, bins = 100, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample_pos
 
-COMPONENT sample_qxy = Monitor_nD(
-  xwidth = 0.1, yheight = 0.1, options = "kx limits=[-0.19 0.19] ky limits=[-0.16 0.16]",
-  bins=100, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE Sample_pos
+COMPONENT sample_qxy = Monitor_nD(xwidth = 0.1, yheight = 0.1, options = "kx limits=[-0.19 0.19] ky limits=[-0.16 0.16]", bins = 100, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample_pos
 
 /* sample environment and cell */
 
 /* external shield */
-COMPONENT Environment_in=Isotropic_Sqw(
-  radius = environment_radius, yheight = 0.1, thickness=environment_thickness,
-  Sqw_coh=environment, concentric=1, verbose=0, order=1, d_phi=2*RAD2DEG*atan2(1, LSD)
-) WHEN (environment_thickness > 0)
-AT (0, 0, 0) RELATIVE Sample_rot
-EXTEND %{
-  flag_env += SCATTERED;
-%}
-
-/* sample container */
-COMPONENT Container_in=Isotropic_Sqw(
-  xwidth  = sample_width+1e-4+container_thickness,
-  zdepth  = sample_thickness+1e-4+container_thickness,
-  yheight = sample_height, thickness=container_thickness,
-  Sqw_coh=container, concentric=1, verbose=0, order=1, d_phi=2*RAD2DEG*atan2(1, LSD)
-  ) WHEN(container_thickness > 0)
-AT (0, 0, 0) RELATIVE Sample_rot
-EXTEND
-%{
-  flag_env += SCATTERED;
-%}
-
-COMPONENT SampleS=Isotropic_Sqw(
-  xwidth = sample_width, zdepth=sample_thickness, yheight = sample_height,
-  Sqw_coh= sample_coh, Sqw_inc= sample_inc, p_interact=0.9,
-  d_phi=2*RAD2DEG*atan2(1, LSD), order=1)
-WHEN (flag_sample_choice == 1)
-AT (0, 0, 0)   RELATIVE Sample_rot
-EXTEND
-%{
-  flag_sample += SCATTERED;
-%}
-
-COMPONENT SampleV=Incoherent(xwidth = sample_width, zdepth=sample_thickness, yheight = sample_height,
-  focus_ah = 2*RAD2DEG*atan2(1, LSD), focus_aw=150.0)
-WHEN (flag_sample_choice == 2)
-AT (0, 0, 0)   RELATIVE Sample_rot
-EXTEND
-%{
-  flag_sample += SCATTERED;
-%}
-
-COMPONENT Container_out=COPY(Container_in)(concentric=0)
-WHEN(container_thickness > 0)
-AT (0, 0, 0) RELATIVE Sample_rot
-EXTEND
-%{
-  flag_env += SCATTERED;
-%}
-
-/* external shield */
-COMPONENT Environment_out=COPY(Environment_in)(concentric=0)
+COMPONENT Environment_in = Isotropic_Sqw(
+  radius = environment_radius, yheight = 0.1, thickness = environment_thickness, Sqw_coh = environment, concentric = 1, verbose = 0, order = 1,
+  d_phi = 2*RAD2DEG*atan2(1, LSD))
 WHEN (environment_thickness > 0)
 AT (0, 0, 0) RELATIVE Sample_rot
 EXTEND %{
   flag_env += SCATTERED;
 %}
 
-COMPONENT Detector = Monitor_nD(radius=LSD, yheight=2, restore_neutron=1,
-  options="theta limits=[-15 135] bins=300, y bins=100, banana")
-  AT (0,0,0) RELATIVE Sample_pos
+/* sample container */
+COMPONENT Container_in = Isotropic_Sqw(
+  xwidth = sample_width+1e-4+container_thickness, zdepth = sample_thickness+1e-4+container_thickness, yheight = sample_height, thickness = container_thickness,
+  Sqw_coh = container, concentric = 1, verbose = 0, order = 1, d_phi = 2*RAD2DEG*atan2(1, LSD))
+WHEN (container_thickness > 0)
+AT (0, 0, 0) RELATIVE Sample_rot
+EXTEND %{
+  flag_env += SCATTERED;
+%}
+
+COMPONENT SampleS = Isotropic_Sqw(
+  xwidth = sample_width, zdepth = sample_thickness, yheight = sample_height, Sqw_coh = sample_coh, Sqw_inc = sample_inc, p_interact = 0.9,
+  d_phi = 2*RAD2DEG*atan2(1, LSD), order = 1)
+WHEN (flag_sample_choice == 1)
+AT (0, 0, 0) RELATIVE Sample_rot
+EXTEND %{
+  flag_sample += SCATTERED;
+%}
+
+COMPONENT SampleV = Incoherent(xwidth = sample_width, zdepth = sample_thickness, yheight = sample_height, focus_ah = 2*RAD2DEG*atan2(1, LSD), focus_aw = 150.0)
+WHEN (flag_sample_choice == 2)
+AT (0, 0, 0) RELATIVE Sample_rot
+EXTEND %{
+  flag_sample += SCATTERED;
+%}
+
+COMPONENT Container_out = COPY(Container_in)(concentric = 0)
+WHEN (container_thickness > 0)
+AT (0, 0, 0) RELATIVE Sample_rot
+EXTEND %{
+  flag_env += SCATTERED;
+%}
+
+/* external shield */
+COMPONENT Environment_out = COPY(Environment_in)(concentric = 0)
+WHEN (environment_thickness > 0)
+AT (0, 0, 0) RELATIVE Sample_rot
+EXTEND %{
+  flag_env += SCATTERED;
+%}
+
+COMPONENT Detector = Monitor_nD(radius = LSD, yheight = 2, restore_neutron = 1, options = "theta limits=[-15 135] bins=300, y bins=100, banana")
+AT (0, 0, 0) RELATIVE Sample_pos
 
 COMPONENT Detector_sample = COPY(Detector)
-  WHEN (flag_sample)
-  AT (0,0,0) RELATIVE Sample_pos
+WHEN (flag_sample)
+AT (0, 0, 0) RELATIVE Sample_pos
 
 COMPONENT Detector_env = COPY(Detector)
-  WHEN (flag_env)
-  AT (0,0,0) RELATIVE Sample_pos
+WHEN (flag_env)
+AT (0, 0, 0) RELATIVE Sample_pos
 
 COMPONENT Detector_Sqw = Sqw_monitor(
   nq=1000, nE=1000, vix="vix",viy="viy",viz="viz",
@@ -608,42 +568,42 @@ COMPONENT Detector_qe = Monitor_nD(
   /* "banana, angle limits=[-150 150], energy limits=[0 50]" */
   AT (0,0,0) RELATIVE Sample_pos
 
-COMPONENT Detector_SqwV = COPY(Detector_Sqw)(filename="Sqw_filtered")
-  WHEN (flag_sample && flag_sample_choice == 2)
-  AT (0,0,0) RELATIVE Sample_pos
+COMPONENT Detector_SqwV = COPY(Detector_Sqw)(filename = "Sqw_filtered")
+WHEN (flag_sample && flag_sample_choice == 2)
+AT (0, 0, 0) RELATIVE Sample_pos
 
 COMPONENT Detector_qeV = COPY(Detector_qe)
-  WHEN (flag_sample && flag_sample_choice == 2)
-  AT (0,0,0) RELATIVE Sample_pos
+WHEN (flag_sample && flag_sample_choice == 2)
+AT (0, 0, 0) RELATIVE Sample_pos
 
 /* display static shapes for viz puposes only =============================== */
 COMPONENT Fuel_centre = Arm()
-  AT (0.47, 0, -0.22) RELATIVE Thermal
+AT (0.47, 0, -0.22) RELATIVE Thermal
 
-COMPONENT H12_tube = Shape(radius=0.1/2, yheight=5)
-  AT (0, 0, 2.5)     RELATIVE Thermal
-  ROTATED (90, 0, 0) RELATIVE Thermal
+COMPONENT H12_tube = Shape(radius = 0.1/2, yheight = 5)
+AT (0, 0, 2.5) RELATIVE Thermal
+ROTATED (90, 0, 0) RELATIVE Thermal
 
-COMPONENT Fuel = Shape(radius=.2, yheight=1.3)
-  AT (0, 0, 0) RELATIVE Fuel_centre
+COMPONENT Fuel = Shape(radius = .2, yheight = 1.3)
+AT (0, 0, 0) RELATIVE Fuel_centre
 
-COMPONENT D2O_vessel = Shape(radius=1.3, yheight=1)
-  AT (0, 0, 0) RELATIVE Fuel_centre
+COMPONENT D2O_vessel = Shape(radius = 1.3, yheight = 1)
+AT (0, 0, 0) RELATIVE Fuel_centre
 
-COMPONENT ILL5_wall = Shape(xwidth=4, yheight=3, zdepth=.5)
-  AT (0,0,27) RELATIVE Fuel_centre
+COMPONENT ILL5_wall = Shape(xwidth = 4, yheight = 3, zdepth = .5)
+AT (0, 0, 27) RELATIVE Fuel_centre
 
-COMPONENT H2O_vessel = Shape(radius=3, yheight=1)
-  AT (0, 0, 0) RELATIVE Fuel_centre
+COMPONENT H2O_vessel = Shape(radius = 3, yheight = 1)
+AT (0, 0, 0) RELATIVE Fuel_centre
 
-COMPONENT Concrete_wall = Shape(radius=4.75, yheight=1)
-  AT (0, 0, 0) RELATIVE Fuel_centre
+COMPONENT Concrete_wall = Shape(radius = 4.75, yheight = 1)
+AT (0, 0, 0) RELATIVE Fuel_centre
 
-COMPONENT Barillet = Shape(radius=0.5, yheight=0.5)
-  AT (0,0, 4.7+0.5/2) RELATIVE Thermal
-  ROTATED (90, 0, 0)  RELATIVE Thermal
+COMPONENT Barillet = Shape(radius = 0.5, yheight = 0.5)
+AT (0, 0, 4.7+0.5/2) RELATIVE Thermal
+ROTATED (90, 0, 0) RELATIVE Thermal
 
-COMPONENT Pillar = Shape(xwidth=0.5, yheight=2, zdepth=0.5)
-  AT (1.5, 0, 17.5)   RELATIVE Thermal
+COMPONENT Pillar = Shape(xwidth = 0.5, yheight = 2, zdepth = 0.5)
+AT (1.5, 0, 17.5) RELATIVE Thermal
 
 END

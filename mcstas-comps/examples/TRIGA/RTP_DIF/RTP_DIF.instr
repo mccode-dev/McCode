@@ -33,7 +33,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT RTP_DIF(lambda=2.36, DM=3.355, Mono_tilt=0, string powder="Na2Ca3Al2F14.laz", det_rotation=45)
+DEFINE INSTRUMENT RTP_DIF(lambda = 2.36, DM = 3.355, Mono_tilt = 0, string powder = "Na2Ca3Al2F14.laz", det_rotation = 45)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -61,123 +61,112 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding a neutron source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* the source is focused in wavelength to provide 5 Angs neutrons */
 /* to study the Be filter, use white beam e.g. dlambda = 4.5      */
-COMPONENT source = Source_gen(
-    radius = .154/2,
-    dist = 1.16+1.50, focus_xw = .11, focus_yh = .03, lambda0 = lambda,
-    dlambda = .2, I1 = 2.79e12/4/PI, T1 = 300)
-  AT (0, 0, 0) RELATIVE Origin
+COMPONENT source = Source_gen(radius = .154/2, dist = 1.16+1.50, focus_xw = .11, focus_yh = .03, lambda0 = lambda, dlambda = .2, I1 = 2.79e12/4/PI, T1 = 300)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT CoarseCollimator1 = Guide(w1=.154, h1=.154, l=1.16125,m=0)
-  AT (0, 0, .01) RELATIVE PREVIOUS
+COMPONENT CoarseCollimator1 = Guide(w1 = .154, h1 = .154, l = 1.16125, m = 0)
+AT (0, 0, .01) RELATIVE PREVIOUS
 
-COMPONENT CoarseCollimator2 = Guide(w1=.11, h1=.11, l=1.5,m=0)
-  AT (0, 0, 1.16125+0.003) RELATIVE PREVIOUS
+COMPONENT CoarseCollimator2 = Guide(w1 = .11, h1 = .11, l = 1.5, m = 0)
+AT (0, 0, 1.16125+0.003) RELATIVE PREVIOUS
 
 /* a slit that also detects wavelength */
-COMPONENT lmon = Monitor_nD(
-  xwidth=.11, options="slit disk, auto wavelength", bins=50)
-  AT (0, 0, 1.5+0.01) RELATIVE PREVIOUS
+COMPONENT lmon = Monitor_nD(xwidth = .11, options = "slit disk, auto wavelength", bins = 50)
+AT (0, 0, 1.5+0.01) RELATIVE PREVIOUS
 
 /* Be filter ---------------------------------------------------------------- */
 COMPONENT Be_Position = Arm()
-  AT (0, 0, .147+.15/2) RELATIVE PREVIOUS
+AT (0, 0, .147+.15/2) RELATIVE PREVIOUS
 
 /* monochromator ------------------------------------------------------------ */
 SPLIT COMPONENT mono_cradle = Arm()
-  AT (0, 0, .145+.15/2+.176) RELATIVE Be_Position
+AT (0, 0, .145+.15/2+.176) RELATIVE Be_Position
 
 COMPONENT mono_rotation = Arm()
-  AT (0, 0, 0) RELATIVE mono_cradle
-  ROTATED (0, -asin(lambda/2/DM)*RAD2DEG, 0) RELATIVE mono_cradle
-  EXTEND %{
+AT (0, 0, 0) RELATIVE mono_cradle
+ROTATED (0, -asin(lambda/2/DM)*RAD2DEG, 0) RELATIVE mono_cradle
+EXTEND %{
     mono_index=0;
   %}
 
 COMPONENT mono1 = Monochromator_curved(
-    width=.11, height=.03, NH=1,NV=1, RH=0, RV=0,
-    DM=DM, mosaich=48, mosaicv=48,
-    reflect="HOPG.rfl", transmit="HOPG.trm")
-  AT (-.01, 0, 0) RELATIVE mono_rotation
-  ROTATED (0, Mono_tilt, 0) RELATIVE mono_rotation
-  EXTEND %{
+  width = .11, height = .03, NH = 1, NV = 1, RH = 0, RV = 0, DM = DM, mosaich = 48, mosaicv = 48, reflect = "HOPG.rfl", transmit = "HOPG.trm")
+AT (-.01, 0, 0) RELATIVE mono_rotation
+ROTATED (0, Mono_tilt, 0) RELATIVE mono_rotation
+EXTEND %{
     if (SCATTERED) mono_index=1;
   %}
 
 COMPONENT mono2 = COPY(mono1)
-  AT (0, 0, 0) RELATIVE mono_rotation
-  ROTATED (0, 0, 0) RELATIVE mono_rotation
-  EXTEND %{
+AT (0, 0, 0) RELATIVE mono_rotation
+ROTATED (0, 0, 0) RELATIVE mono_rotation
+EXTEND %{
     if (SCATTERED) mono_index=2;
   %}
 
 COMPONENT mono3 = COPY(mono1)
-  AT (0.01, 0, 0) RELATIVE mono_rotation
-  ROTATED (0, -Mono_tilt, 0) RELATIVE mono_rotation
-  EXTEND %{
+AT (0.01, 0, 0) RELATIVE mono_rotation
+ROTATED (0, -Mono_tilt, 0) RELATIVE mono_rotation
+EXTEND %{
     if (SCATTERED) mono_index=3;
   %}
 
 COMPONENT mono_takeoff = Arm()
-  AT (0, 0, 0) RELATIVE mono_cradle
-  ROTATED (0, -2*asin(lambda/2/DM)*RAD2DEG, 0) RELATIVE mono_cradle
+AT (0, 0, 0) RELATIVE mono_cradle
+ROTATED (0, -2*asin(lambda/2/DM)*RAD2DEG, 0) RELATIVE mono_cradle
 
-COMPONENT psd_transmit = Monitor_nD(xwidth=.12, yheight=.12, options="x y", bins=50)
-  AT (0, 0, 0.25) RELATIVE mono_cradle
-  GROUP mono_rt
+COMPONENT psd_transmit = Monitor_nD(xwidth = .12, yheight = .12, options = "x y", bins = 50)
+AT (0, 0, 0.25) RELATIVE mono_cradle
+GROUP mono_rt
 
 /* primary collimator (flight path) 3.8 m ----------------------------------- */
-COMPONENT psd_reflect = Monitor_nD(xwidth=.12, yheight=.12, options="x y", bins=50)
-  AT (0, 0, 0.574) RELATIVE mono_takeoff
-  GROUP mono_rt
+COMPONENT psd_reflect = Monitor_nD(xwidth = .12, yheight = .12, options = "x y", bins = 50)
+AT (0, 0, 0.574) RELATIVE mono_takeoff
+GROUP mono_rt
 
 /*COMPONENT lmon_reflect = Monitor_nD(
   xwidth=.02, yheight=.02, user1=mono_index,
   options="disk slit, auto wavelength, user1 limits=[0 4]", bins=50)
   AT (0, 0, 0.575) RELATIVE mono_takeoff*/
 
-COMPONENT sample_psd = Monitor_nD(
-  xwidth=.02, yheight=.02, options="disk slit, x y", bins=50)
-  AT (0, 0, 0.575+.50) RELATIVE mono_takeoff
+COMPONENT sample_psd = Monitor_nD(xwidth = .02, yheight = .02, options = "disk slit, x y", bins = 50)
+AT (0, 0, 0.575+.50) RELATIVE mono_takeoff
 
 /* sample ------------------------------------------------------------------- */
 /* from JAC 1997: flux at sample = 3900 n/s/cm2 */
 SPLIT 100 COMPONENT sample_position = Arm()
-  AT (0, 0, .575+.5+.01) RELATIVE mono_takeoff
+AT (0, 0, .575+.5+.01) RELATIVE mono_takeoff
 
 COMPONENT container_in = PowderN(
-  radius=0.01/2, yheight=0.04, thickness=-50e-6,
-  reflections="V.lau", barns=0, concentric=1, d_phi=50, p_transmit=.95)
-  AT (0, 0, 0) RELATIVE sample_position
+  radius = 0.01/2, yheight = 0.04, thickness = -50e-6, reflections = "V.lau", barns = 0, concentric = 1, d_phi = 50, p_transmit = .95)
+AT (0, 0, 0) RELATIVE sample_position
 
-COMPONENT sample = PowderN(
-  radius=0.01/2, yheight=0.04, reflections=powder, d_phi=atan2(0.5,1)*RAD2DEG)
-  AT (0, 0, 0) RELATIVE sample_position
+COMPONENT sample = PowderN(radius = 0.01/2, yheight = 0.04, reflections = powder, d_phi = atan2(0.5, 1)*RAD2DEG)
+AT (0, 0, 0) RELATIVE sample_position
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT container_out = COPY(container_in)(concentric=0)
-  AT (0, 0, 0) RELATIVE sample_position
+COMPONENT container_out = COPY(container_in)(concentric = 0)
+AT (0, 0, 0) RELATIVE sample_position
 
 COMPONENT sample_out = Arm()
-  AT (0,0,0) RELATIVE sample_position
-  ROTATED (0,det_rotation,0) RELATIVE sample_position
+AT (0, 0, 0) RELATIVE sample_position
+ROTATED (0, det_rotation, 0) RELATIVE sample_position
 
-COMPONENT det_big = Monitor_nD( options="banana theta limits=[-150 150] bins=300, y bins=64",
-  radius=1, yheight=.5)
-  AT (0, 0, 0) RELATIVE sample_position
+COMPONENT det_big = Monitor_nD(options = "banana theta limits=[-150 150] bins=300, y bins=64", radius = 1, yheight = .5)
+AT (0, 0, 0) RELATIVE sample_position
 
 /* secondary flight path (detector tube) 4m --------------------------------- */
-COMPONENT det = Monitor_nD(xwidth=.5, yheight=.0254, bins=25, options="x")
-  AT (0, 0, 1) RELATIVE sample_out
+COMPONENT det = Monitor_nD(xwidth = .5, yheight = .0254, bins = 25, options = "x")
+AT (0, 0, 1) RELATIVE sample_out
 
-
-COMPONENT reactor = Shape(radius=.7/2, yheight=.4)
-  AT (0,0,-.35) RELATIVE Origin
+COMPONENT reactor = Shape(radius = .7/2, yheight = .4)
+AT (0, 0, -.35) RELATIVE Origin
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

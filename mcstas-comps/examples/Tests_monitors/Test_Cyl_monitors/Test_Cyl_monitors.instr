@@ -50,7 +50,8 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_Cyl_monitors(lambda=5, L1=10, int bins=100, omega=90, thmin=-180,thmax=180,focus_aw=10,focus_ah=2,focus_xw=0,focus_yh=0,tx=0,tz=0)
+DEFINE INSTRUMENT Test_Cyl_monitors(
+  lambda = 5, L1 = 10, int bins = 100, omega = 90, thmin = -180, thmax = 180, focus_aw = 10, focus_ah = 2, focus_xw = 0, focus_yh = 0, tx = 0, tz = 0)
 
 DECLARE %{
   char cylopts[128];
@@ -103,74 +104,55 @@ INITIALIZE
 TRACE
 
 REMOVABLE COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* source with constant flux */
 REMOVABLE COMPONENT Source = Source_gen(
-    radius = 0.11, dist = L1, focus_xw = 0.001, focus_yh = 0.001,
-    lambda0 = lambda, dlambda = lambda*0.99,
-    T1=229.6,I1=5.32e13,T2=1102, I2=4.37e12, T3=437.1,I3=3.84e13)
-  AT (0, 0, 0) RELATIVE Origin
+  radius = 0.11, dist = L1, focus_xw = 0.001, focus_yh = 0.001, lambda0 = lambda, dlambda = lambda*0.99, T1 = 229.6, I1 = 5.32e13, T2 = 1102, I2 = 4.37e12,
+  T3 = 437.1, I3 = 3.84e13)
+AT (0, 0, 0) RELATIVE Origin
 
-/* TIP: monochromator cradle */ 
+/* TIP: monochromator cradle */
 COMPONENT mon_cradle = Arm()
-  AT (0, 0, L1) RELATIVE PREVIOUS
-  
+AT (0, 0, L1) RELATIVE PREVIOUS
+
 COMPONENT Sample = Incoherent(
-  radius = 0.0005,
-  yheight = 0.001,
-  target_index = tindex,
-  focus_aw = focus_aw,
-  focus_ah = focus_ah,
-  focus_xw = focus_xw,
-  focus_yh = focus_yh) 
- AT (tx, 0, tz) RELATIVE  mon_cradle
+  radius = 0.0005, yheight = 0.001, target_index = tindex, focus_aw = focus_aw, focus_ah = focus_ah, focus_xw = focus_xw, focus_yh = focus_yh)
+AT (tx, 0, tz) RELATIVE mon_cradle
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
 COMPONENT ScatterArm = Arm()
- AT (0, 0, 0) RELATIVE  mon_cradle
-ROTATED (0,omega,0) RELATIVE mon_cradle  
+AT (0, 0, 0) RELATIVE mon_cradle
+ROTATED (0, omega, 0) RELATIVE mon_cradle
 
-COMPONENT PSD = PSD_monitor(xwidth=xwidth, yheight=yheight, filename="PSD", restore_neutron=1)
-  WHEN (tindex) AT (0, 0, 1) RELATIVE  ScatterArm
+COMPONENT PSD = PSD_monitor(xwidth = xwidth, yheight = yheight, filename = "PSD", restore_neutron = 1)
+WHEN (tindex)
+AT (0, 0, 1) RELATIVE ScatterArm
 
-COMPONENT CylMon = Cyl_monitor(
-  thmin=thmin,thmax=thmax, nr = bins,
-  filename = "Cyl_mon",
-  yheight = 0.2, restore_neutron=1) 
- AT (0, 0, 0) RELATIVE  mon_cradle
+COMPONENT CylMon = Cyl_monitor(thmin = thmin, thmax = thmax, nr = bins, filename = "Cyl_mon", yheight = 0.2, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE mon_cradle
 
-COMPONENT CylMonPSD = Cyl_monitor_PSD(
-  thmin=thmin,thmax=thmax, nr = bins, ny=bins,
-  filename = "Cyl_mon_PSD",
-  yheight = 0.2, restore_neutron=1) 
- AT (0, 0, 0) RELATIVE  mon_cradle
+COMPONENT CylMonPSD = Cyl_monitor_PSD(thmin = thmin, thmax = thmax, nr = bins, ny = bins, filename = "Cyl_mon_PSD", yheight = 0.2, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE mon_cradle
 
 /* PSDcyl_monitor measures atan2(x,z) + 180 deg */
-COMPONENT PSDcylMon = PSDcyl_monitor(
-  thmin=thmin+180,thmax=thmax+180, nr = bins, ny=bins,
-  filename = "PSDcyl_mon",
-  yheight = 0.2, restore_neutron=1)
- AT (0, 0, 0) RELATIVE  mon_cradle
+COMPONENT PSDcylMon = PSDcyl_monitor(thmin = thmin+180, thmax = thmax+180, nr = bins, ny = bins, filename = "PSDcyl_mon", yheight = 0.2, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE mon_cradle
 
 COMPONENT CylMonTOF = Cyl_monitor_TOF(
-  thmin=thmin,thmax=thmax, nr = bins, nt=bins,
-  filename = "Cyl_mon_TOF",tmin=0,tmax=0.03,
-  yheight = 0.2, restore_neutron=1) 
-AT (0, 0, 0) RELATIVE  mon_cradle
+  thmin = thmin, thmax = thmax, nr = bins, nt = bins, filename = "Cyl_mon_TOF", tmin = 0, tmax = 0.03, yheight = 0.2, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE mon_cradle
 
-COMPONENT NDcyl = Monitor_nD(filename="NCyl",xwidth=2.0,yheight=0.2, options=cylopts, restore_neutron=1)
-AT (0, 0, 0) RELATIVE  mon_cradle
+COMPONENT NDcyl = Monitor_nD(filename = "NCyl", xwidth = 2.0, yheight = 0.2, options = cylopts, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE mon_cradle
 
-COMPONENT NDcylPSD = Monitor_nD(filename="NCylPSD",xwidth=2.0,yheight=0.2, options=psdopts, restore_neutron=1)
-AT (0, 0, 0) RELATIVE  mon_cradle
+COMPONENT NDcylPSD = Monitor_nD(filename = "NCylPSD", xwidth = 2.0, yheight = 0.2, options = psdopts, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE mon_cradle
 
-COMPONENT NDcylTOF = Monitor_nD(filename="NCylTOF",xwidth=2.0,yheight=0.2, options=tofopts, restore_neutron=1)
-AT (0, 0, 0) RELATIVE  mon_cradle
+COMPONENT NDcylTOF = Monitor_nD(filename = "NCylTOF", xwidth = 2.0, yheight = 0.2, options = tofopts, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE mon_cradle
 
-
-  
 /* The END token marks the instrument definition end */
 END

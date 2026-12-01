@@ -37,7 +37,7 @@
 * %E
 *******************************************************************************/
 
-DEFINE INSTRUMENT FZJ_SANS_KWS2_AnySample(lambda=7.0, dlambda=0.7, FLUX=1e8, NGblen=0.05, int sample=0, Clen = 10.0, Dlen = 10.0)
+DEFINE INSTRUMENT FZJ_SANS_KWS2_AnySample(lambda = 7.0, dlambda = 0.7, FLUX = 1e8, NGblen = 0.05, int sample = 0, Clen = 10.0, Dlen = 10.0)
 
 INITIALIZE
 %{
@@ -63,61 +63,49 @@ INITIALIZE
 TRACE
 
 COMPONENT origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
+COMPONENT source = Source_simple(radius = 1.414*NGblen, focus_xw = NGblen, focus_yh = NGblen, lambda0 = lambda, dlambda = dlambda, flux = FLUX)
+AT (0, 0, 0) RELATIVE origin
 
-COMPONENT source = Source_simple(
-    radius = 1.414*NGblen, focus_xw = NGblen, focus_yh = NGblen,
-    lambda0 = lambda, dlambda = dlambda, flux = FLUX)
-  AT (0, 0, 0) RELATIVE origin
+COMPONENT guide = Guide(w1 = NGblen, h1 = NGblen, w2 = NGblen, h2 = NGblen, l = 20.0, R0 = 0.99, Qc = 0.0219, alpha = 6.07, m = 2, W = 0.003)
+AT (0, 0, Clen) RELATIVE source
 
+COMPONENT Cguide = Guide(w1 = NGblen, h1 = NGblen, w2 = NGblen, h2 = NGblen, l = 20.0-Clen, R0 = 0.99, Qc = 0.0219, alpha = 6.07, m = 2, W = 0.003)
+AT (0, 0, 20) RELATIVE guide
 
-COMPONENT guide = Guide(w1=NGblen, h1=NGblen, w2=NGblen, h2=NGblen, l=20.0,
-                        R0=0.99, Qc=0.0219, alpha=6.07, m=2, W=0.003)
-  AT (0, 0, Clen) RELATIVE source
-
-
-COMPONENT Cguide= Guide(w1=NGblen, h1=NGblen, w2=NGblen, h2=NGblen, l=20.0-Clen,
-                        R0=0.99, Qc=0.0219, alpha=6.07, m=2, W=0.003)
-  AT (0, 0, 20) RELATIVE guide
-
-
-COMPONENT SmpAp = Slit(xwidth=0.01, yheight=0.01)
-  AT (0, 0, 19.95) RELATIVE Cguide
+COMPONENT SmpAp = Slit(xwidth = 0.01, yheight = 0.01)
+AT (0, 0, 19.95) RELATIVE Cguide
 
 /* set of sample selected from instrument parameters */
 COMPONENT sample = Arm()
-   AT (0,0, 20.00) RELATIVE Cguide
+AT (0, 0, 20.00) RELATIVE Cguide
 
-COMPONENT sampleAS = SANS_AnySamp(transm=0.5, Rg=300, qmax=0.031416,
-                               xwidth=0.02, yheight=0.02, zdepth=0.001)
-   WHEN (sample == 1)
-   AT (0,0,0) RELATIVE sample
+COMPONENT sampleAS = SANS_AnySamp(transm = 0.5, Rg = 300, qmax = 0.031416, xwidth = 0.02, yheight = 0.02, zdepth = 0.001)
+WHEN (sample == 1)
+AT (0, 0, 0) RELATIVE sample
 
-COMPONENT sampleDS = SANS_DebyeS(transm=0.5, qDS=0.022,
-                               xwidth=0.02, yheight=0.02, zdepth=0.001)
-   WHEN (sample == 2)
-   AT (0,0,0) RELATIVE sample
+COMPONENT sampleDS = SANS_DebyeS(transm = 0.5, qDS = 0.022, xwidth = 0.02, yheight = 0.02, zdepth = 0.001)
+WHEN (sample == 2)
+AT (0, 0, 0) RELATIVE sample
 
-COMPONENT sampleGu = SANS_Guinier(transm=0.5, Rg=300, qmax=0.031416,
-                               xwidth=0.02, yheight=0.02, zdepth=0.001)
-   WHEN (sample == 3)
-   AT (0,0,0) RELATIVE sample
+COMPONENT sampleGu = SANS_Guinier(transm = 0.5, Rg = 300, qmax = 0.031416, xwidth = 0.02, yheight = 0.02, zdepth = 0.001)
+WHEN (sample == 3)
+AT (0, 0, 0) RELATIVE sample
 
 /*COMPONENT Lmon = L_monitor(
     nL = 1000, filename = "Lmon.dat",    xwidth = 1.5*NGblen, yheight = 1.5*NGblen, Lmin = 4.5, Lmax = 12.5)
   AT (0, 0, Dlen-0.05) RELATIVE sample
 */
 
-Component Bstop = Beamstop(xwidth=1.5*NGblen, yheight = 1.5*NGblen)
+Component Bstop = Beamstop(xwidth = 1.5*NGblen, yheight = 1.5*NGblen)
 WHEN (sample)
-  AT (0, 0, Dlen-0.005) RELATIVE sample
+AT (0, 0, Dlen-0.005) RELATIVE sample
 
-COMPONENT detector = PSD_monitor(
-    nx = 128, ny = 128, filename = "PSD.dat", xwidth = 0.6, yheight = 0.6)
-  AT (0, 0, Dlen) RELATIVE sample
+COMPONENT detector = PSD_monitor(nx = 128, ny = 128, filename = "PSD.dat", xwidth = 0.6, yheight = 0.6)
+AT (0, 0, Dlen) RELATIVE sample
 
-COMPONENT detector2 = PSD_monitor_rad(rmax=0.35, nr=500, filename="PSDr.dat", filename_av="PSDr_av.dat")
-  AT (0, 0, 0.01) RELATIVE detector
+COMPONENT detector2 = PSD_monitor_rad(rmax = 0.35, nr = 500, filename = "PSDr.dat", filename_av = "PSDr_av.dat")
+AT (0, 0, 0.01) RELATIVE detector
 
 END

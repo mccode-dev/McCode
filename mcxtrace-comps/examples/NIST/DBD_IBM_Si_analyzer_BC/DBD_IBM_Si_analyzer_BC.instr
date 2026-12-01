@@ -51,14 +51,10 @@
 /* Change name of instrument and input parameters with default values */
 
 DEFINE INSTRUMENT DBD_IBM_Si_analyzer_BC(
-  a_distance_error=0.0, figure_radius_multiplier=1.0, lattice_radius_multiplier=1.0,
-  beam_hor=0.01, beam_vert=0.00004, tails_integral=0.05, tails_width=0.002,
-  slit_1_vert=0.004, slit_1_hor=0.01, slit_2_vert=0.0002, slit_2_hor=0.02,
-  slit_3_hor=0.02, slit_3_vert=0.01,
-  ibm_offset=0.00, two_theta_si=94.963,
-  emin=8.047, emax=8.0471, take_off=6.0, 
-  int use_flat_source=0, int use_si_crystal=1,
-  si_hh=3, si_kk=3, si_ll=3)
+  a_distance_error = 0.0, figure_radius_multiplier = 1.0, lattice_radius_multiplier = 1.0, beam_hor = 0.01, beam_vert = 0.00004, tails_integral = 0.05,
+  tails_width = 0.002, slit_1_vert = 0.004, slit_1_hor = 0.01, slit_2_vert = 0.0002, slit_2_hor = 0.02, slit_3_hor = 0.02, slit_3_vert = 0.01,
+  ibm_offset = 0.00, two_theta_si = 94.963, emin = 8.047, emax = 8.0471, take_off = 6.0, int use_flat_source = 0, int use_si_crystal = 1, si_hh = 3, si_kk = 3,
+  si_ll = 3)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -127,102 +123,81 @@ TRACE
 
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-AT (0,0,0) ABSOLUTE
-EXTEND 
-%{
+AT (0, 0, 0) ABSOLUTE
+EXTEND %{
   source_selector_random = rand01 () > 0.25;
 %}
 
 COMPONENT DBD_tube = Source_lab(
-    material = "Cu", height = beam_vert*take_off_beam_height_scale, width = beam_hor,
-    E0 = 40, Emin = emin, Emax=emax, focus_yh = slit_1_vert, focus_xw = slit_1_hor,
-    take_off = take_off, dist = IBM_distance, tube_current = 0.03, lorentzian=1,exit_window_refpt=1)
-WHEN  (use_flat_source == 0 && (source_selector_random || !tails_integral))
+  material = "Cu", height = beam_vert*take_off_beam_height_scale, width = beam_hor, E0 = 40, Emin = emin, Emax = emax, focus_yh = slit_1_vert,
+  focus_xw = slit_1_hor, take_off = take_off, dist = IBM_distance, tube_current = 0.03, lorentzian = 1, exit_window_refpt = 1)
+WHEN (use_flat_source == 0 && (source_selector_random || !tails_integral))
 AT (0, 0, -a_distance_error) RELATIVE Origin
 ROTATED (0, 0, 0) RELATIVE Origin
 
 /* tube tails are about an integrated intensity of 5% of main peak i.e. 2 mm wide x 0.001 intensity vs. 0.040 x 1
   the extra factor of 3 in the tube current is because we are generating randoms on a 3:1 bias */
-COMPONENT DBD_tube_tails = COPY(DBD_tube) (height = tails_width*take_off_beam_height_scale, tube_current = 0.03*tails_integral*3)
-WHEN  (use_flat_source == 0 && (!source_selector_random && tails_integral))
+COMPONENT DBD_tube_tails = COPY(DBD_tube)(height = tails_width*take_off_beam_height_scale, tube_current = 0.03*tails_integral*3)
+WHEN (use_flat_source == 0 && (!source_selector_random && tails_integral))
 AT (0, 0, -a_distance_error) RELATIVE Origin
 ROTATED (0, 0, 0) RELATIVE Origin
 
 COMPONENT flat_source = Source_flat(
-    yheight = beam_vert, xwidth = beam_hor, dist = IBM_distance,
-    focus_xw = slit_1_hor, focus_yh = slit_1_vert,
-    E0 = (emax+emin)/2, dE = (emax-emin)/2)   WHEN (use_flat_source != 0)
+  yheight = beam_vert, xwidth = beam_hor, dist = IBM_distance, focus_xw = slit_1_hor, focus_yh = slit_1_vert, E0 = (emax+emin)/2, dE = (emax-emin)/2)
+WHEN (use_flat_source != 0)
 AT (0, 0, -a_distance_error) RELATIVE Origin
 ROTATED (0, 0, 0) RELATIVE Origin
 
 COMPONENT IBM_arm = Arm()
-AT (0,0,IBM_distance) RELATIVE Origin
+AT (0, 0, IBM_distance) RELATIVE Origin
 ROTATED (ibm_offset+theta_a*180/PI, 0, 0) RELATIVE Origin
 
 COMPONENT ibm_crystal = Bragg_crystal_bent_BC(
-    x_a=0,
-    y_b=IBM_curvature_radius*figure_radius_multiplier,
-    z_c=IBM_curvature_radius*figure_radius_multiplier,
-    lattice_x_a=0,
-    lattice_y_b=2*IBM_curvature_radius*lattice_radius_multiplier,
-    lattice_z_c=2*IBM_curvature_radius*lattice_radius_multiplier,
-    alpha=alpha,
-    material = "Ge.txt", length = 0.02, width = 0.01,
-    V=ge_volume,  debye_waller_B=0.47,
-    h=1, k=1, l=1, crystal_type=Mx_crystal_diamond)
+  x_a = 0, y_b = IBM_curvature_radius*figure_radius_multiplier, z_c = IBM_curvature_radius*figure_radius_multiplier, lattice_x_a = 0,
+  lattice_y_b = 2*IBM_curvature_radius*lattice_radius_multiplier, lattice_z_c = 2*IBM_curvature_radius*lattice_radius_multiplier, alpha = alpha,
+  material = "Ge.txt", length = 0.02, width = 0.01, V = ge_volume, debye_waller_B = 0.47, h = 1, k = 1, l = 1, crystal_type = Mx_crystal_diamond)
 AT (0, 0, 0) RELATIVE IBM_arm
 ROTATED (180, 0, 0) RELATIVE IBM_arm
 
 COMPONENT sample_arm = Arm()
-AT (0,0,0.0) RELATIVE IBM_arm
+AT (0, 0, 0.0) RELATIVE IBM_arm
 ROTATED (2*ge_cu_theta0_deg, 0, 0) RELATIVE Origin
 
-COMPONENT mirror_monitor = PSD_monitor(
-    nx = 100, ny = 100, xwidth = .01, yheight = 0.01,
-    filename="mirror_monitor", restore_xray = 1)
-AT (0,0,0.02) RELATIVE sample_arm
-ROTATED (0,0,0) RELATIVE sample_arm
+COMPONENT mirror_monitor = PSD_monitor(nx = 100, ny = 100, xwidth = .01, yheight = 0.01, filename = "mirror_monitor", restore_xray = 1)
+AT (0, 0, 0.02) RELATIVE sample_arm
+ROTATED (0, 0, 0) RELATIVE sample_arm
 
-COMPONENT slit_2 = Slit(
-    xwidth = slit_2_hor, yheight = slit_2_vert)
+COMPONENT slit_2 = Slit(xwidth = slit_2_hor, yheight = slit_2_vert)
 AT (0, 0, focal_distance) RELATIVE sample_arm
 ROTATED (0, 0, 0) RELATIVE sample_arm
 
-COMPONENT focus_monitor = PSD_monitor(
-    nx = 100, ny = 100, xwidth = .01, yheight = 0.0002,
-    filename="focus_monitor", restore_xray = 1)
-AT (0,0,0.00001) RELATIVE slit_2
-ROTATED (0,0,0) RELATIVE sample_arm
+COMPONENT focus_monitor = PSD_monitor(nx = 100, ny = 100, xwidth = .01, yheight = 0.0002, filename = "focus_monitor", restore_xray = 1)
+AT (0, 0, 0.00001) RELATIVE slit_2
+ROTATED (0, 0, 0) RELATIVE sample_arm
 
-COMPONENT slit_3 = Slit(
-    xwidth = slit_3_hor, yheight = slit_3_vert)
+COMPONENT slit_3 = Slit(xwidth = slit_3_hor, yheight = slit_3_vert)
 AT (0, 0, 0.1) RELATIVE slit_2
 ROTATED (0, 0, 0) RELATIVE sample_arm
 
 COMPONENT si_crystal = Bragg_crystal_BC(
-    material = "Si.txt", length = 0.05, width = 0.05,
-   V=si_volume,  debye_waller_B=0.4632,
-   alphax=0, alphay=1, alphaz=0,
-   h=si_hh, k=si_kk, l=si_ll, crystal_type=Mx_crystal_diamond) WHEN (use_si_crystal != 0)
+  material = "Si.txt", length = 0.05, width = 0.05, V = si_volume, debye_waller_B = 0.4632, alphax = 0, alphay = 1, alphaz = 0, h = si_hh, k = si_kk, l = si_ll,
+  crystal_type = Mx_crystal_diamond)
+WHEN (use_si_crystal != 0)
 AT (0, 0, 2*focal_distance) RELATIVE sample_arm
-ROTATED (-two_theta_si/2.0, 0 ,0) RELATIVE sample_arm
+ROTATED (-two_theta_si/2.0, 0, 0) RELATIVE sample_arm
 
 COMPONENT twotheta_arm = Arm()
-AT (0,0,0) RELATIVE si_crystal
-ROTATED (-two_theta_si, 0, 0 ) RELATIVE sample_arm
+AT (0, 0, 0) RELATIVE si_crystal
+ROTATED (-two_theta_si, 0, 0) RELATIVE sample_arm
 
 COMPONENT spectrum_mon = E_monitor(
-    nE = 700, filename = "emon", xwidth = 0.05, yheight = 0.05,
-    Emin = (emin+emax)/2-(emax-emin), Emax = (emin+emax)/2+(emax-emin), restore_xray = 1)
-  AT (0, 0, 0.216) RELATIVE twotheta_arm
-  ROTATED (0, 0, 0) RELATIVE twotheta_arm
+  nE = 700, filename = "emon", xwidth = 0.05, yheight = 0.05, Emin = (emin+emax)/2-(emax-emin), Emax = (emin+emax)/2+(emax-emin), restore_xray = 1)
+AT (0, 0, 0.216) RELATIVE twotheta_arm
+ROTATED (0, 0, 0) RELATIVE twotheta_arm
 
-COMPONENT lynxeye = PSD_monitor(
-    nx = 1, ny = 192, xwidth = .01, yheight = 0.0144,
-    filename="lynxeye", restore_xray = 0)
-AT (0,0,0.217) RELATIVE twotheta_arm
-ROTATED (0,0,0) RELATIVE twotheta_arm
-
+COMPONENT lynxeye = PSD_monitor(nx = 1, ny = 192, xwidth = .01, yheight = 0.0144, filename = "lynxeye", restore_xray = 0)
+AT (0, 0, 0.217) RELATIVE twotheta_arm
+ROTATED (0, 0, 0) RELATIVE twotheta_arm
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

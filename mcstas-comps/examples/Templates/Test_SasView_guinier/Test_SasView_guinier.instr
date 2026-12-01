@@ -46,27 +46,8 @@
 * %End
 *******************************************************************************/
 DEFINE INSTRUMENT Test_SasView_guinier(
-      lambda=6,
-      dlambda=0.05,
-      
-      rg=60.0,
-
-
-      model_scale=1.0,
-      model_abs=0.0,
-      xwidth=0.01,
-      yheight=0.01,
-      zdepth=0.005,  
-      R=0,
-      int target_index=1,
-      target_x=0,
-      target_y=0,
-      target_z=1,
-      focus_xw=0.5,
-      focus_yh=0.5,
-      focus_aw=0,
-      focus_ah=0,
-      focus_r=0)
+  lambda = 6, dlambda = 0.05, rg = 60.0, model_scale = 1.0, model_abs = 0.0, xwidth = 0.01, yheight = 0.01, zdepth = 0.005, R = 0, int target_index = 1,
+  target_x = 0, target_y = 0, target_z = 1, focus_xw = 0.5, focus_yh = 0.5, focus_aw = 0, focus_ah = 0, focus_r = 0)
       
 DECLARE %{
 %}
@@ -77,51 +58,39 @@ INITIALIZE %{
 TRACE
 
 COMPONENT a1 = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT arm = Arm(
-    )
-  AT (0, 0, 0) ABSOLUTE
-COMPONENT source = Source_simple(
-    radius = 0.02, dist = 3, focus_xw = 0.01, focus_yh = 0.01,
-    lambda0 = lambda, dlambda = dlambda, flux = 1e10)
-  AT (0, 0, 0) RELATIVE arm
+COMPONENT arm = Arm()
+AT (0, 0, 0) ABSOLUTE
+COMPONENT source = Source_simple(radius = 0.02, dist = 3, focus_xw = 0.01, focus_yh = 0.01, lambda0 = lambda, dlambda = dlambda, flux = 1e10)
+AT (0, 0, 0) RELATIVE arm
 
-COMPONENT coll1 = Slit(
-    radius = 0.005)
-  AT (0, 0, 3) RELATIVE arm
+COMPONENT coll1 = Slit(radius = 0.005)
+AT (0, 0, 3) RELATIVE arm
 
-COMPONENT coll2 = Slit(
-    radius = 0.005)
-  AT (0, 0, 6) RELATIVE arm
+COMPONENT coll2 = Slit(radius = 0.005)
+AT (0, 0, 6) RELATIVE arm
 
 COMPONENT sample_arm = Arm()
-AT (0,0,target_z) RELATIVE coll2
-
+AT (0, 0, target_z) RELATIVE coll2
 
 SPLIT COMPONENT sample = SasView_guinier(
-        rg=rg,
-        model_scale=model_scale, model_abs=model_abs, xwidth=xwidth,
-        yheight=yheight, zdepth=zdepth, R=R, target_x=target_x,
-        target_y=target_y, target_z=target_z, target_index=target_index,
-        focus_xw=focus_xw, focus_yh=focus_yh, focus_aw=focus_aw, focus_ah=focus_ah,focus_r=focus_r)
-AT (0,0,0) RELATIVE sample_arm
+  rg = rg, model_scale = model_scale, model_abs = model_abs, xwidth = xwidth, yheight = yheight, zdepth = zdepth, R = R, target_x = target_x,
+  target_y = target_y, target_z = target_z, target_index = target_index, focus_xw = focus_xw, focus_yh = focus_yh, focus_aw = focus_aw, focus_ah = focus_ah,
+  focus_r = focus_r)
+AT (0, 0, 0) RELATIVE sample_arm
 EXTEND %{
        if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT detector = PSD_monitor(
-    nx = 128, ny = 128, filename = "PSD.dat", xwidth=focus_xw, yheight=focus_yh)
-  AT (target_x, target_y, target_z) RELATIVE sample_arm
+COMPONENT detector = PSD_monitor(nx = 128, ny = 128, filename = "PSD.dat", xwidth = focus_xw, yheight = focus_yh)
+AT (target_x, target_y, target_z) RELATIVE sample_arm
 
 COMPONENT Ldetector = L_monitor(
-    nL = 200, filename = "Edet.dat", xwidth=focus_xw, yheight=focus_yh,
-    Lmin = lambda-dlambda*lambda,
-    Lmax = lambda+dlambda*lambda)
-  AT (target_x, target_y, target_z) RELATIVE sample_arm
+  nL = 200, filename = "Edet.dat", xwidth = focus_xw, yheight = focus_yh, Lmin = lambda-dlambda*lambda, Lmax = lambda+dlambda*lambda)
+AT (target_x, target_y, target_z) RELATIVE sample_arm
 
-COMPONENT PSDrad = PSD_monitor_rad(
-    filename = "psd2.dat", filename_av = "psd2_av.dat", rmax = focus_xw)
-  AT (target_x, target_y, target_z) RELATIVE sample_arm
+COMPONENT PSDrad = PSD_monitor_rad(filename = "psd2.dat", filename_av = "psd2_av.dat", rmax = focus_xw)
+AT (target_x, target_y, target_z) RELATIVE sample_arm
 
 END

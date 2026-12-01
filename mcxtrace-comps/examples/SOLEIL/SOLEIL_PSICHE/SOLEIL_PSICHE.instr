@@ -40,8 +40,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT SOLEIL_PSICHE(PSICHE_E0=31, PSICHE_dE=1, PSICHE_DCM_present=0, PSICHE_sample_theta=0, 
-  string PSICHE_sample_material="Ag", string PSICHE_sample_geometry="wire.ply", PSICHE_dcm_theta=0)
+DEFINE INSTRUMENT SOLEIL_PSICHE(
+  PSICHE_E0 = 31, PSICHE_dE = 1, PSICHE_DCM_present = 0, PSICHE_sample_theta = 0, string PSICHE_sample_material = "Ag",
+  string PSICHE_sample_geometry = "wire.ply", PSICHE_dcm_theta = 0)
 
 DECLARE
 %{
@@ -90,61 +91,59 @@ AT (0, 0, 0) RELATIVE ABSOLUTE
 
 // The photon source -----------------------------------------------------------
 
-COMPONENT PSICHE_source = Wiggler(E0 = PSICHE_E0, dE = PSICHE_dE, phase = 0, randomphase = 1, Ee = 2.4,
-   Ie = 0.5, B = 2.1, Nper=41, sigey=9.3e-6, sigex=215.7e-6, length=38*50e-3, verbose=1,
-   K=10)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT PSICHE_source = Wiggler(
+  E0 = PSICHE_E0, dE = PSICHE_dE, phase = 0, randomphase = 1, Ee = 2.4, Ie = 0.5, B = 2.1, Nper = 41, sigey = 9.3e-6, sigex = 215.7e-6, length = 38*50e-3,
+  verbose = 1, K = 10)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT PSICHE_mon_src_e = Monitor_nD(xwidth=1e-2, yheight=1e-2, 
-  bins=512, options="energy", min=PSICHE_E0-1.1*PSICHE_dE, max=PSICHE_E0+1.1*PSICHE_dE)
-AT (0,0,17.5) RELATIVE PSICHE_source
+COMPONENT PSICHE_mon_src_e = Monitor_nD(
+  xwidth = 1e-2, yheight = 1e-2, bins = 512, options = "energy", min = PSICHE_E0-1.1*PSICHE_dE, max = PSICHE_E0+1.1*PSICHE_dE)
+AT (0, 0, 17.5) RELATIVE PSICHE_source
 
-COMPONENT PSICHE_mon_src_xy = Monitor_nD(xwidth=1e-2, yheight=1e-2,options="x y", bins=128)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT PSICHE_mon_src_xy = Monitor_nD(xwidth = 1e-2, yheight = 1e-2, options = "x y", bins = 128)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // The double monochromator ----------------------------------------------------
 COMPONENT PSICHE_DCM_location = Arm()
-AT (0,0,20.5) RELATIVE PSICHE_source
+AT (0, 0, 20.5) RELATIVE PSICHE_source
 
-COMPONENT PSICHE_dcm_xtal0 = Bragg_crystal(
-    length=0.04, width=0.04, 
-    h=1, k=1, l=1, material="Si.txt", V=160.1826)
+COMPONENT PSICHE_dcm_xtal0 = Bragg_crystal(length = 0.04, width = 0.04, h = 1, k = 1, l = 1, material = "Si.txt", V = 160.1826)
 WHEN (PSICHE_DCM_present)
-AT(0,0,0)          RELATIVE PREVIOUS
-ROTATED (-PSICHE_dcm_theta,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-PSICHE_dcm_theta, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   if (PSICHE_dcm_scatter && !SCATTERED) ABSORB;
 %}
 
-COMPONENT PSICHE_dcm0      = Arm()
-AT(0,0,0)          RELATIVE PREVIOUS
-ROTATED (-PSICHE_dcm_theta,0,0) RELATIVE PREVIOUS
+COMPONENT PSICHE_dcm0 = Arm()
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-PSICHE_dcm_theta, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT PSICHE_dcm_xtal1 = COPY(PSICHE_dcm_xtal0)
 WHEN (PSICHE_DCM_present)
-AT(0,PSICHE_dcm_gap, PSICHE_dcm_theta ? PSICHE_dcm_gap/tan(PSICHE_dcm_theta*DEG2RAD) : 0)    RELATIVE PSICHE_dcm_xtal0
-ROTATED (PSICHE_dcm_theta,0,0)  RELATIVE PREVIOUS
+AT (0, PSICHE_dcm_gap, PSICHE_dcm_theta ? PSICHE_dcm_gap/tan(PSICHE_dcm_theta*DEG2RAD) : 0) RELATIVE PSICHE_dcm_xtal0
+ROTATED (PSICHE_dcm_theta, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   if (PSICHE_dcm_scatter && !SCATTERED) ABSORB;
 %}
 
-COMPONENT PSICHE_dcm1      = Arm()
-AT(0,0,0)          RELATIVE PREVIOUS
-ROTATED (PSICHE_dcm_theta,0,0)  RELATIVE PREVIOUS 
+COMPONENT PSICHE_dcm1 = Arm()
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (PSICHE_dcm_theta, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT PSICHE_mon_dcm_e = COPY(PSICHE_mon_src_e)
-AT (0,0,0.5) RELATIVE PREVIOUS
+AT (0, 0, 0.5) RELATIVE PREVIOUS
 
 COMPONENT PSICHE_mon_dcm_xy = COPY(PSICHE_mon_src_xy)
-AT (0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // The sample area -------------------------------------------------------------
 
-COMPONENT PSICHE_slit = Slit(xwidth=17e-3, yheight=6e-3)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT PSICHE_slit = Slit(xwidth = 17e-3, yheight = 6e-3)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT PSICHE_sample_stage = Arm()
-AT (0,0,0.5) RELATIVE PREVIOUS
+AT (0, 0, 0.5) RELATIVE PREVIOUS
 
 // the legacy Filter COMPONENT PSICHE_for absorption. 
 // The PSICHE_sample_material should then e.g. be "Ag.txt"
@@ -157,24 +156,22 @@ ROTATED (0,PSICHE_sample_theta,0) RELATIVE PSICHE_sample_stage
 
 // the Fluorescence sample also with absorption/fluo/Compton/Rayleigh
 // The PSICHE_sample_material should then e.g. be "Ag"
-COMPONENT PSICHE_sample = FluoPowder(xwidth=20e-3, yheight=10e-3, zdepth=1e-3,
-  material=PSICHE_sample_material, geometry=PSICHE_sample_geometry,
-  d_phi=asin(0.01/0.1)*RAD2DEG,
-  target_index=3, focus_aw=90, focus_ah=5, p_interact=0.8)
-AT (0,0,0)                 RELATIVE PSICHE_sample_stage
-ROTATED (0,PSICHE_sample_theta,0) RELATIVE PSICHE_sample_stage
+COMPONENT PSICHE_sample = FluoPowder(
+  xwidth = 20e-3, yheight = 10e-3, zdepth = 1e-3, material = PSICHE_sample_material, geometry = PSICHE_sample_geometry, d_phi = asin(0.01/0.1)*RAD2DEG,
+  target_index = 3, focus_aw = 90, focus_ah = 5, p_interact = 0.8)
+AT (0, 0, 0) RELATIVE PSICHE_sample_stage
+ROTATED (0, PSICHE_sample_theta, 0) RELATIVE PSICHE_sample_stage
 
 COMPONENT PSICHE_fluo_holder = Arm()
-AT       (0,0,0) RELATIVE PSICHE_sample_stage
-ROTATED (0,30,0) RELATIVE PSICHE_sample_stage
+AT (0, 0, 0) RELATIVE PSICHE_sample_stage
+ROTATED (0, 30, 0) RELATIVE PSICHE_sample_stage
 
-COMPONENT PSICHE_mon_spl_fluo = Monitor_nD(xwidth=0.01, yheight=0.01,
-  options="energy", min=0, max=PSICHE_E0+PSICHE_dE*1.05, bins=1000)
-AT (0,0,0.1) RELATIVE PSICHE_fluo_holder
+COMPONENT PSICHE_mon_spl_fluo = Monitor_nD(xwidth = 0.01, yheight = 0.01, options = "energy", min = 0, max = PSICHE_E0+PSICHE_dE*1.05, bins = 1000)
+AT (0, 0, 0.1) RELATIVE PSICHE_fluo_holder
 
 COMPONENT PSICHE_mon_spl_e = COPY(PSICHE_mon_src_e)
-AT (0,0,0.2) RELATIVE PSICHE_sample_stage
+AT (0, 0, 0.2) RELATIVE PSICHE_sample_stage
 
 COMPONENT PSICHE_mon_spl_xy = COPY(PSICHE_mon_src_xy)
-AT (0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 END

@@ -23,7 +23,7 @@
 * MCPL website at <a href="https://mctools.github.io/mcpl/">https://mctools.github.io/mcpl/</a>
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT MCPL_filter_radius(string MCPLfile="my.mcpl.gz", radius=2.5)
+DEFINE INSTRUMENT MCPL_filter_radius(string MCPLfile = "my.mcpl.gz", radius = 2.5)
 
 USERVARS
 %{
@@ -37,27 +37,30 @@ AT (0, 0, 0) ABSOLUTE
 
 /* read neutrons from an mcpl file*/
 
-COMPONENT MCPLinput_GPU = MCPL_input(filename=MCPLfile,verbose=1)
-AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT MCPLinput_GPU = MCPL_input(filename = MCPLfile, verbose = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT Calc = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   Radius = sqrt(x*x+y*y+z*z);
 %}
-  
-COMPONENT MCPLlow = MCPL_output(filename="R_short")
-WHEN (Radius < radius) AT (0,0,0) RELATIVE PREVIOUS
 
-COMPONENT MCPLhigh = MCPL_output(filename="R_long")
-WHEN (Radius >= radius) AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT MCPLlow = MCPL_output(filename = "R_short")
+WHEN (Radius < radius)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Rshort = Monitor_nD(filename="R_short", options="previous user1 limits 0 5", user1="Radius", username1="Distance from origin / m")
-WHEN (Radius < radius) AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT MCPLhigh = MCPL_output(filename = "R_long")
+WHEN (Radius >= radius)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Rlong = Monitor_nD(filename="R_long", options="previous user1 limits 0 5", user1="Radius", username1="Distance from origin / m")
-WHEN (Radius >= radius) AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT Rshort = Monitor_nD(filename = "R_short", options = "previous user1 limits 0 5", user1 = "Radius", username1 = "Distance from origin / m")
+WHEN (Radius < radius)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
+COMPONENT Rlong = Monitor_nD(filename = "R_long", options = "previous user1 limits 0 5", user1 = "Radius", username1 = "Distance from origin / m")
+WHEN (Radius >= radius)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 FINALLY
 %{

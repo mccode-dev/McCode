@@ -37,9 +37,9 @@
 * Benchmarking website available at <a href="http://ess_butterfly.mcstas.org">http://ess_butterfly.mcstas.org</a>
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT ESS_MCPL_generate_filtered(string sector="S",
-  int beamline=2,Lmin=0.2,Lmax=20,c_performance=1,t_performance=1,
-  int index=0,dist=2,cold=0.5,Yheight=0.03,delta=0,int allmons=0)
+DEFINE INSTRUMENT ESS_MCPL_generate_filtered(
+  string sector = "S", int beamline = 2, Lmin = 0.2, Lmax = 20, c_performance = 1, t_performance = 1, int index = 0, dist = 2, cold = 0.5, Yheight = 0.03,
+  delta = 0, int allmons = 0)
 
 
 DECLARE %{
@@ -172,16 +172,15 @@ AT (0, 0, 0) ABSOLUTE
 /* read neutrons from an mcpl file*/
 
 COMPONENT vinROT2 = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-  ROTATED (0,-90,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, -90, 0) RELATIVE PREVIOUS
 
 COMPONENT vinROT1 = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-  ROTATED (-90,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-90, 0, 0) RELATIVE PREVIOUS
 
-
-COMPONENT vin = MCPL_input_once(filename=MCPLfile,verbose=1)
-AT(0,0,-0.137) RELATIVE PREVIOUS
+COMPONENT vin = MCPL_input_once(filename = MCPLfile, verbose = 1)
+AT (0, 0, -0.137) RELATIVE PREVIOUS
 EXTEND %{
   SCATTER;
   xorig=x; yorig=y; zorig=z;
@@ -189,19 +188,23 @@ EXTEND %{
   torig=t;
 %}
 
-COMPONENT Sphere1 = PSD_monitor_4PI(filename="nonrotated", radius=2.2,restore_neutron=1, nowritefile=!allmons)
-WHEN (allmons) AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT Sphere1 = PSD_monitor_4PI(filename = "nonrotated", radius = 2.2, restore_neutron = 1, nowritefile = !allmons)
+WHEN (allmons)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Source = ESS_butterfly(sector=sector,beamline=beamline,Lmin=Lmin,Lmax=Lmax,c_performance=c_performance,t_performance=t_performance,dist=dist,target_index=index,cold_frac=cold, yheight=Yheight,
-				   focus_xw=0.12, focus_yh=0.12)
-  WHEN (TRACE_butterfly) AT (DeltaX,0,DeltaZ) ABSOLUTE
-  ROTATED (0, ANGLE, 0) ABSOLUTE
+COMPONENT Source = ESS_butterfly(
+  sector = sector, beamline = beamline, Lmin = Lmin, Lmax = Lmax, c_performance = c_performance, t_performance = t_performance, dist = dist,
+  target_index = index, cold_frac = cold, yheight = Yheight, focus_xw = 0.12, focus_yh = 0.12)
+WHEN (TRACE_butterfly)
+AT (DeltaX, 0, DeltaZ) ABSOLUTE
+ROTATED (0, ANGLE, 0) ABSOLUTE
 
-COMPONENT Sphere0 = PSD_monitor_4PI(filename="rotated", radius=2.2,restore_neutron=1, nowritefile=!allmons)
-WHEN (allmons) AT (0,0,0) RELATIVE Source
+COMPONENT Sphere0 = PSD_monitor_4PI(filename = "rotated", radius = 2.2, restore_neutron = 1, nowritefile = !allmons)
+WHEN (allmons)
+AT (0, 0, 0) RELATIVE Source
 
-COMPONENT Focus_cut=Shape(xwidth=0.01,yheight=0.01)
-AT(0,0,2) RELATIVE Source
+COMPONENT Focus_cut = Shape(xwidth = 0.01, yheight = 0.01)
+AT (0, 0, 2) RELATIVE Source
 EXTEND %{
   ALLOW_BACKPROP;
   PROP_Z0;
@@ -211,11 +214,12 @@ EXTEND %{
   } 
 %}
 
-COMPONENT ATSource=PSD_monitor(xwidth=0.31,yheight=0.31, nowritefile=!allmons)
-  WHEN (allmons) AT (0,0,0.08) RELATIVE Source
+COMPONENT ATSource = PSD_monitor(xwidth = 0.31, yheight = 0.31, nowritefile = !allmons)
+WHEN (allmons)
+AT (0, 0, 0.08) RELATIVE Source
 
-COMPONENT BackTrace = Shape(xwidth=0.3,yheight=0.3)
-AT (0,0,0.08) RELATIVE Source
+COMPONENT BackTrace = Shape(xwidth = 0.3, yheight = 0.3)
+AT (0, 0, 0.08) RELATIVE Source
 EXTEND %{
   /* Propagate back to a small rectangle in front of moderators */
   SCATTER;
@@ -232,11 +236,11 @@ EXTEND %{
   }
 %}
 
-COMPONENT POSTATSource=PSD_monitor(xwidth=0.31,yheight=0.31)
-AT (0,0,0) RELATIVE BackTrace
+COMPONENT POSTATSource = PSD_monitor(xwidth = 0.31, yheight = 0.31)
+AT (0, 0, 0) RELATIVE BackTrace
 
 COMPONENT Restore = Arm()
-  AT (0,0,0) RELATIVE vin
+AT (0, 0, 0) RELATIVE vin
 EXTEND %{
   x=xorig; y=yorig; z=zorig;
   vx=vxorig; vy=vyorig; vz=vzorig;
@@ -247,12 +251,12 @@ EXTEND %{
  - Wavelength (only those matching interval [Lmin Lmax]
  - 'end coordinates' on target-insert wall (within 12x12 cm from instr axis)
  - 'starting coordinates' ~ a the sourrce (within 24x3 cm) */
-COMPONENT vout1 = MCPL_output(filename=FILTERfile)
-  AT (0,0,0) RELATIVE vin
+COMPONENT vout1 = MCPL_output(filename = FILTERfile)
+AT (0, 0, 0) RELATIVE vin
 
 /* Same but in instrument coordinates */
-COMPONENT vout2 = MCPL_output(filename=ROTfile)
-  AT (0,0,0) RELATIVE Source
+COMPONENT vout2 = MCPL_output(filename = ROTfile)
+AT (0, 0, 0) RELATIVE Source
 
 FINALLY
 %{

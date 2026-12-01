@@ -30,7 +30,7 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT ILL_NeXT_Xray_detector(kV=150, SDD=0.5, int det_binning=4)
+DEFINE INSTRUMENT ILL_NeXT_Xray_detector(kV = 150, SDD = 0.5, int det_binning = 4)
 
 DECLARE %{
   /* Varex PaxScan 2530HE, portrait: 1792 (horizontal) x 2176 (vertical), 139 um */
@@ -53,31 +53,29 @@ INITIALIZE %{
 TRACE
 
 REMOVABLE COMPONENT anode_spot = Arm()
-AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* ---- flat-panel detector (Varex PaxScan 2530HE) ------------------------- */
 COMPONENT detector_plane = Arm()
-AT (0,0,SDD) RELATIVE anode_spot
+AT (0, 0, SDD) RELATIVE anode_spot
 
 /* photon-counting image */
-COMPONENT Xray_counts = PSD_monitor(xwidth=det_w, yheight=det_h,
-  nx=det_nx, ny=det_ny, restore_xray=1)
-AT (0,0,0) RELATIVE detector_plane
+COMPONENT Xray_counts = PSD_monitor(xwidth = det_w, yheight = det_h, nx = det_nx, ny = det_ny, restore_xray = 1)
+AT (0, 0, 0) RELATIVE detector_plane
 
 /* energy-integrating image (weight x E[keV]) - first-order CsI flat-panel response */
 COMPONENT Eweight_on = Arm()
-AT (0,0,0) RELATIVE detector_plane
+AT (0, 0, 0) RELATIVE detector_plane
 EXTEND %{
   Ew = p;
   p *= sqrt(kx*kx+ky*ky+kz*kz)*K2E;
 %}
 
-COMPONENT Xray_energy = PSD_monitor(xwidth=det_w, yheight=det_h,
-  nx=det_nx, ny=det_ny, restore_xray=1)
-AT (0,0,0) RELATIVE detector_plane
+COMPONENT Xray_energy = PSD_monitor(xwidth = det_w, yheight = det_h, nx = det_nx, ny = det_ny, restore_xray = 1)
+AT (0, 0, 0) RELATIVE detector_plane
 
 COMPONENT Eweight_off = Arm()
-AT (0,0,0) RELATIVE detector_plane
+AT (0, 0, 0) RELATIVE detector_plane
 EXTEND %{
   p = Ew;
 %}

@@ -109,7 +109,10 @@
 * The <a href="https://forge.epn-campus.eu/projects/nmoldyn">nMoldyn</a> package to create Sqw data sets from MD trajectories
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_Sqw_monitor( beam_wavelength_Angs=2, beam_resolution_meV=0.1, string sample_coh="Rb_liq_coh.sqw", string sample_inc="Rb_liq_inc.sqw", sample_thickness_m=1e-3, sample_height_m=0.03, sample_radius_m=0.005, string container="Al.laz", container_thickness_m=50e-6, string environment="Al.laz", environment_radius_m=0.025, environment_thickness_m=2e-3, detector_height_m=3, sample_detector_distance_m=4.0)
+DEFINE INSTRUMENT Test_Sqw_monitor(
+  beam_wavelength_Angs = 2, beam_resolution_meV = 0.1, string sample_coh = "Rb_liq_coh.sqw", string sample_inc = "Rb_liq_inc.sqw", sample_thickness_m = 1e-3,
+  sample_height_m = 0.03, sample_radius_m = 0.005, string container = "Al.laz", container_thickness_m = 50e-6, string environment = "Al.laz",
+  environment_radius_m = 0.025, environment_thickness_m = 2e-3, detector_height_m = 3, sample_detector_distance_m = 4.0)
 
 DECLARE
 %{
@@ -192,10 +195,9 @@ INITIALIZE
 
 TRACE
 
-COMPONENT a1 = Progress_bar(percent=5)
-  AT (0,0,0) ABSOLUTE
-EXTEND
-%{
+COMPONENT a1 = Progress_bar(percent = 5)
+AT (0, 0, 0) ABSOLUTE
+EXTEND %{
   flag_sample = flag_env = 0;
 %}
 
@@ -210,12 +212,11 @@ COMPONENT csource = Source_gen(
    T1=300.0,I1=1) /* use thermal ideal beam */
 AT (0,0,0) RELATIVE a1
 
-COMPONENT SamplePos=Arm()
-AT (0,0,7) RELATIVE a1
+COMPONENT SamplePos = Arm()
+AT (0, 0, 7) RELATIVE a1
 
-COMPONENT SampleIn =Monitor_nD(
-  xwidth=2*sample_radius_m, yheight=sample_height_m, options="x y", bins=100)
-AT (0,0,-fabs(environment_radius_m)-0.01) RELATIVE SamplePos
+COMPONENT SampleIn = Monitor_nD(xwidth = 2*sample_radius_m, yheight = sample_height_m, options = "x y", bins = 100)
+AT (0, 0, -fabs(environment_radius_m)-0.01) RELATIVE SamplePos
 EXTEND %{
   /* Models a triangular time distribution from e.g. a chopper system, corresponding with
    * the instrument energy resolution.
@@ -229,48 +230,42 @@ EXTEND %{
 
 /* sample position ========================================================== */
 /* external shield */
-COMPONENT Environment_in=Isotropic_Sqw(
-  radius = environment_radius_m, yheight = 0.1, thickness=environment_thickness_m,
-  Sqw_coh= environment,        concentric= 1,  verbose=0, p_interact=.1)
-  WHEN (environment && environment_thickness_m > 0)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT Environment_in = Isotropic_Sqw(
+  radius = environment_radius_m, yheight = 0.1, thickness = environment_thickness_m, Sqw_coh = environment, concentric = 1, verbose = 0, p_interact = .1)
+WHEN (environment && environment_thickness_m > 0)
+AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
   if (SCATTERED) flag_env++;
 %}
 
 /* sample container */
-COMPONENT Container_in=Isotropic_Sqw(
-  radius = sample_radius_m, yheight = sample_height_m, thickness=-container_thickness_m,
-  Sqw_coh=container,      concentric= 1, verbose=0, p_interact=.1)
-WHEN(container && sample_height_m > 0 && container_thickness_m > 0)
+COMPONENT Container_in = Isotropic_Sqw(
+  radius = sample_radius_m, yheight = sample_height_m, thickness = -container_thickness_m, Sqw_coh = container, concentric = 1, verbose = 0, p_interact = .1)
+WHEN (container && sample_height_m > 0 && container_thickness_m > 0)
 AT (0, 0, 0) RELATIVE SamplePos
-EXTEND
-%{
+EXTEND %{
   if (SCATTERED)
     flag_env++;
 %}
 
-COMPONENT Sample_in=Isotropic_Sqw(
-  radius = sample_radius_m, thickness= sample_thickness_m, yheight = sample_height_m,
-  Sqw_coh= sample_coh,      Sqw_inc  = sample_inc,       p_interact=0.95)
-WHEN(sample_radius_m > 0)
+COMPONENT Sample_in = Isotropic_Sqw(
+  radius = sample_radius_m, thickness = sample_thickness_m, yheight = sample_height_m, Sqw_coh = sample_coh, Sqw_inc = sample_inc, p_interact = 0.95)
+WHEN (sample_radius_m > 0)
 AT (0, 0, 0) RELATIVE SamplePos
-EXTEND
-%{
+EXTEND %{
   flag_sample = SCATTERED * (type == 'c' ? 1 : -1);
 %}
 
-COMPONENT Container_out=COPY(Container_in)(concentric=0)
-WHEN(container && sample_height_m > 0 && container_thickness_m > 0)
+COMPONENT Container_out = COPY(Container_in)(concentric = 0)
+WHEN (container && sample_height_m > 0 && container_thickness_m > 0)
 AT (0, 0, 0) RELATIVE SamplePos
-EXTEND
-%{
+EXTEND %{
   if (SCATTERED)
     flag_env++;
 %}
 
 /* external shield */
-COMPONENT Environment_out=COPY(Environment_in)(concentric=0)
+COMPONENT Environment_out = COPY(Environment_in)(concentric = 0)
 WHEN (environment && environment_thickness_m > 0)
 AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
@@ -293,26 +288,28 @@ EXTEND %{
 
 /* S(q,w) monitors */
 /* the incoming beam is recorded at index -7 from here */
- COMPONENT Detector_nM = Sqw_monitor(radius=sample_detector_distance_m, yheight=detector_height_m, vix="vix",viy="viy",viz="viz",filename="Sqw_map",qmin=0,qmax=3*ki,Emin=-2*Ei,Emax=4*Ei,nq=468,nE=468)
-  WHEN (flag_sample || flag_env)
-  AT (0, 0, 0) RELATIVE PREVIOUS
-  
-COMPONENT Detector_nM_coh = COPY(Detector_nM)(filename="Sqw_single")
-  WHEN (flag_sample == 1)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Detector_nM = Sqw_monitor(
+  radius = sample_detector_distance_m, yheight = detector_height_m, vix = "vix", viy = "viy", viz = "viz", filename = "Sqw_map", qmin = 0, qmax = 3*ki,
+  Emin = -2*Ei, Emax = 4*Ei, nq = 468, nE = 468)
+WHEN (flag_sample || flag_env)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Detector_nM_inc = COPY(Detector_nM)(filename="Sqw_inc")
-  WHEN (flag_sample == -1)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Detector_nM_coh = COPY(Detector_nM)(filename = "Sqw_single")
+WHEN (flag_sample == 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Detector_nM_multi = COPY(Detector_nM)(filename="Sqw_multi")
-  WHEN fabs(flag_sample) > 1
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Detector_nM_inc = COPY(Detector_nM)(filename = "Sqw_inc")
+WHEN (flag_sample == -1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Detector_nM_env = COPY(Detector_nM)(filename="Sqw_env")
-  WHEN (flag_env)
-  AT (0, 0, 0) RELATIVE PREVIOUS
-  
+COMPONENT Detector_nM_multi = COPY(Detector_nM)(filename = "Sqw_multi")
+WHEN fabs(flag_sample) > 1
+AT (0, 0, 0) RELATIVE PREVIOUS
+
+COMPONENT Detector_nM_env = COPY(Detector_nM)(filename = "Sqw_env")
+WHEN (flag_env)
+AT (0, 0, 0) RELATIVE PREVIOUS
+
 /* I(angle, tof) monitors:
  * WARNING the recorded time on the detector is sensitive to the parallax on the tube height
  * the corrected time for parallax is
@@ -320,28 +317,26 @@ COMPONENT Detector_nM_env = COPY(Detector_nM)(filename="Sqw_env")
          - (sqrt(sample_detector_distance_m*sample_detector_distance_m + y*y) - sample_detector_distance_m)/vi
  */
 
-COMPONENT M_total = Monitor_nD(
-  radius=sample_detector_distance_m, yheight=detector_height_m, bins=bins,
-  options=options_nD, restore_neutron=1)
-  WHEN (flag_sample || flag_env)
-  AT (0,0,0) RELATIVE SampleOut
+COMPONENT M_total = Monitor_nD(radius = sample_detector_distance_m, yheight = detector_height_m, bins = bins, options = options_nD, restore_neutron = 1)
+WHEN (flag_sample || flag_env)
+AT (0, 0, 0) RELATIVE SampleOut
 
 /* single coherent */
 COMPONENT M_single_coh = COPY(M_total)
-  WHEN (flag_sample == 1)
-  AT (0,0,0) RELATIVE SampleOut
+WHEN (flag_sample == 1)
+AT (0, 0, 0) RELATIVE SampleOut
 
 /* single incoherent */
 COMPONENT M_single_inc = COPY(M_total)
-  WHEN (flag_sample == -1)
-  AT (0,0,0) RELATIVE SampleOut
+WHEN (flag_sample == -1)
+AT (0, 0, 0) RELATIVE SampleOut
 
 COMPONENT M_multi = COPY(M_total)
-  WHEN fabs(flag_sample) > 1
-  AT (0,0,0) RELATIVE SampleOut
+WHEN fabs(flag_sample) > 1
+AT (0, 0, 0) RELATIVE SampleOut
 
 COMPONENT M_env_container = COPY(M_total)
-  WHEN (flag_env)
-  AT (0,0,0) RELATIVE SampleOut
+WHEN (flag_env)
+AT (0, 0, 0) RELATIVE SampleOut
 
 END

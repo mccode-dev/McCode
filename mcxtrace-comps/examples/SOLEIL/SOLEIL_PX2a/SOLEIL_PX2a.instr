@@ -48,10 +48,8 @@
 *******************************************************************************/
 
 DEFINE INSTRUMENT SOLEIL_PX2a(
-  PX2a_E0=12.65, PX2a_hfm_radius=495, PX2a_vfm_radius=859,
-  PX2a_mirror_grazing_angle=4e-3,
-  string PX2a_sample="adrenaline.lau",
-  PX2a_rotX=0, PX2a_rotY=0, PX2a_rotZ=0, int splits=10)
+  PX2a_E0 = 12.65, PX2a_hfm_radius = 495, PX2a_vfm_radius = 859, PX2a_mirror_grazing_angle = 4e-3, string PX2a_sample = "adrenaline.lau", PX2a_rotX = 0,
+  PX2a_rotY = 0, PX2a_rotZ = 0, int splits = 10)
 DEPENDENCY " -DMCSX_REFL_SLIST_SIZE=1024 "
 DECLARE
 %{
@@ -90,35 +88,20 @@ TRACE
 // -----|--------|-----|---|----|--
 // PX2sp|222,8306|219,1|9,8|31,6|3,7
 REMOVABLE COMPONENT PX2a_Origin = Progress_bar()
-AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 // Undulator U24
 COMPONENT PX2a_undulator = Undulator(
-    E0=PX2a_E0, 
-    dE=.1, 
-    Ee=2.75, 
-    dEe=0.001, 
-    Ie=0.5, 
-    K=1.788, 
-    Nper=80, 
-    lu=2.4e-2, 
-    sigey=9.8e-6, 
-    sigex=219.1e-6, 
-    sigepx=31.6e-6, 
-    sigepy=3.7e-6, 
-    dist=29.5, 
-    E1st=12.400)
+  E0 = PX2a_E0, dE = .1, Ee = 2.75, dEe = 0.001, Ie = 0.5, K = 1.788, Nper = 80, lu = 2.4e-2, sigey = 9.8e-6, sigex = 219.1e-6, sigepx = 31.6e-6,
+  sigepy = 3.7e-6, dist = 29.5, E1st = 12.400)
 AT (0, 0, 0) RELATIVE PREVIOUS
-
-
 
 // Channel_cut Si(111) ---------------------------------------------------------
 // gap 6 mm
 COMPONENT PX2a_bragg_crystal_location = Arm()
-AT (0,0,29.5) RELATIVE PREVIOUS
+AT (0, 0, 29.5) RELATIVE PREVIOUS
 
-COMPONENT PX2a_bragg_crystal = Bragg_crystal(
-    crystal_type=2)
+COMPONENT PX2a_bragg_crystal = Bragg_crystal(crystal_type = 2)
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-PX2a_calculated_angle, 0, 0) RELATIVE PREVIOUS
 
@@ -126,8 +109,7 @@ COMPONENT PX2a_arm = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-PX2a_calculated_angle, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT PX2a_bragg_crystal_two = Bragg_crystal(
-    crystal_type=2)
+COMPONENT PX2a_bragg_crystal_two = Bragg_crystal(crystal_type = 2)
 AT (0, 0.006, PX2a_calculated_angle ? 0.006/tan(PX2a_calculated_angle*DEG2RAD) : 0) RELATIVE PX2a_bragg_crystal
 ROTATED (PX2a_calculated_angle, 0, 0) RELATIVE PREVIOUS
 
@@ -135,18 +117,16 @@ COMPONENT PX2a_arm_two = Arm()
 AT (0, 0, 0) RELATIVE PX2a_bragg_crystal_two
 ROTATED (PX2a_calculated_angle, 0, 0) RELATIVE PX2a_bragg_crystal_two
 
-COMPONENT PX2a_bragg_crystal_out = E_monitor(Emin=PX2a_E0-.1, Emax=PX2a_E0+.1, nE=512,
-  xwidth=0.1, yheight=0.1)
-AT(0,0,0.2) RELATIVE PREVIOUS
-
+COMPONENT PX2a_bragg_crystal_out = E_monitor(Emin = PX2a_E0-.1, Emax = PX2a_E0+.1, nE = 512, xwidth = 0.1, yheight = 0.1)
+AT (0, 0, 0.2) RELATIVE PREVIOUS
 
 // horizontal pre-focusing curved mirror (XZ -> YZ plane) ----------------------
 COMPONENT PX2a_hpm_location = Arm()
-AT (0,0,32.1-29.5-0.05) RELATIVE PX2a_arm_two
+AT (0, 0, 32.1-29.5-0.05) RELATIVE PX2a_arm_two
 
 COMPONENT PX2a_hpm_in_yz_plane = Arm()
-AT (0,0,0) RELATIVE PX2a_hpm_location
-ROTATED (0,0,90) RELATIVE PX2a_hpm_location
+AT (0, 0, 0) RELATIVE PX2a_hpm_location
+ROTATED (0, 0, 90) RELATIVE PX2a_hpm_location
 
 COMPONENT PX2a_hpm = Mirror_toroid(
   coating   = "Ir.dat", //This needs to be Rh.dat, will need to generate the file with xraydb
@@ -158,7 +138,7 @@ AT (0,0,0) RELATIVE PX2a_hpm_in_yz_plane
 ROTATED (-PX2a_mirror_grazing_angle*RAD2DEG, 0, 0) RELATIVE PX2a_hpm_in_yz_plane // Mirror_toroid is hit from +y
 
 COMPONENT PX2a_hpm_takeoff = Arm()
-AT (0,0,0) RELATIVE PX2a_hpm_location
+AT (0, 0, 0) RELATIVE PX2a_hpm_location
 ROTATED (0, -2*PX2a_mirror_grazing_angle*RAD2DEG, 0) RELATIVE PX2a_hpm_location
 
 // KB pair ---------------------------------------------------------------------
@@ -167,80 +147,64 @@ ROTATED (0, -2*PX2a_mirror_grazing_angle*RAD2DEG, 0) RELATIVE PX2a_hpm_location
 
 // KB 1st mirror (XZ plane) at 1.6m from sample
 // must be shifted by -2 mm  on Y else beam flies underneath the mirror.
-COMPONENT PX2a_vfm_location = Monitor_nD(xwidth=0.01, yheight=0.01, options="x y", bins=100)
-AT (0,0,33.9-32.1) RELATIVE PX2a_hpm_takeoff
+COMPONENT PX2a_vfm_location = Monitor_nD(xwidth = 0.01, yheight = 0.01, options = "x y", bins = 100)
+AT (0, 0, 33.9-32.1) RELATIVE PX2a_hpm_takeoff
 
 COMPONENT PX2a_vfm_in_xz_plane = Arm()
-AT (0,0,0) RELATIVE PX2a_vfm_location
-ROTATED(0,0,-90) RELATIVE PX2a_vfm_location // YZ -> XZ
+AT (0, 0, 0) RELATIVE PX2a_vfm_location
+ROTATED (0, 0, -90) RELATIVE PX2a_vfm_location // YZ -> XZ
 
-COMPONENT PX2a_vfm = Mirror_curved(
-  coating="Rh.txt",
-  length=450e-3,
-  yheight=0.1,
-  radius=PX2a_vfm_radius)
-AT (0,0,0) RELATIVE PX2a_vfm_location
-ROTATED(0,-PX2a_mirror_grazing_angle*RAD2DEG,0) RELATIVE PX2a_vfm_in_xz_plane
+COMPONENT PX2a_vfm = Mirror_curved(coating = "Rh.txt", length = 450e-3, yheight = 0.1, radius = PX2a_vfm_radius)
+AT (0, 0, 0) RELATIVE PX2a_vfm_location
+ROTATED (0, -PX2a_mirror_grazing_angle*RAD2DEG, 0) RELATIVE PX2a_vfm_in_xz_plane
 EXTEND %{
   PX2a_flag_vfm=SCATTERED;
 %}
 
 COMPONENT PX2a_vfm_takeoff = COPY(PX2a_vfm_location)
-AT (0,0,0) RELATIVE PX2a_vfm_in_xz_plane
+AT (0, 0, 0) RELATIVE PX2a_vfm_in_xz_plane
 ROTATED (-2*PX2a_mirror_grazing_angle*RAD2DEG, 0, 0) RELATIVE PX2a_vfm_location
 
 // KB 2nd mirror (YZ) at 1m from sample, shift height=4.8 mm 
 COMPONENT PX2a_hfm_location = COPY(PX2a_vfm_location)
-AT (0,0,34.5-33.9) RELATIVE PX2a_vfm_takeoff
+AT (0, 0, 34.5-33.9) RELATIVE PX2a_vfm_takeoff
 
 // 859 m tangential; sagital > 1 km, in YZ plane
-COMPONENT PX2a_hfm = Mirror_curved(
-  coating="Rh.txt",
-  length=450e-3,
-  yheight=0.1,
-  radius=PX2a_hfm_radius)
-AT (0,0,0) RELATIVE PX2a_hfm_location
-ROTATED (0,-PX2a_mirror_grazing_angle*RAD2DEG,0) RELATIVE PX2a_hfm_location
+COMPONENT PX2a_hfm = Mirror_curved(coating = "Rh.txt", length = 450e-3, yheight = 0.1, radius = PX2a_hfm_radius)
+AT (0, 0, 0) RELATIVE PX2a_hfm_location
+ROTATED (0, -PX2a_mirror_grazing_angle*RAD2DEG, 0) RELATIVE PX2a_hfm_location
 EXTEND %{
   PX2a_flag_hfm=SCATTERED;
 %}
 
 COMPONENT PX2a_hfm_takeoff = COPY(PX2a_vfm_location)
-AT (0,0,0) RELATIVE PX2a_hfm_location
-ROTATED (0,-2*PX2a_mirror_grazing_angle*RAD2DEG,0) RELATIVE PX2a_hfm_location
+AT (0, 0, 0) RELATIVE PX2a_hfm_location
+ROTATED (0, -2*PX2a_mirror_grazing_angle*RAD2DEG, 0) RELATIVE PX2a_hfm_location
 
 // Sample ----------------------------------------------------------------------
 // we centre the beam after the KB.
 COMPONENT PX2a_sample_stage = Arm()
-AT (0.64e-3,-0.21e-3,1) RELATIVE PX2a_hfm_takeoff
+AT (0.64e-3, -0.21e-3, 1) RELATIVE PX2a_hfm_takeoff
 EXTEND %{
   if (!PX2a_flag_hfm || !PX2a_flag_vfm) ABSORB;
 %}
 
-COMPONENT PX2a_sample_monitor = Monitor_nD(
-  xwidth = 0.01, yheight = 0.01,
-  options = "x y", bins=100)
-  AT (0, 0, 0) RELATIVE PX2a_sample_stage
+COMPONENT PX2a_sample_monitor = Monitor_nD(xwidth = 0.01, yheight = 0.01, options = "x y", bins = 100)
+AT (0, 0, 0) RELATIVE PX2a_sample_stage
 
-SPLIT splits COMPONENT PX2a_sample = Single_crystal(reflections=PX2a_sample, material_datafile="NULL",
-  radius = .5e-4, yheight = 5e-3, p_transmit = 0, mosaic=0.1, order=1)
-  AT (0, 0, 0) RELATIVE PX2a_sample_stage
-  ROTATED (PX2a_rotX,PX2a_rotY,PX2a_rotZ) RELATIVE PX2a_sample_stage
+SPLIT splits COMPONENT PX2a_sample = Single_crystal(
+  reflections = PX2a_sample, material_datafile = "NULL", radius = .5e-4, yheight = 5e-3, p_transmit = 0, mosaic = 0.1, order = 1)
+AT (0, 0, 0) RELATIVE PX2a_sample_stage
+ROTATED (PX2a_rotX, PX2a_rotY, PX2a_rotZ) RELATIVE PX2a_sample_stage
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT PX2a_psd4pi = PSD_monitor_4PI(
-    nx = 180, ny = 180, filename = "psd4pi", radius = 0.1, restore_xray = 1)
+COMPONENT PX2a_psd4pi = PSD_monitor_4PI(nx = 180, ny = 180, filename = "psd4pi", radius = 0.1, restore_xray = 1)
 AT (0, 0, 0) RELATIVE PX2a_sample
 
 // Detector
-COMPONENT PX2a_Eiger9M = PSD_monitor(
-  nx=3108, ny=3262,
-  xwidth = 233.1e-3,
-  yheight= 244.7e-3,
-  filename="PX2a_Eiger9M.dat"
-)
-AT (0,0,0.12) RELATIVE PX2a_sample_stage
+COMPONENT PX2a_Eiger9M = PSD_monitor(nx = 3108, ny = 3262, xwidth = 233.1e-3, yheight = 244.7e-3, filename = "PX2a_Eiger9M.dat")
+AT (0, 0, 0.12) RELATIVE PX2a_sample_stage
 
 END

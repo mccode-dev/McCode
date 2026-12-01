@@ -72,9 +72,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT ESS_BEER_MCPL(string input="BEER_MR.mcpl", int repetition=50, string pwdfile="duplex.laz", 
-lc=6.65, lam0=2.0, dlam=1.8, omega=45, chi=90, colw=1, modul=0, mod_frq=2240, mod_twidth=0.0029, mod_shift=0,
-only_event=-1, pinc=0.1, ptra=0.0, strain=0, ustrain=0)
+DEFINE INSTRUMENT ESS_BEER_MCPL(
+  string input = "BEER_MR.mcpl", int repetition = 50, string pwdfile = "duplex.laz", lc = 6.65, lam0 = 2.0, dlam = 1.8, omega = 45, chi = 90, colw = 1,
+  modul = 0, mod_frq = 2240, mod_twidth = 0.0029, mod_shift = 0, only_event = -1, pinc = 0.1, ptra = 0.0, strain = 0, ustrain = 0)
 
 DECLARE
 %{
@@ -220,55 +220,36 @@ INITIALIZE
 %}
 
 TRACE
- 
+
 COMPONENT Origin = Progress_bar()
-  AT (0, 0, 0) ABSOLUTE
-  
+AT (0, 0, 0) ABSOLUTE
+
 /* Read neutrons from an mcpl file. */
 COMPONENT src = MCPL_input(filename=input, polarisationuse=0, verbose=0, Emin=Emin, Emax=Emax, repeat_count=repetition, v_smear=0, pos_smear=0.0001, dir_smear=0.001)
 // Workaround for visualisation, disable if running in trace mode:
 WHEN (!mcdotrace) AT( 0,0,0) RELATIVE PREVIOUS
 
-COMPONENT xymon = PSD_monitor(
-    nx=100, 
-    ny=100,  
-    filename="xymon.dat", 
-    xwidth=0.01,  
-    yheight=0.01,  
-    restore_neutron=1) 
-AT (0, 0, 0.001) RELATIVE src 
+COMPONENT xymon = PSD_monitor(nx = 100, ny = 100, filename = "xymon.dat", xwidth = 0.01, yheight = 0.01, restore_neutron = 1)
+AT (0, 0, 0.001) RELATIVE src
 
-COMPONENT lmon = L_monitor( 
-    nL=60, 
-    filename="lmon.dat", 
-    xwidth=0.05, 
-    yheight=0.05, 
-    Lmin=Lmin,  
-    Lmax=Lmax, 
-    restore_neutron=1)
-AT (0, 0, 0.002) RELATIVE src   
+COMPONENT lmon = L_monitor(nL = 60, filename = "lmon.dat", xwidth = 0.05, yheight = 0.05, Lmin = Lmin, Lmax = Lmax, restore_neutron = 1)
+AT (0, 0, 0.002) RELATIVE src
 
-COMPONENT hdiv_mon = Div1D_monitor(
-    ndiv = 100, filename = "hdiv.dat", xwidth = 0.05,
-    yheight = 0.05, maxdiv = 0.5, restore_neutron = 1)
-  AT (0, 0, 0.003) RELATIVE src
-
+COMPONENT hdiv_mon = Div1D_monitor(ndiv = 100, filename = "hdiv.dat", xwidth = 0.05, yheight = 0.05, maxdiv = 0.5, restore_neutron = 1)
+AT (0, 0, 0.003) RELATIVE src
 
 COMPONENT toflam = TOFLambda_monitor(
-    nL = 400, nt = 400, tmin = 70e3, tmax = 90e3,
-    filename = "toflam.dat", xwidth = 0.05, yheight = 0.05,
-    Lmin = 1.9, Lmax = 2.1, restore_neutron = 1)
-  AT (0, 0, 0.003) RELATIVE src
-
+  nL = 400, nt = 400, tmin = 70e3, tmax = 90e3, filename = "toflam.dat", xwidth = 0.05, yheight = 0.05, Lmin = 1.9, Lmax = 2.1, restore_neutron = 1)
+AT (0, 0, 0.003) RELATIVE src
 
 /* Place the sample axis to the correct distance after the MCPL_input.
-Depends on the configuration of the primary beam simulation. Here we assume 40 mm.*/  
-COMPONENT Sample_axis = Arm() 
+Depends on the configuration of the primary beam simulation. Here we assume 40 mm.*/
+COMPONENT Sample_axis = Arm()
 AT (0, 0, 0.04) RELATIVE src
 ROTATED (0, 0, 0) RELATIVE src
 
-/* Detector arm - defines scattering angle at the detector centre. */ 
-COMPONENT Detector_arm = Arm() 
+/* Detector arm - defines scattering angle at the detector centre. */
+COMPONENT Detector_arm = Arm()
 AT (0, 0, 0) RELATIVE Sample_axis
 ROTATED (0, 90, 0) RELATIVE Sample_axis
 
@@ -305,93 +286,52 @@ scP = p;
 %}
 
 /* Sample focuses at this component. */
-COMPONENT col_mask = Slit(
-    xwidth = mask_w, yheight = mask_h)
-  AT (0, 0, mask_dist) RELATIVE Detector_arm
+COMPONENT col_mask = Slit(xwidth = mask_w, yheight = mask_h)
+AT (0, 0, mask_dist) RELATIVE Detector_arm
 
 COMPONENT rad2 = Exact_radial_coll(
-    theta_min=-col_ang*0.5,  
-    theta_max=col_ang*0.5,  
-    nslit=col_ns, 
-    radius=col_rad, 
-    length=col_len, 
-    h_in=col_h1, 
-    h_out=col_h2,  
-	d=col_d, 
-    verbose=1)
+  theta_min = -col_ang*0.5, theta_max = col_ang*0.5, nslit = col_ns, radius = col_rad, length = col_len, h_in = col_h1, h_out = col_h2, d = col_d, verbose = 1)
 AT (0, 0, 0) RELATIVE Detector_arm
 
 /* Gauge volume, XZ plot */
-COMPONENT MonNDXZ = Monitor_nD(xwidth=2, yheight=2, user1="scX",
-  username1="X, mm", user2="scZ", username2="Z, mm", options=optSGV2,
-  filename="SGV_xz.dat", 
-  restore_neutron=1) 
-  AT (0, 0, col_rad+col_len+0.01) RELATIVE Detector_arm
- 
- /* Gauge volume, X plot */
-COMPONENT MonNDX = Monitor_nD(xwidth=2, yheight=2, user1="scX",
-  username1="X, mm", options=optSGV1,
-  filename="SGV_x.dat",   
-  restore_neutron=1) 
-  AT (0, 0, col_rad+col_len+0.01) RELATIVE Detector_arm
-  
-   /* Gauge volume, Y plot */
-COMPONENT MonNDY = Monitor_nD(xwidth=2, yheight=2, user1="scY",
-  username1="Y, mm", options=optSGV1,
-  filename="SGV_y.dat", 
-  restore_neutron=1) 
-  AT (0, 0, col_rad+col_len+0.01) RELATIVE Detector_arm
+COMPONENT MonNDXZ = Monitor_nD(
+  xwidth = 2, yheight = 2, user1 = "scX", username1 = "X, mm", user2 = "scZ", username2 = "Z, mm", options = optSGV2, filename = "SGV_xz.dat",
+  restore_neutron = 1)
+AT (0, 0, col_rad+col_len+0.01) RELATIVE Detector_arm
 
-   /* Gauge volume, Z plot */
-COMPONENT MonNDZ = Monitor_nD(xwidth=2, yheight=2, user1="scZ",
-  username1="Z, mm", options=optSGV1,
-  filename="SGV_z.dat", 
-  restore_neutron=1)
-  AT (0, 0, col_rad+col_len+0.01) RELATIVE Detector_arm
-  
-  /* Detector with event mode data reduction.
+/* Gauge volume, X plot */
+COMPONENT MonNDX = Monitor_nD(xwidth = 2, yheight = 2, user1 = "scX", username1 = "X, mm", options = optSGV1, filename = "SGV_x.dat", restore_neutron = 1)
+AT (0, 0, col_rad+col_len+0.01) RELATIVE Detector_arm
+
+/* Gauge volume, Y plot */
+COMPONENT MonNDY = Monitor_nD(xwidth = 2, yheight = 2, user1 = "scY", username1 = "Y, mm", options = optSGV1, filename = "SGV_y.dat", restore_neutron = 1)
+AT (0, 0, col_rad+col_len+0.01) RELATIVE Detector_arm
+
+/* Gauge volume, Z plot */
+COMPONENT MonNDZ = Monitor_nD(xwidth = 2, yheight = 2, user1 = "scZ", username1 = "Z, mm", options = optSGV1, filename = "SGV_z.dat", restore_neutron = 1)
+AT (0, 0, col_rad+col_len+0.01) RELATIVE Detector_arm
+
+/* Detector with event mode data reduction.
   Generates 1D diffractogram and a 2D overlap map (in modulation mode).
   Should be centered at the sample axis and aligned with the primary beam.
-  */ 
-  COMPONENT dhklmon = NPI_tof_dhkl_detector(  
-	nd=3000, 
-	filename="dhkl.dat",  
-	yheight=1.0, 
-	zdepth=0.01, 
-	radius=2, 
-	amin=det_th1,  
-	amax=det_th2, 
-	d_min=det_d1,  
-	d_max=det_d2, 
-	time0=det_t0,
-	Linst=det_Linst, 
-	Lc = det_Lc,
-	res_x=0.002,    
-	res_y=0.005, 
-	res_t=1e-6,    
-	mu=1.0,  
-	modulation=det_modulation,    
-	mod_dt=det_mod_dt,    
-	mod_twidth=det_mod_twidth ,    
-	mod_shift=mod_shift,
-	mod_d0_table=dhklTable,  
-	restore_neutron=1)  
-  AT (0, 0, 0) RELATIVE Sample_axis  
- 
- /* ToF vs. 2theta map */
-  COMPONENT psdtof = NPI_tof_theta_monitor( 
-    nt = 800, na = 600, filename = "tof_theta.dat",
-    radius = 2, yheight = 1, tmin = tof-40e3, tmax = tof+40e3, 
-    amin = det_th1, amax = det_th2, restore_neutron = 1,verbose=0)       
-  AT (0, 0, 0) RELATIVE Sample_axis 
-  
- /* ToF vs. 2theta map, detail */ 
-  COMPONENT psdtofDetail= NPI_tof_theta_monitor(
-    nt = 400, na = 400, filename = "tof_theta_detail.dat", 
-    radius = 2, yheight = 1, tmin = 100e3, tmax = 110e3, 
-    amin = 75, amax = 80, restore_neutron = 1,verbose=0)       
-  AT (0, 0, 0) RELATIVE Sample_axis     
- 
+  */
+COMPONENT dhklmon = NPI_tof_dhkl_detector(
+  nd = 3000, filename = "dhkl.dat", yheight = 1.0, zdepth = 0.01, radius = 2, amin = det_th1, amax = det_th2, d_min = det_d1, d_max = det_d2, time0 = det_t0,
+  Linst = det_Linst, Lc = det_Lc, res_x = 0.002, res_y = 0.005, res_t = 1e-6, mu = 1.0, modulation = det_modulation, mod_dt = det_mod_dt,
+  mod_twidth = det_mod_twidth, mod_shift = mod_shift, mod_d0_table = dhklTable, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample_axis
+
+/* ToF vs. 2theta map */
+COMPONENT psdtof = NPI_tof_theta_monitor(
+  nt = 800, na = 600, filename = "tof_theta.dat", radius = 2, yheight = 1, tmin = tof-40e3, tmax = tof+40e3, amin = det_th1, amax = det_th2,
+  restore_neutron = 1, verbose = 0)
+AT (0, 0, 0) RELATIVE Sample_axis
+
+/* ToF vs. 2theta map, detail */
+COMPONENT psdtofDetail = NPI_tof_theta_monitor(
+  nt = 400, na = 400, filename = "tof_theta_detail.dat", radius = 2, yheight = 1, tmin = 100e3, tmax = 110e3, amin = 75, amax = 80, restore_neutron = 1,
+  verbose = 0)
+AT (0, 0, 0) RELATIVE Sample_axis
 
 END  
   

@@ -36,7 +36,7 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT Test_Filter(string filter_mat="Rh.txt",thickness=100e-6,L0=1,DL=0.1, F2=0, int mu_col=-1)
+DEFINE INSTRUMENT Test_Filter(string filter_mat = "Rh.txt", thickness = 100e-6, L0 = 1, DL = 0.1, F2 = 0, int mu_col = -1)
 
 DECLARE
 %{
@@ -50,33 +50,23 @@ INITIALIZE
 TRACE
 
 COMPONENT Origin = Progress_bar()
-AT(0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
+COMPONENT Source = Source_pt(lambda0 = L0, dlambda = DL, focus_xw = 0.1, focus_yh = 0.1, dist = 1)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT Source=Source_pt(
-    lambda0=L0,dlambda=DL,  focus_xw=0.1, focus_yh=0.1, dist=1
-)
-AT (0,0,0) RELATIVE Origin
+COMPONENT l_mon0 = L_monitor(filename = "l_mon0", nL = 200, xwidth = 0.1, yheight = 0.1, Lmin = L0-1.1*DL, Lmax = L0+1.1*DL)
+AT (0, 0, 1e-6) RELATIVE Source
 
-COMPONENT l_mon0 = L_monitor(
-    filename="l_mon0",nL=200,xwidth=0.1, yheight=0.1, Lmin=L0-1.1*DL, Lmax=L0+1.1*DL
-)
-AT (0,0,1e-6) RELATIVE Source
+COMPONENT filter = Filter(material_datafile = filter_mat, mu_col = mu_col, xwidth = 0.1, yheight = 0.1, zdepth = thickness)
+AT (0, 0, 0.5) RELATIVE Source
 
-COMPONENT filter = Filter(
-    material_datafile=filter_mat, mu_col=mu_col, xwidth=0.1, yheight=0.1, zdepth=thickness
-)
-AT (0,0,0.5) RELATIVE Source
+COMPONENT filter2 = Filter(material_datafile = filter_mat, mu_col = mu_col, xwidth = 0.1, yheight = 0.1, zdepth = thickness)
+WHEN (F2)
+AT (0, 0, 0.5+thickness+1e-3) RELATIVE Source
 
-COMPONENT filter2 = Filter(
-    material_datafile=filter_mat, mu_col=mu_col, xwidth=0.1, yheight=0.1, zdepth=thickness
-)
-WHEN(F2) AT (0,0,0.5+thickness+1e-3) RELATIVE Source
-
-COMPONENT l_mon1 = L_monitor(
-    filename="l_mon1",nL=200,xwidth=0.1, yheight=0.1, Lmin=L0-1.1*DL, Lmax=L0+1.1*DL
-)
-AT (0,0,1) RELATIVE Source
+COMPONENT l_mon1 = L_monitor(filename = "l_mon1", nL = 200, xwidth = 0.1, yheight = 0.1, Lmin = L0-1.1*DL, Lmax = L0+1.1*DL)
+AT (0, 0, 1) RELATIVE Source
 
 END
 

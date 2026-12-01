@@ -42,8 +42,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_FluoPowder(E0=15, dE=0.05, L1=10, string material="LaB6.cif",
-    int index=3, delta_d_d=3e-4)
+DEFINE INSTRUMENT Test_FluoPowder(E0 = 15, dE = 0.05, L1 = 10, string material = "LaB6.cif", int index = 3, delta_d_d = 3e-4)
 
 DECLARE %{
 	char SXfile[128];
@@ -83,11 +82,9 @@ INITIALIZE %{
 TRACE
 
 REMOVABLE COMPONENT Origin = Progress_bar()
-AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT src = Source_flat(
-    yheight = 1e-6, xwidth = 1e-6, dist = 10, focus_xw = 1e-6,
-    focus_yh = 1e-6, E0 = E0, dE = dE)
+COMPONENT src = Source_flat(yheight = 1e-6, xwidth = 1e-6, dist = 10, focus_xw = 1e-6, focus_yh = 1e-6, E0 = E0, dE = dE)
 AT (0, 0, 0) RELATIVE Origin
 
 // samples --------------------------------------------------------------------
@@ -95,8 +92,7 @@ AT (0, 0, 0) RELATIVE Origin
 SPLIT COMPONENT sample_cradle = Arm()
 AT (0, 0, L1) RELATIVE PREVIOUS
 
-COMPONENT Pow = PowderN(
-    radius=0.5e-6, reflections=material, delta_d_d=delta_d_d)
+COMPONENT Pow = PowderN(radius = 0.5e-6, reflections = material, delta_d_d = delta_d_d)
 WHEN (index == 1)
 AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
@@ -104,8 +100,7 @@ EXTEND %{
   scatt_type=3;
 %}
 
-COMPONENT SX = Single_crystal(
-    radius=0.5e-6, reflections=SXfile,powder=1, mosaic=5, delta_d_d=delta_d_d, barns=barns)
+COMPONENT SX = Single_crystal(radius = 0.5e-6, reflections = SXfile, powder = 1, mosaic = 5, delta_d_d = delta_d_d, barns = barns)
 WHEN (index == 2)
 AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
@@ -113,9 +108,7 @@ EXTEND %{
   scatt_type=3;
 %}
 
-COMPONENT FL_pow = FluoPowder(
-    radius=0.5e-6, material=material,
-    delta_d_d=delta_d_d)
+COMPONENT FL_pow = FluoPowder(radius = 0.5e-6, material = material, delta_d_d = delta_d_d)
 WHEN (index == 3)
 AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
@@ -123,8 +116,7 @@ EXTEND %{
   scatt_type = type;
 %}
 
-COMPONENT Fluo = Fluorescence(
-  radius=0.5e-6, material=material)
+COMPONENT Fluo = Fluorescence(radius = 0.5e-6, material = material)
 WHEN (index == 4)
 AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
@@ -151,40 +143,34 @@ EXTEND %{
 
 // detectors ------------------------------------------------------------------
 
-COMPONENT Sph_mon = PSD_monitor_4PI(nx=512,ny=512,
-    radius=1, restore_xray=1, filename="Sphere")
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Sph_mon = PSD_monitor_4PI(nx = 512, ny = 512, radius = 1, restore_xray = 1, filename = "Sphere")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Sph_mon_pow = COPY(Sph_mon)(filename="Sphere_pow")
-  WHEN (scatt_type == DIFFRACTION)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Sph_mon_pow = COPY(Sph_mon)(filename = "Sphere_pow")
+WHEN (scatt_type == DIFFRACTION)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Sph_mon_flu = COPY(Sph_mon)(filename="Sphere_fluo")
+COMPONENT Sph_mon_flu = COPY(Sph_mon)(filename = "Sphere_fluo")
 WHEN (scatt_type != DIFFRACTION)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT E_mon = Monitor_nD(
-    options="energy", min=0, max=1.2*E0,
-    bins=1024, radius=1, filename="Energy",restore_xray=1)
-  AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT E_mon = Monitor_nD(options = "energy", min = 0, max = 1.2*E0, bins = 1024, radius = 1, filename = "Energy", restore_xray = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT E_mon_pow = COPY(E_mon)(filename="Energy_pow")
-  WHEN (scatt_type == DIFFRACTION)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT E_mon_pow = COPY(E_mon)(filename = "Energy_pow")
+WHEN (scatt_type == DIFFRACTION)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT E_mon_flu = COPY(E_mon)(filename="Energy_flu")
-  WHEN (scatt_type != DIFFRACTION)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT E_mon_flu = COPY(E_mon)(filename = "Energy_flu")
+WHEN (scatt_type != DIFFRACTION)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // ideal "banana" detector
-COMPONENT det_angle = Monitor_nD(options="abs theta limits=[5 90]",
-                                 radius=0.6, yheight=5e-2, bins=512, restore_xray=1)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT det_angle = Monitor_nD(options = "abs theta limits=[5 90]", radius = 0.6, yheight = 5e-2, bins = 512, restore_xray = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // SDD model
-COMPONENT SDD = Fluo_detector(restore_xray=1,nE=2001,Emin=0, Emax=1.5*E0,
-                               filename="sdd.dat",radius=1, flag_lorentzian=1)
-AT(0,0,0) RELATIVE PREVIOUS
-
+COMPONENT SDD = Fluo_detector(restore_xray = 1, nE = 2001, Emin = 0, Emax = 1.5*E0, filename = "sdd.dat", radius = 1, flag_lorentzian = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 END

@@ -51,8 +51,8 @@
 *******************************************************************************/
 
 /* Change name of instrument and input parameters with default values */
-DEFINE INSTRUMENT Pump_probe_solvent(excitation_prob=0.2, Dt=100e-9, PSIMIN=0, 
-        PSIMAX=50, FSOLV=0, JITTER=0, ETAMIN=-180,ETAMAX=180, NOSOLVENT=0, NOSOLUTE=0)
+DEFINE INSTRUMENT Pump_probe_solvent(
+  excitation_prob = 0.2, Dt = 100e-9, PSIMIN = 0, PSIMAX = 50, FSOLV = 0, JITTER = 0, ETAMIN = -180, ETAMAX = 180, NOSOLVENT = 0, NOSOLUTE = 0)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -93,48 +93,40 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding an xray source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT src=Source_flat(xwidth=1e-9,yheight=1e-9,focus_xw=1e-10,focus_yh=1e-10,dist=1,E0=15.5, dE=0.000005, gauss=1,
-      flux=1e33)
-AT(0,0,0) RELATIVE Origin
+COMPONENT src = Source_flat(xwidth = 1e-9, yheight = 1e-9, focus_xw = 1e-10, focus_yh = 1e-10, dist = 1, E0 = 15.5, dE = 0.000005, gauss = 1, flux = 1e33)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT emon_src=E_monitor(filename="emon_src",xwidth=0.01,yheight=0.01,Emin=5,Emax=20)
-AT(0,0,1e-3) RELATIVE PREVIOUS
+COMPONENT emon_src = E_monitor(filename = "emon_src", xwidth = 0.01, yheight = 0.01, Emin = 5, Emax = 20)
+AT (0, 0, 1e-3) RELATIVE PREVIOUS
 
-COMPONENT lmon_src=L_monitor(filename="lmon_src",xwidth=0.01,yheight=0.01, Lmin=0.2,Lmax=2)
-AT(0,0,1e-3) RELATIVE PREVIOUS
+COMPONENT lmon_src = L_monitor(filename = "lmon_src", xwidth = 0.01, yheight = 0.01, Lmin = 0.2, Lmax = 2)
+AT (0, 0, 1e-3) RELATIVE PREVIOUS
 
 COMPONENT ap1 = Arm()
-AT (0,0,10) RELATIVE  src
+AT (0, 0, 10) RELATIVE src
 
-COMPONENT pulse_shape_chop = Chopper_simple(
-    t0 = -0.5/M_C, T = 20e-6, tau = 100e-12, xwidth = 1e-4,
-    yheight = 1e-4, isfirst = 1, tjit=JITTER)
+COMPONENT pulse_shape_chop = Chopper_simple(t0 = -0.5/M_C, T = 20e-6, tau = 100e-12, xwidth = 1e-4, yheight = 1e-4, isfirst = 1, tjit = JITTER)
 AT (0, 0, 0.5) RELATIVE ap1
 
 COMPONENT sample_pos = Arm()
-  AT (0,0,0.5) RELATIVE PREVIOUS
-EXTEND
-%{
+AT (0, 0, 0.5) RELATIVE PREVIOUS
+EXTEND %{
   rr = rand01 ();
   scattered = 0;
 %}
 
-COMPONENT sampsd= PSD_monitor(
-      xwidth=0.05,yheight=0.01, filename="sampsd", restore_xray=1)
-AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT sampsd = PSD_monitor(xwidth = 0.05, yheight = 0.01, filename = "sampsd", restore_xray = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT sample=Molecule_2state(
-  nq=512,state_0_file="Fe_bpy_GS_DFT.txt",state_1_file="Fe_bpy_ES_DFT.txt",xwidth=0.05,
-  yheight=0.01, zdepth=0.001,
-  psimin=PSIMIN*DEG2RAD, psimax=PSIMAX*DEG2RAD, etamin=ETAMIN*DEG2RAD,etamax=ETAMAX*DEG2RAD,
-  t_relax=600e-12, delta_t=Dt, excitation_yield=excitation_prob,
-  material_datafile="noabs.txt",Emax=1000
-)
-WHEN (rr>0.5) AT(0,0,0) RELATIVE sample_pos
-EXTEND
-%{
+COMPONENT sample = Molecule_2state(
+  nq = 512, state_0_file = "Fe_bpy_GS_DFT.txt", state_1_file = "Fe_bpy_ES_DFT.txt", xwidth = 0.05, yheight = 0.01, zdepth = 0.001, psimin = PSIMIN*DEG2RAD,
+  psimax = PSIMAX*DEG2RAD, etamin = ETAMIN*DEG2RAD, etamax = ETAMAX*DEG2RAD, t_relax = 600e-12, delta_t = Dt, excitation_yield = excitation_prob,
+  material_datafile = "noabs.txt", Emax = 1000)
+WHEN (rr>0.5)
+AT (0, 0, 0) RELATIVE sample_pos
+EXTEND %{
   if (INSTRUMENT_GETPAR (NOSOLUTE))
     ABSORB;
   if (SCATTERED) {
@@ -143,16 +135,13 @@ EXTEND
   }
 %}
 
-COMPONENT solvent=Molecule_2state(
-  nq=512,state_0_file="H2O_hot.txt",state_1_file="H2O_cold.txt",xwidth=0.05,
-  yheight=0.01, zdepth=0.001,initial_state=1,
-  psimin=PSIMIN*DEG2RAD, psimax=PSIMAX*DEG2RAD, etamin=ETAMIN*DEG2RAD,etamax=ETAMAX*DEG2RAD,
-  t_relax=2e-12, delta_t=Dt, q_parametric=1, excitation_yield=1,
-  material_datafile="noabs.txt",Emax=100
-)
-WHEN (rr<0.5) AT(0,0,0) RELATIVE sample_pos
-EXTEND
-%{
+COMPONENT solvent = Molecule_2state(
+  nq = 512, state_0_file = "H2O_hot.txt", state_1_file = "H2O_cold.txt", xwidth = 0.05, yheight = 0.01, zdepth = 0.001, initial_state = 1,
+  psimin = PSIMIN*DEG2RAD, psimax = PSIMAX*DEG2RAD, etamin = ETAMIN*DEG2RAD, etamax = ETAMAX*DEG2RAD, t_relax = 2e-12, delta_t = Dt, q_parametric = 1,
+  excitation_yield = 1, material_datafile = "noabs.txt", Emax = 100)
+WHEN (rr<0.5)
+AT (0, 0, 0) RELATIVE sample_pos
+EXTEND %{
   if (INSTRUMENT_GETPAR (NOSOLVENT))
     ABSORB;
   if (SCATTERED) {
@@ -162,32 +151,26 @@ EXTEND
 %}
 
 COMPONENT beamstop = Arm()
-AT(0,0,0) RELATIVE sample_pos
-EXTEND
-%{
+AT (0, 0, 0) RELATIVE sample_pos
+EXTEND %{
   if (!scattered)
     ABSORB;
 %}
 
-COMPONENT psd4pi=PSD_monitor_4PI(
-  restore_xray=1,radius=0.3,filename="4pi.dat")
-AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT psd4pi = PSD_monitor_4PI(restore_xray = 1, radius = 0.3, filename = "4pi.dat")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT bananapsd=Monitor_nD(
-        restore_xray=1, options="banana theta limits=[0,45] bins=201", filename="bananapsd", radius=0.49, yheight=0.001)
-AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT bananapsd = Monitor_nD(restore_xray = 1, options = "banana theta limits=[0,45] bins=201", filename = "bananapsd", radius = 0.49, yheight = 0.001)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT det_ccd_rad1 = Monitor_nD(
-        restore_xray=1, xwidth=0.05, yheight=0.05,options="angle, limits=[0,45], bins=120", filename="det_ccd_angle")
-AT(0,0,0.02) RELATIVE sample_pos
+COMPONENT det_ccd_rad1 = Monitor_nD(restore_xray = 1, xwidth = 0.05, yheight = 0.05, options = "angle, limits=[0,45], bins=120", filename = "det_ccd_angle")
+AT (0, 0, 0.02) RELATIVE sample_pos
 
-COMPONENT det_ccd_rad = PSD_monitor(
-        nr=200,radius=0.025, filename="det_ccd_rad")
-AT(0,0,0.02) RELATIVE sample_pos
+COMPONENT det_ccd_rad = PSD_monitor(nr = 200, radius = 0.025, filename = "det_ccd_rad")
+AT (0, 0, 0.02) RELATIVE sample_pos
 
-COMPONENT det_ccd = PSD_monitor(
-        nx=200, ny=200, xwidth=0.05, yheight=0.05, filename="det_ccd")
-AT(0,0,0.02) RELATIVE sample_pos
+COMPONENT det_ccd = PSD_monitor(nx = 200, ny = 200, xwidth = 0.05, yheight = 0.05, filename = "det_ccd")
+AT (0, 0, 0.02) RELATIVE sample_pos
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

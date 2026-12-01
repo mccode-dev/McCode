@@ -67,14 +67,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT SOLEIL_ROCK (ROCK_E0=15.918, ROCK_dE=1,
-    ROCK_scan=0, 
-    ROCK_angle_m2a_m2b=0.008, 
-    ROCK_angle_m1=0.0045,
-    string ROCK_sample_file="CuMo", 
-    string ROCK_reflec_material_M1="Ir.dat",
-    string ROCK_reflec_material_M2A_M2B="NULL",
-    int ROCK_cc=0, int splits=10)
+DEFINE INSTRUMENT SOLEIL_ROCK(
+  ROCK_E0 = 15.918, ROCK_dE = 1, ROCK_scan = 0, ROCK_angle_m2a_m2b = 0.008, ROCK_angle_m1 = 0.0045, string ROCK_sample_file = "CuMo",
+  string ROCK_reflec_material_M1 = "Ir.dat", string ROCK_reflec_material_M2A_M2B = "NULL", int ROCK_cc = 0, int splits = 10)
 
 DECLARE
 %{
@@ -179,66 +174,50 @@ TRACE
 // BeamLineName| Long_Pos(m)| RMS_H_Size(µm)| RMS_V_Size(µm)| RMS_H_div(µrad)| RMS_V_div(µrad)
 // ----|--------|----|----|-----|--
 // ROCK|255,3434|54,9|20,2|126,3|1,8
-REMOVABLE COMPONENT ROCK_Origin = Progress_bar() 
+REMOVABLE COMPONENT ROCK_Origin = Progress_bar()
 AT (0, 0, 0) ABSOLUTE
 
 /* -------------------------------------------------- Source */
-COMPONENT ROCK_Source = Bending_magnet(
-    E0=ROCK_E0, dE = ROCK_dE,
-    Ee = 2.75, Ie = 0.5, B = 1.72, sigex=54.9e-6, sigey=20.2e-6)
+COMPONENT ROCK_Source = Bending_magnet(E0 = ROCK_E0, dE = ROCK_dE, Ee = 2.75, Ie = 0.5, B = 1.72, sigex = 54.9e-6, sigey = 20.2e-6)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- Vertical slit 1 */
-COMPONENT ROCK_slit1 = Slit(
-    xwidth=0.021, 
-    yheight=0.042)
+COMPONENT ROCK_slit1 = Slit(xwidth = 0.021, yheight = 0.042)
 AT (0, 0, 8.5336) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- Horizontal slit 2 */
-COMPONENT ROCK_slit2 = Slit(
-    xwidth=0.02, 
-    yheight=0.01)
+COMPONENT ROCK_slit2 = Slit(xwidth = 0.02, yheight = 0.01)
 AT (0, 0, 8.6486-8.5336) RELATIVE PREVIOUS
 
-/* -------------------------------------------------- Toroidal mirror M1 */   
-COMPONENT ROCK_mirror_m1 = Mirror_toroid_pothole(
-    xwidth = 0.015,
-    zdepth = 1.1,
-    radius=0.0317, 
-    radius_o=9.02e3,coating=ROCK_reflec_material_M1)    
-AT (0, 0, 10.15-8.6486) RELATIVE PREVIOUS	
+/* -------------------------------------------------- Toroidal mirror M1 */
+COMPONENT ROCK_mirror_m1 = Mirror_toroid_pothole(xwidth = 0.015, zdepth = 1.1, radius = 0.0317, radius_o = 9.02e3, coating = ROCK_reflec_material_M1)
+AT (0, 0, 10.15-8.6486) RELATIVE PREVIOUS
 ROTATED (-ROCK_angle_m1*RAD2DEG/2, 0, 0) RELATIVE PREVIOUS
-EXTEND
-%{ 
+EXTEND %{ 
   if (!SCATTERED)
     ABSORB;
 %}
 
 COMPONENT ROCK_mirror_m1_out = Arm()
-AT (0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (-ROCK_angle_m1*RAD2DEG/2, 0, 0) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- Horizontal slit  3 */
 
-COMPONENT ROCK_slit3_xy = PSD_monitor(xwidth=0.02, yheight=0.01)
+COMPONENT ROCK_slit3_xy = PSD_monitor(xwidth = 0.02, yheight = 0.01)
 AT (0, 0, 11.6905-10.15) RELATIVE PREVIOUS
 
-COMPONENT ROCK_slit3_div = Divergence_monitor(maxdiv_h=0.05, maxdiv_v=0.05, nh=128, nv=128)
+COMPONENT ROCK_slit3_div = Divergence_monitor(maxdiv_h = 0.05, maxdiv_v = 0.05, nh = 128, nv = 128)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT ROCK_slit3 = Slit(
-    xwidth=0.02, 
-    yheight=0.01)
+COMPONENT ROCK_slit3 = Slit(xwidth = 0.02, yheight = 0.01)
 AT (0, 0, 0) RELATIVE ROCK_slit3_xy
 
 /* -------------------------------------------------- M2a mirror */
-COMPONENT ROCK_mirror_m2a = Mirror(
-    xwidth=47e-3,
-    zdepth=1100e-3,coating=ROCK_reflec_material_M2A_M2B)
-AT (0, 0, (16.82-11.6905)) RELATIVE PREVIOUS	
+COMPONENT ROCK_mirror_m2a = Mirror(xwidth = 47e-3, zdepth = 1100e-3, coating = ROCK_reflec_material_M2A_M2B)
+AT (0, 0, (16.82-11.6905)) RELATIVE PREVIOUS
 ROTATED (-ROCK_angle_m2a_m2b*RAD2DEG/2, 0, 0) RELATIVE PREVIOUS
-EXTEND
-%{ 
+EXTEND %{ 
   if (!SCATTERED)
     ABSORB;
 %}
@@ -249,13 +228,11 @@ ROTATED (-ROCK_angle_m2a_m2b*RAD2DEG/2, 0, 0) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- Horizontal slit 4 */
 
-COMPONENT ROCK_slit4_in = PSD_monitor(xwidth=0.5, yheight=0.5)
+COMPONENT ROCK_slit4_in = PSD_monitor(xwidth = 0.5, yheight = 0.5)
 AT (0, 0, 18.1512-16.82) RELATIVE ROCK_mirror_m2a_out
 
-COMPONENT ROCK_slit4 = Slit(
-    xwidth=0.02, 
-    yheight=0.02)
-AT (0, 0, 0) RELATIVE PREVIOUS	
+COMPONENT ROCK_slit4 = Slit(xwidth = 0.02, yheight = 0.02)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- CC crystal 1 */
 
@@ -263,18 +240,10 @@ COMPONENT ROCK_arm_crystal0 = Arm()
 AT (0, 0, ROCK_center_first_crystal-18.1512) RELATIVE ROCK_slit4
 
 COMPONENT ROCK_bragg_crystal = Bragg_crystal(
-    length=ROCK_length_first_crystal, 
-    width=25e-3,
-    material = "Si.txt",
-    h = ROCK_i_h,
-    k = ROCK_i_k,
-    l = ROCK_i_l,
-    crystal_type = 2
-)
-AT (0, 0, 0) RELATIVE ROCK_arm_crystal0	
+  length = ROCK_length_first_crystal, width = 25e-3, material = "Si.txt", h = ROCK_i_h, k = ROCK_i_k, l = ROCK_i_l, crystal_type = 2)
+AT (0, 0, 0) RELATIVE ROCK_arm_crystal0
 ROTATED (-ROCK_calculated_angle, 0, 0) RELATIVE ROCK_arm_crystal0
-EXTEND
-%{ 
+EXTEND %{ 
   if (!SCATTERED)
     ABSORB;
 %}
@@ -285,12 +254,10 @@ ROTATED (-ROCK_calculated_angle, 0, 0) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- CC crystal 2 */
 // gap btw crystals is 1 cm. We shit the 2nd blade so that it is centred wrt reflection.
-COMPONENT ROCK_bragg_crystal_two = COPY(ROCK_bragg_crystal)(
-    length=ROCK_length_second_crystal) 
+COMPONENT ROCK_bragg_crystal_two = COPY(ROCK_bragg_crystal)(length = ROCK_length_second_crystal)
 AT (0, 0.01, ROCK_calculated_angle ? 0.01/tan(ROCK_calculated_angle*DEG2RAD) : 0) RELATIVE ROCK_bragg_crystal
 ROTATED (ROCK_calculated_angle, 0, 0) RELATIVE ROCK_arm_crystal1
-EXTEND
-%{ 
+EXTEND %{ 
   if (!SCATTERED)
     ABSORB;
 %}
@@ -299,96 +266,59 @@ COMPONENT ROCK_arm_crystal2 = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (ROCK_calculated_angle, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT ROCK_bragg_crystal_out = PSD_monitor(xwidth=0.1, yheight=0.1, nx=200, ny=200)
-AT (0,0,2*ROCK_length_second_crystal)  RELATIVE ROCK_arm_crystal2
+COMPONENT ROCK_bragg_crystal_out = PSD_monitor(xwidth = 0.1, yheight = 0.1, nx = 200, ny = 200)
+AT (0, 0, 2*ROCK_length_second_crystal) RELATIVE ROCK_arm_crystal2
 
 /* -------------------------------------------------- Horizontal slit 5 */
 // the beam is positioned at Y=+dy*sin(2*ROCK_calculated_angle*DEG2RAD)/sin(ROCK_calculated_angle*DEG2RAD) 
 // with dy=0.01 (CC gap) wrt the CC entry
-COMPONENT ROCK_slit5 = Slit(
-    xwidth=0.02, 
-    yheight=0.01)
+COMPONENT ROCK_slit5 = Slit(xwidth = 0.02, yheight = 0.01)
 AT (0, 0, 21.135 - ROCK_center_first_crystal) RELATIVE ROCK_arm_crystal2
 
-
 /* -------------------------------------------------- Vertical slit 6 */
-COMPONENT ROCK_slit6 = Slit(
-    xwidth=0.01, 
-    yheight=0.02)
+COMPONENT ROCK_slit6 = Slit(xwidth = 0.01, yheight = 0.02)
 AT (0, 0, 21.25-21.135) RELATIVE PREVIOUS
 
-/* -------------------------------------------------- M2b mirror */    
-COMPONENT ROCK_mirror_m2b = Mirror_curved(
-    radius=5e3, 
-    yheight=47e-3,
-    length=1100e-3,
-    coating=ROCK_reflec_material_M2A_M2B)          
-AT (0, 0, 22.44-21.25) RELATIVE PREVIOUS	
+/* -------------------------------------------------- M2b mirror */
+COMPONENT ROCK_mirror_m2b = Mirror_curved(radius = 5e3, yheight = 47e-3, length = 1100e-3, coating = ROCK_reflec_material_M2A_M2B)
+AT (0, 0, 22.44-21.25) RELATIVE PREVIOUS
 ROTATED (ROCK_angle_m2a_m2b*RAD2DEG/2, 0, 90) RELATIVE PREVIOUS
-EXTEND
-%{ 
+EXTEND %{ 
   if (!SCATTERED)
     ABSORB;
 %}
 
 COMPONENT ROCK_mirror_m2b_out = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
-ROTATED (ROCK_angle_m2a_m2b*RAD2DEG, 0, 0) RELATIVE ROCK_arm_crystal2 
+ROTATED (ROCK_angle_m2a_m2b*RAD2DEG, 0, 0) RELATIVE ROCK_arm_crystal2
 
-/* -------------------------------------------------- E monitor */ 
-COMPONENT ROCK_EnergyMonitor_before_sample = Monitor_nD(  
-    xwidth =0.1 , 
-    yheight =0.1 ,
-    min=ROCK_E0-(0.005+(ROCK_E0-ROCK_Eminkev)*ROCK_incr), 
-    max=ROCK_E0+(0.005+(ROCK_E0-ROCK_Eminkev)*ROCK_incr), 
-    bins=500,
-    options="energy",
-    filename="ROCK_EnergyMonitor_before_sample",
-    restore_xray = 1
-    ) 
-AT (0,0,10) RELATIVE PREVIOUS
-
-
+/* -------------------------------------------------- E monitor */
+COMPONENT ROCK_EnergyMonitor_before_sample = Monitor_nD(
+  xwidth = 0.1, yheight = 0.1, min = ROCK_E0-(0.005+(ROCK_E0-ROCK_Eminkev)*ROCK_incr), max = ROCK_E0+(0.005+(ROCK_E0-ROCK_Eminkev)*ROCK_incr), bins = 500,
+  options = "energy", filename = "ROCK_EnergyMonitor_before_sample", restore_xray = 1)
+AT (0, 0, 10) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- sample */
 // this is the sample stage
 COMPONENT ROCK_e_repartition_after_m2b = Monitor_nD(
-  xwidth =0.02 , yheight =0.02, 
-  options=ROCK_e_repartition_options, bins=500,
-  filename="ROCK_e_repartition_after_m2b",
-  restore_xray = 1) 
-AT (0,0,0.5) RELATIVE PREVIOUS
+  xwidth = 0.02, yheight = 0.02, options = ROCK_e_repartition_options, bins = 500, filename = "ROCK_e_repartition_after_m2b", restore_xray = 1)
+AT (0, 0, 0.5) RELATIVE PREVIOUS
 
-COMPONENT ROCK_sample_in = PSD_monitor(xwidth=0.01, yheight=0.01, nx=200, ny=200)
-AT (0,0,0) RELATIVE PREVIOUS
-
-SPLIT splits COMPONENT ROCK_absorption_sample = Fluorescence(
-  material=ROCK_sample_file,
-  xwidth = 0.05,
-  yheight = 0.05,
-  zdepth = 0.0001)
-AT (0, 0, 0) RELATIVE ROCK_e_repartition_after_m2b
-
-COMPONENT ROCK_fluo_monitor = Monitor_nD(
-  radius=0.2, options="energy", bins=1024, min=0, max=ROCK_E0*1.2)
-AT (0,0,0) RELATIVE PREVIOUS
-
-/* -------------------------------------------------- E monitor */
-COMPONENT ROCK_EnergyMonitor_after_sample = COPY(ROCK_EnergyMonitor_before_sample)(
-        filename     = "EnergyMonitor_after_sample"
-)  
-AT (0,0,0.5) RELATIVE PREVIOUS
-
-COMPONENT ROCK_psd_monitor = PSD_monitor(
-    filename="ROCK_psd", 
-    xwidth=0.004, 
-    yheight=0.004,            
-    nx=100,
-    ny=100,
-    restore_xray = 1
-    )
+COMPONENT ROCK_sample_in = PSD_monitor(xwidth = 0.01, yheight = 0.01, nx = 200, ny = 200)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
+SPLIT splits COMPONENT ROCK_absorption_sample = Fluorescence(material = ROCK_sample_file, xwidth = 0.05, yheight = 0.05, zdepth = 0.0001)
+AT (0, 0, 0) RELATIVE ROCK_e_repartition_after_m2b
+
+COMPONENT ROCK_fluo_monitor = Monitor_nD(radius = 0.2, options = "energy", bins = 1024, min = 0, max = ROCK_E0*1.2)
+AT (0, 0, 0) RELATIVE PREVIOUS
+
+/* -------------------------------------------------- E monitor */
+COMPONENT ROCK_EnergyMonitor_after_sample = COPY(ROCK_EnergyMonitor_before_sample)(filename = "EnergyMonitor_after_sample")
+AT (0, 0, 0.5) RELATIVE PREVIOUS
+
+COMPONENT ROCK_psd_monitor = PSD_monitor(filename = "ROCK_psd", xwidth = 0.004, yheight = 0.004, nx = 100, ny = 100, restore_xray = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 FINALLY
 %{

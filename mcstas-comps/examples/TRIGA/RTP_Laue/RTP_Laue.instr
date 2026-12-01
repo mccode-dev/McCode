@@ -30,7 +30,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT RTP_Laue(theta=0, phi=0, det_rotation=0, string reflections="leucine.lau")
+DEFINE INSTRUMENT RTP_Laue(theta = 0, phi = 0, det_rotation = 0, string reflections = "leucine.lau")
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -57,60 +57,53 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding a neutron source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* the source is focused in wavelength to provide 5 Angs neutrons */
 /* to study the Be filter, use white beam e.g. dlambda = 4.5      */
-COMPONENT source = Source_gen(
-    radius = .154/2,
-    dist = 1.16+1.50, focus_xw = .01, focus_yh = .01, lambda0 = 5,
-    dlambda = 4.5, I1 = 2.79e12/4/PI, T1 = 300)
-  AT (0, 0, 0) RELATIVE Origin
-  
-COMPONENT CoarseCollimator1 = Guide(w1=.154, h1=.154, l=1.16125,m=0)
-  AT (0, 0, .01) RELATIVE PREVIOUS
-  
-COMPONENT CoarseCollimator2 = Guide(w1=.2,h1=.2,l=1.5,m=0)
-  AT (0, 0, 1.16125+0.003) RELATIVE PREVIOUS
+COMPONENT source = Source_gen(radius = .154/2, dist = 1.16+1.50, focus_xw = .01, focus_yh = .01, lambda0 = 5, dlambda = 4.5, I1 = 2.79e12/4/PI, T1 = 300)
+AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT CoarseCollimator1 = Guide(w1 = .154, h1 = .154, l = 1.16125, m = 0)
+AT (0, 0, .01) RELATIVE PREVIOUS
+
+COMPONENT CoarseCollimator2 = Guide(w1 = .2, h1 = .2, l = 1.5, m = 0)
+AT (0, 0, 1.16125+0.003) RELATIVE PREVIOUS
 
 /* a slit that also detects wavelength */
-COMPONENT lmon = Monitor_nD(
-  xwidth=.2, options="slit disk, auto wavelength", bins=50)
-  AT (0, 0, 1.5+0.01) RELATIVE PREVIOUS
-  
-COMPONENT slit1 = Slit(radius=.005)
-  AT (0, 0, 0.01) RELATIVE PREVIOUS
-  
-COMPONENT slit2 = Slit(radius=.005)
-  AT (0, 0, 0.35) RELATIVE PREVIOUS
+COMPONENT lmon = Monitor_nD(xwidth = .2, options = "slit disk, auto wavelength", bins = 50)
+AT (0, 0, 1.5+0.01) RELATIVE PREVIOUS
+
+COMPONENT slit1 = Slit(radius = .005)
+AT (0, 0, 0.01) RELATIVE PREVIOUS
+
+COMPONENT slit2 = Slit(radius = .005)
+AT (0, 0, 0.35) RELATIVE PREVIOUS
 
 COMPONENT sample_position = Arm()
-  AT (0,0,.4) RELATIVE lmon
+AT (0, 0, .4) RELATIVE lmon
 
 /* sample position, with rotation */
 COMPONENT sample_position_rotated = Arm()
-  AT (0,0,0) RELATIVE PREVIOUS
-  ROTATED (phi, 0, theta) RELATIVE PREVIOUS
-  EXTEND %{
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (phi, 0, theta) RELATIVE PREVIOUS
+EXTEND %{
     sample_scattered=0;
   %}
 
-SPLIT COMPONENT sample_outer1 = Single_crystal(xwidth=0.01, yheight=0.05, zdepth=0.01,
-  reflections=reflections, mosaic=5, order=1)
-  AT (0,0,0) RELATIVE sample_position_rotated
-  EXTEND %{
+SPLIT COMPONENT sample_outer1 = Single_crystal(xwidth = 0.01, yheight = 0.05, zdepth = 0.01, reflections = reflections, mosaic = 5, order = 1)
+AT (0, 0, 0) RELATIVE sample_position_rotated
+EXTEND %{
     if (SCATTERED) sample_scattered+=SCATTERED;
   %}
-  
-COMPONENT detector_axis = Arm()
-  AT (0,0,0) RELATIVE sample_position
-  ROTATED (0,det_rotation,0) RELATIVE sample_position
 
+COMPONENT detector_axis = Arm()
+AT (0, 0, 0) RELATIVE sample_position
+ROTATED (0, det_rotation, 0) RELATIVE sample_position
 
 /* image plate/film with efficiency */
-COMPONENT image_plate_ideal = Monitor_nD(xwidth=.3, yheight=.3,
-  options="x y", bins=1000)
-  AT (0,0,.1) RELATIVE detector_axis
+COMPONENT image_plate_ideal = Monitor_nD(xwidth = .3, yheight = .3, options = "x y", bins = 1000)
+AT (0, 0, .1) RELATIVE detector_axis
 EXTEND %{
   /* take into account ZnS scintillator efficiency */
   double eff=0.5;
@@ -119,14 +112,14 @@ EXTEND %{
 %}
 
 COMPONENT image_plate_eff = COPY(image_plate_ideal)
-  AT (0,0,.1+1e-3) RELATIVE detector_axis
-  
+AT (0, 0, .1+1e-3) RELATIVE detector_axis
+
 COMPONENT image_plate_scattered = COPY(image_plate_ideal)
-  WHEN(sample_scattered)
-  AT (0,0,.1+1e-3) RELATIVE detector_axis
-  
-COMPONENT reactor = Shape(radius=.7/2, yheight=.4)
-  AT (0,0,-.35) RELATIVE Origin
+WHEN (sample_scattered)
+AT (0, 0, .1+1e-3) RELATIVE detector_axis
+
+COMPONENT reactor = Shape(radius = .7/2, yheight = .4)
+AT (0, 0, -.35) RELATIVE Origin
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

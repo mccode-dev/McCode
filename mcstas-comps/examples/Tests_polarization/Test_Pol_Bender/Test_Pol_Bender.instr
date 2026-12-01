@@ -31,9 +31,7 @@
 ******************************************************************************/
 
 /* Change name of instrument and input parameters with default values */
-DEFINE INSTRUMENT Test_Pol_Bender(GUIDELENGTH=1.0, GUIDERADIUS=10.0,
-				  int ENDOPTION=0, int NSLITS=5, WSPACER=0.005,
-				  int DRAWOPTION=1)
+DEFINE INSTRUMENT Test_Pol_Bender(GUIDELENGTH = 1.0, GUIDERADIUS = 10.0, int ENDOPTION = 0, int NSLITS = 5, WSPACER = 0.005, int DRAWOPTION = 1)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -78,59 +76,37 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding a neutron source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-     AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT source =
-Source_simple(radius = 0.02, dist = 1.2, focus_xw = 0.08, focus_yh = 0.08, lambda0 = 15,
-	      dlambda = 14.5, flux = 1)
-     AT (0, 0, 0) RELATIVE Origin
+COMPONENT source = Source_simple(radius = 0.02, dist = 1.2, focus_xw = 0.08, focus_yh = 0.08, lambda0 = 15, dlambda = 14.5, flux = 1)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT lamStart =
-L_monitor(nL = 30, filename = "lambdaStart.dat",
-	  xwidth = 0.10, yheight = 0.10,
-	  Lmin = 0.0, Lmax = 30)
-     AT (0, 0, 0.1) RELATIVE Origin
+COMPONENT lamStart = L_monitor(nL = 30, filename = "lambdaStart.dat", xwidth = 0.10, yheight = 0.10, Lmin = 0.0, Lmax = 30)
+AT (0, 0, 0.1) RELATIVE Origin
 
-COMPONENT psdStart =
-PSD_monitor(xwidth=0.10, yheight=0.10,
-	    nx=40, ny=40, filename="psdStart.dat")
-     AT (0, 0, 1.15) RELATIVE Origin
+COMPONENT psdStart = PSD_monitor(xwidth = 0.10, yheight = 0.10, nx = 40, ny = 40, filename = "psdStart.dat")
+AT (0, 0, 1.15) RELATIVE Origin
 
-COMPONENT bender =
-Pol_bender(xwidth = 0.08, yheight = 0.08, length = GUIDELENGTH, radius= GUIDERADIUS,
-	   nslit=NSLITS, d=WSPACER,
-	   endFlat=ENDOPTION, drawOption=DRAWOPTION,
-	   rTopUpPar={0.99, 0.0219, 6.07, 3.0, 0.003},
-	   rTopDownPar={0.99, 0.0219, 6.07, 2.0, 0.003})
-     AT (0, 0, 1.2) RELATIVE Origin
+COMPONENT bender = Pol_bender(
+  xwidth = 0.08, yheight = 0.08, length = GUIDELENGTH, radius = GUIDERADIUS, nslit = NSLITS, d = WSPACER, endFlat = ENDOPTION, drawOption = DRAWOPTION,
+  rTopUpPar = {0.99, 0.0219, 6.07, 3.0, 0.003}, rTopDownPar = {0.99, 0.0219, 6.07, 2.0, 0.003})
+AT (0, 0, 1.2) RELATIVE Origin
 
 COMPONENT armlambdaStop = Arm()
-     AT (calcX(GUIDELENGTH, GUIDERADIUS), 0, calcZ(GUIDELENGTH, GUIDERADIUS)+1.2)
-     RELATIVE Origin
+AT (calcX(GUIDELENGTH, GUIDERADIUS), 0, calcZ(GUIDELENGTH, GUIDERADIUS)+1.2) RELATIVE Origin
 ROTATED (0, calcAlpha(GUIDELENGTH, GUIDERADIUS), 0) RELATIVE Origin
 
-COMPONENT lamStopBender =
-L_monitor(nL = 30, filename = "lambdaStopBender.dat",
-	  xwidth = 0.10, yheight = 0.10,
-	  Lmin = 0.0, Lmax = 30)
-     AT (0, 0, 0.001) RELATIVE armlambdaStop
+COMPONENT lamStopBender = L_monitor(nL = 30, filename = "lambdaStopBender.dat", xwidth = 0.10, yheight = 0.10, Lmin = 0.0, Lmax = 30)
+AT (0, 0, 0.001) RELATIVE armlambdaStop
 
-COMPONENT psdBender =
-PSD_monitor(xwidth=0.10, yheight=0.10,
-	    nx=80, ny=80, filename="psdBender.dat")
-     AT (0, 0, 0.001) RELATIVE armlambdaStop
+COMPONENT psdBender = PSD_monitor(xwidth = 0.10, yheight = 0.10, nx = 80, ny = 80, filename = "psdBender.dat")
+AT (0, 0, 0.001) RELATIVE armlambdaStop
 
-COMPONENT pollambdaMonitorY =
-PolLambda_monitor(xwidth=0.1, yheight=0.1,
-		  nL=30, Lmin = 0, Lmax = 30, npol=41,
-		  my=1, filename="pollambdaMonY.data")
-     AT (0, 0, 0.05) RELATIVE armlambdaStop
+COMPONENT pollambdaMonitorY = PolLambda_monitor(xwidth = 0.1, yheight = 0.1, nL = 30, Lmin = 0, Lmax = 30, npol = 41, my = 1, filename = "pollambdaMonY.data")
+AT (0, 0, 0.05) RELATIVE armlambdaStop
 
-COMPONENT meanpollambdaMonitorY =
-MeanPolLambda_monitor(xwidth=0.1, yheight=0.1,
-      nL=30, Lmin = 0, Lmax = 30,
-      my=1, filename="meanpollambdaMonY.data")
-     AT (0, 0, 0.05) RELATIVE armlambdaStop
+COMPONENT meanpollambdaMonitorY = MeanPolLambda_monitor(xwidth = 0.1, yheight = 0.1, nL = 30, Lmin = 0, Lmax = 30, my = 1, filename = "meanpollambdaMonY.data")
+AT (0, 0, 0.05) RELATIVE armlambdaStop
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

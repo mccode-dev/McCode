@@ -56,18 +56,12 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT SAFARI_MPISI( source_lam_min=0.5, source_lam_max=2.0,
-      hi_res=0,
-      mono_Si_type=311, mono_mosh=30, mono_mosv=30,
-      mono_dx=0, mono_dy=0, mono_dz=0, mono_takeoff=-83.5, mono_dtilt=0,mono_Rh=3.572,
-      port_takeoff=-83.5, chamber_window_rad=0.05534,
-      inc_slit_rot=0, inc_slit_dx=0, inc_slit_to_cor=0.005,
-      inc_slit_width=0.005, inc_slit_height=0.02, inc_slit_sep=-1,
-      mono_to_cor=2.5, sample_dx=0, sample_dy=0, sample_dz=0, sample_dom=0,
-      det_takeoff=90, cor_to_det=1.148,
-      diff_slit_dx=0, diff_slit_to_cor=0.005,
-      diff_slit_width=0.005, diff_slit_height=0.02,
-      full_instrument=1)
+DEFINE INSTRUMENT SAFARI_MPISI(
+  source_lam_min = 0.5, source_lam_max = 2.0, hi_res = 0, mono_Si_type = 311, mono_mosh = 30, mono_mosv = 30, mono_dx = 0, mono_dy = 0, mono_dz = 0,
+  mono_takeoff = -83.5, mono_dtilt = 0, mono_Rh = 3.572, port_takeoff = -83.5, chamber_window_rad = 0.05534, inc_slit_rot = 0, inc_slit_dx = 0,
+  inc_slit_to_cor = 0.005, inc_slit_width = 0.005, inc_slit_height = 0.02, inc_slit_sep = -1, mono_to_cor = 2.5, sample_dx = 0, sample_dy = 0, sample_dz = 0,
+  sample_dom = 0, det_takeoff = 90, cor_to_det = 1.148, diff_slit_dx = 0, diff_slit_to_cor = 0.005, diff_slit_width = 0.005, diff_slit_height = 0.02,
+  full_instrument = 1)
 
 
 
@@ -192,95 +186,74 @@ INITIALIZE
 TRACE
 //**************************************************************************************************
 //Source
-COMPONENT Progress = Progress_bar(percent=10,flag_save=0)
-  AT (0,0,0) ABSOLUTE
+COMPONENT Progress = Progress_bar(percent = 10, flag_save = 0)
+AT (0, 0, 0) ABSOLUTE
 
 COMPONENT Reactorbeam = Arm()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 COMPONENT Prim_axes = Arm()
-  AT (0, 0, 5.55177) RELATIVE Reactorbeam
-  ROTATED (0, port_takeoff, 0) RELATIVE Reactorbeam
+AT (0, 0, 5.55177) RELATIVE Reactorbeam
+ROTATED (0, port_takeoff, 0) RELATIVE Reactorbeam
 
+COMPONENT Source = Source_gen(radius = 0.0905, dist = 2.86805, focus_xw = 0.1, focus_yh = 0.05, Lmin = source_lam_min, Lmax = source_lam_max, I1 = 0)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Reactorbeam
 
-
-
-COMPONENT  Source = Source_gen(
-    radius = 0.0905, dist = 2.86805, focus_xw = 0.1, focus_yh = 0.05,
-    Lmin = source_lam_min, Lmax = source_lam_max, I1 = 0)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Reactorbeam
-
-COMPONENT PSD_Source = PSD_monitor(
-    nx = 100, ny = 100, filename = "PSD_Source",
-    xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Reactorbeam
+COMPONENT PSD_Source = PSD_monitor(nx = 100, ny = 100, filename = "PSD_Source", xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Reactorbeam
 
 COMPONENT LAM_Source = L_monitor(
-    nL = 100, Lmin = source_lam_min, Lmax = source_lam_max,
-    filename = "LAM_Source.out",
-    xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Reactorbeam
+  nL = 100, Lmin = source_lam_min, Lmax = source_lam_max, filename = "LAM_Source.out", xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Reactorbeam
 
-
-COMPONENT Window_before_filter = Slit(
-    xmin = -0.05, xmax = 0.05, ymin = -0.02922, ymax = 0.02922)
-  WHEN (full_instrument==1)
-  AT (0, 0, 3.24045) RELATIVE Reactorbeam
+COMPONENT Window_before_filter = Slit(xmin = -0.05, xmax = 0.05, ymin = -0.02922, ymax = 0.02922)
+WHEN (full_instrument==1)
+AT (0, 0, 3.24045) RELATIVE Reactorbeam
 
 //**************************************************************************************************
 //Filter
 // The Al2O3_sapphire.trm filter is specified for a 0.0508m thickness,
 // ours is 0.15876m thick, therefore thickness will be defined as 3.1752
 COMPONENT Sapphire_filter = Filter_gen(
-    filename = "Al2O3_sapphire.trm", options = "multiply",
-    xmin = -0.053975, xmax = 0.053975 , ymin = -0.0381, ymax = 0.0381, thickness=3.125)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Window_before_filter
+  filename = "Al2O3_sapphire.trm", options = "multiply", xmin = -0.053975, xmax = 0.053975, ymin = -0.0381, ymax = 0.0381, thickness = 3.125)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Window_before_filter
 
-COMPONENT Window_after_filter = Slit(
-    xmin = -0.05, xmax = 0.05, ymin = -0.032005, ymax = 0.032005)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0.15876) RELATIVE Sapphire_filter
+COMPONENT Window_after_filter = Slit(xmin = -0.05, xmax = 0.05, ymin = -0.032005, ymax = 0.032005)
+WHEN (full_instrument==1)
+AT (0, 0, 0.15876) RELATIVE Sapphire_filter
 
 COMPONENT LAM_After_sapphire = L_monitor(
-    nL = 100, Lmin = source_lam_min, Lmax = source_lam_max,
-    filename = "LAM_After_sapphire.out",
-    xmin = -0.05, xmax = 0.05, ymin = -0.032005, ymax = 0.032005)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Window_after_filter
+  nL = 100, Lmin = source_lam_min, Lmax = source_lam_max, filename = "LAM_After_sapphire.out", xmin = -0.05, xmax = 0.05, ymin = -0.032005, ymax = 0.032005)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Window_after_filter
 
 COMPONENT PSD_After_sapphire = PSD_monitor(
-    nx = 100, ny = 100, filename = "PSD_After_sapphire",
-    xmin = -0.05*1.1, xmax = 0.05*1.1, ymin = -0.032005*1.1, ymax = 0.032005*1.1)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Window_after_filter
+  nx = 100, ny = 100, filename = "PSD_After_sapphire", xmin = -0.05*1.1, xmax = 0.05*1.1, ymin = -0.032005*1.1, ymax = 0.032005*1.1)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Window_after_filter
 
+COMPONENT HighResOutlet = Slit(xmin = -0.0325, xmax = 0.0325, ymin = -0.06, ymax = 0.06)
+WHEN ((hi_res==1) && (full_instrument==1))
+AT (0, 0, 4.84055) RELATIVE Reactorbeam
 
-COMPONENT HighResOutlet = Slit(
-    xmin = -0.0325, xmax = 0.0325, ymin = -0.06, ymax = 0.06)
-  WHEN ((hi_res==1) && (full_instrument==1))
-  AT (0, 0, 4.84055) RELATIVE Reactorbeam
-
-COMPONENT HighIntensityOutlet = Slit(
-    xmin = -0.05, xmax = 0.05, ymin = -0.06, ymax = 0.06)
-  WHEN ((hi_res==0) && (full_instrument==1))
-  AT (0, 0, 4.84055) RELATIVE Reactorbeam
+COMPONENT HighIntensityOutlet = Slit(xmin = -0.05, xmax = 0.05, ymin = -0.06, ymax = 0.06)
+WHEN ((hi_res==0) && (full_instrument==1))
+AT (0, 0, 4.84055) RELATIVE Reactorbeam
 
 COMPONENT PSD_After_Outlet = PSD_monitor(
-    nx = 100, ny = 100, filename = "PSD_After_Outlet",
-    xmin = -0.05*1.1, xmax = 0.05*1.1, ymin = -0.06*1.1, ymax = 0.06*1.1)
-  WHEN (full_instrument==1)
-  AT (0, 0, 4.84055) RELATIVE Reactorbeam
+  nx = 100, ny = 100, filename = "PSD_After_Outlet", xmin = -0.05*1.1, xmax = 0.05*1.1, ymin = -0.06*1.1, ymax = 0.06*1.1)
+WHEN (full_instrument==1)
+AT (0, 0, 4.84055) RELATIVE Reactorbeam
 
 //**************************************************************************************************
 //Monochromator
 COMPONENT Mono_axis = Arm()
-  AT (0+mono_dx, 0+mono_dy, 5.55177+mono_dz) RELATIVE Reactorbeam
-  ROTATED (0, mono_takeoff/2.0, 0) RELATIVE Reactorbeam
-
+AT (0+mono_dx, 0+mono_dy, 5.55177+mono_dz) RELATIVE Reactorbeam
+ROTATED (0, mono_takeoff/2.0, 0) RELATIVE Reactorbeam
 
 //RV=-1.59 fixed
 COMPONENT Blade_1 = Monochromator_curved(
@@ -293,64 +266,64 @@ COMPONENT Blade_1 = Monochromator_curved(
   GROUP Monochro
 
 COMPONENT Blade_2 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_3 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_4 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_5 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_6 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_7 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_8 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_9 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_10 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_11 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_12 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT Blade_13 = COPY(Blade_1)
-  WHEN (full_instrument==1)
-  AT (wafer_d,0,0) RELATIVE PREVIOUS
-  GROUP Monochro
+WHEN (full_instrument==1)
+AT (wafer_d, 0, 0) RELATIVE PREVIOUS
+GROUP Monochro
 
 COMPONENT PSD_BehindMono = PSD_monitor(
     nx = 100, ny = 100, filename = "PSD_BehindMono.out",
@@ -367,11 +340,8 @@ COMPONENT LAM_BehindMono = L_monitor(
   AT (0, 0, 5.8) RELATIVE Reactorbeam
   GROUP Monochro
 
-COMPONENT ReactorBeamStop = Beamstop(
-    xmin = -0.1,xmax = 0.1, ymin=-0.1, ymax=0.1)
-  AT (0, 0, 5.8) RELATIVE Reactorbeam
-
-
+COMPONENT ReactorBeamStop = Beamstop(xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1)
+AT (0, 0, 5.8) RELATIVE Reactorbeam
 
 //**************************************************************************************************
 //Chamber Collimator
@@ -379,65 +349,53 @@ COMPONENT ReactorBeamStop = Beamstop(
 //  AT (0, 0, 5.55177) RELATIVE Reactorbeam
 //  ROTATED (0, port_takeoff, 0) RELATIVE Reactorbeam
 
-  //About at the inside surface of the secondary shutter
-COMPONENT PSD_At_sec_shutter = PSD_monitor(
-    nx = 100, ny = 100, filename = "PSD_At_sec_shutter.out",
-    xmin = -0.13, xmax = 0.13, ymin = -0.1125, ymax = 0.1125)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0.31) RELATIVE Prim_axes
+//About at the inside surface of the secondary shutter
+COMPONENT PSD_At_sec_shutter = PSD_monitor(nx = 100, ny = 100, filename = "PSD_At_sec_shutter.out", xmin = -0.13, xmax = 0.13, ymin = -0.1125, ymax = 0.1125)
+WHEN (full_instrument==1)
+AT (0, 0, 0.31) RELATIVE Prim_axes
 
 COMPONENT LAM_At_sec_shutter = L_monitor(
-    nL = 100, Lmin = source_lam_min, Lmax = source_lam_max,
-    filename = "LAM_At_sec_shutter.out",
-    xmin = -0.13, xmax = 0.13, ymin = -0.1125, ymax = 0.1125)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+  nL = 100, Lmin = source_lam_min, Lmax = source_lam_max, filename = "LAM_At_sec_shutter.out", xmin = -0.13, xmax = 0.13, ymin = -0.1125, ymax = 0.1125)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT PSD_Before_inside_chamber_window = PSD_monitor(
-      nx = 100, ny = 100, filename = "PSD_Before_inside_chamber_window.out",
-      xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0.41668) RELATIVE Prim_axes
+  nx = 100, ny = 100, filename = "PSD_Before_inside_chamber_window.out", xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1)
+WHEN (full_instrument==1)
+AT (0, 0, 0.41668) RELATIVE Prim_axes
 
-COMPONENT Inside_chamber_window = Slit(
-      radius = chamber_window_rad)
-  WHEN ((full_instrument==1) && (chamber_window_rad>0))
-  AT (0, 0, 0.41668) RELATIVE Prim_axes
+COMPONENT Inside_chamber_window = Slit(radius = chamber_window_rad)
+WHEN ((full_instrument==1) && (chamber_window_rad>0))
+AT (0, 0, 0.41668) RELATIVE Prim_axes
 
 COMPONENT PSD_After_inside_chamber_window = PSD_monitor(
-      nx = 100, ny = 100, filename = "PSD_After_inside_chamber_window.out",
-      xmin = -0.05534*1.1, xmax = 0.05534*1.1, ymin = -0.05534*1.1, ymax = 0.05534*1.1)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Inside_chamber_window
+  nx = 100, ny = 100, filename = "PSD_After_inside_chamber_window.out", xmin = -0.05534*1.1, xmax = 0.05534*1.1, ymin = -0.05534*1.1, ymax = 0.05534*1.1)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Inside_chamber_window
 
-COMPONENT Inside_chamber_collimator = Slit(
-      xmin = -0.021, xmax = 0.021, ymin = -0.0425, ymax = 0.0425)
-  WHEN (full_instrument==1)
-  AT (0, 0, chamber_col_start) RELATIVE Prim_axes
+COMPONENT Inside_chamber_collimator = Slit(xmin = -0.021, xmax = 0.021, ymin = -0.0425, ymax = 0.0425)
+WHEN (full_instrument==1)
+AT (0, 0, chamber_col_start) RELATIVE Prim_axes
 
 COMPONENT PSD_After_inside_chamber_collimator = PSD_monitor(
-      nx = 100, ny = 100, filename = "PSD_After_inside_chamber_collimator.out",
-      xmin = -0.021*1.1, xmax = 0.021*1.1, ymin = -0.0425*1.1, ymax = 0.0425*1.1)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Inside_chamber_collimator
+  nx = 100, ny = 100, filename = "PSD_After_inside_chamber_collimator.out", xmin = -0.021*1.1, xmax = 0.021*1.1, ymin = -0.0425*1.1, ymax = 0.0425*1.1)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Inside_chamber_collimator
 
-COMPONENT Outside_chamber_collimator = Slit(
-      xmin = -0.012545, xmax = 0.012545, ymin = -0.02012, ymax = 0.02012)
-  WHEN (full_instrument==1)
-  AT (0, 0, chamber_col_length) RELATIVE Inside_chamber_collimator
+COMPONENT Outside_chamber_collimator = Slit(xmin = -0.012545, xmax = 0.012545, ymin = -0.02012, ymax = 0.02012)
+WHEN (full_instrument==1)
+AT (0, 0, chamber_col_length) RELATIVE Inside_chamber_collimator
 
 COMPONENT PSD_Outside_chamber_collimator_1 = PSD_monitor(
-    nx = 100, ny = 100, filename = "PSD_Outside_chamber_collimator_1.out",
-    xmin = -0.012545*1.1, xmax = 0.012545*1.1, ymin = -0.02012*1.1, ymax = 0.02012*1.1)
-  WHEN (full_instrument==1)
-  AT (0, 0, 0) RELATIVE Outside_chamber_collimator
+  nx = 100, ny = 100, filename = "PSD_Outside_chamber_collimator_1.out", xmin = -0.012545*1.1, xmax = 0.012545*1.1, ymin = -0.02012*1.1, ymax = 0.02012*1.1)
+WHEN (full_instrument==1)
+AT (0, 0, 0) RELATIVE Outside_chamber_collimator
 
-COMPONENT Source_capture = MCPL_output(
-  filename="Source_capture")
-   WHEN (full_instrument==1)
-   AT (0, 0, chamber_col_start+chamber_col_length) RELATIVE Prim_axes
+COMPONENT Source_capture = MCPL_output(filename = "Source_capture")
+WHEN (full_instrument==1)
+AT (0, 0, chamber_col_start+chamber_col_length) RELATIVE Prim_axes
 
- /*
+/*
 COMPONENT Colimator_source = MCPL_input(
   filename="Source_capture.mcpl.gz", verbose=1, repeat_count=1)
    WHEN (full_instrument==0)
@@ -445,40 +403,35 @@ COMPONENT Colimator_source = MCPL_input(
  */
 
 COMPONENT PSD_Outside_chamber_collimator = PSD_monitor(
-    nx = 100, ny = 100, filename = "PSD_Outside_chamber_collimator.out",
-    xmin = -0.012545*1.1, xmax = 0.012545*1.1, ymin = -0.02012*1.1, ymax = 0.02012*1.1)
-  AT (0, 0, chamber_col_start+chamber_col_length) RELATIVE Prim_axes
+  nx = 100, ny = 100, filename = "PSD_Outside_chamber_collimator.out", xmin = -0.012545*1.1, xmax = 0.012545*1.1, ymin = -0.02012*1.1, ymax = 0.02012*1.1)
+AT (0, 0, chamber_col_start+chamber_col_length) RELATIVE Prim_axes
 
 //**************************************************************************************************
 //Incident slit
 
-COMPONENT Incident_slit_h = Slit(
-      xmin = inc_slit_xmin_h, xmax = inc_slit_xmax_h, ymin = inc_slit_ymin, ymax = inc_slit_ymax)
-  AT (inc_slit_dx, 0, mono_to_cor-inc_slit_to_cor-inc_slit_sep) RELATIVE Prim_axes
+COMPONENT Incident_slit_h = Slit(xmin = inc_slit_xmin_h, xmax = inc_slit_xmax_h, ymin = inc_slit_ymin, ymax = inc_slit_ymax)
+AT (inc_slit_dx, 0, mono_to_cor-inc_slit_to_cor-inc_slit_sep) RELATIVE Prim_axes
 
-COMPONENT Incident_slit_w = Slit(
-      xmin = inc_slit_xmin, xmax = inc_slit_xmax, ymin = inc_slit_ymin_w, ymax = inc_slit_ymax_w)
-  AT (inc_slit_dx, 0, mono_to_cor-inc_slit_to_cor) RELATIVE Prim_axes
+COMPONENT Incident_slit_w = Slit(xmin = inc_slit_xmin, xmax = inc_slit_xmax, ymin = inc_slit_ymin_w, ymax = inc_slit_ymax_w)
+AT (inc_slit_dx, 0, mono_to_cor-inc_slit_to_cor) RELATIVE Prim_axes
 
 COMPONENT PSD_After_Incident_slit_w = PSD_monitor(
-    nx = 100, ny = 100, filename = "PSD_After_Incident_slit_w.out",
-    xmin = inc_slit_xmin*1.5, xmax = inc_slit_xmax*1.5, ymin = inc_slit_ymin*1.5, ymax = inc_slit_ymax*1.5)
-  AT (0, 0, 0) RELATIVE Incident_slit_w
+  nx = 100, ny = 100, filename = "PSD_After_Incident_slit_w.out", xmin = inc_slit_xmin*1.5, xmax = inc_slit_xmax*1.5, ymin = inc_slit_ymin*1.5,
+  ymax = inc_slit_ymax*1.5)
+AT (0, 0, 0) RELATIVE Incident_slit_w
 
 COMPONENT Center_of_rotation = Arm()
-  AT (0, 0, mono_to_cor) RELATIVE Prim_axes
-
+AT (0, 0, mono_to_cor) RELATIVE Prim_axes
 
 //**************************************************************************************************
 //Sample
 
 COMPONENT Sample_rotation = Arm()
-  AT (0, 0, 0) RELATIVE Center_of_rotation
-  ROTATED (0, sample_dom, 0) RELATIVE Center_of_rotation
+AT (0, 0, 0) RELATIVE Center_of_rotation
+ROTATED (0, sample_dom, 0) RELATIVE Center_of_rotation
 
 COMPONENT Sample_location = Arm()
-  AT (sample_dx, sample_dy, sample_dz) RELATIVE Sample_rotation
-
+AT (sample_dx, sample_dy, sample_dz) RELATIVE Sample_rotation
 
 /*COMPONENT PSD_Center_of_rotation = PSD_monitor(
     nx = 100, ny = 100, filename = "PSD_Center_of_rotation",
@@ -495,37 +448,41 @@ COMPONENT DIV_Center_of_rotation = Divergence_monitor(
   target_x = 0, target_y = 0, target_z = 1)
   AT (0,0,0) RELATIVE Sample_location*/
 
-SPLIT COMPONENT Sample = PowderN(
-    reflections = "Fe.laz", radius = 0.005,
-    yheight = 0.05)
-  AT (0,0,0) RELATIVE Sample_location
-  /*EXTEND
+SPLIT COMPONENT Sample = PowderN(reflections = "Fe.laz", radius = 0.005, yheight = 0.05)
+AT (0, 0, 0) RELATIVE Sample_location
+/*EXTEND
   %{
   if (!SCATTERED)
     ABSORB;
-  %}*/
+  %}
+*/
 
-  /*
+/*
   SPLIT COMPONENT Sample = Single_crystal(xwidth=0.01, yheight=0.01, zdepth=0.01,
   mosaic = 5, reflections="YBaCuO.lau")
    AT (0,0,0) RELATIVE Sample_location
    EXTEND
    %{
-     if (!SCATTERED) ABSORB;
-   %}**/
+  if (!SCATTERED)
+    ABSORB;
+   %}
+**/
 
-  /*COMPONENT PSD_After_Sample_location = PSD_monitor(
+/*COMPONENT PSD_After_Sample_location = PSD_monitor(
       nx = 100, ny = 100, filename = "PSD_After_Sample_location",
       xmin = -0.2, xmax = 0.2, ymin = -0.2, ymax = 0.2)
     AT (0, 0, 1) RELATIVE Sample_location */
 
-  COMPONENT DiffBeamStop = Beamstop (xmin = -0.2, xmax = 0.2, ymin = -0.2, ymax = 0.2) AT (0, 0, mono_to_cor + 0.4) RELATIVE Prim_axes
+COMPONENT DiffBeamStop = Beamstop(xmin = -0.2, xmax = 0.2, ymin = -0.2, ymax = 0.2)
+AT (0, 0, mono_to_cor + 0.4) RELATIVE Prim_axes
 
-      //**************************************************************************************************
-      // Secondary Slit
-      COMPONENT Det_axis = Arm () AT (0, 0, 0) RELATIVE Center_of_rotation ROTATED (0, det_takeoff, 0) RELATIVE Center_of_rotation
+//**************************************************************************************************
+// Secondary Slit
+COMPONENT Det_axis = Arm()
+AT (0, 0, 0) RELATIVE Center_of_rotation
+ROTATED (0, det_takeoff, 0) RELATIVE Center_of_rotation
 
-          /*COMPONENT Diffracted_slit = Slit(
+/*COMPONENT Diffracted_slit = Slit(
                 xmin = diff_slit_xmin, xmax = diff_slit_xmax, ymin = diff_slit_ymin, ymax = diff_slit_ymax)
             AT (0, 0, diff_slit_to_cor) RELATIVE Det_axis
 
@@ -534,17 +491,17 @@ SPLIT COMPONENT Sample = PowderN(
               xmin = inc_slit_xmin*1.1, xmax = inc_slit_xmax*1.1, ymin = inc_slit_ymin*1.1, ymax = inc_slit_ymax*1.1)
             AT (0, 0, 0) RELATIVE Diffracted_slit */
 
-          //**************************************************************************************************
-          // Detector
+//**************************************************************************************************
+// Detector
 
-          /*COMPONENT PSD_4pi = PSD_monitor_4PI(radius=0.7, nx=101, ny=51,
+/*COMPONENT PSD_4pi = PSD_monitor_4PI(radius=0.7, nx=101, ny=51,
             filename="vanadium.psd")
             AT (0,0,0) RELATIVE Det_axis*/
 
-          COMPONENT PSD_Detector
-      = PSD_monitor (nx = 300, ny = 100, filename = "PSD_Detector", xmin = -0.15, xmax = 0.15, ymin = -0.15, ymax = 0.15) AT (0, 0, cor_to_det) RELATIVE Det_axis
+COMPONENT PSD_Detector = PSD_monitor(nx = 300, ny = 100, filename = "PSD_Detector", xmin = -0.15, xmax = 0.15, ymin = -0.15, ymax = 0.15)
+AT (0, 0, cor_to_det) RELATIVE Det_axis
 
-      FINALLY
+FINALLY
       %{
 %}
 END

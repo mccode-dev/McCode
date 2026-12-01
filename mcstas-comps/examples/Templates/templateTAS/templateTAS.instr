@@ -134,14 +134,12 @@
 * Restrax at http://omega.ujf.cas.cz/restrax/
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT templateTAS( KI=2.662, KF=0, EI=0, EF=0, QH=0, QK=0, QL=0,
-  EN=0, QM=0, KFIX=0, FX=0, L1=9, L2=2.1, L3=1.5, L4=0.7, SM=1, SS=-1, SA=1,
-  DM=3.3539, DA=3.3539, RMV=-1, RMH=0, RAV=0, RAH=-1, ETAM=30, ETAA=30, ALF1=60,
-  ALF2=60, ALF3=60, ALF4=60, BET1=120, BET2=120, BET3=120, BET4=120,
-  AS=6.28, BS=6.28, CS=6.28, AA=90, BB=90, CC=90, AX=1, AY=0, AZ=0, BX=0, BY=1,
-  BZ=0, verbose=1, A1=0,A2=0,A3=0,A4=0,A5=0,A6=0, NHM=1, NVM=9, WM=0.10,
-  HM=0.12, NHA=9, NVA=1, WA=0.10, HA=0.12, string Sqw_coh="NULL",
-  string Sqw_inc="NULL", radius=0.01, thickness=0.005, height=0.05 )
+DEFINE INSTRUMENT templateTAS(
+  KI = 2.662, KF = 0, EI = 0, EF = 0, QH = 0, QK = 0, QL = 0, EN = 0, QM = 0, KFIX = 0, FX = 0, L1 = 9, L2 = 2.1, L3 = 1.5, L4 = 0.7, SM = 1, SS = -1, SA = 1,
+  DM = 3.3539, DA = 3.3539, RMV = -1, RMH = 0, RAV = 0, RAH = -1, ETAM = 30, ETAA = 30, ALF1 = 60, ALF2 = 60, ALF3 = 60, ALF4 = 60, BET1 = 120, BET2 = 120,
+  BET3 = 120, BET4 = 120, AS = 6.28, BS = 6.28, CS = 6.28, AA = 90, BB = 90, CC = 90, AX = 1, AY = 0, AZ = 0, BX = 0, BY = 1, BZ = 0, verbose = 1, A1 = 0,
+  A2 = 0, A3 = 0, A4 = 0, A5 = 0, A6 = 0, NHM = 1, NVM = 9, WM = 0.10, HM = 0.12, NHA = 9, NVA = 1, WA = 0.10, HA = 0.12, string Sqw_coh = "NULL",
+  string Sqw_inc = "NULL", radius = 0.01, thickness = 0.005, height = 0.05)
 
 DECLARE
 %{
@@ -573,104 +571,71 @@ INITIALIZE
 TRACE
 /* Source description */
 
-REMOVABLE COMPONENT Origin=Progress_bar()
-AT (0,0,0) ABSOLUTE
+REMOVABLE COMPONENT Origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
 
 /* a flat constant source */
 REMOVABLE COMPONENT Source = Source_gen(
-  radius  = 0.10,
-  dist = machine_hkl.l1,
-  focus_xw = fabs(WM*sin(machine_real.a1*DEG2RAD)), focus_yh = HM,
-  T1 = 683.7, I1 = 0.5874e13, T2 = 257.7, I2 = 2.5094e13, T3 =  16.7, I3 = 0.10343e13,
-  E0 = machine_hkl.ei,
-  dE = machine_hkl.ei*0.09)
-AT (0,0,0) ABSOLUTE
+  radius = 0.10, dist = machine_hkl.l1, focus_xw = fabs(WM*sin(machine_real.a1*DEG2RAD)), focus_yh = HM, T1 = 683.7, I1 = 0.5874e13, T2 = 257.7, I2 = 2.5094e13,
+  T3 = 16.7, I3 = 0.10343e13, E0 = machine_hkl.ei, dE = machine_hkl.ei*0.09)
+AT (0, 0, 0) ABSOLUTE
 
 REMOVABLE COMPONENT SC1 = Collimator_linear(
-  xmin =-WM/2, ymin =-HM/2,
-  xmax = WM/2, ymax = HM/2,
-  length = machine_hkl.l1/2,
-  divergence=ALF1,
-  divergenceV=BET1)
+  xmin = -WM/2, ymin = -HM/2, xmax = WM/2, ymax = HM/2, length = machine_hkl.l1/2, divergence = ALF1, divergenceV = BET1)
 WHEN (ALF1 && BET1)
 AT (0, 0, machine_hkl.l1/4) ABSOLUTE
 
-REMOVABLE COMPONENT Guide_out=Arm()
+REMOVABLE COMPONENT Guide_out = Arm()
 AT (0, 0, machine_hkl.l1-0.2) ABSOLUTE
 
 COMPONENT Mono_Cradle = Arm()
-  AT (0, 0, 0.2) RELATIVE PREVIOUS
+AT (0, 0, 0.2) RELATIVE PREVIOUS
 
 SPLIT COMPONENT PG1Xtal = Monochromator_curved(
-  width  = WM,
-  height = HM,
-  NH=NHM, NV=NVM,
-  RV=machine_real.rmv, RH=machine_real.rmh,
-  DM=machine_hkl.dm, mosaich = machine_hkl.etam, mosaicv = machine_hkl.etam,
-  r0 = Mono_r0,
-  reflect=Mono_refl)
+  width = WM, height = HM, NH = NHM, NV = NVM, RV = machine_real.rmv, RH = machine_real.rmh, DM = machine_hkl.dm, mosaich = machine_hkl.etam,
+  mosaicv = machine_hkl.etam, r0 = Mono_r0, reflect = Mono_refl)
 AT (0, 0, 0) RELATIVE Mono_Cradle
 ROTATED (0, machine_real.a1, 0) RELATIVE Mono_Cradle
 
 /*                                on mono, pointing towards sample */
 COMPONENT Mono_Out = Arm()
-  AT (0,0,0) RELATIVE Mono_Cradle
-  ROTATED (0, machine_real.a2, 0) RELATIVE Mono_Cradle
+AT (0, 0, 0) RELATIVE Mono_Cradle
+ROTATED (0, machine_real.a2, 0) RELATIVE Mono_Cradle
 
-  COMPONENT D4_SC2_1D = Monitor_nD(
-  xmin = -0.0420/2, xmax = 0.0420/2,
-  ymin = -0.1200/2, ymax = 0.1200/2,
-  options=lmonopts,bins=100)
+COMPONENT D4_SC2_1D = Monitor_nD(xmin = -0.0420/2, xmax = 0.0420/2, ymin = -0.1200/2, ymax = 0.1200/2, options = lmonopts, bins = 100)
 AT (0, 0, (machine_hkl.l2-0.35)/3) RELATIVE Mono_Out
 
-COMPONENT SC2 = Collimator_linear(
-  xmin =-0.04/2, ymin =-0.07/2,
-  xmax = 0.04/2, ymax = 0.07/2,
-  length = 0.35,
-  divergence=ALF2,
-  divergenceV=BET2)
+COMPONENT SC2 = Collimator_linear(xmin = -0.04/2, ymin = -0.07/2, xmax = 0.04/2, ymax = 0.07/2, length = 0.35, divergence = ALF2, divergenceV = BET2)
 WHEN (ALF2 && BET2)
 AT (0, 0, (machine_hkl.l2-0.35)/2) RELATIVE Mono_Out
 
-SPLIT COMPONENT Sample_Cradle = Monitor_nD(xwidth=0.01, yheight=0.01, options="per cm2", restore_neutron=1)
-  AT (0, 0, machine_hkl.l2) RELATIVE Mono_Out
-  ROTATED (0, machine_real.a3, 0) RELATIVE Mono_Out
+SPLIT COMPONENT Sample_Cradle = Monitor_nD(xwidth = 0.01, yheight = 0.01, options = "per cm2", restore_neutron = 1)
+AT (0, 0, machine_hkl.l2) RELATIVE Mono_Out
+ROTATED (0, machine_real.a3, 0) RELATIVE Mono_Out
 
 /* Sqw when Sqw_coh is not NULL/.laz/.lau */
 COMPONENT Sample = Isotropic_Sqw(
-  radius = radius, thickness=thickness, yheight = height,
-  Sqw_coh=Sqw_coh, Sqw_inc=Sqw_inc, powder_barns=(strstr(Sqw_coh, ".lau") ? 0 : 1), p_interact=0.95, order=1, d_phi=RAD2DEG*atan2(HA,machine_hkl.l3) )
-AT (0,0,0) RELATIVE Sample_Cradle
+  radius = radius, thickness = thickness, yheight = height, Sqw_coh = Sqw_coh, Sqw_inc = Sqw_inc, powder_barns = (strstr(Sqw_coh, ".lau") ? 0 : 1),
+  p_interact = 0.95, order = 1, d_phi = RAD2DEG*atan2(HA, machine_hkl.l3))
+AT (0, 0, 0) RELATIVE Sample_Cradle
 
 COMPONENT Sample_Out = Arm() /*        this is the sample-ana axis */
   AT (0,0,0) RELATIVE Sample_Cradle
   ROTATED (0, machine_real.a4, 0) RELATIVE Mono_Out
 
-COMPONENT D7_SC3_1D = Monitor_nD(
-  xwidth = 0.06, yheight = HA, bins=100, restore_neutron=1,
-  options=ethmonopts)
+COMPONENT D7_SC3_1D = Monitor_nD(xwidth = 0.06, yheight = HA, bins = 100, restore_neutron = 1, options = ethmonopts)
 AT (0, 0, 0) RELATIVE Sample_Out
 
-COMPONENT SC3 =Collimator_linear(
-  xmin =-0.06/2, ymin =-0.12/2,
-  xmax = 0.06/2, ymax = 0.12/2,
-  length = 0.40,
-  divergence=ALF3,
-  divergenceV=BET3)
+COMPONENT SC3 = Collimator_linear(xmin = -0.06/2, ymin = -0.12/2, xmax = 0.06/2, ymax = 0.12/2, length = 0.40, divergence = ALF3, divergenceV = BET3)
 WHEN (ALF3 && BET3)
 AT (0, 0, (machine_hkl.l3-0.40)/2) RELATIVE Sample_Out
 
 COMPONENT Ana_Cradle = Arm()
-  AT (0, 0, machine_hkl.l3) RELATIVE Sample_Out
+AT (0, 0, machine_hkl.l3) RELATIVE Sample_Out
 
 SPLIT COMPONENT PG2Xtal = Monochromator_curved(
-  width  = WA,
-  height = HA,
-  NH=NHA, NV=NVA,
-  RV=machine_real.rav, RH=machine_real.rah,
-  DM=machine_hkl.da, mosaich = machine_hkl.etaa, mosaicv = machine_hkl.etaa,
-  r0 = Mono_r0,
-  reflect=Mono_refl)
+  width = WA, height = HA, NH = NHA, NV = NVA, RV = machine_real.rav, RH = machine_real.rah, DM = machine_hkl.da, mosaich = machine_hkl.etaa,
+  mosaicv = machine_hkl.etaa, r0 = Mono_r0, reflect = Mono_refl)
 AT (0, 0, 0) RELATIVE Ana_Cradle
 ROTATED (0, machine_real.a5, 0) RELATIVE Ana_Cradle
 
@@ -678,20 +643,12 @@ COMPONENT Ana_Out = Arm() /*        this is the sample-ana axis */
   AT (0,0,0) RELATIVE Ana_Cradle
   ROTATED (0, machine_real.a6, 0) RELATIVE Ana_Cradle
 
-COMPONENT SC4 =Collimator_linear(
-  xmin =-0.06/2, ymin =-0.12/2,
-  xmax = 0.06/2, ymax = 0.12/2,
-  length = 0.24,
-  divergence=ALF4,
-  divergenceV=BET4)
+COMPONENT SC4 = Collimator_linear(xmin = -0.06/2, ymin = -0.12/2, xmax = 0.06/2, ymax = 0.12/2, length = 0.24, divergence = ALF4, divergenceV = BET4)
 WHEN (ALF4 && BET4)
 AT (0, 0, (machine_hkl.l4-0.24)/2) RELATIVE Ana_Out
 
 /* vertical 3He Detector */
-COMPONENT He3H = PSD_monitor(
-  xmin = -0.025400, xmax = 0.025400,
-  ymin = -0.042850, ymax = 0.042850,
-  nx=20, ny=20, filename="He3H.psd")
+COMPONENT He3H = PSD_monitor(xmin = -0.025400, xmax = 0.025400, ymin = -0.042850, ymax = 0.042850, nx = 20, ny = 20, filename = "He3H.psd")
 AT (0, 0, machine_hkl.l4) RELATIVE Ana_Out
 
 END

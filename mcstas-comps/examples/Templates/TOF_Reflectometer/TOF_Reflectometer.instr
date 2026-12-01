@@ -32,7 +32,8 @@
 * straight: []          If 1, the guide walls are straight
 * width: [m]           The width of the guide in the case of straight guide walls
 *******************************************************************************/
-DEFINE INSTRUMENT TOF_Reflectometer( directbeam=1, Lam_min=2.0, Lam_max=10, deltatheta=2, theta_sample=1, defineAngle=1, Qmin=0, Qmax=0.5, straight=1, width=0.05 )
+DEFINE INSTRUMENT TOF_Reflectometer(
+  directbeam = 1, Lam_min = 2.0, Lam_max = 10, deltatheta = 2, theta_sample = 1, defineAngle = 1, Qmin = 0, Qmax = 0.5, straight = 1, width = 0.05)
 DECLARE
 %{
   double Y_sample = -0.000516, Y_mirror = -6e-3, Y_guide = -0.008385, MINDIV = -4.5, MAXDIV = -0.1;
@@ -200,7 +201,7 @@ INITIALIZE
 TRACE
 
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 EXTEND %{
 guide1flag=0;
 guide2flag=0;
@@ -208,104 +209,69 @@ reflectflag=0;
 mirflag=0;
 %}
 
-COMPONENT cold_source = ESS_butterfly(
-    Lmin = Lam_min, Lmax = Lam_max, dist = 2,
-    focus_xw = fxw, focus_yh =fyh)
-  AT (0, 0, 0) RELATIVE Origin
-
+COMPONENT cold_source = ESS_butterfly(Lmin = Lam_min, Lmax = Lam_max, dist = 2, focus_xw = fxw, focus_yh = fyh)
+AT (0, 0, 0) RELATIVE Origin
 
 //Position of mirror
-  COMPONENT mirror_pos1=Arm()
-  AT (0,Y_mirror+(1.25-zlos*0.5)*tan(T_mirror*PI/180), 2+zlos*0.5) RELATIVE Origin
-ROTATED (90+T_mirror,0,0) RELATIVE Origin
+COMPONENT mirror_pos1 = Arm()
+AT (0, Y_mirror+(1.25-zlos*0.5)*tan(T_mirror*PI/180), 2+zlos*0.5) RELATIVE Origin
+ROTATED (90+T_mirror, 0, 0) RELATIVE Origin
 
-COMPONENT mirror1 = Mirror(
-    xwidth = h_mirror, yheight = zlos, center = 1, m=6, alpha=3.5,
-    transmit = 0)
-  AT (0, 0, 0) RELATIVE mirror_pos1
-EXTEND
-   %{
+COMPONENT mirror1 = Mirror(xwidth = h_mirror, yheight = zlos, center = 1, m = 6, alpha = 3.5, transmit = 0)
+AT (0, 0, 0) RELATIVE mirror_pos1
+EXTEND %{
   if (SCATTERED) {
     mirflag = 1;
     reflectflag = 1;
   }
     %}
 
-COMPONENT mirror_pos0=Arm()
-AT (0,Y_mirror, 3.25) RELATIVE Origin
-ROTATED (90+T_mirror,0,0) RELATIVE Origin
-COMPONENT mirror0 = Mirror(
-			   xwidth = h_mirror, yheight = 2*(1.25-zlos), center = 1, m=6, alpha=3.5,
-    transmit = 0)
-  AT (0, 0, 0) RELATIVE mirror_pos0
-EXTEND
-   %{
+COMPONENT mirror_pos0 = Arm()
+AT (0, Y_mirror, 3.25) RELATIVE Origin
+ROTATED (90+T_mirror, 0, 0) RELATIVE Origin
+COMPONENT mirror0 = Mirror(xwidth = h_mirror, yheight = 2*(1.25-zlos), center = 1, m = 6, alpha = 3.5, transmit = 0)
+AT (0, 0, 0) RELATIVE mirror_pos0
+EXTEND %{
   if (SCATTERED) {
     mirflag = 1;
     reflectflag = 1;
   }
     %}
 
-  COMPONENT mirror_pos2=Arm()
-  AT (0,Y_mirror-(1.25-zlos*0.5)*tan(T_mirror*PI/180), 4.5-zlos*0.5) RELATIVE Origin
-ROTATED (90+T_mirror,0,0) RELATIVE Origin
+COMPONENT mirror_pos2 = Arm()
+AT (0, Y_mirror-(1.25-zlos*0.5)*tan(T_mirror*PI/180), 4.5-zlos*0.5) RELATIVE Origin
+ROTATED (90+T_mirror, 0, 0) RELATIVE Origin
 
-COMPONENT mirror2 = Mirror(
-    xwidth = h_mirror, yheight = zlos, center = 1, m=6, alpha=3.5,
-    transmit = 0)
-  AT (0, 0, 0) RELATIVE mirror_pos2
-EXTEND
-   %{
+COMPONENT mirror2 = Mirror(xwidth = h_mirror, yheight = zlos, center = 1, m = 6, alpha = 3.5, transmit = 0)
+AT (0, 0, 0) RELATIVE mirror_pos2
+EXTEND %{
   if (SCATTERED) {
     mirflag = 1;
     reflectflag = 1;
   }
     %}
 
-COMPONENT guide_TT=Arm()
-AT (0,Y_guide, 3.25) RELATIVE Origin
-ROTATED (TT_guide,0,0) RELATIVE Origin
-
+COMPONENT guide_TT = Arm()
+AT (0, Y_guide, 3.25) RELATIVE Origin
+ROTATED (TT_guide, 0, 0) RELATIVE Origin
 
 COMPONENT guide1 = Elliptic_guide_gravity(
-    l=guide_length*0.5-1e-6,
-    linxw = focus_inh,
-    loutxw = focus_outh+guide_length*0.5,
-    linyh = focus_inv,
-    loutyh= focus_outv+guide_length*0.5,
-    minorAxisxw=small_axis_h*0.5,
-    minorAxisyh=small_axis_w*0.5,
-    R0=R0_par,
-    Qc=Qcrit,
-    alpha=alpha_par,
-    m=mvalue,
-    W=W_par)
-AT (0, 0,guide_start) RELATIVE guide_TT
-EXTEND
-   %{
+  l = guide_length*0.5-1e-6, linxw = focus_inh, loutxw = focus_outh+guide_length*0.5, linyh = focus_inv, loutyh = focus_outv+guide_length*0.5,
+  minorAxisxw = small_axis_h*0.5, minorAxisyh = small_axis_w*0.5, R0 = R0_par, Qc = Qcrit, alpha = alpha_par, m = mvalue, W = W_par)
+AT (0, 0, guide_start) RELATIVE guide_TT
+EXTEND %{
   if (SCATTERED) {
     guide1flag = 1;
     reflectflag = 1;
   }
     %}
 
-
 COMPONENT guide2 = Elliptic_guide_gravity(
-    l=guide_length*0.5-1e-6-cutoffguide,
-    linxw = focus_inh+guide_length*0.5,
-    loutxw= focus_outh+cutoffguide,
-    linyh = focus_inv+guide_length*0.5,
-    loutyh= focus_outv+cutoffguide,
-    minorAxisxw=small_axis_h*0.5,
-    minorAxisyh=small_axis_w*0.5,
-    R0=R0_par,
-    Qc=Qcrit,
-    alpha=alpha_par,
-    m=mvalue,
-    W=W_par)
-AT (0, 0,guide_start+guide_length*0.5) RELATIVE guide_TT
-EXTEND
-   %{
+  l = guide_length*0.5-1e-6-cutoffguide, linxw = focus_inh+guide_length*0.5, loutxw = focus_outh+cutoffguide, linyh = focus_inv+guide_length*0.5,
+  loutyh = focus_outv+cutoffguide, minorAxisxw = small_axis_h*0.5, minorAxisyh = small_axis_w*0.5, R0 = R0_par, Qc = Qcrit, alpha = alpha_par, m = mvalue,
+  W = W_par)
+AT (0, 0, guide_start+guide_length*0.5) RELATIVE guide_TT
+EXTEND %{
   if (SCATTERED) {
     reflectflag = 1;
     guide2flag = 1;
@@ -313,66 +279,60 @@ EXTEND
     %}
 
 /* Insert vertical slits:*/
-COMPONENT Slit1Arm=Arm()
-  AT (0, 0, guide_start+guide_length+dist_guide_S1) RELATIVE guide_TT
-ROTATED (0,0,0) RELATIVE ABSOLUTE
+COMPONENT Slit1Arm = Arm()
+AT (0, 0, guide_start+guide_length+dist_guide_S1) RELATIVE guide_TT
+ROTATED (0, 0, 0) RELATIVE ABSOLUTE
 
-COMPONENT Slit11Arm=Arm()
-  AT (0, Y_Slit1, 0) RELATIVE Slit1Arm
+COMPONENT Slit11Arm = Arm()
+AT (0, Y_Slit1, 0) RELATIVE Slit1Arm
 
-COMPONENT Slit1 = Slit(
-    xwidth = 0.2, yheight=S1gap)
-    AT (0,0,1e-5) RELATIVE Slit11Arm
+COMPONENT Slit1 = Slit(xwidth = 0.2, yheight = S1gap)
+AT (0, 0, 1e-5) RELATIVE Slit11Arm
 
-COMPONENT Slit2Arm=Arm()
-  AT (0, 0, guide_start+guide_length+dist_guide_S1+dist_S1_S2) RELATIVE guide_TT
-ROTATED (0,0,0) RELATIVE ABSOLUTE
+COMPONENT Slit2Arm = Arm()
+AT (0, 0, guide_start+guide_length+dist_guide_S1+dist_S1_S2) RELATIVE guide_TT
+ROTATED (0, 0, 0) RELATIVE ABSOLUTE
 
-COMPONENT Slit22Arm=Arm()
-  AT (0, Y_Slit2, 0) RELATIVE Slit2Arm
+COMPONENT Slit22Arm = Arm()
+AT (0, Y_Slit2, 0) RELATIVE Slit2Arm
 
-COMPONENT Slit2 = Slit(
-    xwidth = 1, yheight=S2gap)
-    AT (0,0,1e-5) RELATIVE Slit22Arm
+COMPONENT Slit2 = Slit(xwidth = 1, yheight = S2gap)
+AT (0, 0, 1e-5) RELATIVE Slit22Arm
 
 //----------------position sample :
-COMPONENT Hor_sampleArm=Arm()
-  AT (0, 0, sampleposition) RELATIVE guide_TT
-ROTATED (-(TT_guide),0,0) RELATIVE guide_TT
+COMPONENT Hor_sampleArm = Arm()
+AT (0, 0, sampleposition) RELATIVE guide_TT
+ROTATED (-(TT_guide), 0, 0) RELATIVE guide_TT
 
-COMPONENT Ver_sampleArm=Arm()
-  AT  (0,Y_sample,0) RELATIVE Hor_sampleArm
-ROTATED (90,0,0) RELATIVE Hor_sampleArm
+COMPONENT Ver_sampleArm = Arm()
+AT (0, Y_sample, 0) RELATIVE Hor_sampleArm
+ROTATED (90, 0, 0) RELATIVE Hor_sampleArm
 
-COMPONENT mirrorDirect = Mirror(
-    reflect = "Reflectometer_directbeam.txt", xwidth = 4e-2, yheight = 4e-2,center=1,
-    transmit = 0) WHEN (directbeam)
-  AT (0, sample_Z, 0) RELATIVE Ver_sampleArm
-ROTATED (0,0,90) RELATIVE Ver_sampleArm
-EXTEND
-   %{
+COMPONENT mirrorDirect = Mirror(reflect = "Reflectometer_directbeam.txt", xwidth = 4e-2, yheight = 4e-2, center = 1, transmit = 0)
+WHEN (directbeam)
+AT (0, sample_Z, 0) RELATIVE Ver_sampleArm
+ROTATED (0, 0, 90) RELATIVE Ver_sampleArm
+EXTEND %{
   if (!SCATTERED) {
     ABSORB;
   }
     %}
 
-COMPONENT mirror = Mirror(
-    reflect = "Reflectometer_reffile.txt", xwidth = 4e-2, yheight = 4e-2,center=1,
-    transmit = 0) WHEN (!directbeam)
-  AT (0, sample_Z, 0) RELATIVE Ver_sampleArm
-ROTATED (0,0,90) RELATIVE Ver_sampleArm
-EXTEND
-   %{
+COMPONENT mirror = Mirror(reflect = "Reflectometer_reffile.txt", xwidth = 4e-2, yheight = 4e-2, center = 1, transmit = 0)
+WHEN (!directbeam)
+AT (0, sample_Z, 0) RELATIVE Ver_sampleArm
+ROTATED (0, 0, 90) RELATIVE Ver_sampleArm
+EXTEND %{
   if (!SCATTERED) {
     ABSORB;
   }
     %}
 
 COMPONENT TOF2QcylPSD = TOF2Q_cylPSD_monitor(
-    nQ = 100, filename = "TOF2QcylPSD_1", ny = 1, radius = 3,
-    yheight = 1, Qmin=Qmin, Qmax=Qmax, T_zero=0.5*2.86*1e-3, L_flight=30, restore_neutron = 1,theta=DEG2RAD*theta_sample)
-  AT (0, 0, 0) RELATIVE  Hor_sampleArm
-ROTATED (0,0,90) RELATIVE ABSOLUTE
+  nQ = 100, filename = "TOF2QcylPSD_1", ny = 1, radius = 3, yheight = 1, Qmin = Qmin, Qmax = Qmax, T_zero = 0.5*2.86*1e-3, L_flight = 30, restore_neutron = 1,
+  theta = DEG2RAD*theta_sample)
+AT (0, 0, 0) RELATIVE Hor_sampleArm
+ROTATED (0, 0, 90) RELATIVE ABSOLUTE
 
 FINALLY
 %{

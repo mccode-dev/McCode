@@ -48,10 +48,9 @@
 * Benchmarking website available at <a href="http://ess_butterfly.mcstas.org">http://ess_butterfly.mcstas.org</a>
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT ESS_butterfly_MCPL_test(string sector="S",
-  int beamline=2,Lmin=0.2,Lmax=20,c_performance=1,t_performance=1,
-  int index=0,dist=2,cold=10.5,Yheight=0.03,delta=0,thres=4e8, filter=1, repeat=1,
-  v_smear=0.1,pos_smear=0.01,dir_smear=0.01,int allmons=0)
+DEFINE INSTRUMENT ESS_butterfly_MCPL_test(
+  string sector = "S", int beamline = 2, Lmin = 0.2, Lmax = 20, c_performance = 1, t_performance = 1, int index = 0, dist = 2, cold = 10.5, Yheight = 0.03,
+  delta = 0, thres = 4e8, filter = 1, repeat = 1, v_smear = 0.1, pos_smear = 0.01, dir_smear = 0.01, int allmons = 0)
 SHELL " python fetch_mcpl.py S2_filtered.mcpl.gz https://public.esss.dk/users/willend/MCPL/filtered/S2_filtered.mcpl.gz "
 
 DECLARE %{
@@ -176,30 +175,34 @@ AT (0, 0, 0) ABSOLUTE
 /* read neutrons from an mcpl file*/
 
 COMPONENT vinROT2 = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-  ROTATED (0,-90,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, -90, 0) RELATIVE PREVIOUS
 
 COMPONENT vinROT1 = Arm()
-AT(0,0,0) RELATIVE PREVIOUS
-  ROTATED (-90,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-90, 0, 0) RELATIVE PREVIOUS
 
 /* With the default repeat=1, every event in the MCPL file is used once (also with MPI) */
-COMPONENT vin = MCPL_input(filename=MCPLfile,verbose=1,repeat_count=repeat,v_smear=v_smear,pos_smear=pos_smear,dir_smear=dir_smear)
-AT(0,0,-0.137) RELATIVE PREVIOUS
+COMPONENT vin = MCPL_input(filename = MCPLfile, verbose = 1, repeat_count = repeat, v_smear = v_smear, pos_smear = pos_smear, dir_smear = dir_smear)
+AT (0, 0, -0.137) RELATIVE PREVIOUS
 
-COMPONENT Sphere1 = PSD_monitor_4PI(filename="nonrotated", radius=2.2,restore_neutron=1, nowritefile=!allmons)
-WHEN (allmons) AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT Sphere1 = PSD_monitor_4PI(filename = "nonrotated", radius = 2.2, restore_neutron = 1, nowritefile = !allmons)
+WHEN (allmons)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Source = ESS_butterfly(sector=sector,beamline=beamline,Lmin=Lmin,Lmax=Lmax,c_performance=c_performance,t_performance=t_performance,dist=dist,target_index=index,cold_frac=cold, yheight=Yheight,
-				   focus_xw=0.12, focus_yh=0.12)
-  WHEN (TRACE_butterfly) AT (DeltaX,0,DeltaZ) ABSOLUTE
-  ROTATED (0, ANGLE, 0) ABSOLUTE
+COMPONENT Source = ESS_butterfly(
+  sector = sector, beamline = beamline, Lmin = Lmin, Lmax = Lmax, c_performance = c_performance, t_performance = t_performance, dist = dist,
+  target_index = index, cold_frac = cold, yheight = Yheight, focus_xw = 0.12, focus_yh = 0.12)
+WHEN (TRACE_butterfly)
+AT (DeltaX, 0, DeltaZ) ABSOLUTE
+ROTATED (0, ANGLE, 0) ABSOLUTE
 
-COMPONENT Sphere0 = PSD_monitor_4PI(filename="rotated", radius=2.2,restore_neutron=1, nowritefile=!allmons)
-WHEN (allmons) AT (0,0,0) RELATIVE Source
+COMPONENT Sphere0 = PSD_monitor_4PI(filename = "rotated", radius = 2.2, restore_neutron = 1, nowritefile = !allmons)
+WHEN (allmons)
+AT (0, 0, 0) RELATIVE Source
 
-COMPONENT Focus_cut=Shape(xwidth=0.01,yheight=0.01)
-AT(0,0,2) RELATIVE Source
+COMPONENT Focus_cut = Shape(xwidth = 0.01, yheight = 0.01)
+AT (0, 0, 2) RELATIVE Source
 EXTEND %{
   Divisions=1;
   double xtmp,ytmp,ztmp,vxtmp,vytmp,vztmp;
@@ -223,11 +226,12 @@ EXTEND %{
   }
 %}
 
-COMPONENT ATSource=PSD_monitor(xwidth=0.31,yheight=0.31, nowritefile=!allmons)
-  WHEN(allmons && filter) AT (0,0,0.08) RELATIVE Source
+COMPONENT ATSource = PSD_monitor(xwidth = 0.31, yheight = 0.31, nowritefile = !allmons)
+WHEN (allmons && filter)
+AT (0, 0, 0.08) RELATIVE Source
 
-SPLIT Divisions COMPONENT BackTrace = Shape(xwidth=0.3,yheight=0.3)
-AT (0,0,0.08) RELATIVE Source
+SPLIT Divisions COMPONENT BackTrace = Shape(xwidth = 0.3, yheight = 0.3)
+AT (0, 0, 0.08) RELATIVE Source
 EXTEND %{
   /* Propagate back to a small rectangle in front of moderators */
   SCATTER;
@@ -283,166 +287,187 @@ EXTEND %{
   }
 %}
 
-COMPONENT POSTATSource=PSD_monitor(xwidth=0.31,yheight=0.31)
-AT (0,0,0) RELATIVE BackTrace
+COMPONENT POSTATSource = PSD_monitor(xwidth = 0.31, yheight = 0.31)
+AT (0, 0, 0) RELATIVE BackTrace
 
 /* These arms are just to ensure we get a good view of the monolith */
 COMPONENT Arm1 = Arm()
-  AT (0,0,2) RELATIVE Source
+AT (0, 0, 2) RELATIVE Source
 
 COMPONENT Arm2 = Arm()
-  AT (0,0,3.5) RELATIVE Source
+AT (0, 0, 3.5) RELATIVE Source
 
-COMPONENT AutoTOFL0 = Monitor_nD(xwidth=XW, yheight=YH, user1="T0", user2="L0", options="user1 limits=[0 5e-3] bins=51, user2 limits=[0.1 20] bins=41", restore_neutron=1,filename="AutoTOFL0")
+COMPONENT AutoTOFL0 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "T0", user2 = "L0", options = "user1 limits=[0 5e-3] bins=51, user2 limits=[0.1 20] bins=41", restore_neutron = 1,
+  filename = "AutoTOFL0")
 AT (0, 0, 0.001) RELATIVE BackTrace
 
-COMPONENT AutoTOF0 = Monitor_nD(xwidth=XW, yheight=YH, user1="T0", options="user1 limits=[0 5e-3] bins=51", restore_neutron=1,filename="AutoTOF0")
- AT (0, 0, 0.001) RELATIVE PREVIOUS
+COMPONENT AutoTOF0 = Monitor_nD(xwidth = XW, yheight = YH, user1 = "T0", options = "user1 limits=[0 5e-3] bins=51", restore_neutron = 1, filename = "AutoTOF0")
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT AutoL0 = Monitor_nD(xwidth=XW, yheight=YH, user1="L0", options="user1 limits=[0.1 20] bins=41", restore_neutron=1,filename="AutoL0")
- AT (0, 0, 0.001) RELATIVE PREVIOUS
+COMPONENT AutoL0 = Monitor_nD(xwidth = XW, yheight = YH, user1 = "L0", options = "user1 limits=[0.1 20] bins=41", restore_neutron = 1, filename = "AutoL0")
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT PSD0= Monitor_nD(filename="flat",xwidth=0.2,yheight=0.2,user1="SrcX",user2="SrcY",options="user1 limits=[-0.1 0.1] bins=90, user2 limits=[-0.1 0.1] bins=90,", restore_neutron=1,filename="PSD0")
-  AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD0 = Monitor_nD(
+  filename = "flat", xwidth = 0.2, yheight = 0.2, user1 = "SrcX", user2 = "SrcY", options = "user1 limits=[-0.1 0.1] bins=90, user2 limits=[-0.1 0.1] bins=90,",
+  restore_neutron = 1, filename = "PSD0")
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT PSD1=Monitor_nD(filename="flatC",xwidth=0.2,yheight=0.2,user1="SrcX",user2="SrcY",options="user1 limits=[-0.1 0.1] bins=90, user2 limits=[-0.1 0.1] bins=90,", restore_neutron=1,filename="PSD1")
-  WHEN (Eneutron<EminTh) AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD1 = Monitor_nD(
+  filename = "flatC", xwidth = 0.2, yheight = 0.2, user1 = "SrcX", user2 = "SrcY",
+  options = "user1 limits=[-0.1 0.1] bins=90, user2 limits=[-0.1 0.1] bins=90,", restore_neutron = 1, filename = "PSD1")
+WHEN (Eneutron<EminTh)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT PSD2=Monitor_nD(filename="flatT",xwidth=0.16,yheight=0.16,user1="SrcX",user2="SrcY",options="user1 limits=[-0.1 0.1] bins=90, user2 limits=[-0.1 0.1] bins=90,", restore_neutron=1,filename="PSD2")
-  WHEN (Eneutron>=EminTh) AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD2 = Monitor_nD(
+  filename = "flatT", xwidth = 0.16, yheight = 0.16, user1 = "SrcX", user2 = "SrcY",
+  options = "user1 limits=[-0.1 0.1] bins=90, user2 limits=[-0.1 0.1] bins=90,", restore_neutron = 1, filename = "PSD2")
+WHEN (Eneutron>=EminTh)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
+COMPONENT MonND1 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Horizontal position / [m]", options = options1, restore_neutron = 1, filename = "MonND1")
+AT (0, 0, 1) RELATIVE Source
 
-COMPONENT MonND1 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Horizontal position / [m]", options=options1, restore_neutron=1,filename="MonND1")
-  AT (0, 0, 1) RELATIVE Source
+COMPONENT CWidth = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Horizontal position / [m]", options = options1, restore_neutron = 1, filename = "CWidth")
+WHEN (Eneutron<=EmaxC && Eneutron>=EminC)
+AT (0, 0, 1) RELATIVE Source
 
-COMPONENT CWidth = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Horizontal position / [m]", options=options1, restore_neutron=1,filename="CWidth")
-  WHEN(Eneutron<=EmaxC && Eneutron>=EminC) AT (0, 0, 1) RELATIVE Source
+COMPONENT TWidth = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Horizontal position / [m]", options = options1, restore_neutron = 1, filename = "TWidth")
+WHEN (Eneutron<=EmaxTh && Eneutron>=EminTh)
+AT (0, 0, 1) RELATIVE Source
 
-COMPONENT TWidth = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Horizontal position / [m]", options=options1, restore_neutron=1,filename="TWidth")
-  WHEN(Eneutron<=EmaxTh && Eneutron>=EminTh) AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND2 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcY", username1 = "Vertical position COLD / [m]", options = options4, restore_neutron = 1, filename = "MonND2")
+WHEN (IsCold)
+AT (0, 0, 1) RELATIVE Source
 
-COMPONENT MonND2 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcY", username1="Vertical position COLD / [m]", options=options4, restore_neutron=1,filename="MonND2")
-  WHEN(IsCold) AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND2_2 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcY", username1 = "Vertical position THERMAL/ [m]", options = options4, restore_neutron = 1, filename = "MonND2_2")
+WHEN (!IsCold)
+AT (0, 0, 1) RELATIVE Source
 
-COMPONENT MonND2_2 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcY", username1="Vertical position THERMAL/ [m]", options=options4, restore_neutron=1,filename="MonND2_2")
-  WHEN(!IsCold) AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND3 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Horizontal position / [m]", user2 = "SrcY", username2 = "Vertical position / [m]", options = options2,
+  restore_neutron = 1, filename = "MonND3")
+AT (0, 0, 1) RELATIVE Source
 
-COMPONENT MonND3 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Horizontal position / [m]", user2="SrcY",username2="Vertical position / [m]", options=options2, restore_neutron=1,filename="MonND3")
- AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND4 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Emission position / [m]", user2 = "SrcZ", username2 = "Z-component of position / [m]",
+  options = "user1 bins=201 limits=[-0.3,0.3], user2 bins=201 limits=[-0.3,0.3]", restore_neutron = 1, filename = "MonND4")
+AT (0, 0, 1) RELATIVE Source
 
-COMPONENT MonND4 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Emission position / [m]", user2="SrcZ", username2="Z-component of position / [m]", options="user1 bins=201 limits=[-0.3,0.3], user2 bins=201 limits=[-0.3,0.3]", restore_neutron=1,filename="MonND4")
- AT (0, 0, 1) RELATIVE Source
-
-
-COMPONENT AutoTOFL = Monitor_nD(xwidth=0.1, yheight=0.1, options="tof limits=[0 15e-3] bins=51, lambda limits=[0.1 20] bins=41", restore_neutron=1,filename="AutoTOFL")
- AT (0, 0, 2) RELATIVE Source
-
-
+COMPONENT AutoTOFL = Monitor_nD(
+  xwidth = 0.1, yheight = 0.1, options = "tof limits=[0 15e-3] bins=51, lambda limits=[0.1 20] bins=41", restore_neutron = 1, filename = "AutoTOFL")
+AT (0, 0, 2) RELATIVE Source
 
 /* Measures brilliance of the "full" cold source */
 COMPONENT BrillmonCOLD = Brilliance_monitor(
-    nlam = 101, nt = 101, filename = "brillCOLD", t_0 = -1000,
-    t_1 =4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
-    Freq =14, toflambda=1 ,tofcuts=0, srcarea=(100*0.072*100*Yheight), restore_neutron=1,source_dist=2,xwidth=0.1,yheight=0.1,nowritefile=!allmons)
-WHEN(allmons && IsCold)  AT (0, 0, 2) RELATIVE Source
+  nlam = 101, nt = 101, filename = "brillCOLD", t_0 = -1000, t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax, Freq = 14, toflambda = 1, tofcuts = 0,
+  srcarea = (100*0.072*100*Yheight), restore_neutron = 1, source_dist = 2, xwidth = 0.1, yheight = 0.1, nowritefile = !allmons)
+WHEN (allmons && IsCold)
+AT (0, 0, 2) RELATIVE Source
 
 /* Measures "collimated" brilliance of the cold source over fixed 6 cm wide area x central part vertically. */
 /* Used for calibration of performance wrt. MCNP BF1 output, see http://ess_butterfly.mcstas.org */
 COMPONENT BrillmonCOLD_COLL = Brilliance_monitor(
-    nlam = 101, nt = 101, filename = "brillCOLD_COLL", t_0 = 0,
-    t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
-    Freq =14, toflambda=1,tofcuts=0, srcarea=(100*0.06*100*2*Yheight/2.5), restore_neutron=1,source_dist=2,xwidth=0.1,yheight=0.1)
-  WHEN(fabs(SrcY)<Yheight/2.5 && SrcX < (0.071+delta) && SrcX > (0.011+delta))  AT (0, 0, 2) RELATIVE Source
+  nlam = 101, nt = 101, filename = "brillCOLD_COLL", t_0 = 0, t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax, Freq = 14, toflambda = 1, tofcuts = 0,
+  srcarea = (100*0.06*100*2*Yheight/2.5), restore_neutron = 1, source_dist = 2, xwidth = 0.1, yheight = 0.1)
+WHEN (fabs(SrcY)<Yheight/2.5 && SrcX < (0.071+delta) && SrcX > (0.011+delta))
+AT (0, 0, 2) RELATIVE Source
 
 /* Measures brilliance of the "full" thermal source */
 COMPONENT BrillmonTHRM = Brilliance_monitor(
-    nlam = 101, nt = 101, filename = "brillTHRM", t_0 = -1000,
-    t_1 =4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
-    Freq =14, toflambda=1,tofcuts=0, srcarea=(100*0.108*100*Yheight), restore_neutron=1,source_dist=2,xwidth=0.1,yheight=0.1,nowritefile=!allmons)
-  WHEN (allmons && !IsCold) AT (0, 0, 2) RELATIVE Source
+  nlam = 101, nt = 101, filename = "brillTHRM", t_0 = -1000, t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax, Freq = 14, toflambda = 1, tofcuts = 0,
+  srcarea = (100*0.108*100*Yheight), restore_neutron = 1, source_dist = 2, xwidth = 0.1, yheight = 0.1, nowritefile = !allmons)
+WHEN (allmons && !IsCold)
+AT (0, 0, 2) RELATIVE Source
 
 /* Measures "collimated" brilliance of the thermal source over fixed 6 cm wide area (or smaller at beamlines no. 1,2) x central part vertically. */
 /* Used for calibration of performance wrt. MCNP BF1 output, see http://ess_butterfly.mcstas.org */
 COMPONENT BrillmonTHRM_COLL = Brilliance_monitor(
-    nlam = 101, nt = 101, filename = "brillTHRM_COLL", t_0 = -1000,
-    t_1 =4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
-      Freq =14, toflambda=1,tofcuts=0, srcarea=(100*0.06*100*2*Yheight/2.5), restore_neutron=1,source_dist=2,xwidth=0.1,yheight=0.1)
-  WHEN (fabs(SrcY)<Yheight/2.5 && -SrcX>(TCollmin+delta) && -SrcX<(TCollmax+delta))  AT (0, 0, 2) RELATIVE Source
+  nlam = 101, nt = 101, filename = "brillTHRM_COLL", t_0 = -1000, t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax, Freq = 14, toflambda = 1, tofcuts = 0,
+  srcarea = (100*0.06*100*2*Yheight/2.5), restore_neutron = 1, source_dist = 2, xwidth = 0.1, yheight = 0.1)
+WHEN (fabs(SrcY)<Yheight/2.5 && -SrcX>(TCollmin+delta) && -SrcX<(TCollmax+delta))
+AT (0, 0, 2) RELATIVE Source
 
-COMPONENT PSD0x= Monitor_nD(filename="flat_x",xwidth=0.1,yheight=0.1,user1="SrcX",user2="SrcY",options="user1 limits=[-0.08 0.08] bins=90, user2 limits=[-0.08 0.08] bins=90,", restore_neutron=1)
-  AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD0x = Monitor_nD(
+  filename = "flat_x", xwidth = 0.1, yheight = 0.1, user1 = "SrcX", user2 = "SrcY",
+  options = "user1 limits=[-0.08 0.08] bins=90, user2 limits=[-0.08 0.08] bins=90,", restore_neutron = 1)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-  COMPONENT PSD1x=Monitor_nD(filename="flatC_x",xwidth=0.1,yheight=0.1,user1="SrcX",user2="SrcY",options="user1 limits=[-0.08 0.08] bins=90, user2 limits=[-0.08 0.08] bins=90,", restore_neutron=1)
-WHEN (Eneutron<EminTh) AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD1x = Monitor_nD(
+  filename = "flatC_x", xwidth = 0.1, yheight = 0.1, user1 = "SrcX", user2 = "SrcY",
+  options = "user1 limits=[-0.08 0.08] bins=90, user2 limits=[-0.08 0.08] bins=90,", restore_neutron = 1)
+WHEN (Eneutron<EminTh)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT PSD2x=Monitor_nD(filename="flatT_x",xwidth=0.1,yheight=0.1,user1="SrcX",user2="SrcY",options="user1 limits=[-0.08 0.08] bins=90, user2 limits=[-0.08 0.08] bins=90,", restore_neutron=1)
-WHEN (Eneutron>=EminTh) AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD2x = Monitor_nD(
+  filename = "flatT_x", xwidth = 0.1, yheight = 0.1, user1 = "SrcX", user2 = "SrcY",
+  options = "user1 limits=[-0.08 0.08] bins=90, user2 limits=[-0.08 0.08] bins=90,", restore_neutron = 1)
+WHEN (Eneutron>=EminTh)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT Flux_incoming=Monitor_nD(xwidth=0.05,yheight=0.1,filename="Flux_incoming",options="x, y pr cm2", bins=100)
-  AT (0, 0, 2) RELATIVE Source
+COMPONENT Flux_incoming = Monitor_nD(xwidth = 0.05, yheight = 0.1, filename = "Flux_incoming", options = "x, y pr cm2", bins = 100)
+AT (0, 0, 2) RELATIVE Source
 
-COMPONENT GuideStraight=Guide(w1 = 0.05, h1 = 0.1, l = 10)
-  AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT GuideStraight = Guide(w1 = 0.05, h1 = 0.1, l = 10)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Flux_mid=Monitor_nD(xwidth=0.05,yheight=0.1,filename="Flux_mid",options="x, y pr cm2", bins=100)
-  AT (0, 0, 10) RELATIVE GuideStraight
+COMPONENT Flux_mid = Monitor_nD(xwidth = 0.05, yheight = 0.1, filename = "Flux_mid", options = "x, y pr cm2", bins = 100)
+AT (0, 0, 10) RELATIVE GuideStraight
 
-COMPONENT GuideR = Guide_curved(
-    w1 = 0.05, h1 = 0.1, l = 50, curvature=3000)
-  AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT GuideR = Guide_curved(w1 = 0.05, h1 = 0.1, l = 50, curvature = 3000)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-  COMPONENT RArm=Arm()
-  AT (0.416657,0,50.002) RELATIVE GuideR
-  ROTATED (0, calcAlpha(50,3000),0) RELATIVE GuideR
+COMPONENT RArm = Arm()
+AT (0.416657, 0, 50.002) RELATIVE GuideR
+ROTATED (0, calcAlpha(50, 3000), 0) RELATIVE GuideR
 
-  COMPONENT RArm2=Arm()
-  AT (calcX(50, 3000),0,calcZ(50, 3000)) RELATIVE GuideR
-  ROTATED (0, calcAlpha(50,3000),0) RELATIVE GuideR
+COMPONENT RArm2 = Arm()
+AT (calcX(50, 3000), 0, calcZ(50, 3000)) RELATIVE GuideR
+ROTATED (0, calcAlpha(50, 3000), 0) RELATIVE GuideR
 
 COMPONENT Monitor2_xy1 = Monitor_nD(
-  options = "x limits=[-0.06 0.06] bins=51, y limits=[-0.06 0.06] bins=51,", xwidth = 0.12, yheight = 0.12,filename="Monitor2_xy1")
- AT (0, 0, 0.05) RELATIVE RArm
+  options = "x limits=[-0.06 0.06] bins=51, y limits=[-0.06 0.06] bins=51,", xwidth = 0.12, yheight = 0.12, filename = "Monitor2_xy1")
+AT (0, 0, 0.05) RELATIVE RArm
 
-COMPONENT Monitor_X = Monitor_nD(
-  options = "x limits=[-0.06 0.06] bins=51", xwidth = 0.12, yheight = 0.12,filename="Monitor_X")
-    AT (0, 0, 0) RELATIVE Monitor2_xy1
+COMPONENT Monitor_X = Monitor_nD(options = "x limits=[-0.06 0.06] bins=51", xwidth = 0.12, yheight = 0.12, filename = "Monitor_X")
+AT (0, 0, 0) RELATIVE Monitor2_xy1
 
-COMPONENT Monitor_Y = Monitor_nD(
-  options = "y limits=[-0.06 0.06] bins=51", xwidth = 0.12, yheight = 0.12,filename="Monitor_Y")
-    AT (0, 0, 0) RELATIVE Monitor2_xy1
+COMPONENT Monitor_Y = Monitor_nD(options = "y limits=[-0.06 0.06] bins=51", xwidth = 0.12, yheight = 0.12, filename = "Monitor_Y")
+AT (0, 0, 0) RELATIVE Monitor2_xy1
 
-COMPONENT Monitor_divH = Monitor_nD(
-  options = "hdiv limits=[-1.5 1.5] bins=51", xwidth = 0.12, yheight = 0.12,filename="Monitor_divH")
-    AT (0, 0, 0) RELATIVE Monitor2_xy1
+COMPONENT Monitor_divH = Monitor_nD(options = "hdiv limits=[-1.5 1.5] bins=51", xwidth = 0.12, yheight = 0.12, filename = "Monitor_divH")
+AT (0, 0, 0) RELATIVE Monitor2_xy1
 
-COMPONENT Monitor_divV = Monitor_nD(
-  options = "vdiv limits=[-1.5 1.5] bins=51", xwidth = 0.12, yheight = 0.12,filename="Monitor_divV")
-    AT (0, 0, 0) RELATIVE Monitor2_xy1
+COMPONENT Monitor_divV = Monitor_nD(options = "vdiv limits=[-1.5 1.5] bins=51", xwidth = 0.12, yheight = 0.12, filename = "Monitor_divV")
+AT (0, 0, 0) RELATIVE Monitor2_xy1
 
-COMPONENT Monitor_t = Monitor_nD(
-  options = "t limits=[0 350e-3] bins=351", xwidth = 0.12, yheight = 0.12,filename="Monitor_t")
-    AT (0, 0, 0) RELATIVE Monitor2_xy1
-  
-COMPONENT Flux_end=Monitor_nD(xwidth=0.05,yheight=0.1,filename="Flux_end",options="x, y pr cm2", bins=100)
-  AT (0, 0, 0) RELATIVE Monitor2_xy1
-  
+COMPONENT Monitor_t = Monitor_nD(options = "t limits=[0 350e-3] bins=351", xwidth = 0.12, yheight = 0.12, filename = "Monitor_t")
+AT (0, 0, 0) RELATIVE Monitor2_xy1
+
+COMPONENT Flux_end = Monitor_nD(xwidth = 0.05, yheight = 0.1, filename = "Flux_end", options = "x, y pr cm2", bins = 100)
+AT (0, 0, 0) RELATIVE Monitor2_xy1
+
 /* /\* Uncomment these helper-arms to view "full" monolith *\/ */
 
 COMPONENT DummyArm1 = Arm()
-  AT (6,0,6) ABSOLUTE
+AT (6, 0, 6) ABSOLUTE
 
 COMPONENT DummyArm2 = Arm()
-  AT (-6,0,6) ABSOLUTE
+AT (-6, 0, 6) ABSOLUTE
 
 COMPONENT DummyArm3 = Arm()
-  AT (-6,0,-6) ABSOLUTE
+AT (-6, 0, -6) ABSOLUTE
 
 COMPONENT DummyArm4 = Arm()
-  AT (6,0,-6) ABSOLUTE
+AT (6, 0, -6) ABSOLUTE
 
 COMPONENT DummyArm5 = Arm()
-  AT (6,0,6) ABSOLUTE
-
+AT (6, 0, 6) ABSOLUTE
 
 FINALLY
 %{

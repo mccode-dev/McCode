@@ -41,9 +41,9 @@
 *******************************************************************************/
 
 
-DEFINE INSTRUMENT SOLEIL_PUMA(PUMA_E0=10, PUMA_dE=0.1, PUMA_DCM_theta=0,
-PUMA_HFM_angle = 1.3, PUMA_HFM_focal = 40, PUMA_KB_angle=2.9, string PUMA_KB_coating="Rh.txt",
-int PUMA_h = 1, int PUMA_k = 1, int PUMA_l =1)
+DEFINE INSTRUMENT SOLEIL_PUMA(
+  PUMA_E0 = 10, PUMA_dE = 0.1, PUMA_DCM_theta = 0, PUMA_HFM_angle = 1.3, PUMA_HFM_focal = 40, PUMA_KB_angle = 2.9, string PUMA_KB_coating = "Rh.txt",
+  int PUMA_h = 1, int PUMA_k = 1, int PUMA_l = 1)
 
 DECLARE
 %{
@@ -131,22 +131,18 @@ COMPONENT PUMA_slit2 = Slit(
 AT (0, 0, (19.433-19.4292)) RELATIVE PREVIOUS
 
 // Monitors
-COMPONENT PUMA_mon_src_e = E_monitor(
-    Emin=PUMA_E0-PUMA_dE, Emax=PUMA_E0+PUMA_dE, nE=100, restore_xray=1
-)
+COMPONENT PUMA_mon_src_e = E_monitor(Emin = PUMA_E0-PUMA_dE, Emax = PUMA_E0+PUMA_dE, nE = 100, restore_xray = 1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT PUMA_mon_src_xy = PSD_monitor(
-    xwidth=0.02, yheight=0.01, nx=100, ny=100, restore_xray=1
-)
+COMPONENT PUMA_mon_src_xy = PSD_monitor(xwidth = 0.02, yheight = 0.01, nx = 100, ny = 100, restore_xray = 1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
-/* -------------------------------------------------- Mirror HFM fixed */   
+/* -------------------------------------------------- Mirror HFM fixed */
 COMPONENT PUMA_HFM_location = Arm()
 AT (0, 0, (21 - 19.433)) RELATIVE PREVIOUS
 
 COMPONENT PUMA_HFM_rotated = Arm()
-AT(0, 0, 0) RELATIVE PUMA_HFM_location
+AT (0, 0, 0) RELATIVE PUMA_HFM_location
 ROTATED (0, PUMA_HFM_angle/2, 0) RELATIVE PUMA_HFM_location
 
 /*
@@ -160,11 +156,8 @@ EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 */
-COMPONENT PUMA_mirror_HFM = Mirror_curved(
-    radius = PUMA_HFM_radius, length = 1.1, 
-    yheight = 0.01, coating = "Ir.txt"
-)
-AT(0, 0, 0)RELATIVE PUMA_HFM_rotated
+COMPONENT PUMA_mirror_HFM = Mirror_curved(radius = PUMA_HFM_radius, length = 1.1, yheight = 0.01, coating = "Ir.txt")
+AT (0, 0, 0)RELATIVE PUMA_HFM_rotated
 ROTATED (0, 0, 0) RELATIVE PUMA_HFM_rotated
 EXTEND %{
   if (!SCATTERED) ABSORB;
@@ -175,34 +168,29 @@ COMPONENT PUMA_mon_HFM_ellip_test_xy = COPY(PUMA_mon_src_xy)
 AT (0, 0, 0.01) RELATIVE PUMA_HFM_rotated
 */
 COMPONENT PUMA_HFM_out = Arm()
-AT(0, 0, 0) RELATIVE PUMA_HFM_rotated
+AT (0, 0, 0) RELATIVE PUMA_HFM_rotated
 ROTATED (0, PUMA_HFM_angle/2, 0) RELATIVE PUMA_HFM_rotated
 
 // Monitor
 COMPONENT PUMA_mon_HFM_out_xy = PSD_monitor(
-    xwidth=0.02, yheight=0.01, 
-    nx=100, ny=100, restore_xray=1,
-    filename="PUMA_Position_after_HFM_fixed_mirror"
-)
+  xwidth = 0.02, yheight = 0.01, nx = 100, ny = 100, restore_xray = 1, filename = "PUMA_Position_after_HFM_fixed_mirror")
 AT (0, 0, 0) RELATIVE PREVIOUS
 
-/* -------------------------------------------------- Monochromator DCM */   
+/* -------------------------------------------------- Monochromator DCM */
 COMPONENT PUMA_DCM_location = Arm()
 AT (0, 0, 22.5 - 21) RELATIVE PREVIOUS
 ROTATED (0, 0, 90) RELATIVE PREVIOUS
 
-COMPONENT PUMA_DCM_xtal1 = Bragg_crystal(
-    length=0.09, width=0.025, 
-    h=PUMA_h, k=PUMA_k, l=PUMA_l, material="Si.txt", V=160.1826
-)
-AT(0, 0, 0) RELATIVE PREVIOUS
-ROTATED (-PUMA_DCM_theta, 0,  0) RELATIVE PREVIOUS
+COMPONENT PUMA_DCM_xtal1 = Bragg_crystal(length = 0.09, width = 0.025, h = PUMA_h, k = PUMA_k, l = PUMA_l, material = "Si.txt", V = 160.1826)
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-PUMA_DCM_theta, 0, 0) RELATIVE PREVIOUS
 /*EXTEND %{
   if (!SCATTERED) ABSORB;
-%}*/
+%}
+*/
 
-COMPONENT PUMA_DCM_xtal1_out= Arm()
-AT(0, 0, 0)RELATIVE PREVIOUS
+COMPONENT PUMA_DCM_xtal1_out = Arm()
+AT (0, 0, 0)RELATIVE PREVIOUS
 ROTATED (-PUMA_DCM_theta, 0, 0) RELATIVE PREVIOUS
 
 // Monitor
@@ -210,51 +198,38 @@ COMPONENT PUMA_mon_DCM_xtal1_only_xy = COPY(PUMA_mon_src_xy)
 AT (0, 0, 0.01) RELATIVE PUMA_DCM_xtal1_out
 
 COMPONENT PUMA_DCM_xtal2 = COPY(PUMA_DCM_xtal1)
-AT(0, PUMA_DCM_gap, PUMA_DCM_theta ? PUMA_DCM_gap/tan(PUMA_DCM_theta*DEG2RAD) : 0) RELATIVE PUMA_DCM_xtal1
-ROTATED (PUMA_DCM_theta, 0, 0)  RELATIVE PREVIOUS
+AT (0, PUMA_DCM_gap, PUMA_DCM_theta ? PUMA_DCM_gap/tan(PUMA_DCM_theta*DEG2RAD) : 0) RELATIVE PUMA_DCM_xtal1
+ROTATED (PUMA_DCM_theta, 0, 0) RELATIVE PREVIOUS
 /*EXTEND %{
   if (!SCATTERED) ABSORB;
-%}*/
+%}
+*/
 
-COMPONENT PUMA_DCM_xtal2_out= Arm()
-AT(0, 0, 0) RELATIVE PREVIOUS
-ROTATED (PUMA_DCM_theta, 0, 0)  RELATIVE PREVIOUS 
+COMPONENT PUMA_DCM_xtal2_out = Arm()
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (PUMA_DCM_theta, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT PUMA_mon_DCM_out_e = COPY(PUMA_mon_src_e)
 AT (0, 0, 0.5) RELATIVE PREVIOUS
 
 // Monitor
-COMPONENT PUMA_mon_DCM_out_xy = PSD_monitor(
-    xwidth=0.01, yheight=0.01,
-    nx=100, ny=100, restore_xray=1, 
-    filename="PUMA_Position_after_Mono_DCM"
-)
+COMPONENT PUMA_mon_DCM_out_xy = PSD_monitor(xwidth = 0.01, yheight = 0.01, nx = 100, ny = 100, restore_xray = 1, filename = "PUMA_Position_after_Mono_DCM")
 AT (0, 0, 0) RELATIVE PREVIOUS
 /* -------------------------------------------------- Vertical slit 3 */
-COMPONENT PUMA_slit3 = Slit(
-    xwidth=0.02, 
-    yheight=3e-3
-)
+COMPONENT PUMA_slit3 = Slit(xwidth = 0.02, yheight = 3e-3)
 AT (0, 0, (23.535 - 22.5)) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- Horizontal slit 4 */
-COMPONENT PUMA_slit4 = Slit(
-    xwidth=1.5e-3, 
-    yheight=0.01
-)
+COMPONENT PUMA_slit4 = Slit(xwidth = 1.5e-3, yheight = 0.01)
 AT (0, 0, (23.658 - 23.535)) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- Horizontal slit  5 */
-COMPONENT PUMA_slit5 = Slit(
-    xwidth=1.5e-3, 
-    yheight=3e-3
-)
+COMPONENT PUMA_slit5 = Slit(xwidth = 1.5e-3, yheight = 3e-3)
 AT (0, 0, (40 - 23.658)) RELATIVE PREVIOUS
 
-/* -------------------------------------------------- Mirror KB VFM + HFM */   
+/* -------------------------------------------------- Mirror KB VFM + HFM */
 
-COMPONENT PUMA_KB_VFM_in = PSD_monitor(
-    xwidth=0.01, yheight=0.01, nx=100,ny=100)
+COMPONENT PUMA_KB_VFM_in = PSD_monitor(xwidth = 0.01, yheight = 0.01, nx = 100, ny = 100)
 AT (0, 0, (62.515 - 40-0.151)) RELATIVE PREVIOUS
 
 COMPONENT PUMA_mirror_KB_VFM = Mirror_curved(
@@ -273,8 +248,7 @@ COMPONENT PUMA_KB_VFM_rotated = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (0, PUMA_KB_angle/2, 0) RELATIVE PREVIOUS
 
-COMPONENT PUMA_KB_VFM_out = PSD_monitor(
-    xwidth=0.01, yheight=0.01, nx=100,ny=100, restore_xray=1)
+COMPONENT PUMA_KB_VFM_out = PSD_monitor(xwidth = 0.01, yheight = 0.01, nx = 100, ny = 100, restore_xray = 1)
 AT (0, 0, 0.3/2+0.01) RELATIVE PREVIOUS
 
 COMPONENT PUMA_KB_HFM_rotated = Arm()
@@ -297,12 +271,8 @@ COMPONENT PUMA_KB_HFM_out = Arm()
 AT (0, 0, 0) RELATIVE PREVIOUS
 ROTATED (0, PUMA_KB_angle/2, 0) RELATIVE PREVIOUS
 
-
 // Monitor
-COMPONENT PUMA_mon_KB_HFM_out_xy = PSD_monitor(
-    xwidth=0.01, yheight=0.01,
-    nx=100, ny=100, restore_xray=1
-)
+COMPONENT PUMA_mon_KB_HFM_out_xy = PSD_monitor(xwidth = 0.01, yheight = 0.01, nx = 100, ny = 100, restore_xray = 1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* -------------------------------------------------- Sample */
@@ -310,17 +280,10 @@ COMPONENT PUMA_sample_location = Arm()
 AT (0, 0, (63.3 - 62.975)) RELATIVE PREVIOUS
 
 // Monitors
-COMPONENT PUMA_mon_sample_xy = PSD_monitor(
-    xwidth=5e-4, 
-    yheight=5e-4, 
-    nx=200, ny=200, restore_xray=1
-)
+COMPONENT PUMA_mon_sample_xy = PSD_monitor(xwidth = 5e-4, yheight = 5e-4, nx = 200, ny = 200, restore_xray = 1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT PUMA_mon_sample_e = E_monitor(
-    Emin=PUMA_E0-PUMA_dE*1.1, Emax=PUMA_E0+PUMA_dE*1.1, nE=200,
-    filename="PUMA_Energy_before_sample"
-)
+COMPONENT PUMA_mon_sample_e = E_monitor(Emin = PUMA_E0-PUMA_dE*1.1, Emax = PUMA_E0+PUMA_dE*1.1, nE = 200, filename = "PUMA_Energy_before_sample")
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 //Sample

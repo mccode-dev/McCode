@@ -40,8 +40,7 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT ILL_H22_VIVALDI(lambda=3, dlambda=2.2,
-  string crystal="YBaCuO.lau", string container="V.laz", verbose=1)
+DEFINE INSTRUMENT ILL_H22_VIVALDI(lambda = 3, dlambda = 2.2, string crystal = "YBaCuO.lau", string container = "V.laz", verbose = 1)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -80,82 +79,68 @@ TRACE
 /* additional horizontal divergence monitor at end of guide */
 /* also defines a static position to orient remaining instrument */
 /* gap 0.5 m for D1A/D1B */
-COMPONENT D2B_Mono_Dx = Monitor_nD(
-  xwidth=0.03, yheight=0.2, restore_neutron=1,
-  options="dx, all auto, per cm2, slit")
+COMPONENT D2B_Mono_Dx = Monitor_nD(xwidth = 0.03, yheight = 0.2, restore_neutron = 1, options = "dx, all auto, per cm2, slit")
 AT (0, 0, 0.25) RELATIVE PREVIOUS
 
-COMPONENT H22_7 = Guide_gravity(
-  w1=0.03, h1=0.2, l=9.585,
-  R0=gR0, Qc=gQc, alpha=gAlpha, m=m, W=gW)
+COMPONENT H22_7 = Guide_gravity(w1 = 0.03, h1 = 0.2, l = 9.585, R0 = gR0, Qc = gQc, alpha = gAlpha, m = m, W = gW)
 AT (0, 0, 0.25) RELATIVE PREVIOUS
 
 /* gap 0.5 m for SALSA */
-COMPONENT SALSA_Mono_Dx = Monitor_nD(
-  xwidth=0.03, yheight=0.2, restore_neutron=1,
-  options="dx, all auto, per cm2, slit", restore_neutron=1)
+COMPONENT SALSA_Mono_Dx = Monitor_nD(xwidth = 0.03, yheight = 0.2, restore_neutron = 1, options = "dx, all auto, per cm2, slit", restore_neutron = 1)
 AT (0, 0, 0.25+9.585) RELATIVE PREVIOUS
 
 /* H22: straight guide to VIVALDI, L=5 m, HxW=50x30 */
 
-COMPONENT H22_8 = Guide_gravity(
-  w1=0.03, h1=0.05, l=5,
-  R0=gR0, Qc=gQc, alpha=gAlpha, m=1, W=gW)
+COMPONENT H22_8 = Guide_gravity(w1 = 0.03, h1 = 0.05, l = 5, R0 = gR0, Qc = gQc, alpha = gAlpha, m = 1, W = gW)
 AT (0, 0, 0.25) RELATIVE PREVIOUS
 
 /* sample after .5 m */
 
 /* sample position ********************************************************** */
-SPLIT COMPONENT SamplePos=Arm()
+SPLIT COMPONENT SamplePos = Arm()
 AT (0, 0, L2) RELATIVE PREVIOUS
 EXTEND %{
   flag_container=flag_sample=flag_env=0;
 %}
 
-COMPONENT Environment_in=PowderN(
-  radius = 0.05, yheight = 0.1, thickness=0.002,
-  reflections="Al.laz", concentric=1, d_phi=RAD2DEG*atan2(0.5,L3),
-  p_transmit=0.95, p_inc=0, barns=1)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT Environment_in = PowderN(
+  radius = 0.05, yheight = 0.1, thickness = 0.002, reflections = "Al.laz", concentric = 1, d_phi = RAD2DEG*atan2(0.5, L3), p_transmit = 0.95, p_inc = 0,
+  barns = 1)
+AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
   if (SCATTERED) flag_env++;
 %}
 
-COMPONENT Container_in=PowderN(radius=0.008/2+1e-4, thickness=1e-4, yheight=0.05,
-  reflections=container, concentric=1, d_phi=RAD2DEG*atan2(0.5,L3) ,
-  p_transmit=0.93, p_inc=0.05)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT Container_in = PowderN(
+  radius = 0.008/2+1e-4, thickness = 1e-4, yheight = 0.05, reflections = container, concentric = 1, d_phi = RAD2DEG*atan2(0.5, L3), p_transmit = 0.93,
+  p_inc = 0.05)
+AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
  if (SCATTERED) flag_container++;
 %}
 
-COMPONENT Sample=Single_crystal(
-  xwidth = 0.01, yheight = 0.01, zdepth = 0.01,
-  delta_d_d = 1e-4, mosaic = 5,
-  ax = 3.8186, ay = 0, az = 0, bx = 0, by = 3.8843, bz = 0,
-  cx = 0, cy = 0, cz = 11.6777, reflections = crystal, p_transmit=-1)
+COMPONENT Sample = Single_crystal(
+  xwidth = 0.01, yheight = 0.01, zdepth = 0.01, delta_d_d = 1e-4, mosaic = 5, ax = 3.8186, ay = 0, az = 0, bx = 0, by = 3.8843, bz = 0, cx = 0, cy = 0,
+  cz = 11.6777, reflections = crystal, p_transmit = -1)
 AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
   if (SCATTERED)
     flag_sample=SCATTERED;
 %}
 
-COMPONENT Container_out=COPY(Container_in)(concentric=0)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT Container_out = COPY(Container_in)(concentric = 0)
+AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
  if (SCATTERED) flag_container++;
 %}
 
-COMPONENT Environment_out=COPY(Environment_in)(concentric=0)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT Environment_out = COPY(Environment_in)(concentric = 0)
+AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
   if (SCATTERED) flag_env++;
 %}
 
-COMPONENT PSD_Vivaldi = Monitor_nD(
- xwidth= L3,
- ymin = -0.25, ymax = 0.25,
- options="theta limits=[-180 180], y, all bins=180, cylinder")
+COMPONENT PSD_Vivaldi = Monitor_nD(xwidth = L3, ymin = -0.25, ymax = 0.25, options = "theta limits=[-180 180], y, all bins=180, cylinder")
 WHEN (flag_container || flag_sample || flag_env)
 AT (0, 0, 0) RELATIVE SamplePos
 

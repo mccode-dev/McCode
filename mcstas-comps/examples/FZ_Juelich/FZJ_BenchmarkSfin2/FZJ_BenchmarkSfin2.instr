@@ -62,12 +62,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT FZJ_BenchmarkSfin2 (lbdmin=2.00, lbdmax=8.5, NGbend=0.053,
-                              NGblen=0.03, Clen = 8.0, SampD=0.01,
-                              bendL = 5.0, bendR = 385.0, bendM = 7.0, bendiM = 7.0, dfltM = 1.5,
-                              vorPl = 0.5, PolLen = 0.492, PolTot = 2.30,
-                              MDOWN = 3.6, Min=1.5, cnum=0.00, ROT=0.0,
-                              modnum= 11.0,sglscatt=1.0, incs=0.0005)
+DEFINE INSTRUMENT FZJ_BenchmarkSfin2(
+  lbdmin = 2.00, lbdmax = 8.5, NGbend = 0.053, NGblen = 0.03, Clen = 8.0, SampD = 0.01, bendL = 5.0, bendR = 385.0, bendM = 7.0, bendiM = 7.0, dfltM = 1.5,
+  vorPl = 0.5, PolLen = 0.492, PolTot = 2.30, MDOWN = 3.6, Min = 1.5, cnum = 0.00, ROT = 0.0, modnum = 11.0, sglscatt = 1.0, incs = 0.0005)
 
 /*
 bandwidth for detector distances:
@@ -101,99 +98,88 @@ INITIALIZE
 TRACE
 
 COMPONENT origin = Arm()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* yheight MUST be set to 3cm */
 
-COMPONENT source = ESS_butterfly(sector="N", beamline=5,dist=2.0,focus_xw=NGbend,focus_yh=NGblen,Lmin=lbdmin,Lmax=lbdmax)
-  AT (0, 0, 0) RELATIVE origin
+COMPONENT source = ESS_butterfly(sector = "N", beamline = 5, dist = 2.0, focus_xw = NGbend, focus_yh = NGblen, Lmin = lbdmin, Lmax = lbdmax)
+AT (0, 0, 0) RELATIVE origin
 
-COMPONENT rspin  = Set_pol (randomOn=1)
-  AT (0, 0, 2.0001) RELATIVE source
+COMPONENT rspin = Set_pol(randomOn = 1)
+AT (0, 0, 2.0001) RELATIVE source
 
-COMPONENT pbar   = Progress_bar(percent=2)
-  AT (0, 0, 2.0002) RELATIVE source
+COMPONENT pbar = Progress_bar(percent = 2)
+AT (0, 0, 2.0002) RELATIVE source
 
-COMPONENT Bender1 = Bender     (w=NGbend, h=NGblen, r=bendR, Win=bendL/bendR,
-                                R0a=0.99,Qca=0.02174,alphaa=6.07,ma=bendM, Wa=0.003,
-                                R0i=0.99,Qci=0.02174,alphai=6.07,mi=bendiM,Wi=0.003,
-                                R0s=0.99,Qcs=0.02174,alphas=6.07,ms=dfltM, Ws=0.003)
-  AT (0, 0, 2.0003) RELATIVE source
-  ROTATED (0,0,90)  RELATIVE source
+COMPONENT Bender1 = Bender(
+  w = NGbend, h = NGblen, r = bendR, Win = bendL/bendR, R0a = 0.99, Qca = 0.02174, alphaa = 6.07, ma = bendM, Wa = 0.003, R0i = 0.99, Qci = 0.02174,
+  alphai = 6.07, mi = bendiM, Wi = 0.003, R0s = 0.99, Qcs = 0.02174, alphas = 6.07, ms = dfltM, Ws = 0.003)
+AT (0, 0, 2.0003) RELATIVE source
+ROTATED (0, 0, 90) RELATIVE source
 
-COMPONENT Bender2 = Bender     (w=NGbend, h=NGblen, r=bendR, Win=bendL/bendR,
-                                R0a=0.99,Qca=0.02174,alphaa=6.07,ma=bendM, Wa=0.003,
-                                R0i=0.99,Qci=0.02174,alphai=6.07,mi=bendiM,Wi=0.003,
-                                R0s=0.99,Qcs=0.02174,alphas=6.07,ms=dfltM, Ws=0.003)
-  AT (0, 0, bendL+0.0001) RELATIVE Bender1
-  ROTATED (0,0,-90)   RELATIVE source
+COMPONENT Bender2 = Bender(
+  w = NGbend, h = NGblen, r = bendR, Win = bendL/bendR, R0a = 0.99, Qca = 0.02174, alphaa = 6.07, ma = bendM, Wa = 0.003, R0i = 0.99, Qci = 0.02174,
+  alphai = 6.07, mi = bendiM, Wi = 0.003, R0s = 0.99, Qcs = 0.02174, alphas = 6.07, ms = dfltM, Ws = 0.003)
+AT (0, 0, bendL+0.0001) RELATIVE Bender1
+ROTATED (0, 0, -90) RELATIVE source
 
-COMPONENT Monitor = Monitor_nD  (xmin = -.5*NGblen, xmax = 0.5*NGblen, ymin = -.5*NGblen, ymax = 0.5*NGblen,
-                                 options  = "vdiv bins=100 limits[-0.6 0.6]; lambda bins=30 limits[1.0 20.0]",
-                                 filename = "Divergence.dip")
-  AT (0,0,bendL+0.0005) RELATIVE Bender2
-  ROTATED (-.70,0,0)    RELATIVE source
+COMPONENT Monitor = Monitor_nD(
+  xmin = -.5*NGblen, xmax = 0.5*NGblen, ymin = -.5*NGblen, ymax = 0.5*NGblen, options = "vdiv bins=100 limits[-0.6 0.6]; lambda bins=30 limits[1.0 20.0]",
+  filename = "Divergence.dip")
+AT (0, 0, bendL+0.0005) RELATIVE Bender2
+ROTATED (-.70, 0, 0) RELATIVE source
 
-COMPONENT vorpl  = Guide(w1=NGblen, h1=NGblen, w2=NGblen, h2=NGblen, l=vorPl,
-                         R0=0.99, Qc=0.02174, alpha=6.07, m=dfltM, W=0.003)
-  AT (0,0,bendL+0.001) RELATIVE Bender2
-  ROTATED (-.70,0,0)   RELATIVE source
+COMPONENT vorpl = Guide(w1 = NGblen, h1 = NGblen, w2 = NGblen, h2 = NGblen, l = vorPl, R0 = 0.99, Qc = 0.02174, alpha = 6.07, m = dfltM, W = 0.003)
+AT (0, 0, bendL+0.001) RELATIVE Bender2
+ROTATED (-.70, 0, 0) RELATIVE source
 
-COMPONENT passNL = Guide(w1=NGblen, h1=NGblen, w2=NGblen, h2=NGblen, l=PolTot-vorPl+0.0003,
-                         R0=0.99, Qc=0.02174, alpha=6.07, m=dfltM, W=0.003)
-  WHEN (cnum<0.5)
-  AT (0, 0, vorPl+0.0001) RELATIVE vorpl
-  ROTATED (0,0,0)   RELATIVE vorpl
+COMPONENT passNL = Guide(
+  w1 = NGblen, h1 = NGblen, w2 = NGblen, h2 = NGblen, l = PolTot-vorPl+0.0003, R0 = 0.99, Qc = 0.02174, alpha = 6.07, m = dfltM, W = 0.003)
+WHEN (cnum<0.5)
+AT (0, 0, vorPl+0.0001) RELATIVE vorpl
+ROTATED (0, 0, 0) RELATIVE vorpl
 
-COMPONENT cav1 = CavitiesIn(xw=0.05,yw=0.05,xc=cnum,yc=1)
-  WHEN (cnum>=0.5)
-  AT (0, 0, vorPl+0.0001) RELATIVE vorpl
-  ROTATED (0,0,ROT) RELATIVE vorpl
+COMPONENT cav1 = CavitiesIn(xw = 0.05, yw = 0.05, xc = cnum, yc = 1)
+WHEN (cnum>=0.5)
+AT (0, 0, vorPl+0.0001) RELATIVE vorpl
+ROTATED (0, 0, ROT) RELATIVE vorpl
 
 /* Polarizer as parametrized by H. Frielinghaus for KWS-1 at FRM-2, Mirror pars by Swiss Neutronics */
-COMPONENT polzr  = Transmission_polarisatorABSnT(
-  w1 = polz_w1, h1 = 0.05,
-  w2 = polz_w2, h2 = 0.05,
-  l  = PolLen,
-  R0 = 0.99, Qc = 0.02174, alpha = 4.25, W = 0.003,
-  mleft = dfltM, mright = dfltM, mtop = Min, mbottom = Min,
-  waferD = 0.0003, FeD=2.16e-6, Si_i = 0.25, Si_a = 0.215,
-  R0_up = 0.99,   Qc_up = 0.0055,    alpha_up = 6.2,   W_up = 0.002,   mup = 2.2,
-  R0_down = 0.99, Qc_down = 0.02174, alpha_down = 3.4, W_down = 0.004, mdown = MDOWN )
+COMPONENT polzr = Transmission_polarisatorABSnT(
+  w1 = polz_w1, h1 = 0.05, w2 = polz_w2, h2 = 0.05, l = PolLen, R0 = 0.99, Qc = 0.02174, alpha = 4.25, W = 0.003, mleft = dfltM, mright = dfltM, mtop = Min,
+  mbottom = Min, waferD = 0.0003, FeD = 2.16e-6, Si_i = 0.25, Si_a = 0.215, R0_up = 0.99, Qc_up = 0.0055, alpha_up = 6.2, W_up = 0.002, mup = 2.2,
+  R0_down = 0.99, Qc_down = 0.02174, alpha_down = 3.4, W_down = 0.004, mdown = MDOWN)
+WHEN (cnum>=0.5)
+AT (0, 0, 0.0001) RELATIVE cav1
+ROTATED (0, 0, 0) RELATIVE cav1
 
-  WHEN (cnum>=0.5)
-  AT (0, 0, 0.0001) RELATIVE cav1
-  ROTATED (0,0,0) RELATIVE cav1
+COMPONENT cav2 = CavitiesOut(xw = 0.05, yw = 0.05)
+WHEN (cnum>=0.5)
+AT (0, 0, PolLen+0.0001) RELATIVE polzr
+ROTATED (0, 0, 0) RELATIVE cav1
 
-COMPONENT cav2 = CavitiesOut(xw=0.05,yw=0.05)
-  WHEN (cnum>=0.5)
-  AT (0, 0, PolLen+0.0001) RELATIVE polzr
-  ROTATED (0,0,0) RELATIVE cav1
+COMPONENT guide1 = Guide(
+  w1 = NGblen, h1 = NGblen, w2 = NGblen, h2 = NGblen, l = PolTot-PolLen-vorPl, R0 = 0.99, Qc = 0.02174, alpha = 6.07, m = dfltM, W = 0.003)
+WHEN (cnum>=0.5)
+AT (0, 0, 0.0001) RELATIVE cav2
+ROTATED (0, 0, 0) RELATIVE vorpl
 
-COMPONENT guide1 = Guide(w1=NGblen, h1=NGblen, w2=NGblen, h2=NGblen, l=PolTot-PolLen-vorPl,
-                        R0=0.99, Qc=0.02174, alpha=6.07, m=dfltM, W=0.003)
-  WHEN (cnum>=0.5)
-  AT (0, 0, 0.0001) RELATIVE cav2
-  ROTATED (0,0,0)   RELATIVE vorpl
+COMPONENT guide2 = Guide(w1 = NGblen, h1 = NGblen, w2 = NGblen, h2 = NGblen, l = 20.001-Clen, R0 = 0.99, Qc = 0.02174, alpha = 6.07, m = dfltM, W = 0.003)
+AT (0, 0, PolTot+0.0007) RELATIVE vorpl
+ROTATED (0, 0, 0) RELATIVE vorpl
 
-COMPONENT guide2 = Guide(w1=NGblen, h1=NGblen, w2=NGblen, h2=NGblen, l=20.001-Clen,
-                        R0=0.99, Qc=0.02174, alpha=6.07, m=dfltM, W=0.003)
-  AT (0, 0, PolTot+0.0007) RELATIVE vorpl
-  ROTATED (0,0,0)   RELATIVE vorpl
-
-COMPONENT smpap  = Slit(xmin=-0.5*SampD,xmax=0.5*SampD,ymin=-0.5*SampD,ymax=0.5*SampD)
-  AT (0, 0,20.0020) RELATIVE guide2
-  ROTATED (0,0,0)   RELATIVE vorpl
-
-
+COMPONENT smpap = Slit(xmin = -0.5*SampD, xmax = 0.5*SampD, ymin = -0.5*SampD, ymax = 0.5*SampD)
+AT (0, 0, 20.0020) RELATIVE guide2
+ROTATED (0, 0, 0) RELATIVE vorpl
 
 SPLIT 2000 COMPONENT repeat = Arm()
-  AT (0, 0,20.00367) RELATIVE guide2
-  ROTATED (0,0,0)   RELATIVE vorpl
+AT (0, 0, 20.00367) RELATIVE guide2
+ROTATED (0, 0, 0) RELATIVE vorpl
 
-COMPONENT sample = SANS_benchmark2(xwidth=2.0*SampD, yheight=2.0*SampD, zthick=0.001, model=modnum, dsdw_inc=incs, sc_aim=0.90, sans_aim=0.95, singlesp = sglscatt)
-   AT (0,0,20.0040) RELATIVE guide2
-  ROTATED (0,0,0)   RELATIVE vorpl
+COMPONENT sample = SANS_benchmark2(
+  xwidth = 2.0*SampD, yheight = 2.0*SampD, zthick = 0.001, model = modnum, dsdw_inc = incs, sc_aim = 0.90, sans_aim = 0.95, singlesp = sglscatt)
+AT (0, 0, 20.0040) RELATIVE guide2
+ROTATED (0, 0, 0) RELATIVE vorpl
 
 COMPONENT det = TOFSANSdet( plength=0.003163, ssdist=22.0124+2.0*bendL+PolTot,
                                coldis = Clen, Sthckn = 0.1,
@@ -208,7 +194,7 @@ COMPONENT det = TOFSANSdet( plength=0.003163, ssdist=22.0124+2.0*bendL+PolTot,
   ROTATED (0,0,0)   RELATIVE vorpl
 
 COMPONENT Virtual_Beamstop_near = Arm()
-  AT (0,0,Clen*0.2-0.001) RELATIVE sample
+AT (0, 0, Clen*0.2-0.001) RELATIVE sample
 EXTEND %{
   PROP_Z0;
   double r2=x*x + y*y;
@@ -217,16 +203,17 @@ EXTEND %{
   }
 %}
 
-COMPONENT PSDnear = PSD_monitor(xwidth=1, yheight=1, restore_neutron=1, nx=300, ny=300)
-  WHEN !BS1 AT (0,0,Clen*0.2) RELATIVE sample
-  
-COMPONENT det1   = Monitor_nD(xmin=-0.5, xmax=0.5, ymin=-0.5, ymax=0.5,
-                                  options ="kxy bins=300 limits=[0.0025,0.80]", filename ="short_dist.txt")
-  WHEN !BS1 AT (0,0, Clen*0.2) RELATIVE sample
-  ROTATED (0,0,0)   RELATIVE vorpl
+COMPONENT PSDnear = PSD_monitor(xwidth = 1, yheight = 1, restore_neutron = 1, nx = 300, ny = 300)
+WHEN !BS1
+AT (0, 0, Clen*0.2) RELATIVE sample
+
+COMPONENT det1 = Monitor_nD(xmin = -0.5, xmax = 0.5, ymin = -0.5, ymax = 0.5, options = "kxy bins=300 limits=[0.0025,0.80]", filename = "short_dist.txt")
+WHEN !BS1
+AT (0, 0, Clen*0.2) RELATIVE sample
+ROTATED (0, 0, 0) RELATIVE vorpl
 
 COMPONENT Virtual_Beamstop_far = Arm()
-  AT (0,0,Clen-0.001) RELATIVE sample
+AT (0, 0, Clen-0.001) RELATIVE sample
 EXTEND %{
   PROP_Z0;
   double r2=x*x + y*y;
@@ -235,14 +222,14 @@ EXTEND %{
   }
 %}
 
-COMPONENT PSDfar = PSD_monitor(xwidth=1, yheight=1, restore_neutron=1, nx=300, ny=300)
-  WHEN !BS2 AT (0,0,Clen) RELATIVE sample
-  
-COMPONENT det2   = Monitor_nD(xmin=-0.5, xmax=0.5, ymin=-0.5, ymax=0.5, 
-                                  options ="kxy bins=300 limits=[0.0005,0.16]", filename ="long__dist.txt")
-  WHEN !BS2 AT (0,0, Clen    ) RELATIVE sample
-  ROTATED (0,0,0)   RELATIVE vorpl
+COMPONENT PSDfar = PSD_monitor(xwidth = 1, yheight = 1, restore_neutron = 1, nx = 300, ny = 300)
+WHEN !BS2
+AT (0, 0, Clen) RELATIVE sample
 
+COMPONENT det2 = Monitor_nD(xmin = -0.5, xmax = 0.5, ymin = -0.5, ymax = 0.5, options = "kxy bins=300 limits=[0.0005,0.16]", filename = "long__dist.txt")
+WHEN !BS2
+AT (0, 0, Clen) RELATIVE sample
+ROTATED (0, 0, 0) RELATIVE vorpl
 
 FINALLY
 %{

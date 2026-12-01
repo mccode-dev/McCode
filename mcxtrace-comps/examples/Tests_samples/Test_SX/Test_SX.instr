@@ -36,7 +36,7 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT Test_SX(string reflections="Mo.lau", int index=1, E0 = 7, dE = 6.9)
+DEFINE INSTRUMENT Test_SX(string reflections = "Mo.lau", int index = 1, E0 = 7, dE = 6.9)
 
 USERVARS %{
   int Stype;
@@ -57,17 +57,14 @@ INITIALIZE %{
   %}
 
 TRACE
-COMPONENT src = Source_flat(
-    yheight = 1e-3, xwidth = 1e-3, dist = 10, focus_xw = 1e-3,
-    focus_yh = 1e-3, E0 = E0, dE = dE)
+COMPONENT src = Source_flat(yheight = 1e-3, xwidth = 1e-3, dist = 10, focus_xw = 1e-3, focus_yh = 1e-3, E0 = E0, dE = dE)
 AT (0, 0, 0) ABSOLUTE
 
-COMPONENT sample_pos=Arm()
+COMPONENT sample_pos = Arm()
 AT (0, 0, 10) RELATIVE PREVIOUS
 
-COMPONENT sample = Single_crystal(reflections=reflections, material_datafile="NULL", 
-    radius = .5e-4, yheight = 1e-3, mosaic=5)
-    WHEN(index==1)
+COMPONENT sample = Single_crystal(reflections = reflections, material_datafile = "NULL", radius = .5e-4, yheight = 1e-3, mosaic = 5)
+WHEN (index==1)
 AT (0, 0, 0) RELATIVE sample_pos
 EXTEND %{
   if(!SCATTERED) ABSORB;
@@ -75,9 +72,8 @@ EXTEND %{
   else Stype=FLUORESCENCE;
 %}
 
-COMPONENT sampleF = FluoCrystal(material=reflections,
-    radius = .5e-4, yheight = 1e-3, mosaic=5)
-    WHEN(index==2)
+COMPONENT sampleF = FluoCrystal(material = reflections, radius = .5e-4, yheight = 1e-3, mosaic = 5)
+WHEN (index==2)
 AT (0, 0, 0) RELATIVE sample_pos
 EXTEND %{
   if(!SCATTERED) ABSORB;
@@ -85,8 +81,7 @@ EXTEND %{
 %}
 
 // Fluorescence+SX in a GROUP
-COMPONENT FluoG = Fluorescence(
-  radius = .5e-4, yheight = 1e-3, material=reflections, p_interact=0.5)
+COMPONENT FluoG = Fluorescence(radius = .5e-4, yheight = 1e-3, material = reflections, p_interact = 0.5)
 WHEN (index == 3)
 AT (0, 0, 0) RELATIVE sample_pos
 GROUP FluSX
@@ -94,7 +89,7 @@ EXTEND %{
   if (SCATTERED) Stype = type;
 %}
 
-COMPONENT SX = COPY(sample)(sigma_inc=-1)
+COMPONENT SX = COPY(sample)(sigma_inc = -1)
 WHEN (index == 3)
 AT (0, 0, 0) RELATIVE sample_pos
 GROUP FluSX
@@ -105,12 +100,10 @@ EXTEND %{
   } else ABSORB;
 %}
 
-COMPONENT psd4pi = PSD_monitor_4PI(
-    nx = 180, ny = 180, filename = "psd4pi", radius = 0.1, restore_xray = 1)
+COMPONENT psd4pi = PSD_monitor_4PI(nx = 180, ny = 180, filename = "psd4pi", radius = 0.1, restore_xray = 1)
 AT (0, 0, 0) RELATIVE sample
 
-COMPONENT psd_Diff = PSD_monitor_4PI(
-    nx = 180, ny = 180, filename = "psd4pi_diff", radius = 0.1, restore_xray = 1)
+COMPONENT psd_Diff = PSD_monitor_4PI(nx = 180, ny = 180, filename = "psd4pi_diff", radius = 0.1, restore_xray = 1)
 WHEN (Stype == DIFFRACTION)
 AT (0, 0, 0) RELATIVE sample
 

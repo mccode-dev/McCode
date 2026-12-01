@@ -41,7 +41,7 @@
 *
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT Unittest_SPLIT_sample(int SAMPLE=1, int SPLITS=10, Pp0=1)
+DEFINE INSTRUMENT Unittest_SPLIT_sample(int SAMPLE = 1, int SPLITS = 10, Pp0 = 1)
 
 DECLARE
 %{
@@ -59,7 +59,7 @@ INITIALIZE
 TRACE
 
 COMPONENT Arm = Arm()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 EXTEND %{
   // position x in one of 100 bins
   x = randpm1()*0.0005;
@@ -72,48 +72,49 @@ EXTEND %{
 %}
 
 SPLIT SPLITS COMPONENT Slit = Arm()
-  AT (0,0,0) ABSOLUTE
- 
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT Incoh = Incoherent(radius=0.01,focus_r=1, target_z=1)
-  WHEN (SAMPLE==1) AT (0,0,0.1) RELATIVE Slit
+COMPONENT Incoh = Incoherent(radius = 0.01, focus_r = 1, target_z = 1)
+WHEN (SAMPLE==1)
+AT (0, 0, 0.1) RELATIVE Slit
 EXTEND %{
   if(!SCATTERED) ABSORB;
   p = INSTRUMENT_GETPAR(Pp0);
 %}
 
-COMPONENT Powder = PowderN(radius=0.01,reflections="Al.lau",barns=0,p_inc=0.01,p_transmit=0.01)
-  WHEN (SAMPLE==2) AT (0,0,0.1) RELATIVE Slit
+COMPONENT Powder = PowderN(radius = 0.01, reflections = "Al.lau", barns = 0, p_inc = 0.01, p_transmit = 0.01)
+WHEN (SAMPLE==2)
+AT (0, 0, 0.1) RELATIVE Slit
 EXTEND %{
   if(!SCATTERED) ABSORB;
   p = INSTRUMENT_GETPAR(Pp0);
 %}
 
-COMPONENT SX = Single_crystal(radius=0.01,reflections="Al.lau",mosaic=20,order=1)
-  WHEN (SAMPLE==3) AT (0,0,0.1) RELATIVE Slit
+COMPONENT SX = Single_crystal(radius = 0.01, reflections = "Al.lau", mosaic = 20, order = 1)
+WHEN (SAMPLE==3)
+AT (0, 0, 0.1) RELATIVE Slit
 EXTEND %{
   if(!SCATTERED) ABSORB;
   p = INSTRUMENT_GETPAR(Pp0);
 %}
 
+COMPONENT PSD = PSD_monitor_4PI(radius = 1, filename = "splits", nx = 100, ny = 100, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Incoh
 
-COMPONENT PSD = PSD_monitor_4PI(radius=1, filename="splits", nx=100, ny=100, restore_neutron=1)
- AT (0,0,0) RELATIVE Incoh
-	 
-COMPONENT PSD_transmission = PSD_monitor(xwidth=0.01, yheight=0.01, filename="splits_transmission", nx=100, ny=100, restore_neutron=1)
- AT (0,0,0.1) RELATIVE Incoh
-	  
+COMPONENT PSD_transmission = PSD_monitor(xwidth = 0.01, yheight = 0.01, filename = "splits_transmission", nx = 100, ny = 100, restore_neutron = 1)
+AT (0, 0, 0.1) RELATIVE Incoh
+
 COMPONENT detector_direction_1 = Arm()
- AT (0,0,0) RELATIVE Incoh
- ROTATED (0, 29.65, 0) RELATIVE Incoh
-	   
+AT (0, 0, 0) RELATIVE Incoh
+ROTATED (0, 29.65, 0) RELATIVE Incoh
+
 COMPONENT detector_direction_2 = Arm()
- AT (0,0,0) RELATIVE Incoh
- ROTATED (26.3, 0, 0) RELATIVE detector_direction_1
-	   
-COMPONENT PSD_scattered = PSD_monitor(xwidth=0.02, yheight=0.02, filename="splits_scattered", nx=100, ny=100, restore_neutron=1)
- AT (0,0,0.5) RELATIVE detector_direction_2
-  
+AT (0, 0, 0) RELATIVE Incoh
+ROTATED (26.3, 0, 0) RELATIVE detector_direction_1
+
+COMPONENT PSD_scattered = PSD_monitor(xwidth = 0.02, yheight = 0.02, filename = "splits_scattered", nx = 100, ny = 100, restore_neutron = 1)
+AT (0, 0, 0.5) RELATIVE detector_direction_2
+
 FINALLY
 %{
 %}

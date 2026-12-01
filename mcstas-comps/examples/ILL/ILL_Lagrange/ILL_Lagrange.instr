@@ -46,7 +46,8 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT ILL_Lagrange(lambda=0.897, DM=1.807, RV=-1, string coh="Rb_liq_coh.sqw", string inc="Rb_liq_inc.sqw", L1=6.35, L2=2.55, L3=0.901, verbose=1)
+DEFINE INSTRUMENT ILL_Lagrange(
+  lambda = 0.897, DM = 1.807, RV = -1, string coh = "Rb_liq_coh.sqw", string inc = "Rb_liq_inc.sqw", L1 = 6.35, L2 = 2.55, L3 = 0.901, verbose = 1)
 
 
 /* The DECLARE section allows us to declare variables or  small      */
@@ -105,77 +106,64 @@ INITIALIZE
 TRACE
 
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* Hot source at the ILL */
 COMPONENT Source = Source_gen(
-    xwidth = 0.05, yheight=0.20, dist = L1, focus_xw = fabs(0.18*sin(A1*DEG2RAD)), focus_yh = 0.20,
-    lambda0 = lambda, dlambda = lambda*0.03,
-    T1=1695,I1=1.74e13,T2=708,I2=3.9e12)
-  AT (0, 0, 0) RELATIVE Origin
+  xwidth = 0.05, yheight = 0.20, dist = L1, focus_xw = fabs(0.18*sin(A1*DEG2RAD)), focus_yh = 0.20, lambda0 = lambda, dlambda = lambda*0.03, T1 = 1695,
+  I1 = 1.74e13, T2 = 708, I2 = 3.9e12)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT PSD = PSD_monitor(
-     nx = 20, ny = 20, filename = "PSD1", xwidth = 0.03,
-     yheight = 0.03)
-   AT (0, 0, L1-0.5) RELATIVE Source
+COMPONENT PSD = PSD_monitor(nx = 20, ny = 20, filename = "PSD1", xwidth = 0.03, yheight = 0.03)
+AT (0, 0, L1-0.5) RELATIVE Source
 
 /* L_monitor: just sensitive to the neutron wavelength. 1D histogram measured in AA*/
-COMPONENT Lmon1 = L_monitor(
-    nL = 50, filename = "Lmon1", xwidth = 0.1, yheight = 0.1,
-    Lmin = lambda*0.95, Lmax = lambda*1.05)
-  AT (0, 0, 0.01) RELATIVE PREVIOUS
+COMPONENT Lmon1 = L_monitor(nL = 50, filename = "Lmon1", xwidth = 0.1, yheight = 0.1, Lmin = lambda*0.95, Lmax = lambda*1.05)
+AT (0, 0, 0.01) RELATIVE PREVIOUS
 
 /* monochromator cradle ===================================================== */
 COMPONENT mono_cradle = Arm()
-  AT (0, 0, L1) RELATIVE Origin
-  ROTATED (0, A1, 0) RELATIVE Origin
+AT (0, 0, L1) RELATIVE Origin
+ROTATED (0, A1, 0) RELATIVE Origin
 
-SPLIT COMPONENT Monok = Monochromator_curved(
-    width = 0.18, height = 0.2, NH = 1, NV = 7, RV=RV,
-    mosaich = 30, mosaicv = 30, DM = DM)
-  AT (0, 0, 0) RELATIVE mono_cradle
+SPLIT COMPONENT Monok = Monochromator_curved(width = 0.18, height = 0.2, NH = 1, NV = 7, RV = RV, mosaich = 30, mosaicv = 30, DM = DM)
+AT (0, 0, 0) RELATIVE mono_cradle
 
 /* TIP: positioning diffraction direction for monok (order 1) */
 COMPONENT mono_out = Arm()
-  AT (0, 0, 0) RELATIVE mono_cradle
-  ROTATED (0, 2*A1, 0) RELATIVE Origin
+AT (0, 0, 0) RELATIVE mono_cradle
+ROTATED (0, 2*A1, 0) RELATIVE Origin
 
- COMPONENT Lmon2 = L_monitor(
-     nL = 50, filename = "Lmon2", xwidth = 0.1, yheight = 0.1,
-     Lmin = lambda*0.95, Lmax = lambda*1.05)
-   AT (0, 0, 0.2) RELATIVE mono_out
+COMPONENT Lmon2 = L_monitor(nL = 50, filename = "Lmon2", xwidth = 0.1, yheight = 0.1, Lmin = lambda*0.95, Lmax = lambda*1.05)
+AT (0, 0, 0.2) RELATIVE mono_out
 
 /* sample =================================================================== */
 
-COMPONENT Sample_mon = Monitor_nD(
-     bins=20, xwidth = 0.03, yheight = 0.03, options="x y, per cm2")
-   AT (0, 0, L2-0.05) RELATIVE mono_out
+COMPONENT Sample_mon = Monitor_nD(bins = 20, xwidth = 0.03, yheight = 0.03, options = "x y, per cm2")
+AT (0, 0, L2-0.05) RELATIVE mono_out
 
 SPLIT COMPONENT SamplePosition = Arm()
-  AT (0, 0, L2) RELATIVE mono_out
+AT (0, 0, L2) RELATIVE mono_out
 EXTEND %{
   flag_env=0;
   vix=vx,viy=vy,viz=vz;
 %}
 
-COMPONENT cryostat_in = PowderN(radius=0.035, yheight=.1,reflections="Al.laz", thickness=2e-3, concentric=1,p_inc=0.2,p_transmit=0.7)
-  AT (0, 0, 0) RELATIVE SamplePosition
-  EXTEND %{
+COMPONENT cryostat_in = PowderN(radius = 0.035, yheight = .1, reflections = "Al.laz", thickness = 2e-3, concentric = 1, p_inc = 0.2, p_transmit = 0.7)
+AT (0, 0, 0) RELATIVE SamplePosition
+EXTEND %{
   if (SCATTERED) flag_env++;
 %}
 
-COMPONENT Sample = Isotropic_Sqw(
-    Sqw_coh = coh, Sqw_inc = inc, radius = 0.008/2,
-    yheight = 0.04, p_interact=1, order=1, verbose=0)
-  AT (0, 0, 0) RELATIVE SamplePosition
-EXTEND
-%{
+COMPONENT Sample = Isotropic_Sqw(Sqw_coh = coh, Sqw_inc = inc, radius = 0.008/2, yheight = 0.04, p_interact = 1, order = 1, verbose = 0)
+AT (0, 0, 0) RELATIVE SamplePosition
+EXTEND %{
   if (!SCATTERED)
     ABSORB; /* TIP: perfect beamstop */
 %}
 
-COMPONENT cryostat_out = COPY(cryostat_in)(concentric=0)
-   AT (0, 0, 0) RELATIVE SamplePosition
+COMPONENT cryostat_out = COPY(cryostat_in)(concentric = 0)
+AT (0, 0, 0) RELATIVE SamplePosition
 EXTEND %{
   if (SCATTERED) flag_env++;
   RotateNeutron = RAD2DEG*atan2(vx,vz);
@@ -206,21 +194,17 @@ EXTEND %{
  */
 
 COMPONENT Barrel_PSD_monitor = Monitor_nD(
-  options = "banana, theta limits=[-180 180] bins=360, y bins=50",
-  radius  = L3*sin(A5*DEG2RAD)/2, yheight = L3, restore_neutron=1
-  )
-  AT (0,-L3/2,0) RELATIVE Sample
+  options = "banana, theta limits=[-180 180] bins=360, y bins=50", radius = L3*sin(A5*DEG2RAD)/2, yheight = L3, restore_neutron = 1)
+AT (0, -L3/2, 0) RELATIVE Sample
 
-
-COMPONENT Barrel_PSD_monitor2 = COPY(Barrel_PSD_monitor)
-  (options = "banana, theta limits=[-180 180] bins=360, energy limits=[0 100] bins=50",
-    restore_neutron=1)
-  AT (0,-L3/2,0) RELATIVE Sample
+COMPONENT Barrel_PSD_monitor2 = COPY(Barrel_PSD_monitor)(
+  options = "banana, theta limits=[-180 180] bins=360, energy limits=[0 100] bins=50", restore_neutron = 1)
+AT (0, -L3/2, 0) RELATIVE Sample
 
 /* now we should rotate the neutron by RotateNeutron angle to bring it in the YZ plane */
 COMPONENT RotateNeutron = Arm()
-  AT (0,0,0) RELATIVE Sample
-  EXTEND %{
+AT (0, 0, 0) RELATIVE Sample
+EXTEND %{
 
 /* this code is copied from Rotator.comp which parameters are set static at INIT */
 /* here we want a dynamic rotation for every neutron */
@@ -232,28 +216,24 @@ COMPONENT RotateNeutron = Arm()
     coords_get(rot_apply(R, coords_set(vx,vy,vz)), &vx, &vy, &vz);
   %}
 
-
 /* all neutrons are now with x=vx=0 */
-COMPONENT Barrel_PSD_monitor3 = Monitor_nD
-  (xwidth=0.01, yheight=0.669, options = "energy limits=[0 100] bins=100, y bins=20",
-    restore_neutron=1)
-  AT (0,-L3/2,L3*sin(A5*DEG2RAD)/2) RELATIVE Sample
+COMPONENT Barrel_PSD_monitor3 = Monitor_nD(xwidth = 0.01, yheight = 0.669, options = "energy limits=[0 100] bins=100, y bins=20", restore_neutron = 1)
+AT (0, -L3/2, L3*sin(A5*DEG2RAD)/2) RELATIVE Sample
 
 /* install the analyser. Reflectivity at Ef=4.5 Kf=1.474 -> R=0.81 */
 COMPONENT AnalyserMount = Arm()
-  AT (0,-L3/2,L3*sin(A5*DEG2RAD)/2) RELATIVE Sample
+AT (0, -L3/2, L3*sin(A5*DEG2RAD)/2) RELATIVE Sample
 
-SPLIT COMPONENT Analyser = Monochromator_curved(
-  width=.05, height=0.669, RV=RVA, NV=11, NH=1, DM=3.355, reflect="HOPG.rfl")
-  AT (0,0,0)       RELATIVE AnalyserMount
-  ROTATED (0,90,0) RELATIVE AnalyserMount
+SPLIT COMPONENT Analyser = Monochromator_curved(width = .05, height = 0.669, RV = RVA, NV = 11, NH = 1, DM = 3.355, reflect = "HOPG.rfl")
+AT (0, 0, 0) RELATIVE AnalyserMount
+ROTATED (0, 90, 0) RELATIVE AnalyserMount
 GROUP POSTsample
 EXTEND %{
     if (!SCATTERED) ABSORB; /* perferct beam stop to account for the B4C block */
 %}
 
 COMPONENT KillDirectBeam = Arm()
-  AT (0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 GROUP POSTsample
 EXTEND %{
   // For some reason, the above B4C solution is not enough to block on mcstas-3.0.
@@ -263,20 +243,19 @@ EXTEND %{
 %}
 
 COMPONENT DetectorMount = Arm()
-  AT (0,-L3, 0) RELATIVE Sample
+AT (0, -L3, 0) RELATIVE Sample
 
-COMPONENT Detector = Monitor_nD(
-  xwidth=.01, yheight=.1, options="energy limits=[0 100] bins=100, y bins=50", restore_neutron=1)
-  AT (0, 0, 0)       RELATIVE DetectorMount
-  ROTATED (90, 0, 0) RELATIVE DetectorMount
+COMPONENT Detector = Monitor_nD(xwidth = .01, yheight = .1, options = "energy limits=[0 100] bins=100, y bins=50", restore_neutron = 1)
+AT (0, 0, 0) RELATIVE DetectorMount
+ROTATED (90, 0, 0) RELATIVE DetectorMount
 
 COMPONENT Detector_Sqw = Sqw_monitor(
-  vix="vix",viy="viy",viz="viz",filename="Detector_Sqw",qmin=0,qmax=10,Emin=-100,Emax=100,nq=20,nE=100)
-  AT (0, 0, 0)       RELATIVE DetectorMount
-  ROTATED (90, 0, 0) RELATIVE DetectorMount
+  vix = "vix", viy = "viy", viz = "viz", filename = "Detector_Sqw", qmin = 0, qmax = 10, Emin = -100, Emax = 100, nq = 20, nE = 100)
+AT (0, 0, 0) RELATIVE DetectorMount
+ROTATED (90, 0, 0) RELATIVE DetectorMount
 
-COMPONENT Detector_Sqw_env = COPY(PREVIOUS)(filename="Detector_Sqw_env")
+COMPONENT Detector_Sqw_env = COPY(PREVIOUS)(filename = "Detector_Sqw_env")
 WHEN (flag_env)
-AT (0, 0, 0)       RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 END

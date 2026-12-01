@@ -61,8 +61,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_Incoherent_MS(flux_mult=0.5512,thick=0.001, 
-				     int total_scattering=0, string sample="thin", int order=1)
+DEFINE INSTRUMENT Test_Incoherent_MS(flux_mult = 0.5512, thick = 0.001, int total_scattering = 0, string sample = "thin", int order = 1)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -114,75 +113,37 @@ INITIALIZE
 TRACE
 
 COMPONENT origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT source = Source_simple(
-    yheight = 0.01,
-    xwidth = 0.01,
-    dist = 10.5,
-    focus_xw = .01,
-    focus_yh = .01,
-    E0 = E_i,
-    dE = 0.1,
-    flux = 1e14*flux_mult
-) AT (0, 0, 0) RELATIVE origin
+COMPONENT source = Source_simple(yheight = 0.01, xwidth = 0.01, dist = 10.5, focus_xw = .01, focus_yh = .01, E0 = E_i, dE = 0.1, flux = 1e14*flux_mult)
+AT (0, 0, 0) RELATIVE origin
 ROTATED (0, 0, 0) RELATIVE origin
 
-COMPONENT pre_samp_arm = Arm(
-    ) AT (0, 0, 10.475) RELATIVE source
+COMPONENT pre_samp_arm = Arm()
+AT (0, 0, 10.475) RELATIVE source
 
-COMPONENT pre_samp_det = PSD_monitor(
-    nx = 200,
-    ny = 200,
-    filename="pre_det",
-    xwidth = 0.01,
-    yheight = 0.01,
-    restore_neutron = 1
-) AT (0, 0, -thick) RELATIVE pre_samp_arm
+COMPONENT pre_samp_det = PSD_monitor(nx = 200, ny = 200, filename = "pre_det", xwidth = 0.01, yheight = 0.01, restore_neutron = 1)
+AT (0, 0, -thick) RELATIVE pre_samp_arm
 
-
-COMPONENT arm_sample = Arm(
-    
-) AT (0, 0, 0.025) RELATIVE pre_samp_arm
+COMPONENT arm_sample = Arm()
+AT (0, 0, 0.025) RELATIVE pre_samp_arm
 ROTATED (0, 0, 0) RELATIVE pre_samp_arm
 
-
-COMPONENT box_sample = Incoherent(
-    xwidth=0.03,
-    yheight=0.03,
-    focus_xw=focus_w,
-    focus_yh=focus_h,
-    target_index=3,
-    zdepth=thick,
-    order=order
-) WHEN (sample_case)
+COMPONENT box_sample = Incoherent(xwidth = 0.03, yheight = 0.03, focus_xw = focus_w, focus_yh = focus_h, target_index = 3, zdepth = thick, order = order)
+WHEN (sample_case)
 AT (0, 0, thick/2) RELATIVE arm_sample
 ROTATED (0, 0, 0) RELATIVE arm_sample
 
-COMPONENT total_scat = PSD_monitor_4PI(
-    nx = 360,
-    ny = 360,
-    radius=0.1,
-    restore_neutron=1,
-    filename="total_scat"
-) WHEN (total_scattering)
+COMPONENT total_scat = PSD_monitor_4PI(nx = 360, ny = 360, radius = 0.1, restore_neutron = 1, filename = "total_scat")
+WHEN (total_scattering)
 AT (0, 0, 0) RELATIVE arm_sample
 
-
-COMPONENT arm_det = Arm(
-) AT (0, 0, 0) RELATIVE arm_sample
+COMPONENT arm_det = Arm()
+AT (0, 0, 0) RELATIVE arm_sample
 ROTATED (0, det_rot, 0) RELATIVE arm_sample
 
-
-COMPONENT psd_det = PSD_monitor(
-    nx = 200,
-    ny = 200,
-    filename="post_det",
-    xwidth = 0.031622776602,
-    yheight = 0.031622776602,
-    restore_neutron = 1
-) AT (0, 0, 1) RELATIVE arm_det
-
+COMPONENT psd_det = PSD_monitor(nx = 200, ny = 200, filename = "post_det", xwidth = 0.031622776602, yheight = 0.031622776602, restore_neutron = 1)
+AT (0, 0, 1) RELATIVE arm_det
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

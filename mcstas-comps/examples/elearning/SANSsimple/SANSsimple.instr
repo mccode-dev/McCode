@@ -44,7 +44,9 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT SANSsimple(pinhole_rad=0.004,LC=3,LD=3,Lambda=6, DLambda=0.6, R=400, dR=0, dbilayer=35, PHI=1e-2, Delta_Rho=0.6, Qmax=0.3, BEAMSTOP=1,SAMPLE=1,Sigma_a=0)
+DEFINE INSTRUMENT SANSsimple(
+  pinhole_rad = 0.004, LC = 3, LD = 3, Lambda = 6, DLambda = 0.6, R = 400, dR = 0, dbilayer = 35, PHI = 1e-2, Delta_Rho = 0.6, Qmax = 0.3, BEAMSTOP = 1,
+  SAMPLE = 1, Sigma_a = 0)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -73,36 +75,28 @@ TRACE
 /* component. Other useful keywords are : ROTATED EXTEND GROUP PREVIOUS */
 /* Also think about adding a neutron source !                           */
 
-
-COMPONENT Origin = Progress_bar(
-    )
-  AT (0, 0, 0) RELATIVE ABSOLUTE
+COMPONENT Origin = Progress_bar()
+AT (0, 0, 0) RELATIVE ABSOLUTE
 
 /*COMPONENT Origin = Arm()
   AT (0,0,0) ABSOLUTE*/
 
-
 COMPONENT source = Source_Maxwell_3(
-    size=2*pinhole_rad, Lmin = Lambda-DLambda, Lmax =Lambda+DLambda , dist = LC,
-    focus_xw =pinhole_rad, focus_yh = pinhole_rad, T1 = 150.42, T2 = 38.74, T3 = 14.84,
-    I1 = 3.67e11, I2 = 3.64e11, I3 = 0.95e11)
-  AT (0, 0, 0) RELATIVE Origin
+  size = 2*pinhole_rad, Lmin = Lambda-DLambda, Lmax = Lambda+DLambda, dist = LC, focus_xw = pinhole_rad, focus_yh = pinhole_rad, T1 = 150.42, T2 = 38.74,
+  T3 = 14.84, I1 = 3.67e11, I2 = 3.64e11, I3 = 0.95e11)
+AT (0, 0, 0) RELATIVE Origin
 
 COMPONENT ArmSlit1 = Arm()
-  AT (0,0,6-LC+0.001) RELATIVE source
+AT (0, 0, 6-LC+0.001) RELATIVE source
 
-COMPONENT CircSlit1 = Slit(
-    radius = pinhole_rad)
-  AT (0, 0, 0) RELATIVE ArmSlit1
-
+COMPONENT CircSlit1 = Slit(radius = pinhole_rad)
+AT (0, 0, 0) RELATIVE ArmSlit1
 
 COMPONENT ArmSlit2 = Arm()
-  AT (0,0,6) RELATIVE source
+AT (0, 0, 6) RELATIVE source
 
-COMPONENT CircSlit2 = Slit(
-    radius = pinhole_rad)
-  AT (0, 0, 0) RELATIVE ArmSlit2
-
+COMPONENT CircSlit2 = Slit(radius = pinhole_rad)
+AT (0, 0, 0) RELATIVE ArmSlit2
 
 // COMPONENT LmonSlit2 = L_monitor(
 //     nchan = 100, filename = "LmonSlit2.txt", restore_neutron = 1,
@@ -119,28 +113,28 @@ COMPONENT CircSlit2 = Slit(
 //     nx = 128, ny = 128, filename = "PSDslit2.txt",xwidth = 0.05, yheight = 0.05, restore_neutron = 1 )
 //   AT (0, 0,3*nm) RELATIVE ArmSlit2
 
+COMPONENT SampleArm = Arm()
+AT (0, 0, 0.05) RELATIVE ArmSlit2
 
-COMPONENT SampleArm =  Arm()
-  AT (0,0,0.05) RELATIVE ArmSlit2
-
-	
 /* SPLIT 10 COMPONENT sample = SANS_Spheres_Abs(R=R, Phi=PHI, Delta_rho=Delta_Rho, sigma_a=Sigma_a,qmax=Qmax,xwidth=4*pinhole_rad,yheight=4*pinhole_rad) */
 /*    WHEN (SAMPLE) AT (0,0,0) RELATIVE SampleArm */
 
-SPLIT 10 COMPONENT sampleA = SANS_Liposomes_Abs(R=R, dR=dR, Phi=PHI, Delta_rho=Delta_Rho, dbilayer=dbilayer,  sigma_a=Sigma_a,qmax=Qmax,xwidth=4*pinhole_rad,yheight=4*pinhole_rad)
-  WHEN (SAMPLE==2) AT (0,0,0) RELATIVE SampleArm
+SPLIT 10 COMPONENT sampleA = SANS_Liposomes_Abs(
+  R = R, dR = dR, Phi = PHI, Delta_rho = Delta_Rho, dbilayer = dbilayer, sigma_a = Sigma_a, qmax = Qmax, xwidth = 4*pinhole_rad, yheight = 4*pinhole_rad)
+WHEN (SAMPLE==2)
+AT (0, 0, 0) RELATIVE SampleArm
 
-SPLIT 10 COMPONENT sampleB = Sans_liposomes_new(R=R, dR=dR, Phi=PHI, Delta_rho=Delta_Rho,  sigma_a=0.5,qmax=Qmax, Rdet=Rdet, dist=LD, xwidth=4*pinhole_rad,yheight=4*pinhole_rad)
-    WHEN (SAMPLE==1) AT (0,0,0) RELATIVE SampleArm
+SPLIT 10 COMPONENT sampleB = Sans_liposomes_new(
+  R = R, dR = dR, Phi = PHI, Delta_rho = Delta_Rho, sigma_a = 0.5, qmax = Qmax, Rdet = Rdet, dist = LD, xwidth = 4*pinhole_rad, yheight = 4*pinhole_rad)
+WHEN (SAMPLE==1)
+AT (0, 0, 0) RELATIVE SampleArm
 
-COMPONENT beamstop = Beamstop(
-    radius = 3*pinhole_rad)
-WHEN (BEAMSTOP)  AT (0, 0, LD-0.01) RELATIVE ArmSlit2
+COMPONENT beamstop = Beamstop(radius = 3*pinhole_rad)
+WHEN (BEAMSTOP)
+AT (0, 0, LD-0.01) RELATIVE ArmSlit2
 
-
-COMPONENT PSD = PSD_monitor(
-    nx = 128, ny = 128, filename = "PSD.txt",xwidth = 1, yheight = 1, restore_neutron = 1)
-  AT (0, 0,LD-0.001) RELATIVE ArmSlit2
+COMPONENT PSD = PSD_monitor(nx = 128, ny = 128, filename = "PSD.txt", xwidth = 1, yheight = 1, restore_neutron = 1)
+AT (0, 0, LD-0.001) RELATIVE ArmSlit2
 
 // COMPONENT PSD_rad = PSD_monitor_rad(
 //     nr = 100, filename ="PSD_rad.dat", filename_av = "PSD_rad_av.dat",
@@ -151,11 +145,10 @@ COMPONENT PSD = PSD_monitor(
 /* q_filename = "circPSD", rmax=0.5,dist=LD,lambda=Lambda) */
 /* AT (0,0,LD) RELATIVE ArmSlit2 */
 
-COMPONENT q_monitor =SANSQMonitor( 
-DistanceFromSample=LD, RadiusDetector=Rdet,
-restore_neutron=1, LambdaMin=Lambda-DLambda, RFilename="rdetector", qFilename="qdetector", NumberOfBins=100)
-AT (0,0,LD+0.001) RELATIVE ArmSlit2
-
+COMPONENT q_monitor = SANSQMonitor(
+  DistanceFromSample = LD, RadiusDetector = Rdet, restore_neutron = 1, LambdaMin = Lambda-DLambda, RFilename = "rdetector", qFilename = "qdetector",
+  NumberOfBins = 100)
+AT (0, 0, LD+0.001) RELATIVE ArmSlit2
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

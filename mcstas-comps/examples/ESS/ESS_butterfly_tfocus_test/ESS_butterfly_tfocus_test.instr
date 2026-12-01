@@ -39,7 +39,9 @@
 * Benchmarking website available at <a href="http://ess_butterfly.mcstas.org">http://ess_butterfly.mcstas.org</a>
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT ESS_butterfly_tfocus_test(string sector="N",beamline=1,Lmin=0.2,Lmax=20,c_performance=1,t_performance=1,int index=0,dist=100,cold=0.5,Yheight=0.03,delta=0,tfocus_dist=10,tfocus_time=0.01,tfocus_width=0.001)
+DEFINE INSTRUMENT ESS_butterfly_tfocus_test(
+  string sector = "N", beamline = 1, Lmin = 0.2, Lmax = 20, c_performance = 1, t_performance = 1, int index = 0, dist = 100, cold = 0.5, Yheight = 0.03,
+  delta = 0, tfocus_dist = 10, tfocus_time = 0.01, tfocus_width = 0.001)
 
 DECLARE
 %{
@@ -110,9 +112,11 @@ COMPONENT origin = Progress_bar()
 AT (0, 0, 0) RELATIVE ABSOLUTE
 
 /* Focusing for this use of the source is a little unphysical: 1x1cm @ 1m ~ 1e-4 steradian. To be useful in a "proper" instrument, you should of course illuminate your beamport fully!*/
-COMPONENT Source = ESS_butterfly(sector=sector,beamline=beamline,Lmin=Lmin,Lmax=Lmax,c_performance=c_performance,t_performance=t_performance,dist=dist,target_index=index,cold_frac=cold, yheight=Yheight,
-				 focus_xw=0.1, focus_yh=0.1,tfocus_dist=tfocus_dist,tfocus_time=tfocus_time,tfocus_width=tfocus_width)
-AT (0,0,0) ABSOLUTE
+COMPONENT Source = ESS_butterfly(
+  sector = sector, beamline = beamline, Lmin = Lmin, Lmax = Lmax, c_performance = c_performance, t_performance = t_performance, dist = dist,
+  target_index = index, cold_frac = cold, yheight = Yheight, focus_xw = 0.1, focus_yh = 0.1, tfocus_dist = tfocus_dist, tfocus_time = tfocus_time,
+  tfocus_width = tfocus_width)
+AT (0, 0, 0) ABSOLUTE
 EXTEND %{
   /* Various logical flags for measuring brilliances etc. below */
   IsCold=round(rand01());//iscold;
@@ -130,96 +134,110 @@ EXTEND %{
   }
 %}
 
-COMPONENT AutoTOFL0 = Monitor_nD(xwidth=XW, yheight=YH, options="tof limits=[0 5e-3] bins=51, lambda limits=[0.1 20] bins=41", restore_neutron=1)
- AT (0, 0, 0.08) RELATIVE PREVIOUS
+COMPONENT AutoTOFL0 = Monitor_nD(xwidth = XW, yheight = YH, options = "tof limits=[0 5e-3] bins=51, lambda limits=[0.1 20] bins=41", restore_neutron = 1)
+AT (0, 0, 0.08) RELATIVE PREVIOUS
 
-COMPONENT AutoTOF0 = Monitor_nD(xwidth=XW, yheight=YH, options="tof limits=[0 5e-3] bins=51", restore_neutron=1)
- AT (0, 0, 0.001) RELATIVE PREVIOUS
+COMPONENT AutoTOF0 = Monitor_nD(xwidth = XW, yheight = YH, options = "tof limits=[0 5e-3] bins=51", restore_neutron = 1)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT AutoL0 = Monitor_nD(xwidth=XW, yheight=YH, options="lambda limits=[0.1 20] bins=41", restore_neutron=1)
- AT (0, 0, 0.001) RELATIVE PREVIOUS
+COMPONENT AutoL0 = Monitor_nD(xwidth = XW, yheight = YH, options = "lambda limits=[0.1 20] bins=41", restore_neutron = 1)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT PSD0= Monitor_nD(filename="flat",xwidth=0.4,yheight=0.15,options="x limits=[-0.2 0.2] bins=90, y limits=[-0.07 0.07] bins=90,", restore_neutron=1)
-  AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD0 = Monitor_nD(
+  filename = "flat", xwidth = 0.4, yheight = 0.15, options = "x limits=[-0.2 0.2] bins=90, y limits=[-0.07 0.07] bins=90,", restore_neutron = 1)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT PSD1=Monitor_nD(filename="flatC",xwidth=0.4,yheight=0.15,options="x limits=[-0.2 0.2] bins=90, y limits=[-0.07 0.07] bins=90,", restore_neutron=1)
-WHEN (IsCold || Eneutron<=EmaxC) AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD1 = Monitor_nD(
+  filename = "flatC", xwidth = 0.4, yheight = 0.15, options = "x limits=[-0.2 0.2] bins=90, y limits=[-0.07 0.07] bins=90,", restore_neutron = 1)
+WHEN (IsCold || Eneutron<=EmaxC)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
-COMPONENT PSD2=Monitor_nD(filename="flatT",xwidth=0.4,yheight=0.15,options="x limits=[-0.2 0.2] bins=90, y limits=[-0.07 0.07] bins=90,", restore_neutron=1)
-  WHEN ((!IsCold) || Eneutron>=EminTh) AT (0,0,0.001) RELATIVE PREVIOUS
+COMPONENT PSD2 = Monitor_nD(
+  filename = "flatT", xwidth = 0.4, yheight = 0.15, options = "x limits=[-0.2 0.2] bins=90, y limits=[-0.07 0.07] bins=90,", restore_neutron = 1)
+WHEN ((!IsCold) || Eneutron>=EminTh)
+AT (0, 0, 0.001) RELATIVE PREVIOUS
 
 /* These arms are just to ensure we get a good view of the monolith */
 COMPONENT Arm1 = Arm()
-  AT (0,0,2) RELATIVE ABSOLUTE
+AT (0, 0, 2) RELATIVE ABSOLUTE
 
 COMPONENT Arm2 = Arm()
-  AT (0,0,3.5) RELATIVE ABSOLUTE
+AT (0, 0, 3.5) RELATIVE ABSOLUTE
 
 /* Measures the horizontal emmision coordinate of all neutrons - gives the "apparent width" of the moderators as seen from the beamline */
-COMPONENT MonND1 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Horizontal position / [m]", options=options1, restore_neutron=1)
-  WHEN(Eneutron<=Emax && Eneutron>=Emin) AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND1 = Monitor_nD(xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Horizontal position / [m]", options = options1, restore_neutron = 1)
+WHEN (Eneutron<=Emax && Eneutron>=Emin)
+AT (0, 0, 1) RELATIVE Source
 
 /* Measures the horizontal emmision coordinate of all neutrons - gives the "apparent width" of the moderators as seen from the beamline */
-COMPONENT CWidth = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Horizontal position / [m]", options=options1, restore_neutron=1)
-  WHEN(Eneutron<=EmaxC && Eneutron>=EminC) AT (0, 0, 1) RELATIVE Source
+COMPONENT CWidth = Monitor_nD(xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Horizontal position / [m]", options = options1, restore_neutron = 1)
+WHEN (Eneutron<=EmaxC && Eneutron>=EminC)
+AT (0, 0, 1) RELATIVE Source
 
 /* Measures the horizontal emmision coordinate of all neutrons - gives the "apparent width" of the moderators as seen from the beamline */
-COMPONENT TWidth = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Horizontal position / [m]", options=options1, restore_neutron=1)
-  WHEN(Eneutron<=EmaxTh && Eneutron>=EminTh) AT (0, 0, 1) RELATIVE Source
+COMPONENT TWidth = Monitor_nD(xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Horizontal position / [m]", options = options1, restore_neutron = 1)
+WHEN (Eneutron<=EmaxTh && Eneutron>=EminTh)
+AT (0, 0, 1) RELATIVE Source
 
 /* Measures the vertical emmision coordinate of cold neutrons */
-COMPONENT MonND2 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcY", username1="Vertical position COLD / [m]", options=options4, restore_neutron=1)
-  WHEN(IsCold) AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND2 = Monitor_nD(xwidth = XW, yheight = YH, user1 = "SrcY", username1 = "Vertical position COLD / [m]", options = options4, restore_neutron = 1)
+WHEN (IsCold)
+AT (0, 0, 1) RELATIVE Source
 
 /* Measures the vertical emmision coordinate of thermal neutrons */
-COMPONENT MonND2_2 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcY", username1="Vertical position THERMAL/ [m]", options=options4, restore_neutron=1)
-  WHEN(!IsCold) AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND2_2 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcY", username1 = "Vertical position THERMAL/ [m]", options = options4, restore_neutron = 1)
+WHEN (!IsCold)
+AT (0, 0, 1) RELATIVE Source
 
 /* 2D-plot of emmision coordinates for all neutrons */
-COMPONENT MonND3 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Horizontal position / [m]", user2="SrcY",username2="Vertical position / [m]", options=options2, restore_neutron=1)
- AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND3 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Horizontal position / [m]", user2 = "SrcY", username2 = "Vertical position / [m]", options = options2,
+  restore_neutron = 1)
+AT (0, 0, 1) RELATIVE Source
 
 /* 2D-plot of (x,z) emmision coordinates for all neutrons */
-COMPONENT MonND4 = Monitor_nD(xwidth=XW, yheight=YH, user1="SrcX", username1="Emission position / [m]", user2="SrcZ", username2="Z-component of position / [m]", options="user1 bins=201 limits=[-0.3,0.3], user2 bins=201 limits=[-0.3,0.3]", restore_neutron=1)
- AT (0, 0, 1) RELATIVE Source
+COMPONENT MonND4 = Monitor_nD(
+  xwidth = XW, yheight = YH, user1 = "SrcX", username1 = "Emission position / [m]", user2 = "SrcZ", username2 = "Z-component of position / [m]",
+  options = "user1 bins=201 limits=[-0.3,0.3], user2 bins=201 limits=[-0.3,0.3]", restore_neutron = 1)
+AT (0, 0, 1) RELATIVE Source
 
-COMPONENT AutoTOFL = Monitor_nD(xwidth=XW, yheight=YH, options="tof limits=[0 15e-3] bins=51, lambda limits=[0.1 20] bins=41", restore_neutron=1)
- AT (0, 0, 1) RELATIVE Source
+COMPONENT AutoTOFL = Monitor_nD(xwidth = XW, yheight = YH, options = "tof limits=[0 15e-3] bins=51, lambda limits=[0.1 20] bins=41", restore_neutron = 1)
+AT (0, 0, 1) RELATIVE Source
 
 /* Measures brilliance of the "full" cold source */
 COMPONENT BrillmonCOLD = Brilliance_monitor(
-    nlam = 101, nt = 101, filename = "brillCOLD", t_0 = -1000,
-    t_1 =4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
-    Freq =14, toflambda=1 ,tofcuts=0, srcarea=(100*0.072*100*Yheight), restore_neutron=1)
-WHEN(IsCold)  AT (0, 0, 1) RELATIVE Source
+  nlam = 101, nt = 101, filename = "brillCOLD", t_0 = -1000, t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax, Freq = 14, toflambda = 1, tofcuts = 0,
+  srcarea = (100*0.072*100*Yheight), restore_neutron = 1)
+WHEN (IsCold)
+AT (0, 0, 1) RELATIVE Source
 
 /* Measures "collimated" brilliance of the cold source over fixed 6 cm wide area x central part vertically. */
 /* Used for calibration of performance wrt. MCNP BF1 output, see http://ess_butterfly.mcstas.org */
 COMPONENT BrillmonCOLD_COLL = Brilliance_monitor(
-    nlam = 101, nt = 101, filename = "brillCOLD_COLL", t_0 = -1000,
-    t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
-    Freq =14, toflambda=1,tofcuts=0, srcarea=(100*0.06*100*2*Yheight/2.5), restore_neutron=1)
-  WHEN(SurfSign==-1 && IsCold && fabs(SrcY)<Yheight/2.5 && fabs(SrcX) < (0.071+delta) && fabs(SrcX) > (0.011+delta))  AT (0, 0, 1) RELATIVE Source
+  nlam = 101, nt = 101, filename = "brillCOLD_COLL", t_0 = -1000, t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax, Freq = 14, toflambda = 1, tofcuts = 0,
+  srcarea = (100*0.06*100*2*Yheight/2.5), restore_neutron = 1)
+WHEN (SurfSign==-1 && IsCold && fabs(SrcY)<Yheight/2.5 && fabs(SrcX) < (0.071+delta) && fabs(SrcX) > (0.011+delta))
+AT (0, 0, 1) RELATIVE Source
 
 /* Measures brilliance of the "full" thermal source */
 COMPONENT BrillmonTHRM = Brilliance_monitor(
-    nlam = 101, nt = 101, filename = "brillTHRM", t_0 = -1000,
-    t_1 =4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
-    Freq =14, toflambda=1,tofcuts=0, srcarea=(100*0.108*100*Yheight), restore_neutron=1)
-  WHEN (!IsCold) AT (0, 0, 1) RELATIVE Source
+  nlam = 101, nt = 101, filename = "brillTHRM", t_0 = -1000, t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax, Freq = 14, toflambda = 1, tofcuts = 0,
+  srcarea = (100*0.108*100*Yheight), restore_neutron = 1)
+WHEN (!IsCold)
+AT (0, 0, 1) RELATIVE Source
 
 /* Measures "collimated" brilliance of the thermal source over fixed 6 cm wide area (or smaller at beamlines no. 1,2) x central part vertically. */
 /* Used for calibration of performance wrt. MCNP BF1 output, see http://ess_butterfly.mcstas.org */
 COMPONENT BrillmonTHRM_COLL = Brilliance_monitor(
-    nlam = 101, nt = 101, filename = "brillTHRM_COLL", t_0 = -1000,
-    t_1 =4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
-      Freq =14, toflambda=1,tofcuts=0, srcarea=(100*0.06*100*2*Yheight/2.5), restore_neutron=1)
-  WHEN (SurfSign==1 && (!IsCold) && fabs(SrcY)<Yheight/2.5 && fabs(SrcX)>(TCollmin+delta) && fabs(SrcX)<(TCollmax+delta))  AT (0, 0, 1) RELATIVE Source
+  nlam = 101, nt = 101, filename = "brillTHRM_COLL", t_0 = -1000, t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax, Freq = 14, toflambda = 1, tofcuts = 0,
+  srcarea = (100*0.06*100*2*Yheight/2.5), restore_neutron = 1)
+WHEN (SurfSign==1 && (!IsCold) && fabs(SrcY)<Yheight/2.5 && fabs(SrcX)>(TCollmin+delta) && fabs(SrcX)<(TCollmax+delta))
+AT (0, 0, 1) RELATIVE Source
 
+COMPONENT AutoTOFLend = Monitor_nD(xwidth = 100, yheight = 100, options = options5, restore_neutron = 1)
+AT (0, 0, TFocus_dist) RELATIVE Source
 
-  COMPONENT AutoTOFLend = Monitor_nD(xwidth=100, yheight=100, options=options5, restore_neutron=1)
-  AT (0, 0, TFocus_dist) RELATIVE Source
-  
 /* /\* Uncomment these helper-arms to view "full" monolith *\/ */
 
 /* COMPONENT DummyArm1 = Arm() */
@@ -236,7 +254,6 @@ COMPONENT BrillmonTHRM_COLL = Brilliance_monitor(
 
 /* COMPONENT DummyArm5 = Arm() */
 /*   AT (6,0,6) ABSOLUTE */
-
 
 FINALLY
 %{

@@ -29,7 +29,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT RTP_NeutronRadiography(theta=0, phi=0)
+DEFINE INSTRUMENT RTP_NeutronRadiography(theta = 0, phi = 0)
 
 USERVARS
 %{
@@ -48,63 +48,55 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding a neutron source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* the source is focused in wavelength to provide 5 Angs neutrons */
 /* to study the Be filter, use white beam e.g. dlambda = 4.5      */
-COMPONENT source = Source_gen(
-    radius = .154/2,
-    dist = 1.16+1.50, focus_xw = .07, focus_yh = .07, lambda0 = 5,
-    dlambda = 4.5, I1 = 2.79e12/25, T1 = 300)
-  AT (0, 0, 0) RELATIVE Origin
-  
-COMPONENT CoarseCollimator1 = Guide(w1=.154, h1=.154, l=1.16125,m=0)
-  AT (0, 0, .01) RELATIVE PREVIOUS
-  
-COMPONENT CoarseCollimator2 = Guide(w1=.2,h1=.2,l=1.5,m=0)
-  AT (0, 0, 1.16125+0.003) RELATIVE PREVIOUS
+COMPONENT source = Source_gen(radius = .154/2, dist = 1.16+1.50, focus_xw = .07, focus_yh = .07, lambda0 = 5, dlambda = 4.5, I1 = 2.79e12/25, T1 = 300)
+AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT CoarseCollimator1 = Guide(w1 = .154, h1 = .154, l = 1.16125, m = 0)
+AT (0, 0, .01) RELATIVE PREVIOUS
+
+COMPONENT CoarseCollimator2 = Guide(w1 = .2, h1 = .2, l = 1.5, m = 0)
+AT (0, 0, 1.16125+0.003) RELATIVE PREVIOUS
 
 /* a slit that also detects wavelength */
-COMPONENT lmon = Monitor_nD(
-  xwidth=.2, options="slit disk, auto wavelength", bins=50)
-  AT (0, 0, 1.5+0.01) RELATIVE PREVIOUS
+COMPONENT lmon = Monitor_nD(xwidth = .2, options = "slit disk, auto wavelength", bins = 50)
+AT (0, 0, 1.5+0.01) RELATIVE PREVIOUS
 
 COMPONENT sample_position = Arm()
-  AT (0,0,.4) RELATIVE PREVIOUS
+AT (0, 0, .4) RELATIVE PREVIOUS
 
 /* sample position, with rotation */
 COMPONENT sample_position_rotated = Arm()
-  AT (0,0,0) RELATIVE PREVIOUS
-  ROTATED (phi, 0, theta) RELATIVE PREVIOUS
-  EXTEND %{
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (phi, 0, theta) RELATIVE PREVIOUS
+EXTEND %{
     sample_scattered=0;
   %}
 
-COMPONENT sample_outer1 = PowderN(radius=.03/2, yheight=0.05,
-  reflections="Fe.laz", concentric=1, thickness=0.01/2)
-  AT (0,0,0) RELATIVE sample_position_rotated
-  EXTEND %{
-    if (SCATTERED) sample_scattered+=SCATTERED;
-  %}
-  
-COMPONENT sample_inner = PowderN(radius=.02/2, yheight=0.04,
-  reflections="Cu.laz")
-  AT (0,0,0) RELATIVE sample_position_rotated
-  EXTEND %{
-    if (SCATTERED) sample_scattered+=SCATTERED;
-  %}
-  
-COMPONENT sample_outer2 = COPY(sample_outer1)(concentric=0)
-  AT (0,0,0) RELATIVE sample_position_rotated
-  EXTEND %{
+COMPONENT sample_outer1 = PowderN(radius = .03/2, yheight = 0.05, reflections = "Fe.laz", concentric = 1, thickness = 0.01/2)
+AT (0, 0, 0) RELATIVE sample_position_rotated
+EXTEND %{
     if (SCATTERED) sample_scattered+=SCATTERED;
   %}
 
+COMPONENT sample_inner = PowderN(radius = .02/2, yheight = 0.04, reflections = "Cu.laz")
+AT (0, 0, 0) RELATIVE sample_position_rotated
+EXTEND %{
+    if (SCATTERED) sample_scattered+=SCATTERED;
+  %}
+
+COMPONENT sample_outer2 = COPY(sample_outer1)(concentric = 0)
+AT (0, 0, 0) RELATIVE sample_position_rotated
+EXTEND %{
+    if (SCATTERED) sample_scattered+=SCATTERED;
+  %}
 
 /* image plate/film with efficiency */
-COMPONENT image_plate_ideal = Monitor_nD(xwidth=.3, yheight=.3,
-  options="x y", bins=1000)
-  AT (0,0,.1) RELATIVE sample_position
+COMPONENT image_plate_ideal = Monitor_nD(xwidth = .3, yheight = .3, options = "x y", bins = 1000)
+AT (0, 0, .1) RELATIVE sample_position
 EXTEND %{
   /* take into account ZnS scintillator efficiency */
   double eff=0.5;
@@ -113,14 +105,14 @@ EXTEND %{
 %}
 
 COMPONENT image_plate_eff = COPY(image_plate_ideal)
-  AT (0,0,.1+1e-3) RELATIVE sample_position
-  
+AT (0, 0, .1+1e-3) RELATIVE sample_position
+
 COMPONENT image_plate_scattered = COPY(image_plate_ideal)
-  WHEN(sample_scattered)
-  AT (0,0,.1+1e-3) RELATIVE sample_position
-  
-COMPONENT reactor = Shape(radius=.7/2, yheight=.4)
-  AT (0,0,-.35) RELATIVE Origin
+WHEN (sample_scattered)
+AT (0, 0, .1+1e-3) RELATIVE sample_position
+
+COMPONENT reactor = Shape(radius = .7/2, yheight = .4)
+AT (0, 0, -.35) RELATIVE Origin
 
 END
 

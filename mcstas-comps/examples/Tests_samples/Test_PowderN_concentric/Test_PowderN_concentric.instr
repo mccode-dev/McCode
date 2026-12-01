@@ -28,7 +28,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_PowderN_concentric(lambda=1, L1=10, int directbeam=1, string reflections="Fe.laz", int SPLITS=1)
+DEFINE INSTRUMENT Test_PowderN_concentric(lambda = 1, L1 = 10, int directbeam = 1, string reflections = "Fe.laz", int SPLITS = 1)
 
 USERVARS %{
   double Sp0;
@@ -47,21 +47,20 @@ INITIALIZE
 TRACE
 
 REMOVABLE COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* source with constant flux */
 REMOVABLE COMPONENT Source = Source_gen(
-    radius = 0.11, dist = L1, focus_xw = 0.01, focus_yh = 0.1,
-    lambda0 = lambda, dlambda = lambda*0.01,
-    T1=229.6,I1=5.32e13,T2=1102, I2=4.37e12, T3=437.1,I3=3.84e13)
-  AT (0, 0, 0) RELATIVE Origin
+  radius = 0.11, dist = L1, focus_xw = 0.01, focus_yh = 0.1, lambda0 = lambda, dlambda = lambda*0.01, T1 = 229.6, I1 = 5.32e13, T2 = 1102, I2 = 4.37e12,
+  T3 = 437.1, I3 = 3.84e13)
+AT (0, 0, 0) RELATIVE Origin
 
-/* TIP: monochromator cradle */ 
+/* TIP: monochromator cradle */
 SPLIT SPLITS COMPONENT sample_cradle = Arm()
-  AT (0, 0, L1) RELATIVE PREVIOUS
+AT (0, 0, L1) RELATIVE PREVIOUS
 
-COMPONENT Pow0 = PowderN(radius=0.005, thickness=0.001, yheight=0.1, reflections=reflections, p_inc=0.1, p_transmit=0.5, d_phi=0, concentric=1)
-  AT (0, 0, 0) RELATIVE sample_cradle
+COMPONENT Pow0 = PowderN(radius = 0.005, thickness = 0.001, yheight = 0.1, reflections = reflections, p_inc = 0.1, p_transmit = 0.5, d_phi = 0, concentric = 1)
+AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
   if (SCATTERED) {
     Sp0=1;
@@ -70,9 +69,8 @@ EXTEND %{
   }
 %}
 
-
-COMPONENT Pow = PowderN(radius=0.004, yheight=0.1, reflections=reflections, p_inc=0.1, p_transmit=0.1)
-  AT (0, 0, 0) RELATIVE sample_cradle
+COMPONENT Pow = PowderN(radius = 0.004, yheight = 0.1, reflections = reflections, p_inc = 0.1, p_transmit = 0.1)
+AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
   if(INSTRUMENT_GETPAR(directbeam) == 0) {
     if (!SCATTERED) {
@@ -86,8 +84,8 @@ EXTEND %{
   }
 %}
 
-COMPONENT Pow2 = PowderN(radius=0.005, thickness=0.001, yheight=0.1, reflections=reflections, p_inc=0.1, p_transmit=0.8, d_phi=0, concentric=0)
-  AT (0, 0, 0) RELATIVE sample_cradle
+COMPONENT Pow2 = PowderN(radius = 0.005, thickness = 0.001, yheight = 0.1, reflections = reflections, p_inc = 0.1, p_transmit = 0.8, d_phi = 0, concentric = 0)
+AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
   if (SCATTERED) {
     Sp2=1;
@@ -96,17 +94,20 @@ EXTEND %{
   }
 %}
 
-COMPONENT Sph_sum = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="Sum")
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Sph_sum = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "Sum")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Sph_front = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="Front")
-  WHEN(Sp0==1) AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Sph_front = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "Front")
+WHEN (Sp0==1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Sph_sample = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="Sample")
-  WHEN(Sp1==1) AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Sph_sample = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "Sample")
+WHEN (Sp1==1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Sph_back = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="Back")
-  WHEN(Sp2==1) AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Sph_back = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "Back")
+WHEN (Sp2==1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* The END token marks the instrument definition end */
 END

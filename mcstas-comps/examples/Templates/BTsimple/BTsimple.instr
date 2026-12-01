@@ -37,7 +37,7 @@
 *
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT BTsimple(lambda=10, dlambda=9.9, maxhd=3, maxvd=3, gw=0.1, gh=0.1, gL=50, gm=6, delta1=0, delta2=0, int Nbins=101)
+DEFINE INSTRUMENT BTsimple(lambda = 10, dlambda = 9.9, maxhd = 3, maxvd = 3, gw = 0.1, gh = 0.1, gL = 50, gm = 6, delta1 = 0, delta2 = 0, int Nbins = 101)
 
 DECLARE
 %{	
@@ -84,7 +84,7 @@ COMPONENT source = Source_gen(
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT CalcDiv1 = Arm()
-AT (0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   /* Calculate divergence of ray as emitted by the source */
   VertDiv = RAD2DEG*atan2(vy,vz);
@@ -92,36 +92,26 @@ EXTEND %{
 %}
 
 /* Measure incoming phase-space */
-COMPONENT BT_in = L_monitor(xwidth=0.02, yheight=0.02, filename="BT_in.dat",Lmin=lambda-dlambda, Lmax=lambda+dlambda, nL=Nbins, restore_neutron=1)
-WHEN ((VertDiv <= maxvd) && (HorDiv <=  maxhd)) AT (0,0,2.0) RELATIVE  origin
-
+COMPONENT BT_in = L_monitor(
+  xwidth = 0.02, yheight = 0.02, filename = "BT_in.dat", Lmin = lambda-dlambda, Lmax = lambda+dlambda, nL = Nbins, restore_neutron = 1)
+WHEN ((VertDiv <= maxvd) && (HorDiv <= maxhd))
+AT (0, 0, 2.0) RELATIVE origin
 
 /* Visualise incoming divergence */
-COMPONENT Div_in = Divergence_monitor(nh=20, nv=20, filename="Div_in",
-				      xwidth=gw,yheight=gh, maxdiv_h=5, maxdiv_v=5, restore_neutron=1)
-AT (0,0,2.0) RELATIVE  origin
+COMPONENT Div_in = Divergence_monitor(nh = 20, nv = 20, filename = "Div_in", xwidth = gw, yheight = gh, maxdiv_h = 5, maxdiv_v = 5, restore_neutron = 1)
+AT (0, 0, 2.0) RELATIVE origin
 
 /* Visualise incoming beam footprint */
-COMPONENT PSD_in = PSD_monitor(ny=20, nx=20, filename="PSD_in",
-				      xwidth=gw,yheight=gh,restore_neutron=1)
-AT (0,0,2.0) RELATIVE  origin
+COMPONENT PSD_in = PSD_monitor(ny = 20, nx = 20, filename = "PSD_in", xwidth = gw, yheight = gh, restore_neutron = 1)
+AT (0, 0, 2.0) RELATIVE origin
 
 /* Our elliptical guide */
-  COMPONENT guide = Elliptic_guide_gravity(
-    l=gL,
-    linxw = 2+delta1,
-    loutxw= 2+delta2,
-    linyh = 2+delta1,
-    loutyh= 2+delta2,
-    xwidth=gw,
-    yheight=gh,
-    alpha=0,
-    m=gm,
-    W=0)
+COMPONENT guide = Elliptic_guide_gravity(
+  l = gL, linxw = 2+delta1, loutxw = 2+delta2, linyh = 2+delta1, loutyh = 2+delta2, xwidth = gw, yheight = gh, alpha = 0, m = gm, W = 0)
 AT (0, 0, 2) RELATIVE origin
 
 COMPONENT CalcDiv2 = Arm()
-AT (0,0,gL) RELATIVE PREVIOUS
+AT (0, 0, gL) RELATIVE PREVIOUS
 EXTEND %{
     /* Calculate divergence of ray after the guide */
     VertDiv = RAD2DEG*atan2(vy,vz);
@@ -129,19 +119,18 @@ EXTEND %{
 %}
 
 /* Measure outgoing phase-space @ sample position */
-COMPONENT BT_out = L_monitor(xwidth=0.02, yheight=0.02, filename="BT_out.dat",Lmin=lambda-dlambda, Lmax=lambda+dlambda, nL=Nbins, restore_neutron=1)
-WHEN ((VertDiv <= maxvd) && (HorDiv <=  maxhd)) AT (0,0,2.0+gL) RELATIVE  guide
-
+COMPONENT BT_out = L_monitor(
+  xwidth = 0.02, yheight = 0.02, filename = "BT_out.dat", Lmin = lambda-dlambda, Lmax = lambda+dlambda, nL = Nbins, restore_neutron = 1)
+WHEN ((VertDiv <= maxvd) && (HorDiv <= maxhd))
+AT (0, 0, 2.0+gL) RELATIVE guide
 
 /* Visualise outgoing divergence */
-COMPONENT Div_out = Divergence_monitor(nh=20, nv=20, filename="Div_out",
-				      xwidth=gw,yheight=gh, maxdiv_h=5, maxdiv_v=5, restore_neutron=1)
-AT (0,0,2.0+gL) RELATIVE  guide
+COMPONENT Div_out = Divergence_monitor(nh = 20, nv = 20, filename = "Div_out", xwidth = gw, yheight = gh, maxdiv_h = 5, maxdiv_v = 5, restore_neutron = 1)
+AT (0, 0, 2.0+gL) RELATIVE guide
 
 /* Visualise outgoing beam footprint */
-COMPONENT PSD_out = PSD_monitor(ny=20, nx=20, filename="PSD_out",
-				      xwidth=gw,yheight=gh,restore_neutron=1)
-AT (0,0,0) RELATIVE  PREVIOUS
+COMPONENT PSD_out = PSD_monitor(ny = 20, nx = 20, filename = "PSD_out", xwidth = gw, yheight = gh, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 FINALLY
 %{

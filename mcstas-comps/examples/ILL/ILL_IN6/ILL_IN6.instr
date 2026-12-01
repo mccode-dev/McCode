@@ -81,7 +81,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT ILL_IN6(lambda=4.14, dlambda=0.075, SPEED=-1, M1=-1, M2=-1, M3=-1, MONITOR=1, CHA_WIDTH=-1, TOF_DELAY=-1, TOF_CHA_RESOL=128, ELPEAK=-1, RATIO=1, mFC=0, PHASE=-360, string Sqw_coh="Rb_liq_coh.sqw", string Sqw_inc="Rb_liq_inc.sqw", radius=0.01, thickness=0.005)
+DEFINE INSTRUMENT ILL_IN6(
+  lambda = 4.14, dlambda = 0.075, SPEED = -1, M1 = -1, M2 = -1, M3 = -1, MONITOR = 1, CHA_WIDTH = -1, TOF_DELAY = -1, TOF_CHA_RESOL = 128, ELPEAK = -1,
+  RATIO = 1, mFC = 0, PHASE = -360, string Sqw_coh = "Rb_liq_coh.sqw", string Sqw_inc = "Rb_liq_inc.sqw", radius = 0.01, thickness = 0.005)
 
 DECLARE
 %{
@@ -318,7 +320,7 @@ INITIALIZE
 TRACE
 
 REMOVABLE COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 REMOVABLE COMPONENT VCS = Source_gen(
   yheight  = 0.2,
@@ -334,14 +336,13 @@ REMOVABLE COMPONENT VCS = Source_gen(
   AT (0, 0, 0) RELATIVE Origin
 
 REMOVABLE COMPONENT SourceTarget = Arm()
-AT (0,0,2.55) RELATIVE PREVIOUS
+AT (0, 0, 2.55) RELATIVE PREVIOUS
 
 /* ----------------------- IN6 Monochromators GROUP ----------------------- */
 
 SPLIT COMPONENT Cradle = Arm()
-AT (0,0,0.15) RELATIVE PREVIOUS
-EXTEND
-%{
+AT (0, 0, 0.15) RELATIVE PREVIOUS
+EXTEND %{
   monok_index = 0;
 %}
 /* triple-monochromator description:
@@ -352,42 +353,30 @@ EXTEND
  */
 
 COMPONENT Mono1 = Monochromator_curved(
-  RV     = RV, NV = 7,NH=1,
-  zwidth = 0.054, yheight = 0.029,
-  DM     = 3.355, gap = 0.001,
-  mosaic = 40, r0=1, t0=1,
-  reflect="HOPG.rfl", transmit="HOPG.trm")
-AT (0,0, -LMM) RELATIVE Cradle ROTATED (0,A1/2,0) RELATIVE Cradle
-EXTEND
-%{
+  RV = RV, NV = 7, NH = 1, zwidth = 0.054, yheight = 0.029, DM = 3.355, gap = 0.001, mosaic = 40, r0 = 1, t0 = 1, reflect = "HOPG.rfl", transmit = "HOPG.trm")
+AT (0, 0, -LMM) RELATIVE Cradle
+ROTATED (0, A1/2, 0) RELATIVE Cradle
+EXTEND %{
   if (SCATTERED) {
     monok_index = 1;
   }
 %}
 
 COMPONENT Mono2 = Monochromator_curved(
-  RV     = RV, NV = 7,NH=1,
-  zwidth = 0.054, yheight = 0.029,
-  DM     = 3.355, gap = 0.001,
-  mosaic = 40, r0=1, t0=1,
-  reflect="HOPG.rfl", transmit="HOPG.trm")
-AT (0,0, 0) RELATIVE Cradle ROTATED (0,A2/2,0) RELATIVE Cradle
-EXTEND
-%{
+  RV = RV, NV = 7, NH = 1, zwidth = 0.054, yheight = 0.029, DM = 3.355, gap = 0.001, mosaic = 40, r0 = 1, t0 = 1, reflect = "HOPG.rfl", transmit = "HOPG.trm")
+AT (0, 0, 0) RELATIVE Cradle
+ROTATED (0, A2/2, 0) RELATIVE Cradle
+EXTEND %{
   if (SCATTERED) {
     monok_index = 2;
   }
 %}
 
 COMPONENT Mono3 = Monochromator_curved(
-  RV     = RV, NV = 7,NH=1,
-  zwidth = 0.054, yheight = 0.029,
-  DM     = 3.355, gap = 0.001,
-  mosaic = 40, r0=1, t0=1,
-  reflect="HOPG.rfl", transmit="HOPG.trm")
-AT (0,0, +LMM) RELATIVE Cradle ROTATED (0,A3/2,0) RELATIVE Cradle
-EXTEND
-%{
+  RV = RV, NV = 7, NH = 1, zwidth = 0.054, yheight = 0.029, DM = 3.355, gap = 0.001, mosaic = 40, r0 = 1, t0 = 1, reflect = "HOPG.rfl", transmit = "HOPG.trm")
+AT (0, 0, +LMM) RELATIVE Cradle
+ROTATED (0, A3/2, 0) RELATIVE Cradle
+EXTEND %{
   if (SCATTERED) {
     monok_index = 3;
   }
@@ -395,24 +384,20 @@ EXTEND
 
 /* sample position direction  */
 COMPONENT mono_out = Arm()
-AT (0,0,0) RELATIVE Cradle ROTATED (0,A2cradle,0) RELATIVE Cradle
+AT (0, 0, 0) RELATIVE Cradle
+ROTATED (0, A2cradle, 0) RELATIVE Cradle
 
 /* --------------------------- IN6 Suppressor ------------------------ */
 
 COMPONENT SuppPos = Arm()
-AT (0,0,LME-LCE-LCC) RELATIVE mono_out
+AT (0, 0, LME-LCE-LCC) RELATIVE mono_out
 
-COMPONENT Mon_SuppInL = Monitor_nD(
-  xwidth = 0.052, yheight = 0.098,
-  options=optL)
-AT (0,0,-0.07-0.002) RELATIVE SuppPos
+COMPONENT Mon_SuppInL = Monitor_nD(xwidth = 0.052, yheight = 0.098, options = optL)
+AT (0, 0, -0.07-0.002) RELATIVE SuppPos
 
-COMPONENT Mon_SuppInT = Monitor_nD(
-  xwidth = 0.052, yheight = 0.098,
-  options=optT, bins=iTOF_CHA_RESOL)
-AT (0,0,-0.07-0.001) RELATIVE SuppPos
-EXTEND
-%{
+COMPONENT Mon_SuppInT = Monitor_nD(xwidth = 0.052, yheight = 0.098, options = optT, bins = iTOF_CHA_RESOL)
+AT (0, 0, -0.07-0.001) RELATIVE SuppPos
+EXTEND %{
   double Vi = sqrt (vx * vx + vy * vy + vz * vz); /* K2V*2*PI/sLambda; */
   double ratio = PI * Frequency / iRATIO / atan (0.052 / 0.14);
   // The opening angle for one neutron times number of openings to total closed angle.
@@ -429,90 +414,68 @@ EXTEND
 %}
 
 /* Suppressor Chopper position. */
-COMPONENT Suppressor = FermiChopper(radius=0.07, nu=Frequency/iRATIO,
-   yheight=0.098, xwidth=0.052, nslit=1, R0=0, phase=0,
-   length=0.012, eff=1, verbose=1)
-  WHEN (iRATIO > 0)
-AT (0,0,0) RELATIVE SuppPos
+COMPONENT Suppressor = FermiChopper(
+  radius = 0.07, nu = Frequency/iRATIO, yheight = 0.098, xwidth = 0.052, nslit = 1, R0 = 0, phase = 0, length = 0.012, eff = 1, verbose = 1)
+WHEN (iRATIO > 0)
+AT (0, 0, 0) RELATIVE SuppPos
 
-COMPONENT Mon_SuppOutT = Monitor_nD(
-  xwidth = 0.052, yheight = 0.098,
-  options="t slit limits=[-700e-6 700e-6]", bins=iTOF_CHA_RESOL)
-AT (0,0,+0.07+0.001) RELATIVE SuppPos
+COMPONENT Mon_SuppOutT = Monitor_nD(xwidth = 0.052, yheight = 0.098, options = "t slit limits=[-700e-6 700e-6]", bins = iTOF_CHA_RESOL)
+AT (0, 0, +0.07+0.001) RELATIVE SuppPos
 
 /* --------------------------- IN6 Fermi ------------------------ */
 
-COMPONENT SlitFC = Slit(
-    xwidth = 0.0441, yheight = 0.0641)
-  AT (0, 0, LME-LCE-0.041) RELATIVE mono_out
+COMPONENT SlitFC = Slit(xwidth = 0.0441, yheight = 0.0641)
+AT (0, 0, LME-LCE-0.041) RELATIVE mono_out
 
 COMPONENT FermiPos = Arm()
-AT (0,0,LME-LCE) RELATIVE mono_out
+AT (0, 0, LME-LCE) RELATIVE mono_out
 
-COMPONENT FermiM = FermiChopper(phase=iPHASE, radius=0.04, nu=Frequency,
-   yheight=0.064, xwidth=0.044, nslit=200.0, R0=.99,
-   Qc=(mFC < 1 && mFC ? mFC*0.02176 : 0.02176), alpha=2.33, m=mFC, length=0.012, eff=1.0, verbose=1)
-AT (0,0,0) RELATIVE FermiPos
+COMPONENT FermiM = FermiChopper(
+  phase = iPHASE, radius = 0.04, nu = Frequency, yheight = 0.064, xwidth = 0.044, nslit = 200.0, R0 = .99, Qc = (mFC < 1 && mFC ? mFC*0.02176 : 0.02176),
+  alpha = 2.33, m = mFC, length = 0.012, eff = 1.0, verbose = 1)
+AT (0, 0, 0) RELATIVE FermiPos
 
-COMPONENT Mon_FermiOutdT = Monitor_nD(
-  xwidth = 0.044, yheight = 0.064,
-  options="t slit limits=[180e-6 365e-6]", bins=iTOF_CHA_RESOL)
-AT (0,0,+0.06+0.001) RELATIVE FermiPos
+COMPONENT Mon_FermiOutdT = Monitor_nD(xwidth = 0.044, yheight = 0.064, options = "t slit limits=[180e-6 365e-6]", bins = iTOF_CHA_RESOL)
+AT (0, 0, +0.06+0.001) RELATIVE FermiPos
 
 /* --------------------------- IN6 Fermi END --------------------- */
 
-COMPONENT MonokMonitor = Monitor_nD(
-    xwidth = 0.2, yheight = 0.2, user1="monok_index", username1="Monoch. index",
-    options=opt3)
-AT (0,0,+0.06+0.002) RELATIVE FermiPos
+COMPONENT MonokMonitor = Monitor_nD(xwidth = 0.2, yheight = 0.2, user1 = "monok_index", username1 = "Monoch. index", options = opt3)
+AT (0, 0, +0.06+0.002) RELATIVE FermiPos
 
 /* sample position (at 2.1 m from monoks) */
 
-COMPONENT Mon_SampleInT = Monitor_nD(
-  xwidth = 0.05, yheight = 0.05,
-  options=" t limits=[255e-6 425e-6] parallel, per cm2", bins=iTOF_CHA_RESOL)
-AT (0,0,LME-.273) RELATIVE mono_out
+COMPONENT Mon_SampleInT = Monitor_nD(xwidth = 0.05, yheight = 0.05, options = " t limits=[255e-6 425e-6] parallel, per cm2", bins = iTOF_CHA_RESOL)
+AT (0, 0, LME-.273) RELATIVE mono_out
 
-COMPONENT Mon_SampleInXY = Monitor_nD(
-  xwidth = 0.06, yheight = 0.1,
-  options="x y parallel, per cm2 bins=50")
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT Mon_SampleInXY = Monitor_nD(xwidth = 0.06, yheight = 0.1, options = "x y parallel, per cm2 bins=50")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* BEGIN ********************************** Sample environment and sample */
 
 COMPONENT sample_pos = Arm()
-AT (0,0,LME) RELATIVE mono_out
+AT (0, 0, LME) RELATIVE mono_out
 EXTEND %{
   vix=vx;
   viy=vy;
   viz=vz;
 %}
-  
-SPLIT COMPONENT Sample=Isotropic_Sqw(
-  radius = radius, thickness=thickness, yheight = 0.055,
-  Sqw_coh=Sqw_coh, Sqw_inc=Sqw_inc, p_interact=0.9
-) AT (0, 0, 0) RELATIVE sample_pos
-EXTEND
-%{
+
+SPLIT COMPONENT Sample = Isotropic_Sqw(radius = radius, thickness = thickness, yheight = 0.055, Sqw_coh = Sqw_coh, Sqw_inc = Sqw_inc, p_interact = 0.9)
+AT (0, 0, 0) RELATIVE sample_pos
+EXTEND %{
   if (!SCATTERED)
     ABSORB;
 %}
 
-COMPONENT Out = PSD_monitor_4PI(filename="out")
-  AT (0,0,0) RELATIVE sample_pos
+COMPONENT Out = PSD_monitor_4PI(filename = "out")
+AT (0, 0, 0) RELATIVE sample_pos
 
-COMPONENT M_theta_t_all = Monitor_nD(
- xwidth=2.5, yheight=1,
- options=opt1,
- bins=100)
-AT (0,0,0) RELATIVE sample_pos
+COMPONENT M_theta_t_all = Monitor_nD(xwidth = 2.5, yheight = 1, options = opt1, bins = 100)
+AT (0, 0, 0) RELATIVE sample_pos
 
 COMPONENT Detector_nM = Sqw_monitor(
- radius=1.3, yheight=1,
- nq=100, qmin=0, qmax=6,
- nE=100, Emin=-20, Emax=20,
- vix="vix", viy="viy", viz="viz",
- filename="Detector_nM")
- AT (0, 0, 0) RELATIVE PREVIOUS
+  radius = 1.3, yheight = 1, nq = 100, qmin = 0, qmax = 6, nE = 100, Emin = -20, Emax = 20, vix = "vix", viy = "viy", viz = "viz", filename = "Detector_nM")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 END

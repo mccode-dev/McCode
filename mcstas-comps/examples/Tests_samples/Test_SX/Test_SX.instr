@@ -36,7 +36,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_SX(lambda=5, dlambda=9.8, L1=30, int directbeam=0, beamstop=0, string reflections="YBaCuO.lau", int SPLITS=1, order=0, inc=0, trans=0.001, omega=0)
+DEFINE INSTRUMENT Test_SX(
+  lambda = 5, dlambda = 9.8, L1 = 30, int directbeam = 0, beamstop = 0, string reflections = "YBaCuO.lau", int SPLITS = 1, order = 0, inc = 0, trans = 0.001,
+  omega = 0)
 
 DECLARE %{
   int DirectBeam;
@@ -60,26 +62,26 @@ INITIALIZE
 TRACE
 
 REMOVABLE COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* source with constant flux */
 REMOVABLE COMPONENT Source = Source_gen(
-    radius = 0.11, dist = L1, focus_xw = 0.01, focus_yh = 0.01,
-    lambda0 = lambda, dlambda = dlambda/2.0,
-    T1=229.6,I1=5.32e13,T2=1102, I2=4.37e12, T3=437.1,I3=3.84e13)
-  AT (0, 0, 0) RELATIVE Origin
+  radius = 0.11, dist = L1, focus_xw = 0.01, focus_yh = 0.01, lambda0 = lambda, dlambda = dlambda/2.0, T1 = 229.6, I1 = 5.32e13, T2 = 1102, I2 = 4.37e12,
+  T3 = 437.1, I3 = 3.84e13)
+AT (0, 0, 0) RELATIVE Origin
 
-/* Incoming beam */ 
-COMPONENT PSD = PSD_monitor(filename="incoming",xwidth=0.02, yheight=0.02)
-  AT (0, 0, L1-0.02) RELATIVE Origin
+/* Incoming beam */
+COMPONENT PSD = PSD_monitor(filename = "incoming", xwidth = 0.02, yheight = 0.02)
+AT (0, 0, L1-0.02) RELATIVE Origin
 
-/* TIP: monochromator cradle */ 
+/* TIP: monochromator cradle */
 COMPONENT sample_cradle = Arm()
-  AT (0, 0, L1) RELATIVE Origin
+AT (0, 0, L1) RELATIVE Origin
 
-SPLIT SPLITS COMPONENT SX = Single_crystal(xwidth=0.01, yheight=0.01, zdepth=0.01,reflections=reflections, mosaic=10, delta_d_d=1e-4, order=order, sigma_inc=inc, p_transmit=trans)
+SPLIT SPLITS COMPONENT SX = Single_crystal(
+  xwidth = 0.01, yheight = 0.01, zdepth = 0.01, reflections = reflections, mosaic = 10, delta_d_d = 1e-4, order = order, sigma_inc = inc, p_transmit = trans)
 AT (0, 0, 0) RELATIVE sample_cradle
-  ROTATED (0,omega,0) RELATIVE sample_cradle
+ROTATED (0, omega, 0) RELATIVE sample_cradle
 EXTEND %{
   Type=itype;
   if (DirectBeam==0) {
@@ -87,26 +89,31 @@ EXTEND %{
   }
 %}
 
-COMPONENT Full_mon = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="FULL")
-  AT (0, 0, 0) RELATIVE sample_cradle
+COMPONENT Full_mon = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "FULL")
+AT (0, 0, 0) RELATIVE sample_cradle
 
-COMPONENT Sph_tun = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="tun")
-  WHEN (Type==1) AT (0, 0, 0) RELATIVE sample_cradle
+COMPONENT Sph_tun = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "tun")
+WHEN (Type==1)
+AT (0, 0, 0) RELATIVE sample_cradle
 
-COMPONENT PSDBS = PSD_monitor(filename="BS0",xwidth=0.04, yheight=0.04, restore_neutron=1)
-  WHEN(beamstop) AT (0, 0, 0.5) RELATIVE sample_cradle
+COMPONENT PSDBS = PSD_monitor(filename = "BS0", xwidth = 0.04, yheight = 0.04, restore_neutron = 1)
+WHEN (beamstop)
+AT (0, 0, 0.5) RELATIVE sample_cradle
 
-COMPONENT BeamStop = Beamstop(radius=0.1)
-  WHEN (beamstop) AT (0,0,0.5) RELATIVE sample_cradle
+COMPONENT BeamStop = Beamstop(radius = 0.1)
+WHEN (beamstop)
+AT (0, 0, 0.5) RELATIVE sample_cradle
 
-COMPONENT Sph_mon = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="Tot")
-  AT (0, 0, 0) RELATIVE sample_cradle
+COMPONENT Sph_mon = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "Tot")
+AT (0, 0, 0) RELATIVE sample_cradle
 
-COMPONENT Sph_coh = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="coh")
-  WHEN (Type==3) AT (0, 0, 0) RELATIVE sample_cradle
+COMPONENT Sph_coh = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "coh")
+WHEN (Type==3)
+AT (0, 0, 0) RELATIVE sample_cradle
 
-COMPONENT Sph_inc = PSD_monitor_4PI(nx=100,ny=100, radius=1, restore_neutron=1, filename="inc")
-  WHEN (Type==2) AT (0, 0, 0) RELATIVE sample_cradle
+COMPONENT Sph_inc = PSD_monitor_4PI(nx = 100, ny = 100, radius = 1, restore_neutron = 1, filename = "inc")
+WHEN (Type==2)
+AT (0, 0, 0) RELATIVE sample_cradle
 
 /* The END token marks the instrument definition end */
 END

@@ -39,7 +39,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_PowderN_Res(Lambda0=2.5667,dLambda=0.01,radius=0.01,TT=72,D_PHI=6, SPLITS=117,Distance=30,sig_abs=1e-9)
+DEFINE INSTRUMENT Test_PowderN_Res(Lambda0 = 2.5667, dLambda = 0.01, radius = 0.01, TT = 72, D_PHI = 6, SPLITS = 117, Distance = 30, sig_abs = 1e-9)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -65,13 +65,10 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding a neutron source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-
-COMPONENT Source = Source_div(
-    xwidth = 2.01*radius, yheight = 0.1, focus_aw = 1e-3,
-    focus_ah = 1e-3, lambda0 = Lambda0, dlambda = dLambda, flux = 1e16)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Source = Source_div(xwidth = 2.01*radius, yheight = 0.1, focus_aw = 1e-3, focus_ah = 1e-3, lambda0 = Lambda0, dlambda = dLambda, flux = 1e16)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // COMPONENT Source = Source_simple(
 //     radius = 0.1, dist = 10, focus_xw = 2.1*radius, focus_yh = 0.1,
@@ -79,42 +76,34 @@ COMPONENT Source = Source_div(
 //     dist=Distance)
 //   AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT SampleSlit = Slit (xwidth=2.1*radius,yheight=0.1)
-AT (0,0,0.89*Distance) RELATIVE PREVIOUS
+COMPONENT SampleSlit = Slit(xwidth = 2.1*radius, yheight = 0.1)
+AT (0, 0, 0.89*Distance) RELATIVE PREVIOUS
 
-SPLIT SPLITS COMPONENT Sample = PowderN(
-    reflections = "Na2Ca3Al2F14.laz", radius = radius,
-    yheight = 0.1,d_phi=D_PHI,sigma_abs=sig_abs)
-  AT (0, 0, Distance) RELATIVE Source
+SPLIT SPLITS COMPONENT Sample = PowderN(reflections = "Na2Ca3Al2F14.laz", radius = radius, yheight = 0.1, d_phi = D_PHI, sigma_abs = sig_abs)
+AT (0, 0, Distance) RELATIVE Source
 EXTEND %{
   if(!SCATTERED) ABSORB;
 %}
 
 COMPONENT Detector = Monitor_nD(
-  xwidth=3.0, yheight=0.09, filename="detector.dat", min=19.9, max=99.9, bins=400, restore_neutron=1,
-  options="banana, theta")
-AT (0,0,0) RELATIVE Sample
+  xwidth = 3.0, yheight = 0.09, filename = "detector.dat", min = 19.9, max = 99.9, bins = 400, restore_neutron = 1, options = "banana, theta")
+AT (0, 0, 0) RELATIVE Sample
 
 COMPONENT DetectorSmall = Monitor_nD(
-  xwidth=3.001, yheight=0.09, filename="detectorsmall.dat", min=TT-2, max=TT+2, bins=41,restore_neutron=1,
-  options="banana, theta")
-AT (0,0,0) RELATIVE Sample
+  xwidth = 3.001, yheight = 0.09, filename = "detectorsmall.dat", min = TT-2, max = TT+2, bins = 41, restore_neutron = 1, options = "banana, theta")
+AT (0, 0, 0) RELATIVE Sample
 
 COMPONENT DetectorSmallDiv = Monitor_nD(
-  xwidth=3.001, yheight=0.09, filename="detectorsmall2.dat", min=TT-2, max=TT+2, bins=41,restore_neutron=1,
-  options="banana, divergence")
-AT (0,0,0) RELATIVE Sample
+  xwidth = 3.001, yheight = 0.09, filename = "detectorsmall2.dat", min = TT-2, max = TT+2, bins = 41, restore_neutron = 1, options = "banana, divergence")
+AT (0, 0, 0) RELATIVE Sample
 
-COMPONENT TwoTheta = Arm(
-    )
-  AT (0, 0, 0) RELATIVE Sample
-  ROTATED (0, TT, 0) RELATIVE Sample
-
+COMPONENT TwoTheta = Arm()
+AT (0, 0, 0) RELATIVE Sample
+ROTATED (0, TT, 0) RELATIVE Sample
 
 /* COMPONENT PSD = PSD_monitor(
     filename = "smallPSD", xwidth = 0.001, yheight = 0.1)
   AT (0, 0, 1.51) RELATIVE PREVIOUS */
-
 
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

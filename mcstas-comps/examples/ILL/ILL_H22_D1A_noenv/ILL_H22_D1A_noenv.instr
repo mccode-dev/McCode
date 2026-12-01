@@ -53,7 +53,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT ILL_H22_D1A_noenv(lambda=1.911, dlambda=0.03, DM=0, RV=-1, string powder="Na2Ca3Al2F14.laz", string container="V.laz")
+DEFINE INSTRUMENT ILL_H22_D1A_noenv(lambda = 1.911, dlambda = 0.03, DM = 0, RV = -1, string powder = "Na2Ca3Al2F14.laz", string container = "V.laz")
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -112,37 +112,31 @@ TRACE
 
 /* additional horizontal divergence monitor at end of guide */
 /* also defines a static position to orient remaining instrument */
-COMPONENT D1A_Mono_Dx = Monitor_nD(
-  xwidth=0.03, yheight=0.2, restore_neutron=1,
-  options="dx, all auto, per cm2, slit", restore_neutron=1)
+COMPONENT D1A_Mono_Dx = Monitor_nD(xwidth = 0.03, yheight = 0.2, restore_neutron = 1, options = "dx, all auto, per cm2, slit", restore_neutron = 1)
 AT (0, 0, L1) RELATIVE PREVIOUS
 
 /* TIP: monochromator cradle */
 COMPONENT mono_cradle = Arm()
-  AT (0, 0, 0) RELATIVE PREVIOUS
-  ROTATED (0, A1, 0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, A1, 0) RELATIVE PREVIOUS
 
 /* TIP: could use curved monochromator with NH>1 NV>1 et RH>0 RV>0 */
-SPLIT COMPONENT Monok = Monochromator_curved(
-    width = 0.1, height = 0.1, NH = 1, NV = 11, RV=RV,
-    mosaich = 30, mosaicv = 30, DM = DM)
-  AT (0, 0, 0) RELATIVE mono_cradle
+SPLIT COMPONENT Monok = Monochromator_curved(width = 0.1, height = 0.1, NH = 1, NV = 11, RV = RV, mosaich = 30, mosaicv = 30, DM = DM)
+AT (0, 0, 0) RELATIVE mono_cradle
 
 /* TIP: positioning diffraction direction for monok (order 1) */
 COMPONENT mono_out = Arm()
-  AT (0, 0, 0) RELATIVE mono_cradle
-  ROTATED (0, 2*A1, 0) RELATIVE Origin
+AT (0, 0, 0) RELATIVE mono_cradle
+ROTATED (0, 2*A1, 0) RELATIVE Origin
 
-COMPONENT Lmon = Monitor_nD(
-    bins = 50,options="auto lambda", xwidth = 0.05, yheight = 0.05)
-  AT (0, 0, 0.2) RELATIVE mono_out
+COMPONENT Lmon = Monitor_nD(bins = 50, options = "auto lambda", xwidth = 0.05, yheight = 0.05)
+AT (0, 0, 0.2) RELATIVE mono_out
 
-COMPONENT PSDsample = Monitor_nD(
-    bins = 20, options="x y", xwidth = 0.1, yheight = 0.1)
-  AT (0, 0, L2-0.1) RELATIVE mono_out
+COMPONENT PSDsample = Monitor_nD(bins = 20, options = "x y", xwidth = 0.1, yheight = 0.1)
+AT (0, 0, L2-0.1) RELATIVE mono_out
 
 /* sample position ********************************************************** */
-SPLIT COMPONENT SamplePos=Arm()
+SPLIT COMPONENT SamplePos = Arm()
 AT (0, 0, L2) RELATIVE mono_out
 EXTEND %{
   flag_container=flag_sample=flag_env=0;
@@ -165,10 +159,8 @@ EXTEND %{
   flag_container=SCATTERED;
 %}
 */
-COMPONENT Sample=PowderN(reflections = powder,
-    radius = 0.008/2, yheight = 0.03,
-    d_phi=RAD2DEG*atan2(0.5,L3), p_transmit=0.08, p_inc=0.05)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT Sample = PowderN(reflections = powder, radius = 0.008/2, yheight = 0.03, d_phi = RAD2DEG*atan2(0.5, L3), p_transmit = 0.08, p_inc = 0.05)
+AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
   if (SCATTERED)
     flag_sample=SCATTERED;
@@ -188,24 +180,19 @@ EXTEND %{
 */
 /* sample position (end) **************************************************** */
 
-COMPONENT Collimator=Collimator_radial(xwidth=0, yheight=.25, length=.2,
-    divergence=40,transmission=1, nchan=27,
-    theta_min=0, theta_max=160, radius=0.25)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT Collimator = Collimator_radial(
+  xwidth = 0, yheight = .25, length = .2, divergence = 40, transmission = 1, nchan = 27, theta_min = 0, theta_max = 160, radius = 0.25)
+AT (0, 0, 0) RELATIVE SamplePos
 EXTEND %{
   if (!flag_sample && !flag_container) ABSORB;
 %}
 
 /* perfect detector: 1D(theta) */
-COMPONENT BananaTheta = Monitor_nD(
-    options = "banana, theta limits=[3 160], bins=380",
-    xwidth = L3*2, yheight = 0.15)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT BananaTheta = Monitor_nD(options = "banana, theta limits=[3 160], bins=380", xwidth = L3*2, yheight = 0.15)
+AT (0, 0, 0) RELATIVE SamplePos
 
 /* perfect detector: 2D(theta,y) to see diffraction rings */
-COMPONENT BananaPSD = Monitor_nD(
-    options = "banana, theta limits=[5 160] bins=380, y bins=25",
-    xwidth = L3*2*1.005, yheight = 0.5)
-  AT (0, 0, 0) RELATIVE SamplePos
+COMPONENT BananaPSD = Monitor_nD(options = "banana, theta limits=[5 160] bins=380, y bins=25", xwidth = L3*2*1.005, yheight = 0.5)
+AT (0, 0, 0) RELATIVE SamplePos
 
 END

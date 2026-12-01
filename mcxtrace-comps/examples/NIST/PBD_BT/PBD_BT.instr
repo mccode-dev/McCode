@@ -59,20 +59,13 @@
 
 /* Change name of instrument and input parameters with default values */
 /* note: the mirror (Mirror-Id.: 4148a) has d=3.8 nm at the center, which for 0.15406 nm radiation, gives a full deflection angle of 2.32 degrees */
-DEFINE INSTRUMENT PBD_BT(source_y=0.0, source_rotation=0.0, beam_vert=0.002, beam_hor=0.001,
-  mirror_length = 0.05,
-  mirror_full_deflection_angle=2.32,
-  mirror_center_distance=0.1, mirror_focal_error=0.0,
-  mirror_rotation_angle=-2.32, mirror_y_offset=0.0, int use_mirror=1,
-  mono_rotation=0.0, int use_mono=1, double  mono_detuning_seconds=34,
-  double mono_misalignment_angle_arcsec=0, double mono_incident_angle_deg=3.0,
-  slit_1_vert=0.001, slit_1_hor=0.0015, slit_2_vert=0.005, slit_2_hor=0.002,
-  emin=8.046, emax=8.050,
-  omega=106.715, theta=-160.0725,
-  crystal_central_angle=53.355, int hh=4, int kk=4, int ll=0,
-  int use_flat_source=0, int stop_at_energy=0,
-  int use_3_bounce=1, string run_setup="nosetup",
-  string polarization="0")
+DEFINE INSTRUMENT PBD_BT(
+  source_y = 0.0, source_rotation = 0.0, beam_vert = 0.002, beam_hor = 0.001, mirror_length = 0.05, mirror_full_deflection_angle = 2.32,
+  mirror_center_distance = 0.1, mirror_focal_error = 0.0, mirror_rotation_angle = -2.32, mirror_y_offset = 0.0, int use_mirror = 1, mono_rotation = 0.0,
+  int use_mono = 1, double mono_detuning_seconds = 34, double mono_misalignment_angle_arcsec = 0, double mono_incident_angle_deg = 3.0, slit_1_vert = 0.001,
+  slit_1_hor = 0.0015, slit_2_vert = 0.005, slit_2_hor = 0.002, emin = 8.046, emax = 8.050, omega = 106.715, theta = -160.0725, crystal_central_angle = 53.355,
+  int hh = 4, int kk = 4, int ll = 0, int use_flat_source = 0, int stop_at_energy = 0, int use_3_bounce = 1, string run_setup = "nosetup",
+  string polarization = "0")
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -162,7 +155,6 @@ INITIALIZE
 /* instrument is defined as a sequence of components.  */
 TRACE
 
-
 /* The Arm() class component defines reference points and orientations  */
 /* in 3D space. Every component instance must have a unique name. Here, */
 /* Origin is used. This Arm() component is set to define the origin of  */
@@ -171,14 +163,13 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding an xray source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-AT (0,0,1) ABSOLUTE
+AT (0, 0, 1) ABSOLUTE
 
 COMPONENT PBD_Rigaku = Source_lab(
-    material = "Cu", width = beam_vert, height = beam_hor,
-    E0 = 40, Emin = emin, Emax=emax, focus_xw = slit_1_vert, focus_yh = slit_1_hor,
-    take_off = 6, dist = mirror_center_distance-.03, tube_current = 0.3, lorentzian=1,
-    exit_window_refpt=1)   WHEN  use_flat_source == 0
-AT (0,source_y, 0) RELATIVE Origin
+  material = "Cu", width = beam_vert, height = beam_hor, E0 = 40, Emin = emin, Emax = emax, focus_xw = slit_1_vert, focus_yh = slit_1_hor, take_off = 6,
+  dist = mirror_center_distance-.03, tube_current = 0.3, lorentzian = 1, exit_window_refpt = 1)
+WHEN use_flat_source == 0
+AT (0, source_y, 0) RELATIVE Origin
 ROTATED (source_rotation, 0, 90) RELATIVE Origin
 EXTEND %{
     if(INSTRUMENT_GETPAR(polarization)[0],'0') {
@@ -197,69 +188,64 @@ EXTEND %{
 %}
 
 COMPONENT mirror_arm = Arm()
-AT (0,0,mirror_center_distance+mirror_focal_error) RELATIVE Origin
-ROTATED (0,0,90) RELATIVE Origin
+AT (0, 0, mirror_center_distance+mirror_focal_error) RELATIVE Origin
+ROTATED (0, 0, 90) RELATIVE Origin
 
-COMPONENT mirror = Mirror_parabolic(R0=1, a=mirror_a, b=0,
-    xwidth=0.02, yheight=0, zdepth=mirror_length) WHEN use_mirror!=0
-AT (0,0,0) RELATIVE mirror_arm
-ROTATED (-mirror_rotation_angle,0,0) RELATIVE mirror_arm
+COMPONENT mirror = Mirror_parabolic(R0 = 1, a = mirror_a, b = 0, xwidth = 0.02, yheight = 0, zdepth = mirror_length)
+WHEN use_mirror!=0
+AT (0, 0, 0) RELATIVE mirror_arm
+ROTATED (-mirror_rotation_angle, 0, 0) RELATIVE mirror_arm
 
-
-COMPONENT mirror_psd = PSD_monitor(
-    nx = 100, ny = 100, filename = "mirror.psd", restore_xray = 1,
-    xwidth = 0.05, yheight = 0.05)
+COMPONENT mirror_psd = PSD_monitor(nx = 100, ny = 100, filename = "mirror.psd", restore_xray = 1, xwidth = 0.05, yheight = 0.05)
 AT (0, 0, mirror_center_distance+0.02) RELATIVE Origin
 ROTATED (0, 0, 0) RELATIVE Origin
-  
+
 /*rotate to the outgoing optical axis*/
 COMPONENT mirror_arm_exit0 = Arm()
-AT(0,0,0) RELATIVE mirror
-ROTATED (-mirror_rotation_angle,0,-90) RELATIVE mirror
+AT (0, 0, 0) RELATIVE mirror
+ROTATED (-mirror_rotation_angle, 0, -90) RELATIVE mirror
 
-
-COMPONENT monochromator_arm=Arm()
-AT (0,0,0.25) RELATIVE mirror_arm_exit0
-ROTATED (0,mono_rotation,90) RELATIVE mirror_arm_exit0
+COMPONENT monochromator_arm = Arm()
+AT (0, 0, 0.25) RELATIVE mirror_arm_exit0
+ROTATED (0, mono_rotation, 90) RELATIVE mirror_arm_exit0
 
 COMPONENT mono_silicon_1a = Bragg_crystal_BC(
-    material = "Si.txt", length = mono_face_length, width = 0.75*inch,
-    alphax=alphax, alphay=alphay, alphaz=alphaz,
-    V=160.19329232,  debye_waller_B=0.4632,
-    h=mono_hh, k=mono_kk, l=mono_ll, crystal_type=Mx_crystal_diamond) WHEN use_mono!=0
-AT (0, 0 , -mono_face_length/2.0-0.005) RELATIVE monochromator_arm
-ROTATED (180+mono_incident_angle_deg+mono_detuning_seconds/3600.0,0, -mono_misalignment_angle/2) RELATIVE monochromator_arm
+  material = "Si.txt", length = mono_face_length, width = 0.75*inch, alphax = alphax, alphay = alphay, alphaz = alphaz, V = 160.19329232,
+  debye_waller_B = 0.4632, h = mono_hh, k = mono_kk, l = mono_ll, crystal_type = Mx_crystal_diamond)
+WHEN use_mono!=0
+AT (0, 0, -mono_face_length/2.0-0.005) RELATIVE monochromator_arm
+ROTATED (180+mono_incident_angle_deg+mono_detuning_seconds/3600.0, 0, -mono_misalignment_angle/2) RELATIVE monochromator_arm
 
-COMPONENT first_crystal_spect = E_monitor(
-    nE = 200, filename = "mono_1_spect", xwidth = 0.2, yheight = 0.2,
-    Emin = emin, Emax = emax, restore_xray = 1) WHEN stop_at_energy
+COMPONENT first_crystal_spect = E_monitor(nE = 200, filename = "mono_1_spect", xwidth = 0.2, yheight = 0.2, Emin = emin, Emax = emax, restore_xray = 1)
+WHEN stop_at_energy
 AT (0, -mono_channel_width/2, 0) RELATIVE monochromator_arm
 ROTATED (90, 0, 0) RELATIVE monochromator_arm
 
-COMPONENT  mono_silicon_1b = COPY(mono_silicon_1a) WHEN use_mono!=0
+COMPONENT mono_silicon_1b = COPY(mono_silicon_1a)
+WHEN use_mono!=0
 AT (0, -mono_channel_width, -mono_face_length/2.0-0.005) RELATIVE monochromator_arm
-ROTATED (mono_incident_angle_deg+mono_detuning_seconds/3600.0,0, -mono_misalignment_angle/2) RELATIVE monochromator_arm
+ROTATED (mono_incident_angle_deg+mono_detuning_seconds/3600.0, 0, -mono_misalignment_angle/2) RELATIVE monochromator_arm
 
-COMPONENT mono_block=Beamstop(ymax=0.01, ymin=-mono_channel_width+0.001, xmin=-0.1, xmax=0.1) WHEN use_mono !=0
-AT (0,0,0) RELATIVE monochromator_arm
-ROTATED (0,0,0) RELATIVE monochromator_arm
+COMPONENT mono_block = Beamstop(ymax = 0.01, ymin = -mono_channel_width+0.001, xmin = -0.1, xmax = 0.1)
+WHEN use_mono !=0
+AT (0, 0, 0) RELATIVE monochromator_arm
+ROTATED (0, 0, 0) RELATIVE monochromator_arm
 
-COMPONENT  mono_silicon_1c = COPY(mono_silicon_1a)(alphaz=-alphaz) WHEN use_mono!=0
+COMPONENT mono_silicon_1c = COPY(mono_silicon_1a)(alphaz = -alphaz)
+WHEN use_mono!=0
 AT (0, -mono_channel_width, mono_face_length/2.0+0.005) RELATIVE monochromator_arm
 ROTATED (-mono_incident_angle_deg-mono_detuning_seconds/3600.0, 0, mono_misalignment_angle/2) RELATIVE monochromator_arm
 
-COMPONENT  mono_silicon_1d = COPY(mono_silicon_1c) WHEN use_mono!=0
+COMPONENT mono_silicon_1d = COPY(mono_silicon_1c)
+WHEN use_mono!=0
 AT (0, 0, mono_face_length/2.0+0.005) RELATIVE monochromator_arm
 ROTATED (180-mono_incident_angle_deg-mono_detuning_seconds/3600.0, 0, mono_misalignment_angle/2) RELATIVE monochromator_arm
 
-COMPONENT slit_2 = Slit(
-    xwidth = slit_2_hor, yheight = slit_2_vert)
+COMPONENT slit_2 = Slit(xwidth = slit_2_hor, yheight = slit_2_vert)
 AT (0, 0, 0.1) RELATIVE monochromator_arm
 ROTATED (0, 0, 0) RELATIVE mirror_arm_exit0
 
-COMPONENT incoming_spectrum_mon = E_monitor(
-    nE = 200, filename = "mono_all_spect", xwidth = 0.2, yheight = 0.2,
-    Emin = emin, Emax = emax, restore_xray = 1)
+COMPONENT incoming_spectrum_mon = E_monitor(nE = 200, filename = "mono_all_spect", xwidth = 0.2, yheight = 0.2, Emin = emin, Emax = emax, restore_xray = 1)
 AT (0, 0, .11) RELATIVE monochromator_arm
 ROTATED (0, 0, 0) RELATIVE mirror_arm_exit0
 EXTEND %{
@@ -267,7 +253,7 @@ EXTEND %{
 %}
 
 COMPONENT silicon_1_arm = Arm()
-AT (0,0,1.0) RELATIVE mirror_arm_exit0
+AT (0, 0, 1.0) RELATIVE mirror_arm_exit0
 ROTATED (0, 0, 90) RELATIVE mirror_arm_exit0
 
 COMPONENT silicon_1_arm_2 = Arm()
@@ -276,87 +262,82 @@ ROTATED (-(omega+theta), 0, 0) RELATIVE silicon_1_arm
 
 /* this is the middle arm of the crystal, but should be MISSED by the beam, so it is a stop */
 
-
-COMPONENT crystal_1_front_shadow_1 = Beamstop(
-    ymin = -crystal_1_front_length/2,
-    ymax = crystal_1_front_length/2, xmin = -0.01, xmax = 0.01) WHEN (use_3_bounce != 0)
+COMPONENT crystal_1_front_shadow_1 = Beamstop(ymin = -crystal_1_front_length/2, ymax = crystal_1_front_length/2, xmin = -0.01, xmax = 0.01)
+WHEN (use_3_bounce != 0)
 AT (0, -2*crystal_1_channel_width, 0) RELATIVE silicon_1_arm_2
 ROTATED (90, 0, 0) RELATIVE silicon_1_arm_2
 
 COMPONENT silicon_1a = Bragg_crystal_BC(
-    material = "Si.txt", length = crystal_1_back_length, width = 0.02,
-   alphax=0, alphay=1, alphaz=0,
-   V=160.19329232,  debye_waller_B=debye_waller_B,
-    h=hh, k=kk, l=ll, crystal_type=Mx_crystal_diamond)
+  material = "Si.txt", length = crystal_1_back_length, width = 0.02, alphax = 0, alphay = 1, alphaz = 0, V = 160.19329232, debye_waller_B = debye_waller_B,
+  h = hh, k = kk, l = ll, crystal_type = Mx_crystal_diamond)
 AT (0, -crystal_1_channel_width*use_3_bounce, 0) RELATIVE silicon_1_arm_2
 ROTATED (180, 0, 0) RELATIVE silicon_1_arm_2
 
-COMPONENT silicon_1b = COPY(silicon_1a)(length = crystal_1_front_length) WHEN (use_3_bounce != 0)
+COMPONENT silicon_1b = COPY(silicon_1a)(length = crystal_1_front_length)
+WHEN (use_3_bounce != 0)
 AT (0, -2*crystal_1_channel_width, 0) RELATIVE silicon_1_arm_2
 ROTATED (0, 0, 0) RELATIVE silicon_1_arm_2
 
-COMPONENT silicon_1c = COPY(silicon_1a)  WHEN (use_3_bounce != 0)
+COMPONENT silicon_1c = COPY(silicon_1a)
+WHEN (use_3_bounce != 0)
 AT (0, -crystal_1_channel_width, 0) RELATIVE silicon_1_arm_2
 ROTATED (180, 0, 0) RELATIVE silicon_1_arm_2
 
 /* another shadow */
-COMPONENT crystal_1_front_shadow_2 = Beamstop(
-    ymin = -crystal_1_front_length/2,
-    ymax = crystal_1_front_length/2, xmin = -0.01, xmax = 0.01) WHEN (use_3_bounce != 0)
+COMPONENT crystal_1_front_shadow_2 = Beamstop(ymin = -crystal_1_front_length/2, ymax = crystal_1_front_length/2, xmin = -0.01, xmax = 0.01)
+WHEN (use_3_bounce != 0)
 AT (0, -2*crystal_1_channel_width, 0) RELATIVE silicon_1_arm_2
 ROTATED (90, 0, 0) RELATIVE silicon_1_arm_2
 
 COMPONENT diffracted_arm = Arm()
 AT (0, 0, 0) RELATIVE silicon_1_arm
-ROTATED (0,-(theta+crystal_central_angle), 90) RELATIVE mirror_arm_exit0
+ROTATED (0, -(theta+crystal_central_angle), 90) RELATIVE mirror_arm_exit0
 
 COMPONENT crystal_2_arm = Arm()
 AT (0, 0, 0.27) RELATIVE diffracted_arm
 ROTATED (crystal_central_angle, 0, 0) RELATIVE diffracted_arm
 
 /* another shadow */
-COMPONENT crystal_2_front_shadow_1 = Beamstop(
-    ymin = -crystal_2_front_length/2,
-    ymax = crystal_2_front_length/2, xmin = -0.01, xmax = 0.01) WHEN (use_3_bounce != 0)
+COMPONENT crystal_2_front_shadow_1 = Beamstop(ymin = -crystal_2_front_length/2, ymax = crystal_2_front_length/2, xmin = -0.01, xmax = 0.01)
+WHEN (use_3_bounce != 0)
 AT (0, -2*crystal_2_channel_width, 0) RELATIVE crystal_2_arm
 ROTATED (90, 0, 0) RELATIVE crystal_2_arm
 
 /* note that crystal 2 is mounted at a fixed angle off of the 2theta center so it is at theta again */
-COMPONENT silicon_2a = COPY(silicon_1a) ( length = crystal_2_back_length)
+COMPONENT silicon_2a = COPY(silicon_1a)(length = crystal_2_back_length)
 AT (0, -crystal_2_channel_width*use_3_bounce, 0) RELATIVE crystal_2_arm
 ROTATED (180, 0, 0) RELATIVE crystal_2_arm
 
 /* note that crystal 2 is mounted at a fixed angle off of the 2theta center so it is at theta again */
-COMPONENT silicon_2b = COPY(silicon_1a)(length = crystal_2_front_length) WHEN (use_3_bounce != 0)
+COMPONENT silicon_2b = COPY(silicon_1a)(length = crystal_2_front_length)
+WHEN (use_3_bounce != 0)
 AT (0, -2*crystal_2_channel_width, 0) RELATIVE crystal_2_arm
 ROTATED (0, 0, 0) RELATIVE crystal_2_arm
 
 /* note that crystal 2 is mounted at a fixed angle off of the 2theta center so it is at theta again */
-COMPONENT silicon_2c = COPY(silicon_1a)(length = crystal_2_back_length) WHEN (use_3_bounce != 0)
+COMPONENT silicon_2c = COPY(silicon_1a)(length = crystal_2_back_length)
+WHEN (use_3_bounce != 0)
 AT (0, -crystal_2_channel_width, 0) RELATIVE crystal_2_arm
 ROTATED (180, 0, 0) RELATIVE crystal_2_arm
 
 /* another shadow */
-COMPONENT crystal_2_front_shadow_2 = Beamstop(
-    ymin = -crystal_2_front_length/2,
-    ymax = crystal_2_front_length/2, xmin = -0.01, xmax = 0.01) WHEN (use_3_bounce != 0)
+COMPONENT crystal_2_front_shadow_2 = Beamstop(ymin = -crystal_2_front_length/2, ymax = crystal_2_front_length/2, xmin = -0.01, xmax = 0.01)
+WHEN (use_3_bounce != 0)
 AT (0, -2*crystal_2_channel_width, 0) RELATIVE crystal_2_arm
 ROTATED (90, 0, 0) RELATIVE crystal_2_arm
 
 COMPONENT camera_arm = Arm()
 AT (0, 0, 0) RELATIVE crystal_2_arm
-ROTATED (crystal_central_angle, 0, 0 ) RELATIVE crystal_2_arm
+ROTATED (crystal_central_angle, 0, 0) RELATIVE crystal_2_arm
 
-COMPONENT spectrum_mon = E_monitor(
-    nE = 200, filename = "emon", xwidth = 0.2, yheight = 0.2,
-    Emin = emin, Emax = emax, restore_xray = 1) WHEN (!stop_at_energy)
+COMPONENT spectrum_mon = E_monitor(nE = 200, filename = "emon", xwidth = 0.2, yheight = 0.2, Emin = emin, Emax = emax, restore_xray = 1)
+WHEN (!stop_at_energy)
 AT (0, 0, .10) RELATIVE camera_arm
 
-COMPONENT camera = PSD_monitor(
-    nx = 487, ny = 197, xwidth = 83.8e-3, yheight = 33.5e-3,
-    filename="psd_1") WHEN (!stop_at_energy)
-AT (0,0,0.11) RELATIVE camera_arm
-ROTATED (0,0,90) RELATIVE camera_arm
+COMPONENT camera = PSD_monitor(nx = 487, ny = 197, xwidth = 83.8e-3, yheight = 33.5e-3, filename = "psd_1")
+WHEN (!stop_at_energy)
+AT (0, 0, 0.11) RELATIVE camera_arm
+ROTATED (0, 0, 90) RELATIVE camera_arm
 
 /* This section is executed WHEN the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */

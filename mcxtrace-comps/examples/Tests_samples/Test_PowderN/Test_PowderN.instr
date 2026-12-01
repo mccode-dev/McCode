@@ -38,8 +38,8 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_PowderN(E0=15, L1=10, int directbeam=0, string reflections="LaB6.cif",
-  int SPLITS=1, frac_c=0.8, frac_i=0.1, frac_t=0.1, d_phi=0, int index=1)
+DEFINE INSTRUMENT Test_PowderN(
+  E0 = 15, L1 = 10, int directbeam = 0, string reflections = "LaB6.cif", int SPLITS = 1, frac_c = 0.8, frac_i = 0.1, frac_t = 0.1, d_phi = 0, int index = 1)
 
 DECLARE %{
 	char SXfile[128];
@@ -59,22 +59,19 @@ INITIALIZE %{
 TRACE
 
 REMOVABLE COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT src = Source_flat(
-    yheight = 1e-3, xwidth = 1e-3, dist = 10, focus_xw = 1e-3,
-    focus_yh = 1e-3, E0 = E0, dE = 1)
-  AT (0, 0, 0) RELATIVE Origin
+COMPONENT src = Source_flat(yheight = 1e-3, xwidth = 1e-3, dist = 10, focus_xw = 1e-3, focus_yh = 1e-3, E0 = E0, dE = 1)
+AT (0, 0, 0) RELATIVE Origin
 
 SPLIT SPLITS COMPONENT sample_cradle = Arm()
-  AT (0, 0, L1) RELATIVE PREVIOUS
-  
+AT (0, 0, L1) RELATIVE PREVIOUS
+
 // samples -------------------------------------------------------------------
 
 COMPONENT Pow = PowderN(
-    radius=0.5e-4, yheight=1e-3, reflections=reflections,format={ 4,5,7,0,0,0,0,0 },
-    p_inc=frac_i, p_transmit=frac_t, p_interact=frac_c,
-    d_phi=d_phi, pack = 0.5)
+  radius = 0.5e-4, yheight = 1e-3, reflections = reflections, format = {4, 5, 7, 0, 0, 0, 0, 0}, p_inc = frac_i, p_transmit = frac_t, p_interact = frac_c,
+  d_phi = d_phi, pack = 0.5)
 WHEN (index == 1)
 AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
@@ -85,9 +82,7 @@ EXTEND %{
   }
 %}
 
-COMPONENT SX = Single_crystal(
-    radius=0.5e-4, yheight=1e-3, reflections=SXfile,powder=1,
-    p_transmit=frac_t, mosaic=1, sigma_inc=-1, barns=barns)
+COMPONENT SX = Single_crystal(radius = 0.5e-4, yheight = 1e-3, reflections = SXfile, powder = 1, p_transmit = frac_t, mosaic = 1, sigma_inc = -1, barns = barns)
 WHEN (index == 2)
 AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
@@ -98,9 +93,7 @@ EXTEND %{
   }
 %}
 
-COMPONENT FlPow = FluoPowder(
-  radius=0.5e-4, yheight=1e-3, material=reflections, d_phi=d_phi,
-  packing_factor = 0.5, p_interact=frac_c)
+COMPONENT FlPow = FluoPowder(radius = 0.5e-4, yheight = 1e-3, material = reflections, d_phi = d_phi, packing_factor = 0.5, p_interact = frac_c)
 WHEN (index == 3)
 AT (0, 0, 0) RELATIVE sample_cradle
 EXTEND %{
@@ -113,13 +106,11 @@ EXTEND %{
 
 // detectors -------------------------------------------------------------------
 
-COMPONENT Sph_mon = PSD_monitor_4PI(nx=200,ny=200, radius=1, restore_xray=1, filename="Sphere")
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Sph_mon = PSD_monitor_4PI(nx = 200, ny = 200, radius = 1, restore_xray = 1, filename = "Sphere")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // ideal "banana" detector
-COMPONENT det_angle = Monitor_nD(options="abs theta limits=[5 90]",
-  radius=0.6, yheight=1e-2, bins=10000)
-AT (0,0,0) RELATIVE Pow
-
+COMPONENT det_angle = Monitor_nD(options = "abs theta limits=[5 90]", radius = 0.6, yheight = 1e-2, bins = 10000)
+AT (0, 0, 0) RELATIVE Pow
 
 END

@@ -27,7 +27,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_Collimator_Radial(int Collimator=1, string Powder="Na2Ca3Al2F14.laz")
+DEFINE INSTRUMENT Test_Collimator_Radial(int Collimator = 1, string Powder = "Na2Ca3Al2F14.laz")
 
 INITIALIZE
 %{
@@ -48,54 +48,39 @@ INITIALIZE
 TRACE
 
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT Source = Source_gen(
-   focus_xw = 0.006, focus_yh = 0.01, lambda0 = 1.5, dlambda = 0.01,
-   yheight = 0.05, xwidth = 0.05)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Source = Source_gen(focus_xw = 0.006, focus_yh = 0.01, lambda0 = 1.5, dlambda = 0.01, yheight = 0.05, xwidth = 0.05)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT Monitor1_xt = Monitor_nD(
-    options = "x y", xwidth = 0.05, yheight = 0.05)
-  AT (0, 0, 1) RELATIVE PREVIOUS
+COMPONENT Monitor1_xt = Monitor_nD(options = "x y", xwidth = 0.05, yheight = 0.05)
+AT (0, 0, 1) RELATIVE PREVIOUS
 
-COMPONENT Sample = PowderN(
-  reflections = Powder, radius = 0.0030,
-  p_transmit=0.1, p_inc=0.05,
-  yheight = 0.01, d_phi=RAD2DEG*atan2(0.09,1.5))
+COMPONENT Sample = PowderN(reflections = Powder, radius = 0.0030, p_transmit = 0.1, p_inc = 0.05, yheight = 0.01, d_phi = RAD2DEG*atan2(0.09, 1.5))
 AT (0, 0, 0.1) RELATIVE PREVIOUS
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT BananaThetaIn = Monitor_nD(
-  options = "banana, angle limits=[2 160], bins=1280", restore_neutron=1,
-  radius = 0.3, yheight = 0.09)
+COMPONENT BananaThetaIn = Monitor_nD(options = "banana, angle limits=[2 160], bins=1280", restore_neutron = 1, radius = 0.3, yheight = 0.09)
 AT (0, 0, 0) RELATIVE Sample
 
 COMPONENT collimador_rad = Collimator_radial(
-  nslit=ceil((130-2)/0.42),
-  radius=0.324, length=0.419-0.324, yheight=0.09,
-  theta_min=-160, theta_max=160, roc=0)
-  WHEN (Collimator==1)
+  nslit = ceil((130-2)/0.42), radius = 0.324, length = 0.419-0.324, yheight = 0.09, theta_min = -160, theta_max = 160, roc = 0)
+WHEN (Collimator==1)
 AT (0, 0, 0) RELATIVE Sample
 
-COMPONENT collimador_d20 = Collimator_ROC(
-  ROC_pitch=0.42, ROC_ri=0.324, ROC_ro=0.419, ROC_h=0.09,
-  ROC_ttmin=-160, ROC_ttmax=160, ROC_sign=-1)
-  WHEN (Collimator==2)
+COMPONENT collimador_d20 = Collimator_ROC(ROC_pitch = 0.42, ROC_ri = 0.324, ROC_ro = 0.419, ROC_h = 0.09, ROC_ttmin = -160, ROC_ttmax = 160, ROC_sign = -1)
+WHEN (Collimator==2)
 AT (0, 0, 0) RELATIVE Sample
 
 COMPONENT collimador_contrib = Exact_radial_coll(
-  nslit=ceil(130-2/0.42), radius=0.324, length=0.419-0.324, h_in=0.09, h_out=0.09,
-  theta_min=-160, theta_max=160)
-  WHEN (Collimator==3)
+  nslit = ceil(130-2/0.42), radius = 0.324, length = 0.419-0.324, h_in = 0.09, h_out = 0.09, theta_min = -160, theta_max = 160)
+WHEN (Collimator==3)
 AT (0, 0, 0) RELATIVE Sample
 
 /* perfect detector: 1D(theta). Se ha modificado los limites. Originalm ~ [-4 -130]*/
-COMPONENT BananaTheta = Monitor_nD(
-  options = "banana, angle limits=[2 160], bins=1280",
-  radius = 1.5, yheight = 0.09)
+COMPONENT BananaTheta = Monitor_nD(options = "banana, angle limits=[2 160], bins=1280", radius = 1.5, yheight = 0.09)
 AT (0, 0, 0) RELATIVE Sample
 
 END

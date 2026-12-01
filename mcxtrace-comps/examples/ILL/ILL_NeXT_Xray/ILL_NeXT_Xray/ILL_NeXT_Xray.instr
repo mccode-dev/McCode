@@ -79,10 +79,8 @@
 *******************************************************************************/
 
 DEFINE INSTRUMENT ILL_NeXT_Xray(
-  int sample=1, string sample_mat="Fe.txt", sample_rho=0,
-  sample_radius=0.005, sample_height=0.05,
-  string incl_mat="NULL", incl_radius=0, incl_rho=0,
-  string sample_off="NULL")
+  int sample = 1, string sample_mat = "Fe.txt", sample_rho = 0, sample_radius = 0.005, sample_height = 0.05, string incl_mat = "NULL", incl_radius = 0,
+  incl_rho = 0, string sample_off = "NULL")
 
 DECLARE %{
   double open_x;            /* region of the detector used for the open-beam spectrum */
@@ -102,28 +100,23 @@ TRACE
 
 %include "ILL/ILL_NeXT_Xray/ILL_NeXT_Xray_source/ILL_NeXT_Xray_source.instr"
 
-COMPONENT sample_plane = PSD_monitor(xwidth=4*sample_radius+0.01, yheight=sample_height,
-  nx=100, ny=100, restore_xray=1)
-AT (0,0,-sample_radius-0.001) RELATIVE sample_axis
+COMPONENT sample_plane = PSD_monitor(xwidth = 4*sample_radius+0.01, yheight = sample_height, nx = 100, ny = 100, restore_xray = 1)
+AT (0, 0, -sample_radius-0.001) RELATIVE sample_axis
 
 COMPONENT object = Absorption_sample(
-  material_datafile_o = sample_mat, rho_o = sample_rho,
-  radius_o = sample_radius, yheight_o = sample_height, geometry_o = sample_off,
-  material_datafile_i = incl_mat, rho_i = incl_rho,
-  radius_i = incl_radius, yheight_i = (incl_radius > 0 ? sample_height : 0))
+  material_datafile_o = sample_mat, rho_o = sample_rho, radius_o = sample_radius, yheight_o = sample_height, geometry_o = sample_off,
+  material_datafile_i = incl_mat, rho_i = incl_rho, radius_i = incl_radius, yheight_i = (incl_radius > 0 ? sample_height : 0))
 WHEN (sample)
-AT (0,0,0) RELATIVE sample_rot
+AT (0, 0, 0) RELATIVE sample_rot
 
 %include "ILL/ILL_NeXT_Xray/ILL_NeXT_Xray_detector/ILL_NeXT_Xray_detector.instr"
 
 /* spectra behind the sample centre and in the open beam (for beam hardening
    and transmission vs energy), 0.5 mm wide strips on the detector */
-COMPONENT spec_sample = E_monitor(nE=150, Emin=0, Emax=kV,
-  xwidth=0.5e-3, yheight=0.5*sample_height*SDD/SOD, restore_xray=1)
-AT (0,0,0) RELATIVE detector_plane
+COMPONENT spec_sample = E_monitor(nE = 150, Emin = 0, Emax = kV, xwidth = 0.5e-3, yheight = 0.5*sample_height*SDD/SOD, restore_xray = 1)
+AT (0, 0, 0) RELATIVE detector_plane
 
-COMPONENT spec_open = E_monitor(nE=150, Emin=0, Emax=kV,
-  xwidth=0.5e-3, yheight=0.5*sample_height*SDD/SOD, restore_xray=1)
-AT (open_x,0,0) RELATIVE detector_plane
+COMPONENT spec_open = E_monitor(nE = 150, Emin = 0, Emax = kV, xwidth = 0.5e-3, yheight = 0.5*sample_height*SDD/SOD, restore_xray = 1)
+AT (open_x, 0, 0) RELATIVE detector_plane
 
 END

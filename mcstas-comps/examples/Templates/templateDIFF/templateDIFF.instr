@@ -54,7 +54,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT templateDIFF(lambda=1, DM=3.355, string Powder="Na2Ca3Al2F14.laz", RV=-1, L1=17, L2=3.2, L3=1.471, ALPHA1=5,ALPHA2=60,ALPHA3=5, ETA=12, verbose=1, THETA_M=0, SM=1)
+DEFINE INSTRUMENT templateDIFF(
+  lambda = 1, DM = 3.355, string Powder = "Na2Ca3Al2F14.laz", RV = -1, L1 = 17, L2 = 3.2, L3 = 1.471, ALPHA1 = 5, ALPHA2 = 60, ALPHA3 = 5, ETA = 12,
+  verbose = 1, THETA_M = 0, SM = 1)
 
 DECLARE %{
   char lmonopts[128];
@@ -116,92 +118,72 @@ INITIALIZE
 TRACE
 
 REMOVABLE COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* source with constant flux */
 REMOVABLE COMPONENT Source = Source_gen(
-    radius = 0.11, dist = L1, focus_xw = 0.1*fabs(sin(DEG2RAD*THETA_M)), focus_yh = 0.15,
-    lambda0 = lambda, dlambda = lambda*0.01,
-    T1=229.6,I1=5.32e13,T2=1102, I2=4.37e12, T3=437.1,I3=3.84e13)
-  AT (0, 0, 0) RELATIVE Origin
+  radius = 0.11, dist = L1, focus_xw = 0.1*fabs(sin(DEG2RAD*THETA_M)), focus_yh = 0.15, lambda0 = lambda, dlambda = lambda*0.01, T1 = 229.6, I1 = 5.32e13,
+  T2 = 1102, I2 = 4.37e12, T3 = 437.1, I3 = 3.84e13)
+AT (0, 0, 0) RELATIVE Origin
 
 /* TIP: monochromator cradle */
 COMPONENT mono_cradle = Arm()
-  AT (0, 0, L1) RELATIVE PREVIOUS
+AT (0, 0, L1) RELATIVE PREVIOUS
 
 /* ALPHA1 collimator */
-COMPONENT Alpha_One = Collimator_linear(
-  xwidth = 0.07, yheight = 0.15, length = 0.70, divergence = ALPHA1, transmission = 1.0)
-  WHEN (L1>1.1 && ALPHA1 > 0)
-  AT (0, 0, -1.045) RELATIVE mono_cradle
+COMPONENT Alpha_One = Collimator_linear(xwidth = 0.07, yheight = 0.15, length = 0.70, divergence = ALPHA1, transmission = 1.0)
+WHEN (L1>1.1 && ALPHA1 > 0)
+AT (0, 0, -1.045) RELATIVE mono_cradle
 
-COMPONENT Diff_Mono_XY = Monitor_nD(
-     options="x y", bins=100,
-     bins = 40, xwidth = 0.1, yheight = 0.15, restore_neutron=1)
-   WHEN (L1>1.1)
-   AT (0, 0, -.1) RELATIVE mono_cradle
+COMPONENT Diff_Mono_XY = Monitor_nD(options = "x y", bins = 100, bins = 40, xwidth = 0.1, yheight = 0.15, restore_neutron = 1)
+WHEN (L1>1.1)
+AT (0, 0, -.1) RELATIVE mono_cradle
 
-COMPONENT Diff_Mono_Lambda = Monitor_nD(
-     options=lmonopts,
-     bins = 40, xwidth = 0.1, yheight = 0.15, restore_neutron=1)
-  WHEN (L1>1.1)
-  AT (0, 0, -0.01) RELATIVE mono_cradle
+COMPONENT Diff_Mono_Lambda = Monitor_nD(options = lmonopts, bins = 40, xwidth = 0.1, yheight = 0.15, restore_neutron = 1)
+WHEN (L1>1.1)
+AT (0, 0, -0.01) RELATIVE mono_cradle
 
 /* TIP: could use curved monochromator with NH>1 NV>1 et RH>0 RV>0 */
-SPLIT COMPONENT Monok = Monochromator_curved(
-    width = 0.1, height = 0.15, NH = 1, NV = 11, RV=RV,
-    mosaich = ETA, mosaicv = 12, DM = DM)
-  AT (0, 0, 0) RELATIVE mono_cradle
-  ROTATED (0, THETA_M, 0) RELATIVE mono_cradle
+SPLIT COMPONENT Monok = Monochromator_curved(width = 0.1, height = 0.15, NH = 1, NV = 11, RV = RV, mosaich = ETA, mosaicv = 12, DM = DM)
+AT (0, 0, 0) RELATIVE mono_cradle
+ROTATED (0, THETA_M, 0) RELATIVE mono_cradle
 
 /* TIP: positioning diffraction direction for monok (order 1) */
 COMPONENT mono_out = Arm()
-  AT (0, 0, 0) RELATIVE mono_cradle
-  ROTATED (0, 2*THETA_M, 0) RELATIVE mono_cradle
+AT (0, 0, 0) RELATIVE mono_cradle
+ROTATED (0, 2*THETA_M, 0) RELATIVE mono_cradle
 
 /* ALPHA2 collimator */
-COMPONENT Alpha_Two = Collimator_linear(
-    xwidth = 0.05, yheight = 0.2, length = 0.2, divergence = ALPHA2, transmission = 1.0)
-  WHEN (ALPHA2>0)
-  AT (0, 0, L2-0.25) RELATIVE mono_out
+COMPONENT Alpha_Two = Collimator_linear(xwidth = 0.05, yheight = 0.2, length = 0.2, divergence = ALPHA2, transmission = 1.0)
+WHEN (ALPHA2>0)
+AT (0, 0, L2-0.25) RELATIVE mono_out
 
-COMPONENT Diff_Sample_Lambda = Monitor_nD(
-     options=lmonopts,
-     bins = 40, xwidth = 0.02, yheight = 0.05, restore_neutron=1)
-   AT (0, 0, 0.2) RELATIVE PREVIOUS
+COMPONENT Diff_Sample_Lambda = Monitor_nD(options = lmonopts, bins = 40, xwidth = 0.02, yheight = 0.05, restore_neutron = 1)
+AT (0, 0, 0.2) RELATIVE PREVIOUS
 
 COMPONENT Slit_Sample = Slit(xwidth = 0.01, yheight = 0.05)
-  AT (0, 0, L2-0.02) RELATIVE mono_out
+AT (0, 0, L2-0.02) RELATIVE mono_out
 
-SPLIT COMPONENT Sample = PowderN(
-    reflections = Powder, radius = 0.005,
-    yheight = 0.05, d_phi=RAD2DEG*atan2(0.35, L3))
-  AT (0, 0, L2) RELATIVE mono_out
-EXTEND
-%{
+SPLIT COMPONENT Sample = PowderN(reflections = Powder, radius = 0.005, yheight = 0.05, d_phi = RAD2DEG*atan2(0.35, L3))
+AT (0, 0, L2) RELATIVE mono_out
+EXTEND %{
   if (!SCATTERED)
     ABSORB; /* TIP: perfect beamstop */
 %}
 
 /* ALPHA3 radial collimator */
 COMPONENT collimador_radial = Collimator_radial(
-    xwidth=0.015, yheight=.3, length=.30,
-    divergence=ALPHA3,transmission=1,
-    theta_min=-10, theta_max=160, radius=L3-0.3-0.01)
-  WHEN (ALPHA3>0)
-	AT (0, 0, 0) RELATIVE Sample
+  xwidth = 0.015, yheight = .3, length = .30, divergence = ALPHA3, transmission = 1, theta_min = -10, theta_max = 160, radius = L3-0.3-0.01)
+WHEN (ALPHA3>0)
+AT (0, 0, 0) RELATIVE Sample
 
 /* perfect detector: 1D(theta) */
-COMPONENT Diff_BananaTheta = Monitor_nD(
-    options = "banana, theta limits=[-10 160], bins=340",
-    radius = L3, yheight = 0.15, restore_neutron=1)
-  AT (0, 0, 0) RELATIVE Sample
+COMPONENT Diff_BananaTheta = Monitor_nD(options = "banana, theta limits=[-10 160], bins=340", radius = L3, yheight = 0.15, restore_neutron = 1)
+AT (0, 0, 0) RELATIVE Sample
 
 /* perfect detector: 2D(theta,y) to see diffraction rings */
-COMPONENT Diff_BananaPSD = Monitor_nD(
-    options = "banana, theta limits=[-10 160] bins=170, y bins=25",
-    radius = L3*1.005, yheight = 0.3)
-  AT (0, 0, 0) RELATIVE Sample
+COMPONENT Diff_BananaPSD = Monitor_nD(options = "banana, theta limits=[-10 160] bins=170, y bins=25", radius = L3*1.005, yheight = 0.3)
+AT (0, 0, 0) RELATIVE Sample
 
 /* The END token marks the instrument definition end */
 END

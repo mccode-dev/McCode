@@ -41,111 +41,57 @@
 *******************************************************************************/
 
 
-DEFINE INSTRUMENT FlipChop_Hyspec (Polarizer_py=-1, Analyzer_my=1)
+DEFINE INSTRUMENT FlipChop_Hyspec(Polarizer_py = -1, Analyzer_my = 1)
 
 TRACE
 
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 //SNS first target station BL14B
 COMPONENT Source = SNS_source(
-    filename = "source_sct41a_bd_14_1.dat",
-    xwidth = 0.1,
-    yheight = 0.12,
-    dist = 38.98,
-    focus_xw = 0.26,
-    focus_yh = 0.17,
-    Emin = 1,
-    Emax = 20
-)
-AT (0,0,0) RELATIVE Origin
+  filename = "source_sct41a_bd_14_1.dat", xwidth = 0.1, yheight = 0.12, dist = 38.98, focus_xw = 0.26, focus_yh = 0.17, Emin = 1, Emax = 20)
+AT (0, 0, 0) RELATIVE Origin
 
 //Hyspec Fermi chopper can rotate at 30 Hz with FlipChop installed.
 COMPONENT Fermi = FermiChopper(
-    nu       = 30,
-    radius   = 0.060,
-    yheight  = 0.150,
-    w        = 0.0006,
-    nslit    = 70,
-    length   = 0.010,
-    m        = 0,
-    R0       = 0,
-    eff      = 0.85,
-    delay    = 0.0311,
-    zero_time = 0
-)
+  nu = 30, radius = 0.060, yheight = 0.150, w = 0.0006, nslit = 70, length = 0.010, m = 0, R0 = 0, eff = 0.85, delay = 0.0311, zero_time = 0)
 AT (0, 0, 37.17) RELATIVE Source
 
 //Focusing monochromator stand in
 COMPONENT Mono = Monochromator_curved(
-    NH = 13,
-    NV = 13,
-    zwidth = 0.019,
-    yheight = 0.012,
-    gap = 0.001,
-    mosaich = 48,
-    mosaicv = 48,
-    r0 = 0.8,
-    DM = 3.355,
-    RV = 1.77,
-    RH = 0,
-    order = 1
-)
-AT (0,0,38.98) RELATIVE Source
-ROTATED (0,29.45,0) RELATIVE Source
+  NH = 13, NV = 13, zwidth = 0.019, yheight = 0.012, gap = 0.001, mosaich = 48, mosaicv = 48, r0 = 0.8, DM = 3.355, RV = 1.77, RH = 0, order = 1)
+AT (0, 0, 38.98) RELATIVE Source
+ROTATED (0, 29.45, 0) RELATIVE Source
 
 COMPONENT MonoExit = Arm()
-AT (0,0,0) RELATIVE Mono
-ROTATED (0,58.9,0) RELATIVE Source
+AT (0, 0, 0) RELATIVE Mono
+ROTATED (0, 58.9, 0) RELATIVE Source
 
 // Ideal polarization preparation
-COMPONENT Polarizer = Set_pol(
-    px=0, py=Polarizer_py, pz=0,
-    randomOn=0, normalize=0
-)
-AT (0,0,0.20) RELATIVE MonoExit
-ROTATED (0,0,0) RELATIVE MonoExit
+COMPONENT Polarizer = Set_pol(px = 0, py = Polarizer_py, pz = 0, randomOn = 0, normalize = 0)
+AT (0, 0, 0.20) RELATIVE MonoExit
+ROTATED (0, 0, 0) RELATIVE MonoExit
 
 // FlipChop flipper
 COMPONENT FlipChop = FlipChopFlipper(
-    nx=1,
-    ny=0,
-    nz=0,
-    xwidth=1,
-    yheight=1,
-    zdepth=0.005,
-    TOFOn=1,
-    tbit=8.62e-6,
-    L=40,
-    tdelay=0.015,
-    SEQ="1110110111100010"
-)
-AT (0,0,0.80) RELATIVE MonoExit
-ROTATED (0,0,0) RELATIVE MonoExit
+  nx = 1, ny = 0, nz = 0, xwidth = 1, yheight = 1, zdepth = 0.005, TOFOn = 1, tbit = 8.62e-6, L = 40, tdelay = 0.015, SEQ = "1110110111100010")
+AT (0, 0, 0.80) RELATIVE MonoExit
+ROTATED (0, 0, 0) RELATIVE MonoExit
 
 // Sample position
 COMPONENT SamplePosition = Arm()
-AT (0,0,1.80) RELATIVE MonoExit
-ROTATED (0,0,0) RELATIVE MonoExit
+AT (0, 0, 1.80) RELATIVE MonoExit
+ROTATED (0, 0, 0) RELATIVE MonoExit
 
 // Ideal polarization analysis
-COMPONENT Analyzer = PolAnalyser_ideal(
-    mx=0, my=Analyzer_my, mz=0
-)
-AT (0,0,3.09) RELATIVE SamplePosition
-ROTATED (0,0,0) RELATIVE SamplePosition
+COMPONENT Analyzer = PolAnalyser_ideal(mx = 0, my = Analyzer_my, mz = 0)
+AT (0, 0, 3.09) RELATIVE SamplePosition
+ROTATED (0, 0, 0) RELATIVE SamplePosition
 
 // TOF Detector
-COMPONENT TOF_after_Analyzer = TOF_monitor(
-    nt=10000,
-    filename="TOF_after_Analyzer",
-    xwidth=0.1,
-    yheight=0.1,
-    tmin=25000,
-    tmax=40000
-)
-AT (0,0,3.10) RELATIVE SamplePosition
-ROTATED (0,0,0) RELATIVE SamplePosition
+COMPONENT TOF_after_Analyzer = TOF_monitor(nt = 10000, filename = "TOF_after_Analyzer", xwidth = 0.1, yheight = 0.1, tmin = 25000, tmax = 40000)
+AT (0, 0, 3.10) RELATIVE SamplePosition
+ROTATED (0, 0, 0) RELATIVE SamplePosition
 
 END

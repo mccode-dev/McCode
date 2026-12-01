@@ -44,11 +44,9 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT SOLEIL_CRISTAL(CRISTAL_E0=12, CRISTAL_dE=1e-4,
-  CRISTAL_M1_angle=3, CRISTAL_M2_angle=3, CRISTAL_M1_radius=0, CRISTAL_M2_radius=0,
-  string CRISTAL_M_coating="Rh.txt",
-  string CRISTAL_reflections="LaB6_660b_AVID2.hkl",
-  int splits=10)
+DEFINE INSTRUMENT SOLEIL_CRISTAL(
+  CRISTAL_E0 = 12, CRISTAL_dE = 1e-4, CRISTAL_M1_angle = 3, CRISTAL_M2_angle = 3, CRISTAL_M1_radius = 0, CRISTAL_M2_radius = 0,
+  string CRISTAL_M_coating = "Rh.txt", string CRISTAL_reflections = "LaB6_660b_AVID2.hkl", int splits = 10)
 
 DECLARE
 %{
@@ -119,62 +117,47 @@ AT (0, 0, 0) RELATIVE ABSOLUTE
 /* -------------------------------------- Source: in-vacuum U20 undulator */
 // Undulator (in-vacuum, 98 periods of 20 mm)
 COMPONENT CRISTAL_Source = Undulator(
-  E0 = CRISTAL_E0,
-  dE = CRISTAL_dE,
-  Ee = 2.75,
-  Ie = 0.5,
-  K = 5,
-  sigex = 388e-6,
-  sigey = 8.1e-6,
-  sigepx = 14.5e-6,
-  sigepy = 4.61e-6,
-  focus_xw=CRISTAL_Slit1Width, focus_yh=CRISTAL_Slit1Height,
-  dist=CRISTAL_DistanceSourceToSlit1)
+  E0 = CRISTAL_E0, dE = CRISTAL_dE, Ee = 2.75, Ie = 0.5, K = 5, sigex = 388e-6, sigey = 8.1e-6, sigepx = 14.5e-6, sigepy = 4.61e-6,
+  focus_xw = CRISTAL_Slit1Width, focus_yh = CRISTAL_Slit1Height, dist = CRISTAL_DistanceSourceToSlit1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* -------------------------------------- Primary slit s1 */
-COMPONENT CRISTAL_slit1 = Slit(
-    xwidth=CRISTAL_Slit1Width, yheight=CRISTAL_Slit1Height)
+COMPONENT CRISTAL_slit1 = Slit(xwidth = CRISTAL_Slit1Width, yheight = CRISTAL_Slit1Height)
 AT (0, 0, CRISTAL_DistanceSourceToSlit1) RELATIVE CRISTAL_Source
 
 /* -------------------------------------- Si(111) DCM */
 COMPONENT CRISTAL_dcm_location = Arm()
 AT (0, 0, CRISTAL_DistanceSourceToDCM-CRISTAL_DistanceSourceToSlit1) RELATIVE PREVIOUS
 
-COMPONENT CRISTAL_dcm_xtal0 = Bragg_crystal(
-    length=0.1, width=0.05,
-    alpha=0, h=1, k=1, l=1, material="Si.txt", crystal_type=2)
-AT (0, 0, 0)             RELATIVE CRISTAL_dcm_location
-ROTATED (-CRISTAL_DCM_theta,0,0) RELATIVE CRISTAL_dcm_location
-EXTEND
-%{
+COMPONENT CRISTAL_dcm_xtal0 = Bragg_crystal(length = 0.1, width = 0.05, alpha = 0, h = 1, k = 1, l = 1, material = "Si.txt", crystal_type = 2)
+AT (0, 0, 0) RELATIVE CRISTAL_dcm_location
+ROTATED (-CRISTAL_DCM_theta, 0, 0) RELATIVE CRISTAL_dcm_location
+EXTEND %{
   if (!SCATTERED)
     ABSORB;
 %}
 
 COMPONENT CRISTAL_arm_xtal0 = Arm()
-AT (0, 0, 0)             RELATIVE PREVIOUS
-ROTATED (-CRISTAL_DCM_theta,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-CRISTAL_DCM_theta, 0, 0) RELATIVE PREVIOUS
 
 // second crystal: kept flat here for simplicity (sagittal bending for
 // horizontal focusing, as used on CRISTAL, is not modelled)
 COMPONENT CRISTAL_dcm_xtal1 = COPY(CRISTAL_dcm_xtal0)
 AT (0, CRISTAL_dcm_gap, CRISTAL_DCM_theta ? CRISTAL_dcm_gap/tan(CRISTAL_DCM_theta*DEG2RAD) : 0) RELATIVE CRISTAL_dcm_xtal0
-ROTATED (CRISTAL_DCM_theta,0,0) RELATIVE CRISTAL_arm_xtal0
-EXTEND
-%{
+ROTATED (CRISTAL_DCM_theta, 0, 0) RELATIVE CRISTAL_arm_xtal0
+EXTEND %{
   if (!SCATTERED)
     ABSORB;
 %}
 
 COMPONENT CRISTAL_arm_xtal1 = Arm()
-AT (0, 0, 0)            RELATIVE PREVIOUS
-ROTATED (CRISTAL_DCM_theta,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (CRISTAL_DCM_theta, 0, 0) RELATIVE PREVIOUS
 
 /*Diagnostic: energy after the DCM*/
 COMPONENT CRISTAL_emon_dcm = E_monitor(
-    xwidth=0.05, yheight=0.05, filename="CRISTAL_emon_dcm",
-    Emin=CRISTAL_E0-3*CRISTAL_dE, Emax=CRISTAL_E0+3*CRISTAL_dE, nE=101)
+  xwidth = 0.05, yheight = 0.05, filename = "CRISTAL_emon_dcm", Emin = CRISTAL_E0-3*CRISTAL_dE, Emax = CRISTAL_E0+3*CRISTAL_dE, nE = 101)
 AT (0, 0, 0.05) RELATIVE CRISTAL_arm_xtal1
 
 /* -------------------------------------- Mirror M1 (bendable, horizontal) */
@@ -182,54 +165,47 @@ COMPONENT CRISTAL_M1_location = Arm()
 AT (0, 0, CRISTAL_DistanceSourceToM1-CRISTAL_DistanceSourceToDCM-0.05) RELATIVE PREVIOUS
 
 COMPONENT CRISTAL_M1_rotated = Arm()
-AT (0, 0, 0)          RELATIVE CRISTAL_M1_location
-ROTATED (-CRISTAL_M1_angle,0,0) RELATIVE CRISTAL_M1_location
+AT (0, 0, 0) RELATIVE CRISTAL_M1_location
+ROTATED (-CRISTAL_M1_angle, 0, 0) RELATIVE CRISTAL_M1_location
 
-COMPONENT CRISTAL_M1 = Mirror_curved(
-    length=CRISTAL_M_length, yheight=CRISTAL_M_width,
-    coating=CRISTAL_M_coating, radius=CRISTAL_M1_radius)
-AT (0, 0, 0)       RELATIVE CRISTAL_M1_rotated
+COMPONENT CRISTAL_M1 = Mirror_curved(length = CRISTAL_M_length, yheight = CRISTAL_M_width, coating = CRISTAL_M_coating, radius = CRISTAL_M1_radius)
+AT (0, 0, 0) RELATIVE CRISTAL_M1_rotated
 ROTATED (0, 0, 90) RELATIVE CRISTAL_M1_rotated
-EXTEND
-%{
+EXTEND %{
   if (!SCATTERED)
     ABSORB;
 %}
 
 COMPONENT CRISTAL_M1_out = Arm()
-AT (0, 0, 0)             RELATIVE CRISTAL_M1_rotated
-ROTATED (-CRISTAL_M1_angle,0,0)  RELATIVE CRISTAL_M1_rotated
+AT (0, 0, 0) RELATIVE CRISTAL_M1_rotated
+ROTATED (-CRISTAL_M1_angle, 0, 0) RELATIVE CRISTAL_M1_rotated
 
 /* -------------------------------------- Mirror M2 (fixed, horizontal) */
 COMPONENT CRISTAL_M2_location = Arm()
 AT (0, 0, CRISTAL_DistanceM1ToM2) RELATIVE CRISTAL_M1_out
 
 COMPONENT CRISTAL_M2_rotated = Arm()
-AT (0, 0, 0)           RELATIVE CRISTAL_M2_location
-ROTATED (CRISTAL_M2_angle,0,0) RELATIVE CRISTAL_M2_location
+AT (0, 0, 0) RELATIVE CRISTAL_M2_location
+ROTATED (CRISTAL_M2_angle, 0, 0) RELATIVE CRISTAL_M2_location
 
-COMPONENT CRISTAL_M2 = Mirror_curved(
-    length=CRISTAL_M_length, yheight=CRISTAL_M_width,
-    coating=CRISTAL_M_coating, radius=CRISTAL_M2_radius)
-AT (0, 0, 0)        RELATIVE CRISTAL_M2_rotated
+COMPONENT CRISTAL_M2 = Mirror_curved(length = CRISTAL_M_length, yheight = CRISTAL_M_width, coating = CRISTAL_M_coating, radius = CRISTAL_M2_radius)
+AT (0, 0, 0) RELATIVE CRISTAL_M2_rotated
 ROTATED (0, 0, -90) RELATIVE CRISTAL_M2_rotated
-EXTEND
-%{
+EXTEND %{
   if (!SCATTERED)
     ABSORB;
 %}
 
 COMPONENT CRISTAL_M2_out = Arm()
-AT (0, 0, 0)           RELATIVE CRISTAL_M2_rotated
-ROTATED (CRISTAL_M2_angle,0,0) RELATIVE CRISTAL_M2_rotated
+AT (0, 0, 0) RELATIVE CRISTAL_M2_rotated
+ROTATED (CRISTAL_M2_angle, 0, 0) RELATIVE CRISTAL_M2_rotated
 
 /* -------------------------------------- Secondary slit s2 */
-COMPONENT CRISTAL_slit2 = Slit(
-    xwidth=CRISTAL_Slit2Width, yheight=CRISTAL_Slit2Height)
+COMPONENT CRISTAL_slit2 = Slit(xwidth = CRISTAL_Slit2Width, yheight = CRISTAL_Slit2Height)
 AT (0, 0, CRISTAL_DistanceSourceToSlit2-CRISTAL_DistanceSourceToM1-CRISTAL_DistanceM1ToM2) RELATIVE PREVIOUS
 
 /*Diagnostic: beam profile after the mirrors*/
-COMPONENT CRISTAL_psd_slit2 = PSD_monitor(filename="CRISTAL_psd_slit2")
+COMPONENT CRISTAL_psd_slit2 = PSD_monitor(filename = "CRISTAL_psd_slit2")
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 /* -------------------------------------- Sample stage (2-circle diffractometer) */
@@ -239,10 +215,8 @@ AT (0, 0, CRISTAL_DistanceSourceToSample-CRISTAL_DistanceSourceToSlit2) RELATIVE
 // The Rayleigh scattering at CRISTAL_E0 is large and creates massive background;
 // it is ignored here, as in the MARS/DIFFABS models.
 SPLIT splits COMPONENT CRISTAL_fluo = FluoPowder(
-    material=CRISTAL_reflections,
-    xwidth=0.001, yheight=0.01, zdepth=5e-6,
-    focus_aw=180, focus_ah=asin(0.02/CRISTAL_DetectorRadius)*RAD2DEG, target_z=1, flag_rayleigh=0,
-    p_interact=0.99, d_phi=asin(0.02/CRISTAL_DetectorRadius)*RAD2DEG)
+  material = CRISTAL_reflections, xwidth = 0.001, yheight = 0.01, zdepth = 5e-6, focus_aw = 180, focus_ah = asin(0.02/CRISTAL_DetectorRadius)*RAD2DEG,
+  target_z = 1, flag_rayleigh = 0, p_interact = 0.99, d_phi = asin(0.02/CRISTAL_DetectorRadius)*RAD2DEG)
 AT (0, 0, 0) RELATIVE CRISTAL_sample_stage
 
 /* -------------------------------------- Detector: curved Mythen-II, R=720 mm */
@@ -252,9 +226,7 @@ COMPONENT CRISTAL_detector_diffraction = Monitor_nD(
 WHEN (0.75*CRISTAL_E0 < K2E*sqrt(kx*kx+ky*ky+kz*kz)) // model detector energy discrimination
 AT (0, 0, 0) RELATIVE CRISTAL_sample_stage
 
-COMPONENT CRISTAL_detector_fluo = Monitor_nD(
-    bins=1024, options="energy", min=0, max=CRISTAL_E0*1.2,
-    radius=CRISTAL_DetectorRadius, yheight=0.02)
+COMPONENT CRISTAL_detector_fluo = Monitor_nD(bins = 1024, options = "energy", min = 0, max = CRISTAL_E0*1.2, radius = CRISTAL_DetectorRadius, yheight = 0.02)
 WHEN (K2E*sqrt(kx*kx+ky*ky+kz*kz) < 0.95*CRISTAL_E0)
 AT (0, 0, 0) RELATIVE CRISTAL_sample_stage
 

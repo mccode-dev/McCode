@@ -36,8 +36,8 @@
 *******************************************************************************/
 
 /* Change name of instrument and input parameters with default values */
-DEFINE INSTRUMENT Test_Magnon_bcc_2D(lambda=10, dlambda=9.9, Rotation=0, inelastic=1, aa=6.283185307179586,
-				     sample_J=2, TT=300, FerroMagnet=0, Verbose=0, imultiplier=1)
+DEFINE INSTRUMENT Test_Magnon_bcc_2D(
+  lambda = 10, dlambda = 9.9, Rotation = 0, inelastic = 1, aa = 6.283185307179586, sample_J = 2, TT = 300, FerroMagnet = 0, Verbose = 0, imultiplier = 1)
 DEPENDENCY " -O0 "
 
 DECLARE %{
@@ -56,12 +56,10 @@ INITIALIZE %{
 TRACE
 
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT source = Source_simple(
-  radius=0.02, focus_xw=0.01, focus_yh=0.01, target_index=1,
-  lambda0=lambda, dlambda=dlambda, flux=1e12)
-AT (0,0,0) ABSOLUTE
+COMPONENT source = Source_simple(radius = 0.02, focus_xw = 0.01, focus_yh = 0.01, target_index = 1, lambda0 = lambda, dlambda = dlambda, flux = 1e12)
+AT (0, 0, 0) ABSOLUTE
 EXTEND %{
   Samplechoice=rand01();
   vix=vx;
@@ -69,8 +67,8 @@ EXTEND %{
   viz=vz;
 %}
 
-COMPONENT In = Event_monitor_simple(nevents=1e2)
-  AT (0, 0, 5.1) RELATIVE source
+COMPONENT In = Event_monitor_simple(nevents = 1e2)
+AT (0, 0, 5.1) RELATIVE source
 
 COMPONENT Magnon = Magnon_bcc(
     radius=0.02,
@@ -98,26 +96,28 @@ EXTEND %{
     p*=INSTRUMENT_GETPAR(imultiplier);
 %}
 
-
-COMPONENT Lattice = Single_crystal(order=1, 
-     reflections = "BCC_fake.lau", mosaic=30, radius = 0.02, yheight = 0.03,   delta_d_d=1e-3,
-     ax =-aa , ay = 0, az =0 , bx =0 , by =0, bz = aa , cx =0 , cy = aa , cz =0, barns=1)
-  WHEN (inelastic<1 && Samplechoice>=inelastic) AT ( 0, 0, 5.1) RELATIVE source
-  ROTATED (0, Rotation, 0) RELATIVE source
+COMPONENT Lattice = Single_crystal(
+  order = 1, reflections = "BCC_fake.lau", mosaic = 30, radius = 0.02, yheight = 0.03, delta_d_d = 1e-3, ax = -aa, ay = 0, az = 0, bx = 0, by = 0, bz = aa,
+  cx = 0, cy = aa, cz = 0, barns = 1)
+WHEN (inelastic<1 && Samplechoice>=inelastic)
+AT (0, 0, 5.1) RELATIVE source
+ROTATED (0, Rotation, 0) RELATIVE source
 EXTEND %{
   p/=(1-INSTRUMENT_GETPAR(inelastic));
    // Remove direct beam
   if(!SCATTERED) ABSORB;
 %}
 
-COMPONENT Out = Event_monitor_simple(nevents=1e2)
-  AT (0, 0, 5.1) RELATIVE source
+COMPONENT Out = Event_monitor_simple(nevents = 1e2)
+AT (0, 0, 5.1) RELATIVE source
 
-  COMPONENT Sqqw = Sqq_w_monitor(filename="qa_vs_qb",nE=33,nqa=401,nqb=401,qamin=0.5,qamax=4.5,qamin=0.5,qbmax=4.5,Emin=-16, Emax=16, yheight=0.1, vix="vix", viy="viy", viz="viz")
-AT (0,0,0) RELATIVE Magnon
+COMPONENT Sqqw = Sqq_w_monitor(
+  filename = "qa_vs_qb", nE = 33, nqa = 401, nqb = 401, qamin = 0.5, qamax = 4.5, qamin = 0.5, qbmax = 4.5, Emin = -16, Emax = 16, yheight = 0.1, vix = "vix",
+  viy = "viy", viz = "viz")
+AT (0, 0, 0) RELATIVE Magnon
 
-COMPONENT det= PSD_monitor_4PI(radius=2.1, nx=360,ny=180,filename="psd")
-AT (0,0,0) RELATIVE Magnon
+COMPONENT det = PSD_monitor_4PI(radius = 2.1, nx = 360, ny = 180, filename = "psd")
+AT (0, 0, 0) RELATIVE Magnon
 
 END
 

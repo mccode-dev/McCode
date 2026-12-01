@@ -38,7 +38,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_Fermi(int Fermi=1, lambda=3.39, width_FC=0.044, height_FC=0.064,length_FC=0.012, FC_Hz=100, Nslit_FC=120,d_SF=3, d_FD=3, phase=271.92, time_to_arrival=0, time_window_width=0)
+DEFINE INSTRUMENT Test_Fermi(
+  int Fermi = 1, lambda = 3.39, width_FC = 0.044, height_FC = 0.064, length_FC = 0.012, FC_Hz = 100, Nslit_FC = 120, d_SF = 3, d_FD = 3, phase = 271.92,
+  time_to_arrival = 0, time_window_width = 0)
 
 DECLARE %{
   double Time_window_width;
@@ -86,13 +88,10 @@ INITIALIZE
 TRACE
 
 COMPONENT Origin = Progress_bar()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-
-COMPONENT Source = Source_gen(
-   focus_xw = width_FC, focus_yh = height_FC, lambda0 = lambda, dlambda = 0.3,
-   yheight = height_FC, xwidth = width_FC)
-  AT (0, 0, 0) RELATIVE PREVIOUS
+COMPONENT Source = Source_gen(focus_xw = width_FC, focus_yh = height_FC, lambda0 = lambda, dlambda = 0.3, yheight = height_FC, xwidth = width_FC)
+AT (0, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   /* 1 ms triangle time window */
   // t = randtriangle()*1e-3;  /* trianglular distribution */
@@ -101,48 +100,39 @@ EXTEND %{
   vx=vy=0;
 %}
 
-COMPONENT Monitor1_xt = Monitor_nD(
-    options = "multiple x y time limits=[2.1e-3 2.8e-3] bins=40 ", xwidth = width_FC, yheight = height_FC)
-  AT (0, 0, d_SF-0.1) RELATIVE PREVIOUS
+COMPONENT Monitor1_xt = Monitor_nD(options = "multiple x y time limits=[2.1e-3 2.8e-3] bins=40 ", xwidth = width_FC, yheight = height_FC)
+AT (0, 0, d_SF-0.1) RELATIVE PREVIOUS
 
-COMPONENT FC_Position = Arm( )
-  AT (0, 0, 0.1) RELATIVE PREVIOUS
+COMPONENT FC_Position = Arm()
+AT (0, 0, 0.1) RELATIVE PREVIOUS
 
-COMPONENT FC_GuideG = Guide_gravity(
-    w1 = width_FC, h1 = height_FC, l = length_FC, R0 = 0.0, nslit=Nslit_FC, d=0, nu=FC_Hz,phase=phase)
-  WHEN (Fermi == 4)
-  AT (0, 0, -length_FC/2.0) RELATIVE FC_Position
+COMPONENT FC_GuideG = Guide_gravity(w1 = width_FC, h1 = height_FC, l = length_FC, R0 = 0.0, nslit = Nslit_FC, d = 0, nu = FC_Hz, phase = phase)
+WHEN (Fermi == 4)
+AT (0, 0, -length_FC/2.0) RELATIVE FC_Position
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT FC_GuideC = Guide_channeled(
-    w1 = width_FC, h1 = height_FC, l = length_FC, R0 = 0.0, nslit=Nslit_FC, d=0, nu=FC_Hz,phase=phase)
-  WHEN (Fermi == 5)
-  AT (0, 0, -length_FC/2.0) RELATIVE FC_Position
+COMPONENT FC_GuideC = Guide_channeled(w1 = width_FC, h1 = height_FC, l = length_FC, R0 = 0.0, nslit = Nslit_FC, d = 0, nu = FC_Hz, phase = phase)
+WHEN (Fermi == 5)
+AT (0, 0, -length_FC/2.0) RELATIVE FC_Position
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
 COMPONENT FC_McStas = FermiChopper(
-    radius = 0.1, nu = FC_Hz, xwidth = width_FC, yheight = height_FC, nslit=Nslit_FC, length=length_FC,
-    verbose=1, phase=phase)
-  WHEN (Fermi == 1)
-  AT (0, 0, 0) RELATIVE FC_Position
+  radius = 0.1, nu = FC_Hz, xwidth = width_FC, yheight = height_FC, nslit = Nslit_FC, length = length_FC, verbose = 1, phase = phase)
+WHEN (Fermi == 1)
+AT (0, 0, 0) RELATIVE FC_Position
 
-COMPONENT FC_ILL = FermiChopper_ILL(
-    radius = 0.1, nu = FC_Hz, yheight = height_FC,
-    nslit = Nslit_FC, length = length_FC, xwidth = width_FC,phase=phase)
-  WHEN (Fermi ==3)
-  AT (0, 0, 0) RELATIVE FC_Position
+COMPONENT FC_ILL = FermiChopper_ILL(radius = 0.1, nu = FC_Hz, yheight = height_FC, nslit = Nslit_FC, length = length_FC, xwidth = width_FC, phase = phase)
+WHEN (Fermi ==3)
+AT (0, 0, 0) RELATIVE FC_Position
 
 COMPONENT Fake_Origin = Arm()
-  AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
-COMPONENT Monitor2_xt = Monitor_nD(
-    options = "multiple x y time limits=[4.7e-3 5.1e-3] bins=40",
-    restore_neutron=1,
-    xwidth = width_FC, yheight = height_FC)
-  AT (0, 0, d_FD) RELATIVE FC_Position
+COMPONENT Monitor2_xt = Monitor_nD(options = "multiple x y time limits=[4.7e-3 5.1e-3] bins=40", restore_neutron = 1, xwidth = width_FC, yheight = height_FC)
+AT (0, 0, d_FD) RELATIVE FC_Position
 
 END

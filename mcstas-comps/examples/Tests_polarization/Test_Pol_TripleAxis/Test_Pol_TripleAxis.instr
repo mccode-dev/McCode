@@ -35,7 +35,7 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT Test_Pol_TripleAxis(int OPTION=0, LAMBDA=2.0, MOZ=40)
+DEFINE INSTRUMENT Test_Pol_TripleAxis(int OPTION = 0, LAMBDA = 2.0, MOZ = 40)
 
 DECLARE
 %{
@@ -97,92 +97,73 @@ TRACE
 /* Source description */
 
 COMPONENT Origin = Progress_bar()
-     AT (0,0,0) ABSOLUTE
+AT (0, 0, 0) ABSOLUTE
 
 /* a flat constant source */
-COMPONENT Source =
-Source_simple(radius  = 0.01, dist = 5.0,
-	      focus_xw = 0.02, focus_yh = 0.02,
-	      E0 = Ei, dE = 0.5)
-     AT (0,0,0) RELATIVE Origin
+COMPONENT Source = Source_simple(radius = 0.01, dist = 5.0, focus_xw = 0.02, focus_yh = 0.02, E0 = Ei, dE = 0.5)
+AT (0, 0, 0) RELATIVE Origin
 
 COMPONENT Mono_Arm = Arm()
-     AT (0, 0, 5.0) RELATIVE Source ROTATED (0, A1, 0) RELATIVE Source
+AT (0, 0, 5.0) RELATIVE Source
+ROTATED (0, A1, 0) RELATIVE Source
 
 COMPONENT Mono_Out = Arm()
-     AT (0, 0, 0) RELATIVE Mono_Arm ROTATED (0, A2, 0) RELATIVE Source
+AT (0, 0, 0) RELATIVE Mono_Arm
+ROTATED (0, A2, 0) RELATIVE Source
 
-COMPONENT Mono =
-Monochromator_flat(zwidth = 0.10, yheight = 0.08,
-		   mosaich = MOZ, mosaicv = MOZ,
-		   r0 = 1.0, Q=mono_q)
-     WHEN (OPTION==0) AT (0, 0, 0) RELATIVE Mono_Arm
+COMPONENT Mono = Monochromator_flat(zwidth = 0.10, yheight = 0.08, mosaich = MOZ, mosaicv = MOZ, r0 = 1.0, Q = mono_q)
+WHEN (OPTION==0)
+AT (0, 0, 0) RELATIVE Mono_Arm
 
-COMPONENT Mono_pol =
-Monochromator_pol(zwidth = 0.10, yheight = 0.08,
-		  mosaic = MOZ, dspread = 0.0,
-		  Rup = 1.0, Rdown = 0.0, Q=mono_q, debug = 0)
-     WHEN (OPTION==-1 || OPTION==1) AT (0, 0, 0) RELATIVE Mono_Arm
+COMPONENT Mono_pol = Monochromator_pol(zwidth = 0.10, yheight = 0.08, mosaic = MOZ, dspread = 0.0, Rup = 1.0, Rdown = 0.0, Q = mono_q, debug = 0)
+WHEN (OPTION==-1 || OPTION==1)
+AT (0, 0, 0) RELATIVE Mono_Arm
 
-
-COMPONENT pollambdaMonitorMono =
-PolLambda_monitor(xwidth=0.1, yheight=0.1,
-		  nL=40, Lmin = 0.97*LAMBDA, Lmax = 1.03*LAMBDA, npol=11,
-		  my=1, filename="pollambdaMonMono.data")
-     AT (0, 0, 0.5) RELATIVE Mono_Out
+COMPONENT pollambdaMonitorMono = PolLambda_monitor(
+  xwidth = 0.1, yheight = 0.1, nL = 40, Lmin = 0.97*LAMBDA, Lmax = 1.03*LAMBDA, npol = 11, my = 1, filename = "pollambdaMonMono.data")
+AT (0, 0, 0.5) RELATIVE Mono_Out
 
 COMPONENT Sample_Arm = Arm()
-     AT (0, 0, 1.0) RELATIVE Mono_Out ROTATED (0, A3, 0) RELATIVE Mono_Out
+AT (0, 0, 1.0) RELATIVE Mono_Out
+ROTATED (0, A3, 0) RELATIVE Mono_Out
 
 COMPONENT Sample_Out = Arm()
-     AT (0, 0, 0) RELATIVE Sample_Arm ROTATED (0, A4, 0) RELATIVE Mono_Out
+AT (0, 0, 0) RELATIVE Sample_Arm
+ROTATED (0, A4, 0) RELATIVE Mono_Out
 
-COMPONENT Sample =
-V_sample(radius = 0.024, yheight = 0.0254,
-	 target_x= 0, target_y=0, target_z= 1.0,
-	 focus_xw=0.01, focus_yh = 0.01, pack = 1)
-     AT (0, 0, 0) RELATIVE Sample_Out
+COMPONENT Sample = V_sample(radius = 0.024, yheight = 0.0254, target_x = 0, target_y = 0, target_z = 1.0, focus_xw = 0.01, focus_yh = 0.01, pack = 1)
+AT (0, 0, 0) RELATIVE Sample_Out
 
-COMPONENT pollambdaMonitorSample =
-PolLambda_monitor(xwidth=0.10, yheight=0.10,
-		  nL=40, Lmin = 0.97*LAMBDA, Lmax = 1.03*LAMBDA, npol=11,
-		  my=1, filename="pollambdaMonSample.data")
-     AT (0, 0, 0.25) RELATIVE Sample_Out
+COMPONENT pollambdaMonitorSample = PolLambda_monitor(
+  xwidth = 0.10, yheight = 0.10, nL = 40, Lmin = 0.97*LAMBDA, Lmax = 1.03*LAMBDA, npol = 11, my = 1, filename = "pollambdaMonSample.data")
+AT (0, 0, 0.25) RELATIVE Sample_Out
 
-COMPONENT msf =
-Pol_constBfield(xwidth=0.10, yheight=0.10, zdepth=0.2, fliplambda=LAMBDA)
-     WHEN (OPTION==-1) AT (0, 0, 0.4) RELATIVE Sample_Out
+COMPONENT msf = Pol_constBfield(xwidth = 0.10, yheight = 0.10, zdepth = 0.2, fliplambda = LAMBDA)
+WHEN (OPTION==-1)
+AT (0, 0, 0.4) RELATIVE Sample_Out
 ROTATED (0, 0, 90) RELATIVE Sample_Out
 
-COMPONENT pollambdaMonitorMSF =
-PolLambda_monitor(xwidth=0.1, yheight=0.1,
-		  nL=40, Lmin = 0.97*LAMBDA, Lmax = 1.03*LAMBDA, npol=11,
-		  my=1, filename="pollambdaMonMsf.data")
-     AT (0, 0, 0.75) RELATIVE Sample_Out
+COMPONENT pollambdaMonitorMSF = PolLambda_monitor(
+  xwidth = 0.1, yheight = 0.1, nL = 40, Lmin = 0.97*LAMBDA, Lmax = 1.03*LAMBDA, npol = 11, my = 1, filename = "pollambdaMonMsf.data")
+AT (0, 0, 0.75) RELATIVE Sample_Out
 
 COMPONENT Ana_Arm = Arm()
-     AT (0, 0, 1.0) RELATIVE Sample_Out ROTATED (0, A5, 0) RELATIVE Sample_Out
+AT (0, 0, 1.0) RELATIVE Sample_Out
+ROTATED (0, A5, 0) RELATIVE Sample_Out
 
 COMPONENT Ana_Out = Arm() /*        this is the sample-ana axis */
      AT (0, 0, 0) RELATIVE Ana_Arm ROTATED (0, A6, 0) RELATIVE Sample_Out
 
-COMPONENT Ana =
-Monochromator_flat(zwidth = 0.10, yheight = 0.08,
-		   mosaich = MOZ, mosaicv = MOZ,
-		   r0 = 1.0, Q=mono_q)
-     WHEN (OPTION==0) AT (0, 0, 0) RELATIVE Ana_Arm
+COMPONENT Ana = Monochromator_flat(zwidth = 0.10, yheight = 0.08, mosaich = MOZ, mosaicv = MOZ, r0 = 1.0, Q = mono_q)
+WHEN (OPTION==0)
+AT (0, 0, 0) RELATIVE Ana_Arm
 
-COMPONENT Ana_pol =
-Monochromator_pol(zwidth = 0.10, yheight = 0.08,
-		  mosaic = MOZ, dspread = 0.0,
-		  Rup = 1.0, Rdown = 0.0, Q=mono_q, debug = 0)
-     WHEN (OPTION==-1 || OPTION==1) AT (0, 0, 0) RELATIVE Ana_Arm
+COMPONENT Ana_pol = Monochromator_pol(zwidth = 0.10, yheight = 0.08, mosaic = MOZ, dspread = 0.0, Rup = 1.0, Rdown = 0.0, Q = mono_q, debug = 0)
+WHEN (OPTION==-1 || OPTION==1)
+AT (0, 0, 0) RELATIVE Ana_Arm
 
-
-COMPONENT pollambdaMonitorDet =
-PolLambda_monitor(xwidth=0.1, yheight=0.1,
-		  nL=40, Lmin = 0.97*LAMBDA, Lmax = 1.03*LAMBDA, npol=11,
-		  my=1, filename="pollambdaMonDet.data")
-     AT (0, 0, 0.15) RELATIVE Ana_Out
+COMPONENT pollambdaMonitorDet = PolLambda_monitor(
+  xwidth = 0.1, yheight = 0.1, nL = 40, Lmin = 0.97*LAMBDA, Lmax = 1.03*LAMBDA, npol = 11, my = 1, filename = "pollambdaMonDet.data")
+AT (0, 0, 0.15) RELATIVE Ana_Out
 
 END

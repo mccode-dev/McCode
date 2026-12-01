@@ -80,13 +80,10 @@
 *******************************************************************************/
 
 /* Change name of instrument and input parameters with default values */
-DEFINE INSTRUMENT ATHENA_1pore(FL=12, optics_dist=10,
-        SRC_POS_X=0, SRC_POS_Y=0, offaxis_angle=0, 
-        dPx=0,dPy=0,dPz=0, dPrx=0, dPry=0, dPrz=0,
-        dHx=0,dHy=0,dHz=0, dHrx=0, dHry=0, dHrz=0,
-        string reflectivity="mirror_coating_unity.txt", 
-        E0=5, dE=0.001, int porenumber=1, 
-        string positionfile="ATHENA_mm_1petal.dat", string geomfile="ATHENA_rings_1_20.dat", int Hyper=1, int Para=1)
+DEFINE INSTRUMENT ATHENA_1pore(
+  FL = 12, optics_dist = 10, SRC_POS_X = 0, SRC_POS_Y = 0, offaxis_angle = 0, dPx = 0, dPy = 0, dPz = 0, dPrx = 0, dPry = 0, dPrz = 0, dHx = 0, dHy = 0,
+  dHz = 0, dHrx = 0, dHry = 0, dHrz = 0, string reflectivity = "mirror_coating_unity.txt", E0 = 5, dE = 0.001, int porenumber = 1,
+  string positionfile = "ATHENA_mm_1petal.dat", string geomfile = "ATHENA_rings_1_20.dat", int Hyper = 1, int Para = 1)
 DEPENDENCY "-DDATPATH=GETPATH(data/)"
 
 /* The DECLARE section allows us to declare variables or  small      */
@@ -181,9 +178,8 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding an xray source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-AT (0,0,0) ABSOLUTE
-EXTEND
-%{
+AT (0, 0, 0) ABSOLUTE
+EXTEND %{
   parascatter = 0;
   hyperscatter = 0;
   nid++;
@@ -192,20 +188,17 @@ EXTEND
 %}
 /*single pt. collimated source to verify the equations within the pore components*/
 
-
 COMPONENT srca = Arm()
-AT(0,0,0) RELATIVE Origin
-ROTATED(0,0,-90+PA[porenumber-1]) RELATIVE Origin
+AT (0, 0, 0) RELATIVE Origin
+ROTATED (0, 0, -90+PA[porenumber-1]) RELATIVE Origin
 
-COMPONENT src = Source_div(
-        xwidth=4.0*pore_width,yheight=4.0*pore_height,focus_aw=0,focus_ah=0,E0=E0,dE=dE)
-AT(0,PR[porenumber-1],0) RELATIVE srca
+COMPONENT src = Source_div(xwidth = 4.0*pore_width, yheight = 4.0*pore_height, focus_aw = 0, focus_ah = 0, E0 = E0, dE = dE)
+AT (0, PR[porenumber-1], 0) RELATIVE srca
 
-COMPONENT srcoffaxis= Arm()
-AT(0,0,0) RELATIVE Origin
-ROTATED (0,0,0) RELATIVE Origin
-EXTEND
-%{
+COMPONENT srcoffaxis = Arm()
+AT (0, 0, 0) RELATIVE Origin
+ROTATED (0, 0, 0) RELATIVE Origin
+EXTEND %{
   do {
     rotate (kx, ky, kz, kx, ky, kz, alphax, 0, 1, 0);
     x -= INSTRUMENT_GETPAR (optics_dist) * sin (alphax);
@@ -213,43 +206,42 @@ EXTEND
   } while (0);
 %}
 
-COMPONENT detector_pre_optics = PSD_monitor(restore_xray=1, xwidth=3, yheight=1.5, nx=51, ny=51, filename="det_preo.dat")
-AT(0,0,optics_dist) RELATIVE Origin
+COMPONENT detector_pre_optics = PSD_monitor(restore_xray = 1, xwidth = 3, yheight = 1.5, nx = 51, ny = 51, filename = "det_preo.dat")
+AT (0, 0, optics_dist) RELATIVE Origin
 
 COMPONENT optics_centre = Arm()
-AT(0,0,optics_dist) RELATIVE Origin
-EXTEND
-%{
+AT (0, 0, optics_dist) RELATIVE Origin
+EXTEND %{
   pstore = p;
 %}
 
 COMPONENT a_1 = Arm()
-AT(0,0,0) RELATIVE optics_centre
-ROTATED (0,0,-90+PA[porenumber-1]) RELATIVE optics_centre
+AT (0, 0, 0) RELATIVE optics_centre
+ROTATED (0, 0, -90+PA[porenumber-1]) RELATIVE optics_centre
 
 COMPONENT Pore_p_1 = Pore_p(
-    radius_p=PRP[ROW[porenumber-1]-1], radius_m=PRM[ROW[porenumber-1]-1], zdepth=PRL[ROW[porenumber-1]-1], Z0=FL, xwidth=pore_width, yheight=pore_height, mirror_reflec=reflectivity, R_d=0)
-WHEN(Para) AT(dPx,dPy+PRM[ROW[porenumber-1]-1],dPz) RELATIVE a_1
-ROTATED (dPrx/3600.0,dPry/3600.0,dPrz/3600.0) RELATIVE a_1
-EXTEND
-%{
+  radius_p = PRP[ROW[porenumber-1]-1], radius_m = PRM[ROW[porenumber-1]-1], zdepth = PRL[ROW[porenumber-1]-1], Z0 = FL, xwidth = pore_width,
+  yheight = pore_height, mirror_reflec = reflectivity, R_d = 0)
+WHEN (Para)
+AT (dPx, dPy+PRM[ROW[porenumber-1]-1], dPz) RELATIVE a_1
+ROTATED (dPrx/3600.0, dPry/3600.0, dPrz/3600.0) RELATIVE a_1
+EXTEND %{
   if (SCATTERED) {
     parascatter = SCATTERED;
     pararef = p / pstore;
   }
 %}
 
-
-COMPONENT midopdet = PSD_monitor(
-        restore_xray=1,xwidth=3,yheight=1.5,nx=101,ny=101, filename="midop.dat")
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT midopdet = PSD_monitor(restore_xray = 1, xwidth = 3, yheight = 1.5, nx = 101, ny = 101, filename = "midop.dat")
+AT (0, 0, 0) RELATIVE optics_centre
 
 COMPONENT Pore_h_1 = Pore_h(
-    radius_m=PRM[ROW[porenumber-1]-1], radius_h=PRH[ROW[porenumber-1]-1], zdepth=PRL[ROW[porenumber-1]-1], Z0=FL, xwidth=pore_width, yheight=pore_height, mirror_reflec=reflectivity, R_d=0)
-WHEN (Hyper) AT(dHx,dHy+PRM[ROW[porenumber-1]-1],dHz) RELATIVE a_1
-ROTATED (dHrx/3600.0,dHry/3600.0,dHrz/3600.0) RELATIVE a_1
-EXTEND
-%{
+  radius_m = PRM[ROW[porenumber-1]-1], radius_h = PRH[ROW[porenumber-1]-1], zdepth = PRL[ROW[porenumber-1]-1], Z0 = FL, xwidth = pore_width,
+  yheight = pore_height, mirror_reflec = reflectivity, R_d = 0)
+WHEN (Hyper)
+AT (dHx, dHy+PRM[ROW[porenumber-1]-1], dHz) RELATIVE a_1
+ROTATED (dHrx/3600.0, dHry/3600.0, dHrz/3600.0) RELATIVE a_1
+EXTEND %{
   if (SCATTERED) {
     hyperscatter = SCATTERED;
     hyperref = p / (pstore * pararef);
@@ -258,33 +250,32 @@ EXTEND
 /*COMPONENT fourpi = PSD_monitor_4PI(restore_xray=1,filename="sphere.dat", radius=2, nx=51,ny=51)*/
 /*AT(0,0,0) RELATIVE optics_centre */
 
-COMPONENT detector_post_optics = PSD_monitor(restore_xray=1,xwidth=3, yheight=1, nx=101, ny=101, filename="det_posto.dat")
-AT(0,0,optics_dist+0.5) RELATIVE Origin
+COMPONENT detector_post_optics = PSD_monitor(restore_xray = 1, xwidth = 3, yheight = 1, nx = 101, ny = 101, filename = "det_posto.dat")
+AT (0, 0, optics_dist+0.5) RELATIVE Origin
 
 COMPONENT paramon = Monitor_nD(
-        restore_xray=1,filename="paramond",xwidth=3, yheight=1.5, options="list=2000 user1,user2,user3", user1="nid",user2="parascatter",user3="pararef",
-        username1="ray_id",username2="parabolic_pore_id",username3="parabolic_reflectivity")
-AT(0,0,optics_dist+0.5) RELATIVE Origin
+  restore_xray = 1, filename = "paramond", xwidth = 3, yheight = 1.5, options = "list=2000 user1,user2,user3", user1 = "nid", user2 = "parascatter",
+  user3 = "pararef", username1 = "ray_id", username2 = "parabolic_pore_id", username3 = "parabolic_reflectivity")
+AT (0, 0, optics_dist+0.5) RELATIVE Origin
 
 COMPONENT hypermon = Monitor_nD(
-        restore_xray=1,filename="hypermond",xwidth=3, yheight=1.5, options="list=2000 user1,user2,user3", user1="nid",user2="hyperscatter",user3="hyperref",
-        username1="ray_id",username2="hyperbolic_pore_id",username3="hyperbolic_reflectivity")
-AT(0,0,optics_dist+0.5) RELATIVE Origin
+  restore_xray = 1, filename = "hypermond", xwidth = 3, yheight = 1.5, options = "list=2000 user1,user2,user3", user1 = "nid", user2 = "hyperscatter",
+  user3 = "hyperref", username1 = "ray_id", username2 = "hyperbolic_pore_id", username3 = "hyperbolic_reflectivity")
+AT (0, 0, optics_dist+0.5) RELATIVE Origin
 
-COMPONENT big_detector = PSD_monitor(restore_xray=1, xwidth=0.16, yheight=1, nx=201, ny=201, filename="bigdet.dat")
-AT(0,0,FL) RELATIVE optics_centre
+COMPONENT big_detector = PSD_monitor(restore_xray = 1, xwidth = 0.16, yheight = 1, nx = 201, ny = 201, filename = "bigdet.dat")
+AT (0, 0, FL) RELATIVE optics_centre
 
-COMPONENT focal_detector = PSD_monitor(restore_xray=1,xwidth=1e-2, yheight=1e-2, nx=201, ny=201, filename="focal_det.dat")
-AT(0,0,FL) RELATIVE optics_centre
-COMPONENT superfocal_detector = PSD_monitor(restore_xray=1,xwidth=1e-6, yheight=1e-6, nx=201, ny=201, filename="superfocal_det.dat")
-AT(0,0,FL) RELATIVE optics_centre
-COMPONENT ultrafocal_detector = PSD_monitor(restore_xray=1,xwidth=1e-12, yheight=1e-12, nx=201, ny=201, filename="ultrafocal_det.dat")
-AT(0,0,FL) RELATIVE optics_centre
+COMPONENT focal_detector = PSD_monitor(restore_xray = 1, xwidth = 1e-2, yheight = 1e-2, nx = 201, ny = 201, filename = "focal_det.dat")
+AT (0, 0, FL) RELATIVE optics_centre
+COMPONENT superfocal_detector = PSD_monitor(restore_xray = 1, xwidth = 1e-6, yheight = 1e-6, nx = 201, ny = 201, filename = "superfocal_det.dat")
+AT (0, 0, FL) RELATIVE optics_centre
+COMPONENT ultrafocal_detector = PSD_monitor(restore_xray = 1, xwidth = 1e-12, yheight = 1e-12, nx = 201, ny = 201, filename = "ultrafocal_det.dat")
+AT (0, 0, FL) RELATIVE optics_centre
 
-COMPONENT FLmond= Monitor_nD(
-        restore_xray=1,filename="FLmond",xwidth=0.1, yheight=.1, options="list=all user1 x y k E", user1="nid",
-        username1="ray_id")
-AT(0,0,FL) RELATIVE optics_centre
+COMPONENT FLmond = Monitor_nD(
+  restore_xray = 1, filename = "FLmond", xwidth = 0.1, yheight = .1, options = "list=all user1 x y k E", user1 = "nid", username1 = "ray_id")
+AT (0, 0, FL) RELATIVE optics_centre
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */
 FINALLY

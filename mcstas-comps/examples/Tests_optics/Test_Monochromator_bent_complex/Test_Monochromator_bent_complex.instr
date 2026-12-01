@@ -31,15 +31,8 @@
 * %End
 *******************************************************************************/
 DEFINE INSTRUMENT Test_Monochromator_bent_complex(
-double sample_x=0.005, 
-double sample_y=0.015, 
-double L0=1.38000,
-double L1=2.47143,
-double Ld=2,    
-double det_rot=-6.00000, 
-double mos=60,
-double extra=0,
-int use_single_plane = 0)
+  double sample_x = 0.005, double sample_y = 0.015, double L0 = 1.38000, double L1 = 2.47143, double Ld = 2, double det_rot = -6.00000, double mos = 60,
+  double extra = 0, int use_single_plane = 0)
 
 DECLARE
 %{
@@ -194,74 +187,35 @@ COMPONENT origin = Progress_bar()
 AT (0, 0, 0) RELATIVE ABSOLUTE
 
 // Source should be white source with variable dimensions
-COMPONENT source = Source_div(
-    xwidth=sample_y, 
-    yheight=sample_x, 
-    focus_aw=1, 
-    focus_ah=2, 
-    E0=5, 
-    dE=2)
-    
+COMPONENT source = Source_div(xwidth = sample_y, yheight = sample_x, focus_aw = 1, focus_ah = 2, E0 = 5, dE = 2)
 AT (0, 0, 0) RELATIVE origin
 
 COMPONENT rotator = Arm()
 AT (0, 0, 0) RELATIVE source
 ROTATED (0, 0, -90) RELATIVE source
 
-
-COMPONENT psd_test = PSD_monitor(
-    filename="psd_incoming", 
-    xmin=-0.1, 
-    xmax=0.1, 
-    ymin=-0.1, 
-    ymax=0.1, 
-    restore_neutron=1)
+COMPONENT psd_test = PSD_monitor(filename = "psd_incoming", xmin = -0.1, xmax = 0.1, ymin = -0.1, ymax = 0.1, restore_neutron = 1)
 AT (0, 0, 0.25) RELATIVE source
 
-COMPONENT e_monitor = E_monitor(
-    nE=501, 
-    filename="E_start", 
-    xwidth=1, 
-    yheight=1, 
-    Emin=3.0, 
-    Emax=7.5,
-    restore_neutron=1)
+COMPONENT e_monitor = E_monitor(nE = 501, filename = "E_start", xwidth = 1, yheight = 1, Emin = 3.0, Emax = 7.5, restore_neutron = 1)
 AT (0, 0, 1e-9) RELATIVE PREVIOUS
 
 COMPONENT mono_arr = Monochromator_bent_complex(
-zwidth = zwidth,
-yheight = yheight,
-xthickness = xthic,
-radius_x = radius_x,
-radius_y = rad_y,
-mosaicity = mosaicity,
-mosaic_anisotropy = mosaic_anisotropy,
-domainthickness=domainthickness,
-temperature=temperature,
-angle_to_cut_horizontal = angle_to_cut,
-plane_of_reflection = input_planes,
-n_crystals=92,
-x_pos=x_pos,
-y_pos=y_pos,
-z_pos=z_pos,
-x_rot=x_rot,
-y_rot=y_rot,
-z_rot=z_rot,
-draw_as_rectangles=0,
-verbose=0,
-optimize=1)
-AT (0,0,0) RELATIVE source
-ROTATED (0,extra,0) RELATIVE source
+  zwidth = zwidth, yheight = yheight, xthickness = xthic, radius_x = radius_x, radius_y = rad_y, mosaicity = mosaicity, mosaic_anisotropy = mosaic_anisotropy,
+  domainthickness = domainthickness, temperature = temperature, angle_to_cut_horizontal = angle_to_cut, plane_of_reflection = input_planes, n_crystals = 92,
+  x_pos = x_pos, y_pos = y_pos, z_pos = z_pos, x_rot = x_rot, y_rot = y_rot, z_rot = z_rot, draw_as_rectangles = 0, verbose = 0, optimize = 1)
+AT (0, 0, 0) RELATIVE source
+ROTATED (0, extra, 0) RELATIVE source
 EXTEND %{
     if(SCATTERED){scat=final_reflection;}
 %}
 
 COMPONENT detector_pos = Arm()
-AT (0, L1,L0) RELATIVE rotator
+AT (0, L1, L0) RELATIVE rotator
 
 COMPONENT detector = Arm()
-AT (0,0,0) RELATIVE detector_pos
-ROTATED (90+det_rot,0,90) RELATIVE detector_pos
+AT (0, 0, 0) RELATIVE detector_pos
+ROTATED (90+det_rot, 0, 90) RELATIVE detector_pos
 
 COMPONENT psd_monitor_end = PSD_monitor(
     nx=1001, 
@@ -273,15 +227,9 @@ COMPONENT psd_monitor_end = PSD_monitor(
 // WHEN (scat > 1)
 AT (0, 0, 1e-9) RELATIVE PREVIOUS
 
-
-
 COMPONENT E_PSD_mon_end = Monitor_nD(
-    options ="x limits=[-0.5,0.5] bins=1001.0 energy limits=[2.7 7.15] bins=4451.0",
-    filename="E_end.dat", 
-    xwidth=Ld, 
-    yheight=0.5,
-	restore_neutron=1)
-WHEN(scat>0)
+  options = "x limits=[-0.5,0.5] bins=1001.0 energy limits=[2.7 7.15] bins=4451.0", filename = "E_end.dat", xwidth = Ld, yheight = 0.5, restore_neutron = 1)
+WHEN (scat>0)
 AT (0, 0, 1e-9) RELATIVE PREVIOUS
 
 FINALLY

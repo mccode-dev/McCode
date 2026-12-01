@@ -37,8 +37,9 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT SOLEIL_LUCIA(LUCIA_E0=3.09, LUCIA_dE=0.02, LUCIA_dcm_theta=38.9, 
-  string LUCIA_sample_material="CaCO3AlP", string LUCIA_sample_geometry="plant_cell.ply", int splits=10)
+DEFINE INSTRUMENT SOLEIL_LUCIA(
+  LUCIA_E0 = 3.09, LUCIA_dE = 0.02, LUCIA_dcm_theta = 38.9, string LUCIA_sample_material = "CaCO3AlP", string LUCIA_sample_geometry = "plant_cell.ply",
+  int splits = 10)
 
 DECLARE
 %{
@@ -92,89 +93,74 @@ COMPONENT LUCIA_source = Undulator(
   sigepy = 3.7e-6) 
 AT (0,0,0) RELATIVE PREVIOUS
 
-COMPONENT LUCIA_mon_src_xy = Monitor_nD(
-  options="x y", xwidth=2e-3, yheight=2e-3, bins=128)
-AT (0,0,13.3) RELATIVE LUCIA_source
+COMPONENT LUCIA_mon_src_xy = Monitor_nD(options = "x y", xwidth = 2e-3, yheight = 2e-3, bins = 128)
+AT (0, 0, 13.3) RELATIVE LUCIA_source
 
-COMPONENT LUCIA_mon_src_e = Monitor_nD(options="energy", xwidth=2e-3, yheight=2e-3, bins=128,
-  min=LUCIA_E0-LUCIA_dE*1.1, max=LUCIA_E0+LUCIA_dE*1.1)
-AT (0,0,0) RELATIVE PREVIOUS
+COMPONENT LUCIA_mon_src_e = Monitor_nD(options = "energy", xwidth = 2e-3, yheight = 2e-3, bins = 128, min = LUCIA_E0-LUCIA_dE*1.1, max = LUCIA_E0+LUCIA_dE*1.1)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT LUCIA_slit = Slit(xwidth=0.5e-3, yheight=0.5e-3)
-AT (0,0,0.1) RELATIVE PREVIOUS
+COMPONENT LUCIA_slit = Slit(xwidth = 0.5e-3, yheight = 0.5e-3)
+AT (0, 0, 0.1) RELATIVE PREVIOUS
 
 COMPONENT LUCIA_slit_mon_xy = COPY(LUCIA_mon_src_xy)
-AT (0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // The double monochromator ----------------------------------------------------
 COMPONENT LUCIA_DCM_location = Arm()
-AT (0,0,20.5) RELATIVE LUCIA_source
+AT (0, 0, 20.5) RELATIVE LUCIA_source
 
-COMPONENT LUCIA_dcm_xtal0 = Bragg_crystal(
-    length=0.04, width=0.04, 
-    h=1, k=1, l=1, material="Si.txt", V=160.1826)
-AT(0,0,0)          RELATIVE PREVIOUS
-ROTATED (-LUCIA_dcm_theta,0,0) RELATIVE PREVIOUS
+COMPONENT LUCIA_dcm_xtal0 = Bragg_crystal(length = 0.04, width = 0.04, h = 1, k = 1, l = 1, material = "Si.txt", V = 160.1826)
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-LUCIA_dcm_theta, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT LUCIA_dcm0      = Arm()
-AT(0,0,0)          RELATIVE PREVIOUS
-ROTATED (-LUCIA_dcm_theta,0,0) RELATIVE PREVIOUS
+COMPONENT LUCIA_dcm0 = Arm()
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (-LUCIA_dcm_theta, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT LUCIA_dcm_xtal1 = COPY(LUCIA_dcm_xtal0)
-AT(0,LUCIA_dcm_gap, LUCIA_dcm_theta ? LUCIA_dcm_gap/tan(LUCIA_dcm_theta*DEG2RAD) : 0)    RELATIVE LUCIA_dcm_xtal0
-ROTATED (LUCIA_dcm_theta,0,0)  RELATIVE PREVIOUS
+AT (0, LUCIA_dcm_gap, LUCIA_dcm_theta ? LUCIA_dcm_gap/tan(LUCIA_dcm_theta*DEG2RAD) : 0) RELATIVE LUCIA_dcm_xtal0
+ROTATED (LUCIA_dcm_theta, 0, 0) RELATIVE PREVIOUS
 EXTEND %{
   if (!SCATTERED) ABSORB;
 %}
 
-COMPONENT LUCIA_dcm1      = Arm()
-AT(0,0,0)          RELATIVE PREVIOUS
-ROTATED (LUCIA_dcm_theta,0,0)  RELATIVE PREVIOUS 
+COMPONENT LUCIA_dcm1 = Arm()
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (LUCIA_dcm_theta, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT LUCIA_mon_dcm_e = COPY(LUCIA_mon_src_e)
-AT (0,0,0.5) RELATIVE PREVIOUS
+AT (0, 0, 0.5) RELATIVE PREVIOUS
 
 COMPONENT LUCIA_mon_dcm_xy = COPY(LUCIA_mon_src_xy)
-AT (0,0,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
 
 // The sample area -------------------------------------------------------------
 
 // a diaphragm before the sample
-COMPONENT LUCIA_diaphragm = Slit(
-  xwidth=100e-6, yheight=100e-6)
-AT (0,0,8) RELATIVE LUCIA_mon_dcm_e
+COMPONENT LUCIA_diaphragm = Slit(xwidth = 100e-6, yheight = 100e-6)
+AT (0, 0, 8) RELATIVE LUCIA_mon_dcm_e
 
-COMPONENT LUCIA_sample_stage = COPY(LUCIA_mon_src_xy)(
-  restore_xray=1, xwidth=100e-6, yheight=100e-6)
-AT (0,0,8.13) RELATIVE LUCIA_mon_dcm_e
+COMPONENT LUCIA_sample_stage = COPY(LUCIA_mon_src_xy)(restore_xray = 1, xwidth = 100e-6, yheight = 100e-6)
+AT (0, 0, 8.13) RELATIVE LUCIA_mon_dcm_e
 
 COMPONENT LUCIA_fluo_rotated = Arm()
-AT (0,0,0) RELATIVE PREVIOUS
-ROTATED (0,90,0) RELATIVE PREVIOUS
+AT (0, 0, 0) RELATIVE PREVIOUS
+ROTATED (0, 90, 0) RELATIVE PREVIOUS
 
 SPLIT splits COMPONENT LUCIA_sample = Fluorescence(
-  xwidth=100e-6, yheight=100e-6, zdepth=50e-6,
-  material=LUCIA_sample_material, geometry=LUCIA_sample_geometry,
-  p_interact=0.9)
-AT (0,0,0) RELATIVE LUCIA_sample_stage
+  xwidth = 100e-6, yheight = 100e-6, zdepth = 50e-6, material = LUCIA_sample_material, geometry = LUCIA_sample_geometry, p_interact = 0.9)
+AT (0, 0, 0) RELATIVE LUCIA_sample_stage
 
-COMPONENT LUCIA_transmission = COPY(LUCIA_mon_src_xy)(
-  restore_xray=1, xwidth=100e-6, yheight=100e-6)
-AT (0,0,0.1) RELATIVE LUCIA_sample_stage
+COMPONENT LUCIA_transmission = COPY(LUCIA_mon_src_xy)(restore_xray = 1, xwidth = 100e-6, yheight = 100e-6)
+AT (0, 0, 0.1) RELATIVE LUCIA_sample_stage
 
-COMPONENT LUCIA_mon_spl_SDD = Fluo_detector(
-  radius=0.1, nE=512,
-  Emin=0, Emax=LUCIA_E0+LUCIA_dE*1.5, restore_xray=1)
-AT (0,0,0) RELATIVE LUCIA_sample
+COMPONENT LUCIA_mon_spl_SDD = Fluo_detector(radius = 0.1, nE = 512, Emin = 0, Emax = LUCIA_E0+LUCIA_dE*1.5, restore_xray = 1)
+AT (0, 0, 0) RELATIVE LUCIA_sample
 
-COMPONENT LUCIA_mon_spl_fluo = Monitor_nD(options="energy", 
-  xwidth=0.1, yheight=0.1, bins=1000,
-  min=0, max=LUCIA_E0+LUCIA_dE*1.1, restore_xray=1)
-AT (0,0,0.1) RELATIVE LUCIA_fluo_rotated
-
-
+COMPONENT LUCIA_mon_spl_fluo = Monitor_nD(options = "energy", xwidth = 0.1, yheight = 0.1, bins = 1000, min = 0, max = LUCIA_E0+LUCIA_dE*1.1, restore_xray = 1)
+AT (0, 0, 0.1) RELATIVE LUCIA_fluo_rotated
 
 END

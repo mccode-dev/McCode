@@ -35,7 +35,7 @@
 *******************************************************************************/
 
 /* Change name of instrument and input parameters with default values */
-DEFINE INSTRUMENT Test_shells(FL=12, plate_zdepth=0.5, channel_yheight=1e-2, radiusin=0.535532 , radiusout=0.533113, shell_type=1)
+DEFINE INSTRUMENT Test_shells(FL = 12, plate_zdepth = 0.5, channel_yheight = 1e-2, radiusin = 0.535532, radiusout = 0.533113, shell_type = 1)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -60,65 +60,59 @@ TRACE
 /* EXTEND GROUP PREVIOUS. Also think about adding an xray source !    */
 /* Progress_bar is an Arm displaying simulation progress.               */
 COMPONENT Origin = Progress_bar()
-AT (0,0,0) ABSOLUTE
-EXTEND
-%{
+AT (0, 0, 0) ABSOLUTE
+EXTEND %{
   interacted = 0;
 %}
 
-COMPONENT src = Source_div(
-    radius=radiusin,yheight=0, xwidth=0,focus_aw=0,focus_ah=0,E0=5,dE=1)
-AT(0,0,0) RELATIVE Origin
+COMPONENT src = Source_div(radius = radiusin, yheight = 0, xwidth = 0, focus_aw = 0, focus_ah = 0, E0 = 5, dE = 1)
+AT (0, 0, 0) RELATIVE Origin
 
-COMPONENT detector_pre_optics = PSD_monitor(restore_xray=1, xwidth=radiusin*2*1.2, yheight=radiusin*2*1.2, nx=101, ny=51, filename="det_preo.dat")
-AT(0,0,1) RELATIVE Origin
+COMPONENT detector_pre_optics = PSD_monitor(restore_xray = 1, xwidth = radiusin*2*1.2, yheight = radiusin*2*1.2, nx = 101, ny = 51, filename = "det_preo.dat")
+AT (0, 0, 1) RELATIVE Origin
 
 COMPONENT optics_centre = Arm()
-AT(0,0,1) RELATIVE Origin
+AT (0, 0, 1) RELATIVE Origin
 
-COMPONENT Shell_p_1 = Shell_p(
-    radius_p=radiusin, radius_m=radiusout, zdepth=plate_zdepth, Z0=FL, yheight=channel_yheight, R_d=1)
-WHEN (shell_type==0) AT(0,0,plate_zdepth) RELATIVE optics_centre
-EXTEND
-%{
+COMPONENT Shell_p_1 = Shell_p(radius_p = radiusin, radius_m = radiusout, zdepth = plate_zdepth, Z0 = FL, yheight = channel_yheight, R_d = 1)
+WHEN (shell_type==0)
+AT (0, 0, plate_zdepth) RELATIVE optics_centre
+EXTEND %{
   if (SCATTERED)
     interacted += SCATTERED;
 %}
 
-COMPONENT Shell_h_1 = Shell_h(
-    radius_m=radiusin, radius_h=radiusout, zdepth=plate_zdepth, Z0=FL, yheight=channel_yheight, R_d=1)
-WHEN(shell_type==1)AT(0,0,0) RELATIVE optics_centre
-EXTEND
-%{
+COMPONENT Shell_h_1 = Shell_h(radius_m = radiusin, radius_h = radiusout, zdepth = plate_zdepth, Z0 = FL, yheight = channel_yheight, R_d = 1)
+WHEN (shell_type==1)
+AT (0, 0, 0) RELATIVE optics_centre
+EXTEND %{
   if (SCATTERED)
     interacted += SCATTERED;
 %}
 
-COMPONENT shell_c_1 = Shell_c(
-    radius_m=radiusin,Z0=FL,yheight=channel_yheight,length=plate_zdepth,primary=0, R_d=1)
-WHEN(shell_type==2) AT(0,0,0) RELATIVE optics_centre
-EXTEND
-%{
+COMPONENT shell_c_1 = Shell_c(radius_m = radiusin, Z0 = FL, yheight = channel_yheight, length = plate_zdepth, primary = 0, R_d = 1)
+WHEN (shell_type==2)
+AT (0, 0, 0) RELATIVE optics_centre
+EXTEND %{
   if (SCATTERED)
     interacted += SCATTERED;
 %}
 
 COMPONENT filter = Arm()
-AT(0,0,0) RELATIVE optics_centre
-EXTEND
-%{
+AT (0, 0, 0) RELATIVE optics_centre
+EXTEND %{
   /*filter rays wich have not reflected*/
   if (!interacted) {
     ABSORB;
   }
 %}
 
-COMPONENT detector_post_optics = PSD_monitor(restore_xray=1,xwidth=radiusin*2*1.2, yheight=radiusin*2*1.2, nx=201, ny=101, filename="det_posto.dat")
-AT(0,0,1) RELATIVE optics_centre
+COMPONENT detector_post_optics = PSD_monitor(
+  restore_xray = 1, xwidth = radiusin*2*1.2, yheight = radiusin*2*1.2, nx = 201, ny = 101, filename = "det_posto.dat")
+AT (0, 0, 1) RELATIVE optics_centre
 
-COMPONENT FLmond= Monitor_nD(
-        restore_xray=1,filename="FLmond",xwidth=0.1, yheight=0.1, options="x y auto",bins=501)
-AT(0,0,FL) RELATIVE optics_centre
+COMPONENT FLmond = Monitor_nD(restore_xray = 1, filename = "FLmond", xwidth = 0.1, yheight = 0.1, options = "x y auto", bins = 501)
+AT (0, 0, FL) RELATIVE optics_centre
 /* This section is executed when the simulation ends (C code). Other    */
 /* optional sections are : SAVE                                         */
 FINALLY

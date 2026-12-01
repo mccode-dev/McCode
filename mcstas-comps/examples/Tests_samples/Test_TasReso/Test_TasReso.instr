@@ -51,14 +51,9 @@
 * %End
 *******************************************************************************/
 
-DEFINE INSTRUMENT Test_TasReso(src_lam=4.5, src_dlam=1.0,
-	ki=-1, kf=-1,
-	int sample_num=2,
-	mono_curvh=-1, mono_curvv=-1,
-	ana_curvh=-1, ana_curvv=-1,
-	coll_presample_div=30.0,
-	coll_postsample_div=30.0,
-	k_filter_cutoff=1.6)
+DEFINE INSTRUMENT Test_TasReso(
+  src_lam = 4.5, src_dlam = 1.0, ki = -1, kf = -1, int sample_num = 2, mono_curvh = -1, mono_curvv = -1, ana_curvh = -1, ana_curvv = -1,
+  coll_presample_div = 30.0, coll_postsample_div = 30.0, k_filter_cutoff = 1.6)
 
 
 DECLARE
@@ -214,25 +209,17 @@ TRACE
 COMPONENT origin = Progress_bar()
 AT (0, 0, 0) ABSOLUTE
 
-
-
-
 /* ----------------------------------------------------------------------------- */
 /* Source */
 
 COMPONENT Src = Source_simple(
-	radius = src_rad,
-	lambda0 = src_lam, dlambda = src_dlam, gauss = 0, flux = 1e10,
-	dist = dist_src_mono, focus_xw = mono_width*sin(mono_angle/180.0*PI), focus_yh = mono_height)
+  radius = src_rad, lambda0 = src_lam, dlambda = src_dlam, gauss = 0, flux = 1e10, dist = dist_src_mono, focus_xw = mono_width*sin(mono_angle/180.0*PI),
+  focus_yh = mono_height)
 AT (0, 0, 0) RELATIVE PREVIOUS
-EXTEND
-%{
+EXTEND %{
   /* perfect collimation, parallel beam */
   /* vx = vy = 0; */
 %}
-
-
-
 
 /* ----------------------------------------------------------------------------- */
 /* Monochromator */
@@ -241,45 +228,30 @@ COMPONENT mono_arm1 = Arm()
 AT (0, 0, dist_src_mono) RELATIVE Src
 ROTATED (0, 0, 0) RELATIVE Src
 
-
 COMPONENT mono = Monochromator_curved(
-	width = mono_width, height = mono_height,
-	DM = mono_d, mosaic = mono_mosaic,
-	NH = mono_slabs_h, NV = mono_slabs_v,
-	RV = -mono_curvv, RH = -mono_curvh,
-	r0 = 1, reflect = mono_R, t0 = 1, transmit = mono_T,
-	order = 0)
+  width = mono_width, height = mono_height, DM = mono_d, mosaic = mono_mosaic, NH = mono_slabs_h, NV = mono_slabs_v, RV = -mono_curvv, RH = -mono_curvh, r0 = 1,
+  reflect = mono_R, t0 = 1, transmit = mono_T, order = 0)
 AT (0, 0, 0) RELATIVE mono_arm1
 ROTATED (0, -mono_angle, 0) RELATIVE mono_arm1
-EXTEND
-%{
+EXTEND %{
   if (!SCATTERED)
     ABSORB;
 %}
-
-
 
 COMPONENT mono_arm2 = Arm()
 AT (0, 0, 0) RELATIVE mono_arm1
 ROTATED (0, -2*mono_angle, 0) RELATIVE mono_arm1
 
-
-
-COMPONENT colli_presample = Collimator_linear(
-	xwidth=0.1, yheight=0.1, length=0.2,
-	divergence = coll_presample_div)
+COMPONENT colli_presample = Collimator_linear(xwidth = 0.1, yheight = 0.1, length = 0.2, divergence = coll_presample_div)
 AT (0, 0, dist_mono_sample/2) RELATIVE mono_arm2
 ROTATED (0, 0, 0) RELATIVE mono_arm2
-
-
 
 /* ----------------------------------------------------------------------------- */
 /* Samples */
 
 SPLIT 50 COMPONENT sample_arm1 = Arm()
-AT(0, 0, dist_mono_sample) RELATIVE mono_arm2
+AT (0, 0, dist_mono_sample) RELATIVE mono_arm2
 ROTATED (0, 0, 0) RELATIVE mono_arm2
-
 
 COMPONENT sample_Vana = Incoherent(
 	radius = sample_rad, yheight = sample_height,
@@ -293,20 +265,14 @@ EXTEND
     ABSORB;
 %}
 
-
-COMPONENT sample_xtal = Single_crystal(
-	radius = sample_rad, yheight = sample_height,
-	reflections = "TasResoTest_xtal.laz", barns = 1,
-	mosaic = 50)
-WHEN(sample_num == 1)
+COMPONENT sample_xtal = Single_crystal(radius = sample_rad, yheight = sample_height, reflections = "TasResoTest_xtal.laz", barns = 1, mosaic = 50)
+WHEN (sample_num == 1)
 AT (0, 0, 0) RELATIVE sample_arm1
-ROTATED(0, 90+sample_angle, 0) RELATIVE sample_arm1
-EXTEND
-%{
+ROTATED (0, 90+sample_angle, 0) RELATIVE sample_arm1
+EXTEND %{
   if (!SCATTERED)
     ABSORB;
 %}
-
 
 COMPONENT sample_reso = Res_sample(
 	radius = sample_rad, yheight = sample_height,
@@ -320,30 +286,18 @@ EXTEND
     ABSORB;
 %}
 
-
-
 COMPONENT sample_arm2 = Arm()
 AT (0, 0, dist_mono_sample) RELATIVE mono_arm2
 ROTATED (0, sample_2angle, 0) RELATIVE mono_arm2
-
-
-
-EXTEND
-%{
+EXTEND %{
   /* wavelength filter */
   if (INSTRUMENT_GETPAR (k_filter_cutoff) >= 0. && v_to_k (sqrt (vx * vx + vy * vy + vz * vz)) > INSTRUMENT_GETPAR (k_filter_cutoff))
     ABSORB;
 %}
 
-
-
-COMPONENT colli_postsample = Collimator_linear(
-	xwidth=0.1, yheight=0.1, length=0.2,
-	divergence = coll_postsample_div)
+COMPONENT colli_postsample = Collimator_linear(xwidth = 0.1, yheight = 0.1, length = 0.2, divergence = coll_postsample_div)
 AT (0, 0, dist_sample_ana/2) RELATIVE sample_arm2
 ROTATED (0, 0, 0) RELATIVE sample_arm2
-
-
 
 /* ----------------------------------------------------------------------------- */
 /* Analyser */
@@ -352,71 +306,40 @@ COMPONENT ana_arm1 = Arm()
 AT (0, 0, dist_sample_ana) RELATIVE sample_arm2
 ROTATED (0, 0, 0) RELATIVE sample_arm2
 
-
 COMPONENT ana = Monochromator_curved(
-	width = ana_width, height = ana_height,
-	DM = ana_d, mosaic = ana_mosaic,
-	NH = ana_slabs_h, NV = ana_slabs_v,
-	RV = -ana_curvv, RH = -ana_curvh,
-	r0 = 1, reflect = ana_R, t0 = 1, transmit = ana_T,
-	order = 0)
+  width = ana_width, height = ana_height, DM = ana_d, mosaic = ana_mosaic, NH = ana_slabs_h, NV = ana_slabs_v, RV = -ana_curvv, RH = -ana_curvh, r0 = 1,
+  reflect = ana_R, t0 = 1, transmit = ana_T, order = 0)
 AT (0, 0, 0) RELATIVE ana_arm1
 ROTATED (0, -ana_angle, 0) RELATIVE ana_arm1
-EXTEND
-%{
+EXTEND %{
   if (!SCATTERED)
     ABSORB;
 %}
-
-
 
 COMPONENT ana_arm2 = Arm()
 AT (0, 0, 0) RELATIVE ana_arm1
 ROTATED (0, -2*ana_angle, 0) RELATIVE ana_arm1
 
-
-
-
 /* ----------------------------------------------------------------------------- */
 /* Detectors */
 
-COMPONENT psdmon = PSD_monitor(
-	nx = 128, ny = 128,
-	filename = "psd.dat",
-	xwidth = det_width, yheight = det_height,
-	restore_neutron = 1)
+COMPONENT psdmon = PSD_monitor(nx = 128, ny = 128, filename = "psd.dat", xwidth = det_width, yheight = det_height, restore_neutron = 1)
 AT (0, 0, dist_ana_det) RELATIVE ana_arm2
 
 COMPONENT divmon = Divergence_monitor(
-	nh = 128, nv = 128,
-	maxdiv_h = 3, maxdiv_v = 3,
-	filename = "div.dat",
-	xwidth = det_width, yheight = det_height,
-	restore_neutron = 1)
+  nh = 128, nv = 128, maxdiv_h = 3, maxdiv_v = 3, filename = "div.dat", xwidth = det_width, yheight = det_height, restore_neutron = 1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT lmon = L_monitor(
-	nL = 128,
-	filename = "lam.dat",
-	xwidth = det_width, yheight = det_height,
-	Lmin = src_lam - src_dlam, Lmax = src_lam + src_dlam,
-	restore_neutron = 1)
+  nL = 128, filename = "lam.dat", xwidth = det_width, yheight = det_height, Lmin = src_lam - src_dlam, Lmax = src_lam + src_dlam, restore_neutron = 1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 COMPONENT emon = E_monitor(
-	nE = 128,
-	filename = "E.dat",
-	xwidth = det_width, yheight = det_height,
-	Emin = src_E - src_E*0.15, Emax = src_E + src_E*0.15,
-	restore_neutron = 1)
+  nE = 128, filename = "E.dat", xwidth = det_width, yheight = det_height, Emin = src_E - src_E*0.15, Emax = src_E + src_E*0.15, restore_neutron = 1)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT resmon = Res_monitor(
-	res_sample_comp = "sample_reso",
-	filename = "reso.dat",
-	xwidth = det_width, yheight = det_height,
-	restore_neutron = 1)
-WHEN(sample_num == 2)
+COMPONENT resmon = Res_monitor(res_sample_comp = "sample_reso", filename = "reso.dat", xwidth = det_width, yheight = det_height, restore_neutron = 1)
+WHEN (sample_num == 2)
 AT (0, 0, 0) RELATIVE PREVIOUS
 
 END

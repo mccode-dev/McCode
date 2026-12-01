@@ -29,7 +29,7 @@
 *
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT CXO(E0=1, dE=0.001, verbose=1, string mcoat="Ir_CXO.dat", OA_angle=0)
+DEFINE INSTRUMENT CXO(E0 = 1, dE = 0.001, verbose = 1, string mcoat = "Ir_CXO.dat", OA_angle = 0)
 
 DECLARE
 %{
@@ -89,28 +89,27 @@ COMPONENT origin = Progress_bar()
 AT (0, 0, 0) RELATIVE ABSOLUTE
 
 COMPONENT optics_centre = Arm()
-AT(0,0,OD) RELATIVE origin
+AT (0, 0, OD) RELATIVE origin
 
 COMPONENT optics_entry = Arm()
-AT(0,0,-PL) RELATIVE optics_centre
+AT (0, 0, -PL) RELATIVE optics_centre
 
 COMPONENT off_axis = Arm()
-AT(0,0,0) RELATIVE optics_entry
-ROTATED (0,OA_angle,0) RELATIVE optics_entry
+AT (0, 0, 0) RELATIVE optics_entry
+ROTATED (0, OA_angle, 0) RELATIVE optics_entry
 
-COMPONENT src_div = Source_div(xwidth=1.23,yheight=1.23, focus_aw=2*DEG2RAD, focus_ah=1e-9, E0=E0, dE=dE)
-AT(0,0,-OD+PL) RELATIVE off_axis
+COMPONENT src_div = Source_div(xwidth = 1.23, yheight = 1.23, focus_aw = 2*DEG2RAD, focus_ah = 1e-9, E0 = E0, dE = dE)
+AT (0, 0, -OD+PL) RELATIVE off_axis
 
-COMPONENT preOp_emon = E_monitor(nE=201,Emin=0.05, Emax=9.95, filename="preOp_e", xwidth=1.25, yheight=1.25)
-AT(0,0,OD-PL-1e-3) RELATIVE origin
+COMPONENT preOp_emon = E_monitor(nE = 201, Emin = 0.05, Emax = 9.95, filename = "preOp_e", xwidth = 1.25, yheight = 1.25)
+AT (0, 0, OD-PL-1e-3) RELATIVE origin
 
-COMPONENT preOp_psd = PSD_monitor(xwidth=1.25, yheight=1.25, nx=201, ny=201, filename="preOp_xy")
-AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT preOp_psd = PSD_monitor(xwidth = 1.25, yheight = 1.25, nx = 201, ny = 201, filename = "preOp_xy")
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT preOp_div = Monitor_nD(options=optionstring1, bins=101, xwidth=1.25, yheight=1.25,filename="preOp_dx")
-AT(0,0,0) RELATIVE PREVIOUS
-EXTEND
-%{
+COMPONENT preOp_div = Monitor_nD(options = optionstring1, bins = 101, xwidth = 1.25, yheight = 1.25, filename = "preOp_dx")
+AT (0, 0, 0) RELATIVE PREVIOUS
+EXTEND %{
   double k = sqrt (kx * kx + ky * ky + kz * kz);
   xdiv = acos (kz / sqrt (kx * kx + kz * kz));
   if (kx < 0)
@@ -120,113 +119,98 @@ EXTEND
 
 /*primary optics*/
 
-COMPONENT sh1_p = Shell_p(
-    radius_p=Rp[0], radius_m=Rm[0], mirror_reflec=mcoat, yheight=Rp[0]-Rp[1], Z0=FL, R_d=0)
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT sh1_p = Shell_p(radius_p = Rp[0], radius_m = Rm[0], mirror_reflec = mcoat, yheight = Rp[0]-Rp[1], Z0 = FL, R_d = 0)
+AT (0, 0, 0) RELATIVE optics_centre
 GROUP primary
-EXTEND
-%{
+EXTEND %{
   bounce = SCATTERED;
 %}
-COMPONENT sh3_p = Shell_p(
-    radius_p=Rp[1], radius_m=Rm[1], mirror_reflec=mcoat, yheight=Rp[1]-Rp[2], Z0=FL, R_d=0)
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT sh3_p = Shell_p(radius_p = Rp[1], radius_m = Rm[1], mirror_reflec = mcoat, yheight = Rp[1]-Rp[2], Z0 = FL, R_d = 0)
+AT (0, 0, 0) RELATIVE optics_centre
 GROUP primary
-EXTEND
-%{
+EXTEND %{
   bounce = SCATTERED;
 %}
 
-COMPONENT sh4_p = Shell_p(
-    radius_p=Rp[2], radius_m=Rm[2], mirror_reflec=mcoat, yheight=Rp[2]-Rp[3], Z0=FL, R_d=0)
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT sh4_p = Shell_p(radius_p = Rp[2], radius_m = Rm[2], mirror_reflec = mcoat, yheight = Rp[2]-Rp[3], Z0 = FL, R_d = 0)
+AT (0, 0, 0) RELATIVE optics_centre
 GROUP primary
-EXTEND
-%{
+EXTEND %{
   bounce = SCATTERED;
 %}
 
-COMPONENT sh6_p = Shell_p(
-    radius_p=Rp[3], radius_m=Rm[3], mirror_reflec=mcoat, yheight=0.2, Z0=FL, R_d=0)
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT sh6_p = Shell_p(radius_p = Rp[3], radius_m = Rm[3], mirror_reflec = mcoat, yheight = 0.2, Z0 = FL, R_d = 0)
+AT (0, 0, 0) RELATIVE optics_centre
 GROUP primary
-EXTEND
-%{
+EXTEND %{
   bounce = SCATTERED;
   double ee = sqrt (kx * kx + ky * ky + kz * kz) * K2E;
 %}
-COMPONENT midOp_emon = COPY(preOp_emon)(nE=201, filename="midOp_e")
-WHEN(bounce==2) AT(0,0,0) RELATIVE optics_centre
-
+COMPONENT midOp_emon = COPY(preOp_emon)(nE = 201, filename = "midOp_e")
+WHEN (bounce==2)
+AT (0, 0, 0) RELATIVE optics_centre
 
 /*secondary optics*/
 
-COMPONENT sh1_h = Shell_h(
-    radius_h=Rh[0], radius_m=Rm[0], mirror_reflec=mcoat, yheight=Rm[0]-Rm[1], Z0=FL, R_d=0)
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT sh1_h = Shell_h(radius_h = Rh[0], radius_m = Rm[0], mirror_reflec = mcoat, yheight = Rm[0]-Rm[1], Z0 = FL, R_d = 0)
+AT (0, 0, 0) RELATIVE optics_centre
 GROUP secondary
-EXTEND
-%{
+EXTEND %{
   bounce += SCATTERED;
 %}
 
-COMPONENT sh3_h = Shell_h(
-    radius_h=Rh[1], radius_m=Rm[1], mirror_reflec=mcoat, yheight=Rm[1]-Rm[2], Z0=FL, R_d=0)
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT sh3_h = Shell_h(radius_h = Rh[1], radius_m = Rm[1], mirror_reflec = mcoat, yheight = Rm[1]-Rm[2], Z0 = FL, R_d = 0)
+AT (0, 0, 0) RELATIVE optics_centre
 GROUP secondary
-EXTEND
-%{
+EXTEND %{
   bounce += SCATTERED;
 %}
 
-COMPONENT sh4_h = Shell_h(
-    radius_h=Rh[2], radius_m=Rm[2], mirror_reflec=mcoat, yheight=Rm[2]-Rm[3], Z0=FL, R_d=0)
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT sh4_h = Shell_h(radius_h = Rh[2], radius_m = Rm[2], mirror_reflec = mcoat, yheight = Rm[2]-Rm[3], Z0 = FL, R_d = 0)
+AT (0, 0, 0) RELATIVE optics_centre
 GROUP secondary
-EXTEND
-%{
+EXTEND %{
   bounce += SCATTERED;
 %}
 
-COMPONENT sh6_h = Shell_h(
-    radius_h=Rh[3], radius_m=Rm[3], mirror_reflec=mcoat, yheight=0.2, Z0=FL, R_d=0)
-AT(0,0,0) RELATIVE optics_centre
+COMPONENT sh6_h = Shell_h(radius_h = Rh[3], radius_m = Rm[3], mirror_reflec = mcoat, yheight = 0.2, Z0 = FL, R_d = 0)
+AT (0, 0, 0) RELATIVE optics_centre
 GROUP secondary
-EXTEND
-%{
+EXTEND %{
   bounce += SCATTERED;
 %}
 
+COMPONENT postOp_emon = COPY(preOp_emon)(filename = "postOp_e")
+WHEN (bounce==4)
+AT (0, 0, PL+1e-3) RELATIVE optics_centre
 
+COMPONENT postOp_psd = COPY(preOp_psd)(filename = "postOp_xy")
+WHEN (bounce==4)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT postOp_emon = COPY(preOp_emon)(filename="postOp_e")
-WHEN(bounce==4) AT(0,0,PL+1e-3) RELATIVE optics_centre
+COMPONENT postOp_div = Monitor_nD(options = optionstring2, user1 = "xdiv", bins = 101, xwidth = 1.25, yheight = 1.25, filename = "postOp_dx")
+WHEN (bounce==4)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT postOp_psd = COPY(preOp_psd)(filename="postOp_xy")
-WHEN(bounce==4) AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT near_psd = PSD_monitor(filename = "near_xy", xwidth = 1, yheight = 1)
+WHEN (bounce==4)
+AT (0, 0, -3+FL) RELATIVE optics_centre
 
-COMPONENT postOp_div = Monitor_nD(options=optionstring2, user1="xdiv", bins=101, xwidth=1.25, yheight=1.25,filename="postOp_dx")
-WHEN(bounce==4) AT(0,0,0) RELATIVE PREVIOUS
+COMPONENT fp_emon = E_monitor(filename = "fp_emon", nE = 101, Emin = 0, Emax = 10, xwidth = 1e-6, yheight = 1e-6, restore_xray = 1)
+WHEN (bounce==4)
+AT (0, 0, FL) RELATIVE optics_centre
 
-COMPONENT near_psd = PSD_monitor(filename="near_xy",xwidth=1, yheight=1)
-WHEN(bounce==4) AT(0,0,-3+FL) RELATIVE optics_centre
+COMPONENT fp_psd = PSD_monitor(filename = "fp_xy", xwidth = 1e-6, yheight = 1e-6, restore_xray = 1)
+WHEN (bounce==4)
+AT (0, 0, 0)RELATIVE PREVIOUS
 
-COMPONENT fp_emon = E_monitor(filename="fp_emon", nE=101, Emin=0, Emax=10, xwidth=1e-6, yheight=1e-6, restore_xray=1)
-WHEN(bounce==4) AT(0,0,FL) RELATIVE optics_centre
+COMPONENT fp_psd_auto = Monitor_nD(options = optionstring, bins = 201, xwidth = 1e-1, yheight = 1e-1, restore_xray = 1)
+WHEN (bounce==4)
+AT (0, 0, 0) RELATIVE PREVIOUS
 
-COMPONENT fp_psd = PSD_monitor(filename="fp_xy", xwidth=1e-6, yheight=1e-6, restore_xray=1)
-WHEN(bounce==4) AT(0,0,0)RELATIVE PREVIOUS
-
-COMPONENT fp_psd_auto = Monitor_nD(options=optionstring, bins=201, xwidth=1e-1, yheight=1e-1, restore_xray=1)
-WHEN(bounce==4) AT(0,0,0) RELATIVE PREVIOUS
-
-
-COMPONENT far_psd = PSD_monitor(filename="far_xy", xwidth=1, yheight=1)
-WHEN(bounce==4) AT(0,0,FL+3) RELATIVE optics_centre
-
-
-
-
+COMPONENT far_psd = PSD_monitor(filename = "far_xy", xwidth = 1, yheight = 1)
+WHEN (bounce==4)
+AT (0, 0, FL+3) RELATIVE optics_centre
 
 FINALLY
 %{

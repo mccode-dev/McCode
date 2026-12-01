@@ -31,7 +31,7 @@
 *
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT Test_Vertical_Bender(Lmin=9.9,Lmax=10.1,curvature=10000,length=10,xwidth=0.1,yheight=0.1,nchan=1,d=0)
+DEFINE INSTRUMENT Test_Vertical_Bender(Lmin = 9.9, Lmax = 10.1, curvature = 10000, length = 10, xwidth = 0.1, yheight = 0.1, nchan = 1, d = 0)
 
 DECLARE
 %{
@@ -68,50 +68,28 @@ AT (0, 0, 0) RELATIVE ABSOLUTE
 // insert components here (e.g. Insert -> Source -> ...)
 
 COMPONENT source = Source_simple(
-  yheight = 0.1,
-  xwidth = 0.1,
-  dist = 2,
-  focus_xw = xwidth,
-  focus_yh = yheight,
-  lambda0 = (Lmin+Lmax)/2.0,
-  dlambda = (Lmax-Lmin)/2.0) 
- AT (0, 0, 0) RELATIVE origin
+  yheight = 0.1, xwidth = 0.1, dist = 2, focus_xw = xwidth, focus_yh = yheight, lambda0 = (Lmin+Lmax)/2.0, dlambda = (Lmax-Lmin)/2.0)
+AT (0, 0, 0) RELATIVE origin
 
-COMPONENT Lin = L_monitor(
-  nL = 100,
-  Lmin = Lmin-0.1,
-  Lmax = Lmax+0.1,
-  xwidth=xwidth*1.01,
-  yheight=yheight*1.01,
-  filename="Lin", restore_neutron=1) 
- AT (0, 0, 0.01) RELATIVE  source
+COMPONENT Lin = L_monitor(nL = 100, Lmin = Lmin-0.1, Lmax = Lmax+0.1, xwidth = xwidth*1.01, yheight = yheight*1.01, filename = "Lin", restore_neutron = 1)
+AT (0, 0, 0.01) RELATIVE source
 
-COMPONENT Pin = PSD_monitor(
-  nx = 100, ny=100,
-  xwidth=xwidth*1.01,
-  yheight=yheight*1.01,
-  filename="Pin", restore_neutron=1) 
- AT (0, 0, 0.01) RELATIVE source
-  
-COMPONENT VBender = Vertical_Bender(
-  xwidth = xwidth,
-  yheight = yheight,
-  length = length,
-  radius = curvature,
-  nchan=nchan, d=d) 
- AT (0, 0, 2) RELATIVE  source
+COMPONENT Pin = PSD_monitor(nx = 100, ny = 100, xwidth = xwidth*1.01, yheight = yheight*1.01, filename = "Pin", restore_neutron = 1)
+AT (0, 0, 0.01) RELATIVE source
+
+COMPONENT VBender = Vertical_Bender(xwidth = xwidth, yheight = yheight, length = length, radius = curvature, nchan = nchan, d = d)
+AT (0, 0, 2) RELATIVE source
 
 COMPONENT PostBender = Arm()
-  AT (0,calcY(length, curvature),calcZ(length, curvature)) RELATIVE VBender
-  ROTATED (-calcAlpha(length,curvature),0,0) RELATIVE VBender
-  
-COMPONENT Lout = COPY(Lin)(filename="Lout") 
-  AT (0, 0, 0.01) RELATIVE PostBender
+AT (0, calcY(length, curvature), calcZ(length, curvature)) RELATIVE VBender
+ROTATED (-calcAlpha(length, curvature), 0, 0) RELATIVE VBender
 
-COMPONENT Pout = COPY(Pin)(filename="Pout") 
-  AT (0, 0, 0.01) RELATIVE PostBender
+COMPONENT Lout = COPY(Lin)(filename = "Lout")
+AT (0, 0, 0.01) RELATIVE PostBender
 
-  
+COMPONENT Pout = COPY(Pin)(filename = "Pout")
+AT (0, 0, 0.01) RELATIVE PostBender
+
 FINALLY
 %{
 %}
