@@ -33,18 +33,18 @@ DEFINE INSTRUMENT CXO(E0=1, dE=0.001, verbose=1, string mcoat="Ir_CXO.dat", OA_a
 
 DECLARE
 %{
-   double Rp[4]={1.23/2.0, 0.99/2.0, 0.87/2.0, 0.65/2.0};
-   double Rm[4];
-   double Rh[4];
-   const double FL=10.070;
-   const double PL=0.84;
-   const double th_c_deg[4]={3.42, 2.75, 2.42, 1.80};
-   double th_c[4];
+  double Rp[4] = { 1.23 / 2.0, 0.99 / 2.0, 0.87 / 2.0, 0.65 / 2.0 };
+  double Rm[4];
+  double Rh[4];
+  const double FL = 10.070;
+  const double PL = 0.84;
+  const double th_c_deg[4] = { 3.42, 2.75, 2.42, 1.80 };
+  double th_c[4];
 
-   const double OD=10;
-   char optionstring[]="x auto y auto"; 
-   char optionstring1[128]; 
-   char optionstring2[128]; 
+  const double OD = 10;
+  char optionstring[] = "x auto y auto";
+  char optionstring1[128];
+  char optionstring2[128];
 %}
 
 USERVARS %{
@@ -54,34 +54,33 @@ USERVARS %{
 
 INITIALIZE
 %{
-   /*compute the midpoint and hyperbolic radii*/
-  double alpha,thetap,thetah,P,d,e,C0;
+  /*compute the midpoint and hyperbolic radii*/
+  double alpha, thetap, thetah, P, d, e, C0;
   int i;
-  for(i=0;i<4;i++){
-    th_c[i]=th_c_deg[i]*DEG2RAD;
-    Rm[i]=atan(th_c[i])*FL;
-    alpha=th_c[i]/4.0;
-    thetap=alpha;
-    thetah=alpha*3;
-    P=FL*tan(4*alpha)*tan(thetap);
-    d=FL*tan(4*alpha)*tan(4*alpha-thetah);
-    e=cos(4*alpha)*(1+tan(4*alpha)*tan(thetah));
-    C0=4*e*e*P*d/(e*e-1);
+  for (i = 0; i < 4; i++) {
+    th_c[i] = th_c_deg[i] * DEG2RAD;
+    Rm[i] = atan (th_c[i]) * FL;
+    alpha = th_c[i] / 4.0;
+    thetap = alpha;
+    thetah = alpha * 3;
+    P = FL * tan (4 * alpha) * tan (thetap);
+    d = FL * tan (4 * alpha) * tan (4 * alpha - thetah);
+    e = cos (4 * alpha) * (1 + tan (4 * alpha) * tan (thetah));
+    C0 = 4 * e * e * P * d / (e * e - 1);
 
     /*RP and RH is assumed given by the length along the axis=0.84*/
-    Rp[i]=sqrt( P*P + 2*P*(PL+FL) + C0);
-    Rh[i]=sqrt( e*e *(d+FL-PL)*(d+FL-PL) - (FL-PL)*(FL-PL));
-    if(verbose){
-      printf("CXO radii (Rp,Rm,Rh): %f %f %f\n",Rp[i],Rm[i],Rh[i]);
-      printf("CXO diam outer  (Dp): %.2f\n",Rp[i]*2);
-      printf("CXO diffs %.2f %.2f %.2f\n",Rp[i]-Rp[i-1], Rm[i]-Rm[i-1], Rh[i]-Rh[i-1]);
-      printf("theta(p,h) = (%g,%g) deg. = (%g,%g) rad.\n",thetap*RAD2DEG,thetah*RAD2DEG,thetap,thetah);
-    } 
-
+    Rp[i] = sqrt (P * P + 2 * P * (PL + FL) + C0);
+    Rh[i] = sqrt (e * e * (d + FL - PL) * (d + FL - PL) - (FL - PL) * (FL - PL));
+    if (verbose) {
+      printf ("CXO radii (Rp,Rm,Rh): %f %f %f\n", Rp[i], Rm[i], Rh[i]);
+      printf ("CXO diam outer  (Dp): %.2f\n", Rp[i] * 2);
+      printf ("CXO diffs %.2f %.2f %.2f\n", Rp[i] - Rp[i - 1], Rm[i] - Rm[i - 1], Rh[i] - Rh[i - 1]);
+      printf ("theta(p,h) = (%g,%g) deg. = (%g,%g) rad.\n", thetap * RAD2DEG, thetah * RAD2DEG, thetap, thetah);
+    }
   }
 
-  snprintf(optionstring1,127,"xdiv limits -1 1");
-  snprintf(optionstring2,127,"u1 limits -1 1");
+  snprintf (optionstring1, 127, "xdiv limits -1 1");
+  snprintf (optionstring2, 127, "u1 limits -1 1");
 %}
 
 TRACE
@@ -112,10 +111,11 @@ COMPONENT preOp_div = Monitor_nD(options=optionstring1, bins=101, xwidth=1.25, y
 AT(0,0,0) RELATIVE PREVIOUS
 EXTEND
 %{
-  double k=sqrt(kx*kx+ky*ky+kz*kz);
-  xdiv=acos(kz/sqrt(kx*kx+kz*kz));
-  if (kx<0) xdiv=-xdiv;
-  xdiv*=RAD2DEG;
+  double k = sqrt (kx * kx + ky * ky + kz * kz);
+  xdiv = acos (kz / sqrt (kx * kx + kz * kz));
+  if (kx < 0)
+    xdiv = -xdiv;
+  xdiv *= RAD2DEG;
 %}
 
 /*primary optics*/
@@ -126,7 +126,7 @@ AT(0,0,0) RELATIVE optics_centre
 GROUP primary
 EXTEND
 %{
-  bounce=SCATTERED;
+  bounce = SCATTERED;
 %}
 COMPONENT sh3_p = Shell_p(
     radius_p=Rp[1], radius_m=Rm[1], mirror_reflec=mcoat, yheight=Rp[1]-Rp[2], Z0=FL, R_d=0)
@@ -134,7 +134,7 @@ AT(0,0,0) RELATIVE optics_centre
 GROUP primary
 EXTEND
 %{
-  bounce=SCATTERED;
+  bounce = SCATTERED;
 %}
 
 COMPONENT sh4_p = Shell_p(
@@ -143,7 +143,7 @@ AT(0,0,0) RELATIVE optics_centre
 GROUP primary
 EXTEND
 %{
-  bounce=SCATTERED;
+  bounce = SCATTERED;
 %}
 
 COMPONENT sh6_p = Shell_p(
@@ -152,8 +152,8 @@ AT(0,0,0) RELATIVE optics_centre
 GROUP primary
 EXTEND
 %{
-  bounce=SCATTERED;
-  double ee=sqrt(kx*kx+ky*ky+kz*kz)*K2E;
+  bounce = SCATTERED;
+  double ee = sqrt (kx * kx + ky * ky + kz * kz) * K2E;
 %}
 COMPONENT midOp_emon = COPY(preOp_emon)(nE=201, filename="midOp_e")
 WHEN(bounce==2) AT(0,0,0) RELATIVE optics_centre
@@ -167,7 +167,7 @@ AT(0,0,0) RELATIVE optics_centre
 GROUP secondary
 EXTEND
 %{
-  bounce+=SCATTERED;
+  bounce += SCATTERED;
 %}
 
 COMPONENT sh3_h = Shell_h(
@@ -176,7 +176,7 @@ AT(0,0,0) RELATIVE optics_centre
 GROUP secondary
 EXTEND
 %{
-  bounce+=SCATTERED;
+  bounce += SCATTERED;
 %}
 
 COMPONENT sh4_h = Shell_h(
@@ -185,7 +185,7 @@ AT(0,0,0) RELATIVE optics_centre
 GROUP secondary
 EXTEND
 %{
-  bounce+=SCATTERED;
+  bounce += SCATTERED;
 %}
 
 COMPONENT sh6_h = Shell_h(
@@ -194,7 +194,7 @@ AT(0,0,0) RELATIVE optics_centre
 GROUP secondary
 EXTEND
 %{
-  bounce+=SCATTERED;
+  bounce += SCATTERED;
 %}
 
 

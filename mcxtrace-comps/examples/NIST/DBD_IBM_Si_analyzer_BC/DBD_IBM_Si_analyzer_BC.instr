@@ -64,61 +64,61 @@ DEFINE INSTRUMENT DBD_IBM_Si_analyzer_BC(
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-#define MCDEBUGxx
-#include <math.h>
-#include <stdio.h>
-    const double ge_a0=5.65791; /* angstroms */
-    double ge_volume;
-    const double si_d_220=1.920155714; /* angstroms */
-    double si_volume;
-    double ge_cu_theta0, ge_cu_theta0_deg;
-    double IBM_distance=0.119, focal_distance=0.218;
-    double IBM_curvature_radius, alpha, theta_a, theta_b;
-    double hc_eV_m=1.0/806554.429;
-    double design_wavelength_angstroms;
-    double take_off_beam_height_scale;
+  #define MCDEBUGxx
+  #include <math.h>
+  #include <stdio.h>
+  const double ge_a0 = 5.65791; /* angstroms */
+  double ge_volume;
+  const double si_d_220 = 1.920155714; /* angstroms */
+  double si_volume;
+  double ge_cu_theta0, ge_cu_theta0_deg;
+  double IBM_distance = 0.119, focal_distance = 0.218;
+  double IBM_curvature_radius, alpha, theta_a, theta_b;
+  double hc_eV_m = 1.0 / 806554.429;
+  double design_wavelength_angstroms;
+  double take_off_beam_height_scale;
 %}
 
 USERVARS
 %{
-    int source_selector_random;
+  int source_selector_random;
 %}
 INITIALIZE
 %{
-    design_wavelength_angstroms=1e10*hc_eV_m/8047.8;
+  design_wavelength_angstroms = 1e10 * hc_eV_m / 8047.8;
 
-    ge_volume=ge_a0*ge_a0*ge_a0;
-    ge_cu_theta0=asin(sqrt(3.0)*design_wavelength_angstroms/2.0/ge_a0); /* designed to pass Cu kalpha1 on Ge111 */
-    ge_cu_theta0_deg=ge_cu_theta0*180/PI; /* designed to pass Cu kalpha1 on Ge111 */
-    double si_a0=si_d_220*sqrt(8.0);
-    si_volume=si_a0*si_a0*si_a0;
-    take_off_beam_height_scale=1.0/sin(take_off*PI/180.0);
+  ge_volume = ge_a0 * ge_a0 * ge_a0;
+  ge_cu_theta0 = asin (sqrt (3.0) * design_wavelength_angstroms / 2.0 / ge_a0); /* designed to pass Cu kalpha1 on Ge111 */
+  ge_cu_theta0_deg = ge_cu_theta0 * 180 / PI;                                   /* designed to pass Cu kalpha1 on Ge111 */
+  double si_a0 = si_d_220 * sqrt (8.0);
+  si_volume = si_a0 * si_a0 * si_a0;
+  take_off_beam_height_scale = 1.0 / sin (take_off * PI / 180.0);
 
-    /*
-       For a Johansson optic with focal lengths a,b, x = a/b,
-       a sin(θa) = b sin(θb)
-       cos(θa) = (1 + x cos(2θ)) / sqrt(1 + x^2 + 2 x cos(2θ))
-       sin(θa) =       x sin(2θ) / sqrt(1 + x^2 + 2 x cos(2θ))
-       sin(θb) = sin(θa) / x
+  /*
+     For a Johansson optic with focal lengths a,b, x = a/b,
+     a sin(θa) = b sin(θb)
+     cos(θa) = (1 + x cos(2θ)) / sqrt(1 + x^2 + 2 x cos(2θ))
+     sin(θa) =       x sin(2θ) / sqrt(1 + x^2 + 2 x cos(2θ))
+     sin(θb) = sin(θa) / x
 
-       and the tilt angle of the lattice alpha=θbragg-θa
-     */
+     and the tilt angle of the lattice alpha=θbragg-θa
+   */
 
-    { /* make a local block for calculation scoping */
-        double x= IBM_distance/focal_distance;
-        double cth2=cos(2*ge_cu_theta0);
-        double sth2=sin(2*ge_cu_theta0);
+  { /* make a local block for calculation scoping */
+    double x = IBM_distance / focal_distance;
+    double cth2 = cos (2 * ge_cu_theta0);
+    double sth2 = sin (2 * ge_cu_theta0);
 
-        double ctha=(1 + x*cth2) / sqrt(1 + x*x + 2*x*cth2);
-        double stha=(    x*sth2) / sqrt(1 + x*x + 2*x*cth2);
+    double ctha = (1 + x * cth2) / sqrt (1 + x * x + 2 * x * cth2);
+    double stha = (x * sth2) / sqrt (1 + x * x + 2 * x * cth2);
 
-        theta_a=asin(stha);
-        theta_b=asin(stha/x);
-        alpha=(ge_cu_theta0-theta_a);
-        IBM_curvature_radius=IBM_distance/stha/2;
-        printf("INFO (%s): Johansson optic x=%f, tha=%f, thb=%f, R=%f\n", instrument_name, x, theta_a*180/PI, theta_b*180/PI, IBM_curvature_radius);
-        fflush(NULL); // get messages in order
-    }
+    theta_a = asin (stha);
+    theta_b = asin (stha / x);
+    alpha = (ge_cu_theta0 - theta_a);
+    IBM_curvature_radius = IBM_distance / stha / 2;
+    printf ("INFO (%s): Johansson optic x=%f, tha=%f, thb=%f, R=%f\n", instrument_name, x, theta_a * 180 / PI, theta_b * 180 / PI, IBM_curvature_radius);
+    fflush (NULL); // get messages in order
+  }
 %}
 
 /* Here comes the TRACE section, where the actual      */
@@ -130,7 +130,7 @@ COMPONENT Origin = Progress_bar()
 AT (0,0,0) ABSOLUTE
 EXTEND 
 %{
-    source_selector_random=rand01() > 0.25;
+  source_selector_random = rand01 () > 0.25;
 %}
 
 COMPONENT DBD_tube = Source_lab(

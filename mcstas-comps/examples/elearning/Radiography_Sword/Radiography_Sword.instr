@@ -44,141 +44,189 @@ SHELL " tar -xzf Filters.tgz "
 
 DECLARE
 %{
-double sword_height;
-double rust_thickness;
-double blade_mask_radius;
-double blade_tip_mask_radius;
-double cut_radius;
-double cut_depth;
-double sword_depth;
-double sword_width;
-double blade_start_width;
-double blade_top_width;
-double blade_tip_start_width;
-double core_width_top;
-double core_side_top_length;
-double core_width_bottom;
-double core_side_bottom_length;
-double width_angle;
-double cut_angle;
-double radius_multiply;
-double tip_x_multiplier;
+  double sword_height;
+  double rust_thickness;
+  double blade_mask_radius;
+  double blade_tip_mask_radius;
+  double cut_radius;
+  double cut_depth;
+  double sword_depth;
+  double sword_width;
+  double blade_start_width;
+  double blade_top_width;
+  double blade_tip_start_width;
+  double core_width_top;
+  double core_side_top_length;
+  double core_width_bottom;
+  double core_side_bottom_length;
+  double width_angle;
+  double cut_angle;
+  double radius_multiply;
+  double tip_x_multiplier;
 
-double tip_height;
+  double tip_height;
 
-double blade_angle_deg;
-double blade_angle_tip_deg;
+  double blade_angle_deg;
+  double blade_angle_tip_deg;
 
-char rust_string[128];
-char spacial_resolution[128];
-char wavelength_spectrum[128];
-int rust_used;
-double Fe3O4_content;
-double Fe2O3_content;
-double FeOOH_content;
-double mixture;
+  char rust_string[128];
+  char spacial_resolution[128];
+  char wavelength_spectrum[128];
+  int rust_used;
+  double Fe3O4_content;
+  double Fe2O3_content;
+  double FeOOH_content;
+  double mixture;
 
-double Dlambda;
-double L_min;
-double L_max;
+  double Dlambda;
+  double L_min;
+  double L_max;
 %}
 
 INITIALIZE
 %{
 
-rust_used=1;
-Fe3O4_content = 0.34;
-Fe2O3_content = 0.33;
-FeOOH_content = 0.33;
-mixture=0.1;
+  rust_used = 1;
+  Fe3O4_content = 0.34;
+  Fe2O3_content = 0.33;
+  FeOOH_content = 0.33;
+  mixture = 0.1;
 
+  sword_width = 0.06;
+  blade_start_width = 0.032;
+  sword_depth = 0.015 / 2.0;
+  sword_height = 0.6;
+  rust_thickness = 0.002;
+  blade_mask_radius = 0.07;
+  cut_depth = 0.002 / 1.5;
+  cut_radius = (0.5 * blade_start_width * 0.5 * blade_start_width + cut_depth * cut_depth) / 2.0 / cut_depth;
+  core_width_top = 0.032;
+  core_side_top_length = core_width_top / sqrt (2);
+  core_width_bottom = 0.0404;
+  width_angle = 1.0 / 8.0;
+  cut_angle = 1.0 / 6.0;
+  blade_tip_start_width = -0.0;
+  blade_tip_mask_radius = 0.07;
 
-sword_width = 0.06;
-blade_start_width = 0.032;
-sword_depth = 0.015/2.0;
-sword_height = 0.6;
-rust_thickness = 0.002;
-blade_mask_radius = 0.07;
-cut_depth = 0.002/1.5;
-cut_radius = (0.5*blade_start_width*0.5*blade_start_width+cut_depth*cut_depth)/2.0/cut_depth;
-core_width_top = 0.032;
-core_side_top_length = core_width_top/sqrt(2);
-core_width_bottom = 0.0404;
-width_angle = 1.0/8.0;
-cut_angle = 1.0/6.0;
-blade_tip_start_width = -0.0;
-blade_tip_mask_radius = 0.07;
+  core_side_bottom_length = core_width_bottom / sqrt (2);
 
+  tip_height = 0.21;
+  tip_x_multiplier = -0.5;
+  radius_multiply = 1.0;
 
+  // Calculate sword slope
+  blade_angle_deg = 180 / 3.14159 * atan ((core_width_bottom - core_width_top) / sword_height);
+  blade_angle_tip_deg = 180 / 3.14159 * atan ((0.8 * core_width_top) / tip_height);
 
-core_side_bottom_length = core_width_bottom/sqrt(2);
+  // change in width
+  blade_top_width = blade_start_width - 2.0 * (core_width_bottom - core_width_top);
 
+  if (rust_used == 0) {
+    sprintf (rust_string, "Fe3O4");
+  }
+  if (rust_used == 1) {
+    sprintf (rust_string, "Fe2O3");
+  }
+  if (rust_used == 2) {
+    sprintf (rust_string, "FeOOH");
+  }
+  if (rust_used == 3) {
+    sprintf (rust_string, "iron_mix");
+  }
+  if (rust_used == 4) {
+    sprintf (rust_string, "Fe_alpha");
+  }
+  if (rust_used == 5) {
+    sprintf (rust_string, "rust_mix");
+  }
 
+  if (chopper_mode == 0) {
+    sprintf (wavelength_spectrum, "Filters/I_lambda_C0.dat");
+    Dlambda = 0.1;
+  }
+  if (chopper_mode == 1) {
+    sprintf (wavelength_spectrum, "Filters/I_lambda_C1.dat");
+    Dlambda = 0.05;
+  }
+  if (chopper_mode == 2) {
+    sprintf (wavelength_spectrum, "Filters/I_lambda_C2.dat");
+    Dlambda = 0.04;
+  }
+  if (chopper_mode == 3) {
+    sprintf (wavelength_spectrum, "Filters/I_lambda_C3.dat");
+    Dlambda = 0.03;
+  }
+  if (chopper_mode == 4) {
+    sprintf (wavelength_spectrum, "Filters/I_lambda_C4.dat");
+    Dlambda = 0.02;
+  }
+  if (chopper_mode == 5) {
+    sprintf (wavelength_spectrum, "Filters/I_lambda_C5.dat");
+    Dlambda = 0.25;
+  }
 
-tip_height = 0.21;
-tip_x_multiplier = -0.5;
-radius_multiply = 1.0;
+  if (Lambda < 1.0) {
+    Lambda = 0;
+  }
+  if (Lambda > 10.0) {
+    Lambda = 0;
+  }
+  if (Lambda == 0) {
+    L_min = 0.0;
+    L_max = 10.0;
+  } else {
+    L_min = Lambda - 0.1;
+    L_max = Lambda + 0.1;
+  }
 
-// Calculate sword slope
-blade_angle_deg = 180/3.14159*atan((core_width_bottom-core_width_top)/sword_height);
-blade_angle_tip_deg = 180/3.14159*atan((0.8*core_width_top)/tip_height);
+  if (chopper_mode == 5) {
+    L_min = 0.0;
+    L_max = 10.0;
+  }
 
-// change in width
-blade_top_width = blade_start_width - 2.0*(core_width_bottom-core_width_top);
+  if (chopper_mode < 0) {
+    chopper_mode = 5;
+  }
+  if (chopper_mode > 5) {
+    chopper_mode = 5;
+  }
 
+  if (pinhole_detector_distance < 10) {
+    pinhole_detector_distance = 10;
+  }
+  if (pinhole_detector_distance > 25) {
+    pinhole_detector_distance = 25;
+  }
 
-if (rust_used == 0){sprintf(rust_string, "Fe3O4");}
-if (rust_used == 1){sprintf(rust_string, "Fe2O3");}
-if (rust_used == 2){sprintf(rust_string, "FeOOH");}
-if (rust_used == 3){sprintf(rust_string, "iron_mix");}
-if (rust_used == 4){sprintf(rust_string, "Fe_alpha");}
-if (rust_used == 5){sprintf(rust_string, "rust_mix");}
+  if (pinhole_sample_distance < 1) {
+    pinhole_sample_distance = 1;
+  }
+  if (pinhole_sample_distance > 25) {
+    pinhole_sample_distance = 25;
+  }
 
+  if (pinhole_diameter < 0.01) {
+    pinhole_diameter = 0.01;
+  }
+  if (pinhole_diameter > 0.1) {
+    pinhole_diameter = 0.1;
+  }
 
-if (chopper_mode == 0){sprintf(wavelength_spectrum, "Filters/I_lambda_C0.dat"); Dlambda = 0.1;}
-if (chopper_mode == 1){sprintf(wavelength_spectrum, "Filters/I_lambda_C1.dat"); Dlambda = 0.05;}
-if (chopper_mode == 2){sprintf(wavelength_spectrum, "Filters/I_lambda_C2.dat"); Dlambda = 0.04;}
-if (chopper_mode == 3){sprintf(wavelength_spectrum, "Filters/I_lambda_C3.dat"); Dlambda = 0.03;}
-if (chopper_mode == 4){sprintf(wavelength_spectrum, "Filters/I_lambda_C4.dat"); Dlambda = 0.02;}
-if (chopper_mode == 5){sprintf(wavelength_spectrum, "Filters/I_lambda_C5.dat"); Dlambda = 0.25;}
+  if (Sample < 0) {
+    Sample = 0;
+  }
+  if (Sample > 1) {
+    Sample = 0;
+  }
 
+  if (Zoom < 1) {
+    Zoom = 1;
+  }
+  if (Zoom > 10) {
+    Zoom = 10;
+  }
 
-if (Lambda < 1.0){Lambda=0;}
-if (Lambda > 10.0){Lambda=0;}
-if (Lambda == 0){
-L_min = 0.0;
-L_max = 10.0;
-}
-else{
-L_min = Lambda-0.1;
-L_max = Lambda+0.1;
-}
-
-if (chopper_mode == 5){
-L_min = 0.0;
-L_max = 10.0;
-}
-
-if (chopper_mode < 0){chopper_mode=5;}
-if (chopper_mode > 5){chopper_mode=5;}
-
-if (pinhole_detector_distance < 10){pinhole_detector_distance=10;}
-if (pinhole_detector_distance > 25){pinhole_detector_distance=25;}
-
-if (pinhole_sample_distance < 1){pinhole_sample_distance=1;}
-if (pinhole_sample_distance > 25){pinhole_sample_distance=25;}
-
-if (pinhole_diameter < 0.01){pinhole_diameter=0.01;}
-if (pinhole_diameter > 0.1){pinhole_diameter=0.1;}
-
-if (Sample < 0){Sample=0;}
-if (Sample > 1){Sample=0;}
-
-if (Zoom < 1){Zoom=1;}
-if (Zoom > 10){Zoom=10;}
-
-sprintf(spacial_resolution, "Filters/2D_Filter_n600_25m.dat");
-
+  sprintf (spacial_resolution, "Filters/2D_Filter_n600_25m.dat");
 %}
 
 

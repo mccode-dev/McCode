@@ -65,184 +65,183 @@ DEFINE INSTRUMENT MAXIV_DanMAX_pxrd1d(E0=35,DE=0.05,undK=0,undDetune=4,
 DECLARE
 %{
 
-    double FEMMw=0.7e-3;
-    double FEMMh=0.7e-3;
-    double oh_postmonow=1e-3;
-    double oh_postmonoh=1e-3;
+  double FEMMw = 0.7e-3;
+  double FEMMh = 0.7e-3;
+  double oh_postmonow = 1e-3;
+  double oh_postmonoh = 1e-3;
 
-    double diamond_zd=1e-3;
+  double diamond_zd = 1e-3;
 
-    double DMM_theta;
-    double DMM_d;
-    double DMM_rsag;
-    double DMM_rmer;
+  double DMM_theta;
+  double DMM_d;
+  double DMM_rsag;
+  double DMM_rmer;
 
-    int DebMon;
+  int DebMon;
 
-    const char *ml_mono_Rfn="mirror_coating_unity.dat";
+  const char* ml_mono_Rfn = "mirror_coating_unity.dat";
 
-    double DCM_theta;
-    double DCM_d;
+  double DCM_theta;
+  double DCM_d;
 
-    double oh_2dcrl_ap=0.4405e-3;
-    const double oh_2dcrl_r=200e-6;
-    int oh_2dcrl_N;
+  double oh_2dcrl_ap = 0.4405e-3;
+  const double oh_2dcrl_r = 200e-6;
+  int oh_2dcrl_N;
 
+  double pxrd_sampleap_h;
+  double pxrd_sampleap_w;
 
-    double pxrd_sampleap_h;
-    double pxrd_sampleap_w;
+  const double beam_xoff = 10e-3;
+  double midmono_xoff;
 
-    const double beam_xoff=10e-3;
-    double midmono_xoff;
+  double r;
+  double energy0;
+  double E1st;
 
-    double r;
-    double energy0;
-    double E1st;
+  double monitor_E0;
+  double monitor_DE;
+  double Efull_min;
+  double Efull_max;
 
-    double monitor_E0;
-    double monitor_DE;
-    double Efull_min;
-    double Efull_max;
+  double SDD_1D = 760e-3;
+  // double SDD_2D=150e-3;
+  double dm_strip_deth, dm_strip_detw; /*height and width for a single strip-detector block*/
+  double dm_strip_tth0;                /*tth_offset, 0 is when the first module is perpendicular to the beam*/
+  double dm_strip_tthc;                /*angle coverage of single strip-detector_block*/
+  double dm_strip_tthg;                /*angle gap between strip-detector blocks*/
 
-    double SDD_1D=760e-3;
-    //double SDD_2D=150e-3;
-    double dm_strip_deth,dm_strip_detw;/*height and width for a single strip-detector block*/
-    double dm_strip_tth0;/*tth_offset, 0 is when the first module is perpendicular to the beam*/
-    double dm_strip_tthc;/*angle coverage of single strip-detector_block*/
-    double dm_strip_tthg;/*angle gap between strip-detector blocks*/
+  char dm_strip_banana_options[512]; /*string containing parameter for circular appr of mythen detctector.*/
 
-    char dm_strip_banana_options[512];/*string containing parameter for circular appr of mythen detctector.*/ 
+  const double pxrd_2d_px = 172e-6;
+  const double pxrd_2d_py = 172e-6;
+  const int pxrd_2d_nx = 1475;
+  const int pxrd_2d_ny = 1679;
+  int h;
 
-    const double pxrd_2d_px=172e-6;
-    const double pxrd_2d_py=172e-6;
-    const int pxrd_2d_nx=1475;
-    const int pxrd_2d_ny=1679;
-    int h;
-
-    char emon_options[256];
-    char divmon_options[256];
+  char emon_options[256];
+  char divmon_options[256];
 %}
 
 /* The INITIALIZE section is executed when the simulation starts     */
 /* (C code). You may use them as component parameter values.         */
 INITIALIZE
 %{
-    DMM_theta=DMM_angle;
-    energy0=E0;
-    DebMon = debugMon;
-    /*compute the monochromator angles from E0*/
-    if (DCM_e0){
-        energy0=DCM_e0;
-        double wl=12.3984/DCM_e0;
-        const double a_si = 5.431020504; /*in AA*/
-        const double d_si111 = a_si/sqrt(3);
-        const double f00=8*14;/*forward atomic scattering factor*/
-        double th_b = asin(wl/(2*d_si111));  /* Bragg angle in rad*/
-        double rel_displacement = 2*pow(d_si111,2.0)*f00*RE/(M_PI*pow(a_si,3.0));
-        DCM_angle=RAD2DEG * (th_b* (1.0+rel_displacement));
-        printf("DCM is tuned to E=%g keV corresponding to an angle of %g (%g + %g) deg.\n",DCM_e0, DCM_angle, th_b*RAD2DEG, rel_displacement*th_b*RAD2DEG);
-    }
-    DCM_theta=DCM_angle;
+  DMM_theta = DMM_angle;
+  energy0 = E0;
+  DebMon = debugMon;
+  /*compute the monochromator angles from E0*/
+  if (DCM_e0) {
+    energy0 = DCM_e0;
+    double wl = 12.3984 / DCM_e0;
+    const double a_si = 5.431020504; /*in AA*/
+    const double d_si111 = a_si / sqrt (3);
+    const double f00 = 8 * 14;               /*forward atomic scattering factor*/
+    double th_b = asin (wl / (2 * d_si111)); /* Bragg angle in rad*/
+    double rel_displacement = 2 * pow (d_si111, 2.0) * f00 * RE / (M_PI * pow (a_si, 3.0));
+    DCM_angle = RAD2DEG * (th_b * (1.0 + rel_displacement));
+    printf ("DCM is tuned to E=%g keV corresponding to an angle of %g (%g + %g) deg.\n", DCM_e0, DCM_angle, th_b * RAD2DEG, rel_displacement * th_b * RAD2DEG);
+  }
+  DCM_theta = DCM_angle;
 
+  if (DMM_e0) {
+    /*if the DCM is not active => center the post mono energy monitors around DCM_e0.*/
+    if (!DCM)
+      energy0 = DMM_e0;
+    DMM_angle = 14.45048 / DMM_e0;
+    printf ("DMM is tuned to E=%g keV corresponding to an angle of %g deg.\n", DMM_e0, DMM_angle);
+  }
+  DMM_theta = DMM_angle;
 
-    if(DMM_e0){
-        /*if the DCM is not active => center the post mono energy monitors around DCM_e0.*/
-        if (!DCM) energy0=DMM_e0;
-        DMM_angle=14.45048/DMM_e0;
-        printf("DMM is tuned to E=%g keV corresponding to an angle of %g deg.\n",DMM_e0, DMM_angle);
-    }
-    DMM_theta=DMM_angle;
+  /* compute DMM curvature from energy */
+  DMM_rsag = (1093.1 * E0) - 11847;
+  DMM_rmer = 176 + (1.8 * E0);
 
-/* compute DMM curvature from energy */
-    DMM_rsag= (1093.1*E0) - 11847;
-    DMM_rmer= 176 + (1.8*E0);
+  /* set fine E-monitor parameters  */
+  if (DCM && DCM_e0) {
+    monitor_E0 = DCM_e0;
+    monitor_DE = DCM_e0 * 0.5e-3;
+  }
+  if (DCM && !DCM_e0) {
+    monitor_E0 = E0;
+    monitor_DE = E0 * 0.5e-3;
+  }
+  if (!DCM && DMM_e0) {
+    monitor_E0 = DMM_e0;
+    monitor_DE = DMM_e0 * 3e-2;
+  }
+  if (!DCM && !DMM_e0) {
+    monitor_E0 = E0;
+    monitor_DE = E0 * 3e-2;
+  }
 
-/* set fine E-monitor parameters  */
-    if(DCM && DCM_e0) {
-        monitor_E0=DCM_e0;
-        monitor_DE=DCM_e0*0.5e-3;
-    }
-    if(DCM && !DCM_e0) {
-        monitor_E0=E0;
-        monitor_DE=E0*0.5e-3;
-    }
-    if(!DCM && DMM_e0) {
-        monitor_E0=DMM_e0;
-        monitor_DE=DMM_e0*3e-2;
-    }
-    if(!DCM && !DMM_e0) {
-        monitor_E0=E0;
-        monitor_DE=E0*3e-2;
-    }
+  snprintf (emon_options, 255, "e limits %e %e\n", E0 - DE, E0 + DE);
+  snprintf (divmon_options, 255, "xdiv limits -4e-3 4e-3 ydiv limits -4e-3 4e-3");
 
-    snprintf(emon_options,255,"e limits %e %e\n",E0-DE, E0+DE);
-    snprintf(divmon_options,255,"xdiv limits -4e-3 4e-3 ydiv limits -4e-3 4e-3");
+  /* set coarse E-monitor parameters */
+  Efull_min = E0 - (0.5 * DE);
+  Efull_max = E0 + (0.5 * DE);
 
-   /* set coarse E-monitor parameters */
-   Efull_min = E0-(0.5*DE);
-   Efull_max = E0+(0.5*DE);
+  if (DCM && DMM) {
+    /*if si-mono and ml mono the beam is only partly displaced by the 1st si mono (6 mm)
+     * The ml mono should probably have the largest  */
+    midmono_xoff = 6e-3;
+    printf ("si mono in, ml mono in\n");
+    DMM_rsag = 10e7;
+    DMM_rmer = 10e7;
+  } else if (DCM && !DMM) {
+    /*if si-mono and no ml mono the beam displacement is done in full by the 1st-mono*/
+    midmono_xoff = beam_xoff;
+    printf ("si mono in, ml mono out\n");
+  } else if (!DCM && DMM) {
+    /*if only ml mono the displacement is doen in full by the 2nd mono*/
+    midmono_xoff = 0;
+    printf ("si mono out, ml mono in\n");
+  } else {
+    /*neither mono is inserted - disallowed*/
+    fprintf (stderr, "Error (%s): must have at least one monochromator in. Please set DCM and/or DMM.\n", "DanMAX.instr");
+    exit (-1);
+  }
 
-    if(DCM && DMM) {
-        /*if si-mono and ml mono the beam is only partly displaced by the 1st si mono (6 mm)
-        * The ml mono should probably have the largest  */
-        midmono_xoff=6e-3;
-        printf("si mono in, ml mono in\n");
-        DMM_rsag=10e7;
-        DMM_rmer=10e7;
-    } else if (DCM && !DMM) {
-        /*if si-mono and no ml mono the beam displacement is done in full by the 1st-mono*/
-        midmono_xoff=beam_xoff;
-        printf("si mono in, ml mono out\n");
-    } else if (!DCM && DMM) {
-        /*if only ml mono the displacement is doen in full by the 2nd mono*/
-        midmono_xoff=0;
-        printf("si mono out, ml mono in\n");
-    } else {
-        /*neither mono is inserted - disallowed*/
-        fprintf(stderr,"Error (%s): must have at least one monochromator in. Please set DCM and/or DMM.\n","DanMAX.instr");
-        exit(-1);
-    }
+  printf ("DMM1 saggital curvature radius is %g m, meridional radius is %g m.\n", DMM_rsag, DMM_rmer);
 
-    printf("DMM1 saggital curvature radius is %g m, meridional radius is %g m.\n",DMM_rsag, DMM_rmer);
+  DCM_d = midmono_xoff / sin (2.0 * DCM_theta * DEG2RAD); /**/
+  DMM_d = (beam_xoff - midmono_xoff) / sin (2.0 * DMM_theta * DEG2RAD);
+  printf ("x offset after DCM is: %g, x offset after DMM is: %g\n", midmono_xoff, beam_xoff);
+  printf ("z ml mono offset is: %g, z si mono offset is: %g\n", DMM_d, DCM_d);
 
-    DCM_d=midmono_xoff/sin(2.0*DCM_theta*DEG2RAD);/**/
-    DMM_d=(beam_xoff-midmono_xoff)/sin(2.0*DMM_theta*DEG2RAD);
-    printf("x offset after DCM is: %g, x offset after DMM is: %g\n",midmono_xoff,beam_xoff);
-    printf("z ml mono offset is: %g, z si mono offset is: %g\n",DMM_d,DCM_d);
+  oh_2dcrl_N = OH_2DCRL_N;
 
-    oh_2dcrl_N=OH_2DCRL_N;
+  dm_strip_deth = 1280 * 50e-6;
+  dm_strip_detw = 8e-3;
+  dm_strip_tthc = 4.8220595;
+  dm_strip_tthg = 0.5279405;
+  dm_strip_tth0 = pxrd_strip_tth0; /*tth_offset, 0 is when the first module is perpendicular to the beam*/
+  snprintf (dm_strip_banana_options, 511, "banana theta limits=[%g %g] bins=%d", dm_strip_tth0 - 0.5 * dm_strip_tthc, dm_strip_tth0 + 23.5 * dm_strip_tthc,
+            24 * 1280);
+  printf ("%s\n", dm_strip_banana_options);
 
-    dm_strip_deth=1280*50e-6;
-    dm_strip_detw=8e-3;
-    dm_strip_tthc=4.8220595;
-    dm_strip_tthg=0.5279405;
-    dm_strip_tth0=pxrd_strip_tth0;/*tth_offset, 0 is when the first module is perpendicular to the beam*/
-    snprintf(dm_strip_banana_options,511,"banana theta limits=[%g %g] bins=%d",dm_strip_tth0-0.5*dm_strip_tthc, dm_strip_tth0+23.5*dm_strip_tthc,24*1280);
-    printf("%s\n",dm_strip_banana_options);
+  pxrd_sampleap_h = PXRDsampleap_h;
+  pxrd_sampleap_w = PXRDsampleap_w;
 
-    pxrd_sampleap_h=PXRDsampleap_h;
-    pxrd_sampleap_w=PXRDsampleap_w;
+  /*calculate harmonic order and fundamental harmonic of the undulator*/
+  if (E0 > 33.755) {
+    h = 15;
+  } else if (E0 > 29.254) {
+    h = 13;
+  } else if (E0 > 24.753) {
+    h = 11;
+  } else if (E0 > 20.253) {
+    h = 9;
+  } else if (E0 > 15.757) {
+    h = 7;
+  } else {
+    h = 5;
+  }
+  E1st = E0 / h + (undDetune / 1000);
 
-    /*calculate harmonic order and fundamental harmonic of the undulator*/
-    if (E0>33.755){
-      h=15;
-    } else if (E0>29.254){
-      h=13;
-    } else if (E0>24.753){
-      h=11;
-    } else if (E0>20.253){
-      h=9;
-    } else if (E0>15.757){
-      h=7;
-    } else {
-      h=5;
-    }
-    E1st=E0/h+(undDetune/1000);
+  printf ("INFO: DanMAX_undulator: fundamental energy: %g, harmonic= %d, target energy= %g\n", E1st, h, E0);
 
-    printf("INFO: DanMAX_undulator: fundamental energy: %g, harmonic= %d, target energy= %g\n",E1st, h, E0);
-
-    printf("INFO: DanMAX: PXRD 1d-strip prms: %g %g %g %g\n",dm_strip_deth,dm_strip_detw, dm_strip_tthc, dm_strip_tth0);
-
+  printf ("INFO: DanMAX: PXRD 1d-strip prms: %g %g %g %g\n", dm_strip_deth, dm_strip_detw, dm_strip_tthc, dm_strip_tth0);
 %}
 /* Here comes the TRACE section, where the actual      */
 /* instrument is defined as a sequence of components.  */
@@ -330,7 +329,8 @@ WHEN(DCM!=0) AT(0,0,0) RELATIVE DCM0_a0
 ROTATED (0,0,-90) RELATIVE DCM0_a0
 EXTEND
 %{
-    if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 COMPONENT DCM0_a1 = Arm()
 AT(0,0,0) RELATIVE DCM0_a0
@@ -346,7 +346,8 @@ WHEN(DCM!=0) AT(0,0,0) RELATIVE DCM1_a0
 ROTATED (0,0,90) RELATIVE DCM1_a0
 EXTEND
 %{
-    if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 COMPONENT DCM1_a1 = Arm()
 AT(0,0,0) RELATIVE DCM1_a0

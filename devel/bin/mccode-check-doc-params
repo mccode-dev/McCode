@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fail if a .comp/.instr header has a name that differs from the file name, lacks %D or %P, has an empty %D or one that only repeats the short description, an empty or repeated description for an
-input parameter, or documents an input that is not a parameter. Also fail if a .comp
+input parameter, or documents an input that is not a parameter. Also fail if a file
 is not formatted with mccode-clangformat.
 
 Usage: mccode-check-doc-params FILE.comp|FILE.instr ...
@@ -45,12 +45,11 @@ bad = 0
 for f in sys.argv[1:]:
     if is_snippet(f):
         continue
-    if f.endswith('.comp'):
-        r = subprocess.run([sys.executable, os.path.join(BIN, 'mccode-clangformat'), '--check', '-f', f],
-                           capture_output=True, text=True)
-        if r.returncode or 'Changed:' in r.stdout:
-            print(f'{f}: not formatted with mccode-clangformat {r.stderr.strip()}')
-            bad += 1
+    r = subprocess.run([sys.executable, os.path.join(BIN, 'mccode-clangformat'), '--check', '-f', f],
+                       capture_output=True, text=True)
+    if r.returncode or 'Changed:' in r.stdout:
+        print(f'{f}: not formatted with mccode-clangformat {r.stderr.strip()}')
+        bad += 1
     with open(f, encoding='utf-8') as fh:
         header = utils.read_header(fh)
         if not header.lstrip().startswith('/*'):

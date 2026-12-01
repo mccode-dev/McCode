@@ -61,12 +61,12 @@ DEFINE INSTRUMENT ATHENA_1sh_W1_OA(FL=12, optics_dist=10,
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-    int RIDX;
-    double PRP,PRM,PRH,PRL,PRW;
-    #pragma acc declare create(alphax)
-    double alphax;
-   
-    double pore_height=0.605e-3;
+  int RIDX;
+  double PRP, PRM, PRH, PRL, PRW;
+  #pragma acc declare create(alphax)
+  double alphax;
+
+  double pore_height = 0.605e-3;
 %}
 
 USERVARS %{
@@ -77,24 +77,24 @@ USERVARS %{
 INITIALIZE
 %{
 
-    if (offaxis_angle){
-        alphax=offaxis_angle * MIN2RAD;
-    }
+  if (offaxis_angle) {
+    alphax = offaxis_angle * MIN2RAD;
+  }
 
-    int status;
-    t_Table T;
-    status=Table_Read(&T,geomfile,0);
-    if (status<=0){
-        fprintf(stderr,"Error reading file %s\n.",geomfile);
-        exit(-1);
-    }
-    RIDX=(int) Table_Index(T,shellnumber-1,0);
-    PRL=Table_Index(T,shellnumber-1,1);
-    PRH=Table_Index(T,shellnumber-1,2);
-    PRM=Table_Index(T,shellnumber-1,3);
-    PRP=Table_Index(T,shellnumber-1,4);
-    PRW=Table_Index(T,shellnumber-1,5);
-    #pragma acc update device(alphax)
+  int status;
+  t_Table T;
+  status = Table_Read (&T, geomfile, 0);
+  if (status <= 0) {
+    fprintf (stderr, "Error reading file %s\n.", geomfile);
+    exit (-1);
+  }
+  RIDX = (int)Table_Index (T, shellnumber - 1, 0);
+  PRL = Table_Index (T, shellnumber - 1, 1);
+  PRH = Table_Index (T, shellnumber - 1, 2);
+  PRM = Table_Index (T, shellnumber - 1, 3);
+  PRP = Table_Index (T, shellnumber - 1, 4);
+  PRW = Table_Index (T, shellnumber - 1, 5);
+  #pragma acc update device(alphax)
 %}
 
 /* instrument is defined as a sequence of components.  */
@@ -118,11 +118,11 @@ COMPONENT srcradsym = Arm()
 AT(0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {
-        x=0;
-        double eta=2*M_PI*rand01();
-        rotate(x,y,z, x,y,z, eta, 0,0,1);
-    } while(0);
+  do {
+    x = 0;
+    double eta = 2 * M_PI * rand01 ();
+    rotate (x, y, z, x, y, z, eta, 0, 0, 1);
+  } while (0);
 %}
 
 COMPONENT srcoffaxis= Arm()
@@ -130,11 +130,11 @@ WHEN(alphax!=0) AT(0,0,0) RELATIVE Origin
 ROTATED (0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {    
-        rotate(kx,ky,kz, kx,ky,kz, alphax, 0,1,0);
-        x-=INSTRUMENT_GETPAR(optics_dist)*sin(alphax);
-        SCATTER;
-    }while(0);
+  do {
+    rotate (kx, ky, kz, kx, ky, kz, alphax, 0, 1, 0);
+    x -= INSTRUMENT_GETPAR (optics_dist) * sin (alphax);
+    SCATTER;
+  } while (0);
 %}
 
 COMPONENT detector_pre_optics = PSD_monitor(restore_xray=1, xwidth=2.5, yheight=2.5, nx=101, ny=101, filename="det_preo.dat")

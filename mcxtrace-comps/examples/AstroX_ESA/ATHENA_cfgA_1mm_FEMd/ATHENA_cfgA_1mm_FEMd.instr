@@ -88,22 +88,21 @@ DEFINE INSTRUMENT ATHENA_cfgA_1mm_FEMd(FL=12, optics_dist=10,
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-    double src_pos_x;
-    double src_pos_y;
-    #pragma acc declare create(alphax)
-    double alphax,alphay;
+  double src_pos_x;
+  double src_pos_y;
+  #pragma acc declare create(alphax)
+  double alphax, alphay;
 
-    double pore_width=0.83e-3;
-    double pore_height=0.605e-3;
-    double pore_wall=0.17e-3;
+  double pore_width = 0.83e-3;
+  double pore_height = 0.605e-3;
+  double pore_wall = 0.17e-3;
 
-    t_Table MM_def,displacements;
-    int row,idx,node_id;
-    double PR, PA, PL, PRH, PW, PZ;
+  t_Table MM_def, displacements;
+  int row, idx, node_id;
+  double PR, PA, PL, PRH, PW, PZ;
 
-    int disp_row,DD;
-    const int disp_col_offset=5;/*displacements start at this column*/
-
+  int disp_row, DD;
+  const int disp_col_offset = 5; /*displacements start at this column*/
 %}
 
 USERVARS %{
@@ -119,39 +118,44 @@ USERVARS %{
 /* (C code). You may use them as component parameter values.         */
 INITIALIZE
 %{
-    if (offaxis_angle){
-        alphax=offaxis_angle * MIN2RAD;
-    }
+  if (offaxis_angle) {
+    alphax = offaxis_angle * MIN2RAD;
+  }
 
-    int status;
-    status=Table_Read(&MM_def, mmdef_file, 0);
-    if(status<=0){
-        fprintf(stderr,"Error reading file %s\n",mmdef_file);
-        exit(-1);
-    }
+  int status;
+  status = Table_Read (&MM_def, mmdef_file, 0);
+  if (status <= 0) {
+    fprintf (stderr, "Error reading file %s\n", mmdef_file);
+    exit (-1);
+  }
 
-    row=(int)Table_Index(MM_def,porenumber,1);
-    idx=(int)Table_Index(MM_def,porenumber,0);
-    node_id=(int)Table_Index(MM_def,porenumber,3);
-    PR=Table_Index(MM_def,porenumber,6);
-    PA=Table_Index(MM_def,porenumber,7);
-    PL=Table_Index(MM_def,porenumber,9);
-    PW=Table_Index(MM_def,porenumber,10);
-    PZ=Table_Index(MM_def,porenumber,8);
+  row = (int)Table_Index (MM_def, porenumber, 1);
+  idx = (int)Table_Index (MM_def, porenumber, 0);
+  node_id = (int)Table_Index (MM_def, porenumber, 3);
+  PR = Table_Index (MM_def, porenumber, 6);
+  PA = Table_Index (MM_def, porenumber, 7);
+  PL = Table_Index (MM_def, porenumber, 9);
+  PW = Table_Index (MM_def, porenumber, 10);
+  PZ = Table_Index (MM_def, porenumber, 8);
 
-    /*read the displacement file if it exists*/
-    if(disp_file && strlen(disp_file) && (status=Table_Read(&displacements, disp_file, 0))>=0){
-        /*search for the node_id in the deisplacement_file*/
-        disp_row=idx-1;/*-1 since MMs are numbered starting at 1 whereas tables are 0-indexed*/
-        DD=1;
+  /*read the displacement file if it exists*/
+  if (disp_file && strlen (disp_file) && (status = Table_Read (&displacements, disp_file, 0)) >= 0) {
+    /*search for the node_id in the deisplacement_file*/
+    disp_row = idx - 1; /*-1 since MMs are numbered starting at 1 whereas tables are 0-indexed*/
+    DD = 1;
 
-        fprintf(stdout,"Found node id %d at row %d\n",node_id,disp_row);
-        fprintf(stdout,"Dr=( %g %g %g ) Drot=( %g %g %g )\n",DD*Table_Index(displacements,disp_row,disp_col_offset+disp_type*6), DD*Table_Index(displacements,disp_row,disp_col_offset+disp_type*6+1), DD*Table_Index(displacements,disp_row,disp_col_offset+disp_type*6+2),DD*Table_Index(displacements,disp_row,disp_col_offset+disp_type*6+3), DD*Table_Index(displacements,disp_row,disp_col_offset+disp_type*6+4), DD*Table_Index(displacements,disp_row,disp_col_offset+disp_type*6+5) );
-    }else{
-        DD=0;
-        disp_row=0;
-    }
-    #pragma acc update device(alphax)
+    fprintf (stdout, "Found node id %d at row %d\n", node_id, disp_row);
+    fprintf (stdout, "Dr=( %g %g %g ) Drot=( %g %g %g )\n", DD * Table_Index (displacements, disp_row, disp_col_offset + disp_type * 6),
+             DD * Table_Index (displacements, disp_row, disp_col_offset + disp_type * 6 + 1),
+             DD * Table_Index (displacements, disp_row, disp_col_offset + disp_type * 6 + 2),
+             DD * Table_Index (displacements, disp_row, disp_col_offset + disp_type * 6 + 3),
+             DD * Table_Index (displacements, disp_row, disp_col_offset + disp_type * 6 + 4),
+             DD * Table_Index (displacements, disp_row, disp_col_offset + disp_type * 6 + 5));
+  } else {
+    DD = 0;
+    disp_row = 0;
+  }
+  #pragma acc update device(alphax)
 %}
 /* instrument is defined as a sequence of components.  */
 TRACE
@@ -167,11 +171,11 @@ COMPONENT Origin = Progress_bar()
 AT (0,0,0) ABSOLUTE
 EXTEND
 %{
-    parascatter=0;
-    hyperscatter=0;
-    nid++;
-    hyperref=1;
-    pararef=1;
+  parascatter = 0;
+  hyperscatter = 0;
+  nid++;
+  hyperref = 1;
+  pararef = 1;
     %}
 
 COMPONENT srca = Arm()
@@ -187,11 +191,11 @@ AT(0,0,0) RELATIVE Origin
 ROTATED (0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {
-        rotate(kx,ky,kz, kx,ky,kz, alphax, 0,1,0);
-        x-=INSTRUMENT_GETPAR(optics_dist)*sin(alphax);
-        SCATTER;
-    }while(0);
+  do {
+    rotate (kx, ky, kz, kx, ky, kz, alphax, 0, 1, 0);
+    x -= INSTRUMENT_GETPAR (optics_dist) * sin (alphax);
+    SCATTER;
+  } while (0);
 %}
 
 COMPONENT detector_pre_optics = PSD_monitor(restore_xray=1, xwidth=2.5, yheight=2.5, nx=201, ny=201, filename="det_preo.dat")
@@ -204,7 +208,7 @@ COMPONENT optics_centre = Arm()
 AT(0,0,optics_dist) RELATIVE Origin
 EXTEND
 %{
-    pstore=p;
+  pstore = p;
 %}
 
 COMPONENT displacement_a = Arm()
@@ -230,10 +234,10 @@ WHEN(Para) AT(0,0,0) RELATIVE ref_p
 ROTATED (0.0,0.0,0.0) RELATIVE ref_p
 EXTEND
 %{
-    if (SCATTERED){
-        parascatter=SCATTERED;
-        pararef=p/pstore;
-    }
+  if (SCATTERED) {
+    parascatter = SCATTERED;
+    pararef = p / pstore;
+  }
 %}
 
 COMPONENT det_mid_optics= COPY(detector_pre_optics)(filename="det_mido.dat")
@@ -255,10 +259,10 @@ WHEN (Hyper) AT(0,0,0) RELATIVE ref_h
 ROTATED (0.0,0.0,0.0) RELATIVE ref_h
 EXTEND
 %{
-    if (SCATTERED){
-        hyperscatter=SCATTERED;
-        hyperref=p/(pstore*pararef);
-    }
+  if (SCATTERED) {
+    hyperscatter = SCATTERED;
+    hyperref = p / (pstore * pararef);
+  }
 %}
 
 COMPONENT detector_post_optics = PSD_monitor(restore_xray=1,xwidth=2.5, yheight=2.5, nx=201, ny=201, filename="det_posto.dat")

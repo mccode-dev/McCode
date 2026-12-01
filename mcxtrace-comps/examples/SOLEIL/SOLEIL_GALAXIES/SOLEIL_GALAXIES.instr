@@ -77,40 +77,40 @@ DEFINE INSTRUMENT SOLEIL_GALAXIES(
 DECLARE
 %{
   // Source: U20, 98 periods, short section (EXP-OPT-CDC-0771)
-  double GALAXIES_lu = 20e-3;      // [m] undulator period
-  int    GALAXIES_Nper = 98;       // number of periods
-  double GALAXIES_K = 1.575;       // undulator deflection parameter (tune with E0)
-  double GALAXIES_sigex  = 388e-6; // [m] e-beam H size   (short section)
-  double GALAXIES_sigey  = 8.1e-6; // [m] e-beam V size
+  double GALAXIES_lu = 20e-3;       // [m] undulator period
+  int GALAXIES_Nper = 98;           // number of periods
+  double GALAXIES_K = 1.575;        // undulator deflection parameter (tune with E0)
+  double GALAXIES_sigex = 388e-6;   // [m] e-beam H size   (short section)
+  double GALAXIES_sigey = 8.1e-6;   // [m] e-beam V size
   double GALAXIES_sigepx = 14.5e-6; // [rad] e-beam H divergence
   double GALAXIES_sigepy = 4.61e-6; // [rad] e-beam V divergence
 
   // Front end / slits
-  double GALAXIES_DistanceToAbsorber    = 10.0;
+  double GALAXIES_DistanceToAbsorber = 10.0;
   double GALAXIES_AbsorberWidth = 2.5e-3, GALAXIES_AbsorberHeight = 2.5e-3;
-  double GALAXIES_DistanceToDiaphragm    = 11.7;
+  double GALAXIES_DistanceToDiaphragm = 11.7;
   double GALAXIES_DiaphragmWidth = 1.8e-3, GALAXIES_DiaphragmHeight = 0.6e-3;
-  double GALAXIES_DistanceToPrimarySlit  = 17.0;
+  double GALAXIES_DistanceToPrimarySlit = 17.0;
   double GALAXIES_PrimarySlitWidth = 2.0e-3, GALAXIES_PrimarySlitHeight = 0.7e-3;
 
   // DCM Si(111) at 19 m
   double GALAXIES_DistanceToDCM = 19.0;
-  double GALAXIES_DcmGap = 0.01;   // vertical offset between the 2 crystals [m]
-  double GALAXIES_dcm_theta;        // computed in INITIALIZE
+  double GALAXIES_DcmGap = 0.01; // vertical offset between the 2 crystals [m]
+  double GALAXIES_dcm_theta;     // computed in INITIALIZE
 
   // M1 spherical mirror at 22 m
   double GALAXIES_DistanceToM1 = 22.0;
-  double GALAXIES_M1_angle = 5.0;   // [mrad] grazing angle
-  double GALAXIES_M1_R = -8810.0;   // [m] spherical radius (collimating, face up)
+  double GALAXIES_M1_angle = 5.0; // [mrad] grazing angle
+  double GALAXIES_M1_R = -8810.0; // [m] spherical radius (collimating, face up)
   double GALAXIES_M1_length = 0.200, GALAXIES_M1_width = 0.02;
 
   // Channel-cuts (HRM) at 23.5 m
   double GALAXIES_DistanceToHRM = 23.5;
 
   // Toroids M2A/M2B: post-metrology values (EXP-OPT-CDC-1936)
-  double GALAXIES_M2_Rt = 1335.0;   // [m] tangential radius (SESO measured)
-  double GALAXIES_M2_Rs = 0.03047;  // [m] sagittal radius  (SESO measured)
-  double GALAXIES_M2_angle = 4.95;  // [mrad] grazing angle after metrology
+  double GALAXIES_M2_Rt = 1335.0;        // [m] tangential radius (SESO measured)
+  double GALAXIES_M2_Rs = 0.03047;       // [m] sagittal radius  (SESO measured)
+  double GALAXIES_M2_angle = 4.95;       // [mrad] grazing angle after metrology
   double GALAXIES_DistanceToM2A = 24.89; // focus at 28.2 m (HAXPES/secondary slits)
   double GALAXIES_DistanceToM2B = 32.20; // focus at 35.5 m (RIXS)
   double GALAXIES_M2_length = 0.220, GALAXIES_M2_width = 0.02;
@@ -120,7 +120,7 @@ DECLARE
 
   // KB pair
   double GALAXIES_DistanceToVFM = 34.1, GALAXIES_DistanceToHFM = 34.5;
-  double GALAXIES_KB_angle = 5.0;   // [mrad]
+  double GALAXIES_KB_angle = 5.0;                    // [mrad]
   double GALAXIES_VFM_p = 5.9, GALAXIES_VFM_q = 1.4; // from secondary slits / to sample
   double GALAXIES_HFM_p = 6.3, GALAXIES_HFM_q = 1.0;
   double GALAXIES_KB_length = 0.320, GALAXIES_KB_width = 0.02;
@@ -139,23 +139,21 @@ INITIALIZE
 %{
   {
     // --- DCM Si(111) Bragg angle from GALAXIES_E0
-    double DM = 5.4309;      // Si d-spacing
-    double d111 = DM/sqrt(3);
-    double sin_theta = 2*PI/E2K/GALAXIES_E0 / 2 / d111;
-    if (fabs(sin_theta) >= 1)
-      exit(fprintf(stderr, "%s: ERROR: DCM Si(111) can not reflect E0=%g keV. Aborting.\n", NAME_INSTRUMENT, GALAXIES_E0));
-    GALAXIES_dcm_theta = asin(sin_theta)*RAD2DEG;
+    double DM = 5.4309; // Si d-spacing
+    double d111 = DM / sqrt (3);
+    double sin_theta = 2 * PI / E2K / GALAXIES_E0 / 2 / d111;
+    if (fabs (sin_theta) >= 1)
+      exit (fprintf (stderr, "%s: ERROR: DCM Si(111) can not reflect E0=%g keV. Aborting.\n", NAME_INSTRUMENT, GALAXIES_E0));
+    GALAXIES_dcm_theta = asin (sin_theta) * RAD2DEG;
 
     // --- KB mirrors: spherical approximation of the ellipse, R = 2 p q / (p+q)
-    GALAXIES_vfm_radius = 2*GALAXIES_VFM_p*GALAXIES_VFM_q/(GALAXIES_VFM_p+GALAXIES_VFM_q);
-    GALAXIES_hfm_radius = 2*GALAXIES_HFM_p*GALAXIES_HFM_q/(GALAXIES_HFM_p+GALAXIES_HFM_q);
+    GALAXIES_vfm_radius = 2 * GALAXIES_VFM_p * GALAXIES_VFM_q / (GALAXIES_VFM_p + GALAXIES_VFM_q);
+    GALAXIES_hfm_radius = 2 * GALAXIES_HFM_p * GALAXIES_HFM_q / (GALAXIES_HFM_p + GALAXIES_HFM_q);
 
-    if (fabs(GALAXIES_dE/GALAXIES_E0) > 0.1) GALAXIES_dE = 0.1*GALAXIES_E0;
-    MPI_MASTER(
-      printf("%s: E0=%g [keV] DCM Si(111) theta=%g [deg]\n", NAME_INSTRUMENT, GALAXIES_E0, GALAXIES_dcm_theta);
-      printf("%s: hrm=%d (%s) ana_R=%g m 2theta=%g deg\n",
-        NAME_INSTRUMENT, GALAXIES_hrm, GALAXIES_hrm_ref, GALAXIES_ana_R, GALAXIES_ana_deg);
-    );
+    if (fabs (GALAXIES_dE / GALAXIES_E0) > 0.1)
+      GALAXIES_dE = 0.1 * GALAXIES_E0;
+    MPI_MASTER (printf ("%s: E0=%g [keV] DCM Si(111) theta=%g [deg]\n", NAME_INSTRUMENT, GALAXIES_E0, GALAXIES_dcm_theta);
+                printf ("%s: hrm=%d (%s) ana_R=%g m 2theta=%g deg\n", NAME_INSTRUMENT, GALAXIES_hrm, GALAXIES_hrm_ref, GALAXIES_ana_R, GALAXIES_ana_deg););
   }
 %}
 

@@ -90,72 +90,75 @@ SHELL "python generate_dispersion_files.py"
 
 DECLARE
 %{
-    double Ei;
-    double DM; // d-spacing of PG(002) for monochromator and analyzer
-    double A1, A3, A4, A5; // Monochromator, sample, scattering and analyzer angles [deg]
-    double lattice_a, lattice_b, lattice_c; // Lattice constants of the samples [AA]
-    double lattice_vectors[9]; // ax ... cz for Dispersion_relation, zero unless primitive_cell
-    char folder[256]; // Folder with the dispersion files for Dispersion_relation
+  double Ei;
+  double DM;                              // d-spacing of PG(002) for monochromator and analyzer
+  double A1, A3, A4, A5;                  // Monochromator, sample, scattering and analyzer angles [deg]
+  double lattice_a, lattice_b, lattice_c; // Lattice constants of the samples [AA]
+  double lattice_vectors[9];              // ax ... cz for Dispersion_relation, zero unless primitive_cell
+  char folder[256];                       // Folder with the dispersion files for Dispersion_relation
 %}
 
 INITIALIZE
 %{
-    for (int i = 0; i < 9; i++) lattice_vectors[i] = 0;
-    if (sample_choice == 2 || sample_choice == 3) {
-        // MnF2, as in the SpinWave_BCO example instrument
-        lattice_a = 4.873;
-        lattice_b = 4.873;
-        lattice_c = 3.130;
-        sprintf(folder, "magnon_dispersion");
-    } else if (sample_choice == 0 || sample_choice == 1) {
-        // Pb: the fcc dispersion repeats over the cube of side a/2
-        lattice_a = 4.95/2;
-        lattice_b = 4.95/2;
-        lattice_c = 4.95/2;
-        sprintf(folder, "phonon_dispersion");
-        if (primitive_cell) {
-            // Primitive fcc cell with the cubic axes along x, y, z, as in Phonon_simple
-            double half = 4.95/2;
-            double primitive[9] = {0, half, half,  half, 0, half,  half, half, 0};
-            for (int i = 0; i < 9; i++) lattice_vectors[i] = primitive[i];
-            sprintf(folder, "phonon_dispersion_primitive");
-        }
-    } else {
-        fprintf(stderr, "Test_Dispersion_relation_TAS: sample_choice must be 0 to 3, not %d.\n", sample_choice);
-        exit(1);
+  for (int i = 0; i < 9; i++)
+    lattice_vectors[i] = 0;
+  if (sample_choice == 2 || sample_choice == 3) {
+    // MnF2, as in the SpinWave_BCO example instrument
+    lattice_a = 4.873;
+    lattice_b = 4.873;
+    lattice_c = 3.130;
+    sprintf (folder, "magnon_dispersion");
+  } else if (sample_choice == 0 || sample_choice == 1) {
+    // Pb: the fcc dispersion repeats over the cube of side a/2
+    lattice_a = 4.95 / 2;
+    lattice_b = 4.95 / 2;
+    lattice_c = 4.95 / 2;
+    sprintf (folder, "phonon_dispersion");
+    if (primitive_cell) {
+      // Primitive fcc cell with the cubic axes along x, y, z, as in Phonon_simple
+      double half = 4.95 / 2;
+      double primitive[9] = { 0, half, half, half, 0, half, half, half, 0 };
+      for (int i = 0; i < 9; i++)
+        lattice_vectors[i] = primitive[i];
+      sprintf (folder, "phonon_dispersion_primitive");
     }
+  } else {
+    fprintf (stderr, "Test_Dispersion_relation_TAS: sample_choice must be 0 to 3, not %d.\n", sample_choice);
+    exit (1);
+  }
 
-    DM = 3.355;
-    Ei = Ef + dE;
-    double ki = sqrt(Ei)*SE2V*V2K;
-    double kf = sqrt(Ef)*SE2V*V2K;
+  DM = 3.355;
+  Ei = Ef + dE;
+  double ki = sqrt (Ei) * SE2V * V2K;
+  double kf = sqrt (Ef) * SE2V * V2K;
 
-    // Bragg angles of monochromator and analyzer
-    A1 = RAD2DEG*asin(PI/(ki*DM));
-    A5 = RAD2DEG*asin(PI/(kf*DM));
+  // Bragg angles of monochromator and analyzer
+  A1 = RAD2DEG * asin (PI / (ki * DM));
+  A5 = RAD2DEG * asin (PI / (kf * DM));
 
-    // Scattering vector in the sample frame: h along x (a*), l along z (c*)
-    double Q_x_sample = h*2*PI/lattice_a;
-    double Q_z_sample = l*2*PI/lattice_c;
-    double Q = sqrt(Q_x_sample*Q_x_sample + Q_z_sample*Q_z_sample);
+  // Scattering vector in the sample frame: h along x (a*), l along z (c*)
+  double Q_x_sample = h * 2 * PI / lattice_a;
+  double Q_z_sample = l * 2 * PI / lattice_c;
+  double Q = sqrt (Q_x_sample * Q_x_sample + Q_z_sample * Q_z_sample);
 
-    // Scattering angle from the scattering triangle
-    double cos_A4 = (ki*ki + kf*kf - Q*Q)/(2*ki*kf);
-    if (fabs(cos_A4) > 1) {
-        fprintf(stderr, "Test_Dispersion_relation_TAS: The scattering triangle does not close for "
-                        "h=%g, l=%g, dE=%g meV, Ef=%g meV.\n", h, l, dE, Ef);
-        exit(1);
-    }
-    A4 = RAD2DEG*acos(cos_A4);
+  // Scattering angle from the scattering triangle
+  double cos_A4 = (ki * ki + kf * kf - Q * Q) / (2 * ki * kf);
+  if (fabs (cos_A4) > 1) {
+    fprintf (stderr,
+             "Test_Dispersion_relation_TAS: The scattering triangle does not close for "
+             "h=%g, l=%g, dE=%g meV, Ef=%g meV.\n",
+             h, l, dE, Ef);
+    exit (1);
+  }
+  A4 = RAD2DEG * acos (cos_A4);
 
-    // Q = k_i - k_f in the frame of the sample arm, with k_i along z
-    double Q_x_lab = -kf*sin(DEG2RAD*A4);
-    double Q_z_lab = ki - kf*cos(DEG2RAD*A4);
-    // Rotate the sample so that Q lies along (h, 0, l) in the sample frame
-    A3 = RAD2DEG*(atan2(Q_x_lab, Q_z_lab) - atan2(Q_x_sample, Q_z_sample));
+  // Q = k_i - k_f in the frame of the sample arm, with k_i along z
+  double Q_x_lab = -kf * sin (DEG2RAD * A4);
+  double Q_z_lab = ki - kf * cos (DEG2RAD * A4);
+  // Rotate the sample so that Q lies along (h, 0, l) in the sample frame
+  A3 = RAD2DEG * (atan2 (Q_x_lab, Q_z_lab) - atan2 (Q_x_sample, Q_z_sample));
 
-    printf("Test_Dispersion_relation_TAS: h=%g l=%g dE=%g meV: Ei=%g meV, A1=%g, A3=%g, A4=%g, A5=%g deg\n",
-           h, l, dE, Ei, A1, A3, A4, A5);
+  printf ("Test_Dispersion_relation_TAS: h=%g l=%g dE=%g meV: Ei=%g meV, A1=%g, A3=%g, A4=%g, A5=%g deg\n", h, l, dE, Ei, A1, A3, A4, A5);
 %}
 
 TRACE
