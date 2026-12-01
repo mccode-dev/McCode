@@ -4,7 +4,8 @@ mccode-clangformat.py
 
 Traverse a McCode checkout, find .instr and .comp files, reformat C-like code
 only inside %{  %} sections using clang-format with repository .clang-format
-style, keeping delimiters on their own lines.
+style, keeping delimiters on their own lines. In .instr files, also lay out the
+DEFINE INSTRUMENT parameter list and the TRACE section (see format_instr_layout).
 
 Usage:
     python mccode-clangformat.py [--repo PATH] [--filter FILTER] [--clang-format PATH] [--check]
@@ -135,6 +136,202 @@ def _format_preserving_percent_lines(inner: str, clang_path: str, style_file: Pa
     return ''.join(final_parts)
 
 
+# ---- TRACE and DEFINE INSTRUMENT layout (.instr only) ----
+# clang-format does not know McCode statements, so these are laid out here:
+# one clause (COMPONENT, WHEN, AT, ROTATED, GROUP, EXTEND, JUMP, METADATA) per line
+# at column 0, arguments packed onto lines of at most ColumnLimit characters
+# (indented by IndentWidth), and spacing normalised around '=', ',' and parentheses.
+# Expressions are otherwise kept as written. Statements with comments inside are
+# left as they are. The result must lex to the same tokens as the input, or the
+# file is left unchanged.
+
+TOKEN_RE = re.compile(r'''
+    (?P<block>%\{.*?%\})
+  | (?P<percent>%[A-Za-z_][^\n]*)
+  | (?P<comment>//[^\n]*|/\*.*?\*/)
+  | (?P<string>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')
+  | (?P<ws>\s+)
+  | (?P<word>[A-Za-z0-9_.]+)
+  | (?P<punct>.)
+''', re.VERBOSE | re.DOTALL)
+STMT_START = {'REMOVABLE', 'CPU', 'SPLIT', 'COMPONENT'}
+CLAUSES = {'WHEN', 'AT', 'ROTATED', 'GROUP', 'EXTEND', 'JUMP', 'METADATA'}
+KEYWORD_PAREN = {'AT', 'ROTATED', 'WHEN', 'ITERATE'}
+OPEN, CLOSE = '([{', ')]}'
+
+
+def _kw(t):
+    """Keyword text of a token; McCode keywords are case-insensitive."""
+    return t[1].upper() if t[0] == 'word' else t[1]
+
+
+def _lex(text):
+    """Tokens as (kind, text, start, end, whitespace before)."""
+    toks, ws = [], ''
+    for m in TOKEN_RE.finditer(text):
+        if m.lastgroup == 'ws':
+            ws = m.group()
+        else:
+            toks.append((m.lastgroup, m.group(), m.start(), m.end(), ws))
+            ws = ''
+    return toks
+
+
+def _style(style_file):
+    s = style_file.read_text()
+    get = lambda k, d: int(m.group(1)) if (m := re.search(rf'^{k}:\s*(\d+)', s, re.M)) else d
+    return get('ColumnLimit', 120), get('IndentWidth', 2)
+
+
+def _join(toks):
+    out = ''
+    for i, t in enumerate(toks):
+        if i:
+            prev = toks[i - 1][1]
+            sep = ' ' if t[4] else ''
+            if prev in OPEN or t[1] in CLOSE or t[1] in ',;':
+                sep = ''
+            if prev == ',' or t[0] == 'block' or (_kw(toks[i - 1]) in KEYWORD_PAREN and t[1] == '('):
+                sep = ' '
+            out += sep
+        out += t[1]
+    return out
+
+
+def _split_args(toks):
+    """Split tokens at depth-0 commas."""
+    args, cur, depth = [], [], 0
+    for t in toks:
+        depth += (t[1] in OPEN) - (t[1] in CLOSE)
+        if t[1] == ',' and depth == 0:
+            args.append(cur); cur = []
+        else:
+            cur.append(t)
+    if cur or args:
+        args.append(cur)
+    return args
+
+
+def _arg(toks):
+    """'name = value' for the first depth-0 assignment, else the joined tokens."""
+    depth = 0
+    for i, t in enumerate(toks):
+        depth += (t[1] in OPEN) - (t[1] in CLOSE)
+        if (depth == 0 and t[1] == '=' and 0 < i < len(toks) - 1
+                and toks[i - 1][1] not in '=!<>' and toks[i + 1][1] != '='):
+            return _join(toks[:i]) + ' = ' + _join(toks[i + 1:])
+    return _join(toks)
+
+
+def _pack(head, args, limit, ind):
+    one = head + ', '.join(args) + ')'
+    if len(one) <= limit or not args:
+        return one
+    lines, cur = [head.rstrip()], ''
+    for i, a in enumerate(args):
+        piece = a + (')' if i == len(args) - 1 else ',')
+        if cur and len(cur) + 1 + len(piece) <= limit:
+            cur += ' ' + piece
+        else:
+            if cur:
+                lines.append(cur)
+            cur = ind + piece
+    return '\n'.join(lines + [cur])
+
+
+def _group(toks, i):
+    """Index after the bracket group opening at toks[i]."""
+    depth = 0
+    for j in range(i, len(toks)):
+        depth += (toks[j][1] in OPEN) - (toks[j][1] in CLOSE)
+        if depth == 0:
+            return j + 1
+    raise ValueError('unbalanced brackets')
+
+
+def _statement(toks, text, limit, ind):
+    if any(t[0] == 'comment' for t in toks):
+        return text[toks[0][2]:toks[-1][3]]  # comments inside: leave as written
+    i = next(k for k, t in enumerate(toks) if _kw(t) == 'COMPONENT')
+    eq = next(k for k in range(i, len(toks)) if toks[k][1] == '=')
+    head = ' '.join(filter(None, [_join(toks[:i]), toks[i][1], _join(toks[i + 1:eq]), '= ']))
+    j = eq + 2
+    if _kw(toks[eq + 1]) == 'COPY':
+        j = _group(toks, eq + 2)
+    head += _join(toks[eq + 1:j])
+    if j < len(toks) and toks[j][1] == '(':
+        k = _group(toks, j)
+        lines = [_pack(head + '(', [_arg(a) for a in _split_args(toks[j + 1:k - 1])], limit, ind)]
+        j = k
+    else:
+        lines = [head]
+    clause, jump = [], False
+    for t in toks[j:]:
+        if _kw(t) in CLAUSES and not (jump and _kw(t) == 'WHEN') and clause:
+            lines.append(_join(clause)); clause = []
+        if not clause and _kw(t) not in CLAUSES:
+            raise ValueError(f'unexpected {t[1]!r} after component')
+        clause.append(t)
+        jump = jump or _kw(t) == 'JUMP'
+    if clause:
+        lines.append(_join(clause))
+    return '\n'.join(lines)
+
+
+def format_instr_layout(text, limit, indent):
+    """Lay out DEFINE INSTRUMENT parameters and the TRACE section of an instrument."""
+    toks, ind = _lex(text), ' ' * indent
+    words = [k for k, t in enumerate(toks) if t[0] == 'word']
+    edits = []  # (start, end, replacement)
+    # DEFINE INSTRUMENT name(params)
+    d = next((k for k in words if _kw(toks[k]) == 'DEFINE' and _kw(toks[k + 1]) == 'INSTRUMENT'), None)
+    if d is not None and toks[d + 3][1] == '(':
+        e = _group(toks, d + 3)
+        params = toks[d + 4:e - 1]
+        if not any(t[0] == 'comment' for t in params):
+            head = f'{toks[d][1]} {toks[d + 1][1]} {toks[d + 2][1]}('
+            edits.append((toks[d][2], toks[e - 1][3],
+                          _pack(head, [_arg(a) for a in _split_args(params)], limit, ind)))
+    # TRACE ... FINALLY/SAVE/END
+    t0 = next((k for k in words if _kw(toks[k]) == 'TRACE' and (k == 0 or '\n' in toks[k][4])), None)
+    if t0 is not None:
+        t1 = next(k for k in words if k > t0 and _kw(toks[k]) in ('FINALLY', 'SAVE', 'END') and '\n' in toks[k][4])
+        body, out, k = toks[t0 + 1:t1], '', 0
+        while k < len(body):
+            t = body[k]
+            nl = '\n\n' if t[4].count('\n') > 1 else '\n'
+            if t[0] in ('comment', 'percent'):
+                out += (nl if '\n' in t[4] or not out else ' ') + t[1]
+                k += 1
+                continue
+            if _kw(t) == 'SEARCH':  # SEARCH [SHELL] "..." on its own line
+                m = k + 1
+                while m < len(body) and '\n' not in body[m][4]:
+                    m += 1
+                out += nl + _join(body[k:m])
+                k = m
+                continue
+            if _kw(t) not in STMT_START:
+                raise ValueError(f'unexpected {t[1]!r} in TRACE')
+            m, seen, depth = k, False, 0
+            while m < len(body):
+                b = body[m]
+                if depth == 0 and (b[0] == 'percent' or _kw(b) == 'SEARCH' or (_kw(b) in STMT_START and seen)):
+                    break
+                seen = seen or _kw(b) == 'COMPONENT'
+                depth += (b[1] in OPEN) - (b[1] in CLOSE)
+                m += 1
+            while m > k and body[m - 1][0] == 'comment':
+                m -= 1  # trailing comments belong to what follows
+            out += nl + _statement(body[k:m], text, limit, ind)
+            k = m
+        out += '\n\n' if toks[t1][4].count('\n') > 1 else '\n'
+        edits.append((toks[t0][3], toks[t1][2], out))
+    for s, e, r in sorted(edits, reverse=True):
+        text = text[:s] + r + text[e:]
+    return text
+
+
 def process_file(path: Path, clang_path: str, style_file: Path, check_only: bool = False,
                  ) -> Tuple[bool, str]:
     """
@@ -202,6 +399,16 @@ def process_file(path: Path, clang_path: str, style_file: Path, check_only: bool
         new_text = BLOCK_RE.sub(repl, text)
     except RuntimeError as e:
         return False, str(e)
+
+    if path.suffix == '.instr':
+        try:
+            laid_out = format_instr_layout(new_text, *_style(style_file))
+        except (ValueError, StopIteration, IndexError) as e:
+            return False, f'{path}: TRACE/DEFINE layout skipped: {e}'
+        if [t[1] for t in _lex(laid_out)] != [t[1] for t in _lex(new_text)]:
+            return False, f'{path}: TRACE/DEFINE layout changed tokens, file left unchanged'
+        if laid_out != new_text:
+            new_text, changed = laid_out, True
 
     if changed:
         if check_only:
