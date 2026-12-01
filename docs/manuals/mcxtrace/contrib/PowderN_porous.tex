@@ -1,0 +1,43 @@
+\section{The \texttt{PowderN\_porous} McXtrace Component}
+Porous PowderN: powder matrix with mesh pores, partly filled by a liquid
+
+\subsection*{Identification}
+\begin{itemize}
+  \item \textbf{Author:} Peter Willendrup
+  \item \textbf{Origin:} DTU
+  \item \textbf{Date:} Nov 2026
+\end{itemize}
+
+\subsection*{Description}
+PowderN (INHERIT) with a pore mesh inside the matrix. All PowderN parameters describe the matrix material and its outer shape (box, cylinder, sphere or geometry= OFF file; hollow shapes/concentric are not supported).
+
+pores: closed mesh file (OFF/PLY/STL, coordinates in m in the component frame) with one closed, outward oriented shell per pore. Shells may overlap and stick out of the outer shape (open channels); see make\_pores.py in examples/Tests\_samples/Test\_PowderN\_porous. Pores are void above y = fill\_y and filled with a liquid below (e.g. water sucked up through the pores). The liquid is given by an attenuation table fill\_material (first column E [keV], mass coefficients in [cm\textasciicircum{}2/g]) and fill\_density. Column fill\_col\_tot holds the total attenuation, column fill\_col\_scat (optional) the part scattered, here isotropically. The defaults fit the NIST element tables in the McXtrace data folder (e.g. H.txt, O.txt). fill\_material="NULL" leaves all pores void.
+
+Single scattering as PowderN: each ray is transmitted, or scattered once (matrix coherent/incoherent or liquid diffuse), attenuated along the full in- and outgoing paths through matrix and liquid. Rays crossing more than GMESH\_MAX\_HITS (50) pore surfaces lose the farther pores; raise it with DEPENDENCY " -DGMESH\_MAX\_HITS=200 " in the instrument. The limit is printed at start, and FINALLY reports how many rays reached it.
+
+Example: PowderN\_porous(reflections="Si.laz", material="Si.txt", density=2.33, mat\_format=\{0,3,0,5,0\}, radius=5e-4, yheight=2e-3, pores="pores.off", fill\_y=0, fill\_material="H2O\_mix.txt", fill\_density=1)
+
+\subsection*{Input parameters}
+Parameters in \textbf{boldface} are required; the others are optional.
+
+\begin{longtable}{p{0.22\textwidth}p{0.12\textwidth}p{0.46\textwidth}p{0.14\textwidth}}
+\toprule
+\textbf{Name} & \textbf{Unit} & \textbf{Description} & \textbf{Default} \\
+\midrule
+\endhead
+pores & str & Closed mesh file with the pores. "NULL": no pores. & "NULL" \\
+fill\_y & m & Pores below this height (local y) hold the liquid. & 0 \\
+fill\_material & str & Attenuation table of the liquid. "NULL": no liquid. & "NULL" \\
+fill\_density & g/cm$^{3}$ & Density of the liquid. & 1 \\
+fill\_col\_tot & 1 & Column (from 0) of total mass attenuation in fill\_material. & 5 \\
+fill\_col\_scat & 1 & Column (from 0) of scattering mass coefficient in fill\_material, 0: no liquid scattering. & 4 \\
+p\_fill & 1 & Fraction of rays scattered in the liquid. (all others):            See PowderN. & 0.1 \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Links}
+\begin{itemize}
+  \item Component source code found in file \texttt{PowderN\_porous.comp}.
+  \item See also: PowderN
+\end{itemize}
+\IfFileExists{contrib/PowderN_porous_static.tex}{\input{contrib/PowderN_porous_static.tex}}{}

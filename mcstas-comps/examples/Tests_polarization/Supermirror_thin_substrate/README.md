@@ -1,6 +1,6 @@
 # The `Supermirror_thin_substrate` Instrument
 
-*McStas: Test instrument for a thin-substrate supermirrror (component SupermirrorFlat)*
+*McStas: Test instrument for a thin-substrate supermirror (component SupermirrorFlat)*
 
 ## Identification
 
@@ -12,7 +12,10 @@
 ## Description
 
 ```text
-Test instrument for a thin-substrate supermirrror (component SupermirrorFlat)
+Test instrument for a thin-substrate supermirror (component SupermirrorFlat)
+A Source_div illuminates the supermirror. PSD, wavelength and polarisation monitors
+after it, at several zoom levels, show the reflected and transmitted beams and their
+polarisation.
 ```
 
 ## Examples
@@ -31,7 +34,7 @@ Parameters in **boldface** are required; the others are optional.
 | W_Half_Width | AA | Source spectrum wavelength half-width | 3 |
 | A_FWHM | deg | Angular divergence from source | 0.05 |
 | Detector_Distance | m | End-of-supermirror to detector distance | 1 |
-| Length | m | Supermirrror length,projection along z-axis | 4 |
+| Length | m | Supermirror length,projection along z-axis | 4 |
 | Thickness_In_mm | mm | Supermirror thickness in mm | 0.5 |
 | Mirror_Coated_Side | str | Specification of coating type | "BothCoated" |
 | Mirror_Plus | str | Specification of coating on positive mirror side | "FeSiPlus" |

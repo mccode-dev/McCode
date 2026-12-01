@@ -1,5 +1,7 @@
 /************************************************
 *
+* Instrument: PSI_ICON_beamline
+*
 * %Identification
 * Written by: Peter Willendrup (DTU/ESS), Estrid B. Naver (DTU), based on earlier model from Ludovic Giller.
 * Date: June, 2021
@@ -47,113 +49,100 @@ DEFINE INSTRUMENT PSI_ICON_beamline(lambda_min=0.3,lambda_max=10.0, int all_mons
 
 DECLARE
 %{
-   double blende, blende_radius, blende_exit_radius, blende_propa_window;
-   int blende_int;
-   //double Lambda_Min, Lambda_Max;									/* must be done to use the switch statement */
-   double BL1_x_opening, BL1_y_opening;
-   double BL1x_minus, BL1x_plus, BL1y_minus, BL1y_plus;
-   double BL2_x_opening, BL2_y_opening;
-   double BL2x_minus, BL2x_plus, BL2y_minus, BL2y_plus;
-   char   options[128];
-   char   zoomoptions[128];
-   double lmin;
-   double lmax;
-   double kmin;
-   double kmax;
-   double tmin;
-   double tmax;
-   double vmin;
-   double vmax;
-   double sd;
-   double bc_lens; 
-   double n_lens;
-   double rho_lens;
-   double layer1;
-   double layer2;
-   double layer3;
-   double pos_layer1;
-   double pos_layer3;
-   int prepostslabs;
-   double lambda0;
-   double sigma_coh, density, weight,sigma_inc,sigma_abs;
-   double sp0;
-   
+  double blende, blende_radius, blende_exit_radius, blende_propa_window;
+  int blende_int;
+  // double Lambda_Min, Lambda_Max;									/* must be done to use the switch statement */
+  double BL1_x_opening, BL1_y_opening;
+  double BL1x_minus, BL1x_plus, BL1y_minus, BL1y_plus;
+  double BL2_x_opening, BL2_y_opening;
+  double BL2x_minus, BL2x_plus, BL2y_minus, BL2y_plus;
+  char options[128];
+  char zoomoptions[128];
+  double lmin;
+  double lmax;
+  double kmin;
+  double kmax;
+  double tmin;
+  double tmax;
+  double vmin;
+  double vmax;
+  double sd;
+  double bc_lens;
+  double n_lens;
+  double rho_lens;
+  double layer1;
+  double layer2;
+  double layer3;
+  double pos_layer1;
+  double pos_layer3;
+  int prepostslabs;
+  double lambda0;
+  double sigma_coh, density, weight, sigma_inc, sigma_abs;
+  double sp0;
 %}
 
 INITIALIZE
 %{
-  BL1_x_opening=250;
-  BL1_y_opening=250;
-  BL2_x_opening=250;
-  BL2_y_opening=250;
-  blende=20;
-  blende_radius = blende/2/1000;
-  
-  blende_propa_window = (blende+2)/1000;
- 
-  blende_int = blende*100;
+  BL1_x_opening = 250;
+  BL1_y_opening = 250;
+  BL2_x_opening = 250;
+  BL2_y_opening = 250;
+  blende = 20;
+  blende_radius = blende / 2 / 1000;
 
-  MPI_MASTER( 
-    printf("\n***********************************************************************\n");
-  );
+  blende_propa_window = (blende + 2) / 1000;
 
-  switch(blende_int)
-    {
-    case 8000:
-      blende_exit_radius = 0.041;
-      break;
-    case 4000:
-      blende_exit_radius = 0.0275;
-      break;
-    case 2000:
-      blende_exit_radius = 0.0175;
-      break;
-    case 1000:
-      blende_exit_radius = 0.0125;
-      break;
-    case 100:
-      blende_exit_radius = 0.009;
-      break;
-    case 50:
-      blende_exit_radius = 0.009;
-      break;
-    default:
-      blende_exit_radius = 0.0175;
-      blende_radius = 0.01;
-      MPI_MASTER( 
-	printf("\n The blende given is not existing for ICON, it has been set to 20mm. \n\n");
-      );
-    }
-  MPI_MASTER(
-    printf("\n Blende radius %g m\n",blende_radius);
-    printf("\n Blende exit radius %g m\n",blende_exit_radius);
-    printf("\n***********************************************************************\n");
-  );
+  blende_int = blende * 100;
 
+  MPI_MASTER (printf ("\n***********************************************************************\n"););
 
-  BL1x_minus = BL1_x_opening/(-2000);
-  BL1y_minus = BL1_y_opening/(-2000);
-  BL1x_plus = BL1_x_opening/2000;
-  BL1y_plus = BL1_y_opening/2000;
-  
-  BL2x_minus = BL2_x_opening/(-2000);
-  BL2y_minus = BL2_y_opening/(-2000);
-  BL2x_plus = BL2_x_opening/2000;
-  BL2y_plus = BL2_y_opening/2000;
-  
-  
-  
-  sprintf(options, "square x bins=%i, y bins=%i", nx,ny); 
-  sprintf(zoomoptions, "square x bins=%i, y bins=%i", 900,900);
+  switch (blende_int) {
+  case 8000:
+    blende_exit_radius = 0.041;
+    break;
+  case 4000:
+    blende_exit_radius = 0.0275;
+    break;
+  case 2000:
+    blende_exit_radius = 0.0175;
+    break;
+  case 1000:
+    blende_exit_radius = 0.0125;
+    break;
+  case 100:
+    blende_exit_radius = 0.009;
+    break;
+  case 50:
+    blende_exit_radius = 0.009;
+    break;
+  default:
+    blende_exit_radius = 0.0175;
+    blende_radius = 0.01;
+    MPI_MASTER (printf ("\n The blende given is not existing for ICON, it has been set to 20mm. \n\n"););
+  }
+  MPI_MASTER (printf ("\n Blende radius %g m\n", blende_radius); printf ("\n Blende exit radius %g m\n", blende_exit_radius);
+              printf ("\n***********************************************************************\n"););
+
+  BL1x_minus = BL1_x_opening / (-2000);
+  BL1y_minus = BL1_y_opening / (-2000);
+  BL1x_plus = BL1_x_opening / 2000;
+  BL1y_plus = BL1_y_opening / 2000;
+
+  BL2x_minus = BL2_x_opening / (-2000);
+  BL2y_minus = BL2_y_opening / (-2000);
+  BL2x_plus = BL2_x_opening / 2000;
+  BL2y_plus = BL2_y_opening / 2000;
+
+  sprintf (options, "square x bins=%i, y bins=%i", nx, ny);
+  sprintf (zoomoptions, "square x bins=%i, y bins=%i", 900, 900);
   lmin = Lambda_Min;
   lmax = Lambda_Max;
-  lambda0 = (lmin+lmax)/2.0;
-  kmax = 2*PI / lmin;
-  kmin = 2*PI / lmax;
+  lambda0 = (lmin + lmax) / 2.0;
+  kmax = 2 * PI / lmin;
+  kmin = 2 * PI / lmax;
   vmax = AA2MS * kmax;
   vmin = AA2MS * kmin;
 
-  
   // "starting" sample position
   sp0 = 7.482;
 %}

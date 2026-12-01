@@ -12,7 +12,10 @@
 ## Description
 
 ```text
-
+Base instrument for logger unit tests, expand this file to make a
+test for new logger components or similar. Contains a material and
+a geometry made of box, sphere, cylinder and cone. Remember to add
+an example line with expected detector output when creating a test.
 ```
 
 ## Examples

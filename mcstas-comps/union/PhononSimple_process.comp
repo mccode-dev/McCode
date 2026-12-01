@@ -3,6 +3,8 @@
 *  McStas, neutron ray-tracing package
 *  Copyright(C) 2007 Risoe National Laboratory.
 *
+* Component: PhononSimple_process
+*
 * %I
 * Written by: Anders Komar Ravn, based on template by Mads Bertelsen and Phonon_Simple
 * Date: 20.08.15
@@ -17,7 +19,7 @@
 * components.
 *
 * Part of the Union components, a set of components that work together and thus
-*  sperates geometry and physics within McStas.
+*  separates geometry and physics within McStas.
 * The use of this component requires other components to be used.
 *
 * 1) One specifies a number of processes using process components like this one
@@ -40,7 +42,7 @@
 * a:                 [AA]     fcc lattice constant
 * c:                 [meV*AA] Velocity of sound
 * M:                 [amu]    Atomic mass
-* b:                 [fm]     Scattring length
+* b:                 [fm]     Scattering length
 * T:                 [K]      Temperature
 * longitudinal:      [0/1]    Simulate longitudinal branches
 * transverse:        [0/1]    Simulate transverse branches
@@ -49,7 +51,7 @@
 * DW:                [1]      Debye-Waller factor
 * init:              [string]    Deprecated and unused. Accepted so that instruments written for McStas/McXtrace 3.8.7 and earlier, which name the Union_init component here, still compile.
 * CALCULATED PARAMETERS:
-* PhononSimple_storage      // Important to update this output paramter
+* PhononSimple_storage      // Important to update this output parameter
 * effective_my_scattering   // Variable used in initialize
 *
 * %L
@@ -188,7 +190,7 @@ SHARE
   #define PHONONSIMPLE_MAX_ROOTS 6 /* size of vf_list in PhononSimple_physics_my */
   int
   findroots_union (double brack_low, double brack_mid, double brack_high, double* list, int* index, double (*f) (double*), double* parms) {
-    double root, range = brack_mid - brack_low;
+    double root, range = brack_mid - brack_low, range_high = brack_high - brack_mid;
     int i, steps = 100;
 
     for (i = 0; i < steps; i++) {
@@ -199,11 +201,12 @@ SHARE
         /*        printf("findroots found a  low root: %g \n",root); */
       }
     }
-    root = zridd_union (f, brack_mid, brack_high, (double*)parms, ROOTACC);
-    if (root != UNUSED) {
-      if (*index < PHONONSIMPLE_MAX_ROOTS)
-        list[(*index)++] = root;
-      /*        printf("findroots found a high root: %g \n",root); */
+    for (i = 0; i < steps; i++) {
+      root = zridd_union (f, brack_mid + range_high * i / steps, brack_mid + range_high * (i + 1) / steps, (double*)parms, ROOTACC);
+      if (root != UNUSED) {
+        if (*index < PHONONSIMPLE_MAX_ROOTS)
+          list[(*index)++] = root;
+      }
     }
     return *index;
   }
@@ -301,11 +304,6 @@ SHARE
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
 
-    if (nf > 4 || index > 3) {
-      printf ("index = %d, nf = %d \n", index, nf);
-      printf ("energy = %f \n", k_length * K2V * k_length * K2V * VS2E);
-    }
-
     v_f = vf_list[index];
     // parms[0]=v_f-DV;
     data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[0] = v_f - DV;
@@ -352,9 +350,9 @@ SHARE
       for (h_check = h_guess; h_check < h_guess + 2; h_check++) {
         for (k_check = k_guess; k_check < k_guess + 2; k_check++) {
           for (l_check = l_guess; l_check < l_guess + 2; l_check++) {
-            check_sum = h_check % 2 + k_check % 2 + l_check % 2;
+            check_sum = abs (h_check % 2) + abs (k_check % 2) + abs (l_check % 2);
             if (check_sum == 0 || check_sum == 3) {
-              dist = sqrt ((h_value - h_check) * (h_value - h_check) + (k_value - k_check) * (k_value - k_check) + (l_value - l_check) * (l_value * l_check));
+              dist = sqrt ((h_value - h_check) * (h_value - h_check) + (k_value - k_check) * (k_value - k_check) + (l_value - l_check) * (l_value - l_check));
               if (dist < min_dist) {
                 min_dist = dist;
                 nearest_bragg_h = h_check;
@@ -367,9 +365,9 @@ SHARE
       }
 
       double k_phonon_h, k_phonon_k, k_phonon_l;
-      k_phonon_h = kappa_x - nearest_bragg_h;
-      k_phonon_k = kappa_y - nearest_bragg_k;
-      k_phonon_l = kappa_z - nearest_bragg_l;
+      k_phonon_h = kappa_x - 2 * PI / a * nearest_bragg_h;
+      k_phonon_k = kappa_y - 2 * PI / a * nearest_bragg_k;
+      k_phonon_l = kappa_z - 2 * PI / a * nearest_bragg_l;
 
       NORM (k_phonon_h, k_phonon_k, k_phonon_l);
 

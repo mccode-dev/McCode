@@ -12,7 +12,7 @@
 ## Description
 
 ```text
-Masks allow restricing some geometry to the internal part of a mask
+Masks allow restricting some geometry to the internal part of a mask
 geometry. All Union geometry components can be used as masks.
 ```
 

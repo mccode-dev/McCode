@@ -13,6 +13,8 @@
 
 ```text
 Basic test instrument for the Monochromator_bent component
+A slit-limited Source_gen illuminates the bent monochromator, with PSD monitors
+before it and in the reflected beam.
 ```
 
 ## Examples

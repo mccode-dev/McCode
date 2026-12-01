@@ -13,6 +13,8 @@
 
 ```text
 Instrument demonstrating 10 uservars available in Monitor_nD
+Monitor_nD lists the ten user variables user0 to user9 for all photons, and a
+Flex_monitor_2D histograms two of them.
 ```
 
 ## Examples

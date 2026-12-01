@@ -45,7 +45,7 @@ Parameters in **boldface** are required; the others are optional.
 | SIRIUS_def_angle | mrad | Deflection mirror tilt (for grazing incidence) | 2.0 |
 | SIRIUS_sample_pos | m | Distance to sample (30 for XAS, 35 for SEXAFS) | 30 |
 | SIRIUS_sample | str | Sample structure file | "LaB6.cif" |
-| splits |  |  | 10 |
+| splits | 1 | Number of SPLIT repetitions at the sample | 10 |
 
 ## Links
 

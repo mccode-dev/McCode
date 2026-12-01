@@ -64,7 +64,7 @@ INITIALIZE
     printf ("PSD_monitor: %s: Null detection area !\n"
             "ERROR        (xwidth,yheight,xmin,xmax,ymin,ymax). Exiting",
             NAME_CURRENT_COMP);
-    exit (0);
+    exit (-1);
   }
   tofPSD_N = create_darr2d (nchan, ny);
   tofPSD_p = create_darr2d (nchan, ny);
@@ -80,17 +80,16 @@ TRACE
   PROP_Z0;
   if (x > xmin && x < xmax && y > ymin && y < ymax) {
     i = floor ((1e6 * t - TOFmin) * nchan / (TOFmax - TOFmin));
-    if (i < 0 || i >= (nchan - 1)) {
-      j = floor ((y - ymin) * ny / (ymax - ymin));
-      tofPSD_N[nchan - 1][j]++;
-      tofPSD_p[nchan - 1][j] += p;
-      tofPSD_p2[nchan - 1][j] += p * p;
-    } else {
-      j = floor ((y - ymin) * ny / (ymax - ymin));
-      tofPSD_N[i][j]++;
-      tofPSD_p[i][j] += p;
-      tofPSD_p2[i][j] += p * p;
-    }
+    if (i < 0 || i >= (nchan - 1))
+      i = nchan - 1;
+    j = floor ((y - ymin) * ny / (ymax - ymin));
+    double p2 = p * p;
+    #pragma acc atomic
+    tofPSD_N[i][j] = tofPSD_N[i][j] + 1;
+    #pragma acc atomic
+    tofPSD_p[i][j] = tofPSD_p[i][j] + p;
+    #pragma acc atomic
+    tofPSD_p2[i][j] = tofPSD_p2[i][j] + p2;
     SCATTER;
   }
   %}

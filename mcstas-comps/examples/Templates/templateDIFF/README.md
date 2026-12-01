@@ -17,10 +17,10 @@ Default geometry is from D20@ILL.
 
 If included after a guide, use ALPHA1=0 and L1=0 (the first collimator is then
 the guide with effective ALPHA1=m*0.1*lambda). If you prefer to include
-explicitely a collimator before the monochromator, use L1=1.2.
+explicitly a collimator before the monochromator, use L1=1.2.
 
 Monochromator lattice parameter
-PG       002 DM=3.355 AA (Highly Oriented Pyrolythic Graphite)
+PG       002 DM=3.355 AA (Highly Oriented Pyrolytic Graphite)
 PG       004 DM=1.607 AA
 Heusler  111 DM=3.362 AA (Cu2MnAl)
 CoFe         DM=1.771 AA (Co0.92Fe0.08)

@@ -28,7 +28,7 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | E0 | keV | Central wavelength for sampling | 12.5 |
-| dE | keV | Halfwidth of sampleing window (in energy) | 1 |
+| dE | keV | Halfwidth of sampling window (in energy) | 1 |
 | stem4d |  | Filename stem for 4D-datafiles from SPECTRA. | "sp8LU_xy" |
 | flag4d |  | If zero use projection datafiles, else use 4D. | 0 |
 | stemx |  | Filename stem for the x-projection data files coming from SPECTRA. | "sp8LU_x" |

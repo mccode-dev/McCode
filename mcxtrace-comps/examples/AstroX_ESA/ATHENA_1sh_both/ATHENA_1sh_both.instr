@@ -32,11 +32,11 @@
 *
 * %Parameters
 * FL: [m] The focal length of the optical system
-* optics_dist: [m] The distance between souce and optic. In space this would be quite large :-).
+* optics_dist: [m] The distance between source and optic. In space this would be quite large :-).
 * reflectivity: [ ] Data file containing reflectivities (such as from IMD)
 * E0: [keV] Central energy of X-rays
 * dE: [keV] Half spread of energy spectrum to be emitted from source
-* shellnumber: [ ] The row number for the miror module. This defines the shell.
+* shellnumber: [ ] The row number for the mirror module. This defines the shell.
 * geomfile: [ ] File which contains the geometry of the pores (i.e. radii,lengths)
 * XWidth:   [m] The width of the user detector default is that of the ATHENA WFI large area detector
 * YHeight:  [m] The height of the user detector default is that of the ATHENA WFI large area detector
@@ -61,10 +61,10 @@ DEFINE INSTRUMENT ATHENA_1sh_both(FL=12, optics_dist=10,
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-    int RIDX;
-    double PRP,PRM,PRH,PRL,PRW;
-   
-    double pore_height=0.605e-3;
+  int RIDX;
+  double PRP, PRM, PRH, PRL, PRW;
+
+  double pore_height = 0.605e-3;
 %}
 
 /* The INITIALIZE section is executed when the simulation starts     */
@@ -72,20 +72,19 @@ DECLARE
 INITIALIZE
 %{
 
-    int status;
-    t_Table T;
-    status=Table_Read(&T,geomfile,0);
-    if (status<=0){
-        fprintf(stderr,"Error reading file %s\n.",geomfile);
-        exit(-1);
-    }
-    RIDX=(int) Table_Index(T,shellnumber-1,0);
-    PRL=Table_Index(T,shellnumber-1,1);
-    PRH=Table_Index(T,shellnumber-1,2);
-    PRM=Table_Index(T,shellnumber-1,3);
-    PRP=Table_Index(T,shellnumber-1,4);
-    PRW=Table_Index(T,shellnumber-1,5);
-
+  int status;
+  t_Table T;
+  status = Table_Read (&T, geomfile, 0);
+  if (status <= 0) {
+    fprintf (stderr, "Error reading file %s\n.", geomfile);
+    exit (-1);
+  }
+  RIDX = (int)Table_Index (T, shellnumber - 1, 0);
+  PRL = Table_Index (T, shellnumber - 1, 1);
+  PRH = Table_Index (T, shellnumber - 1, 2);
+  PRM = Table_Index (T, shellnumber - 1, 3);
+  PRP = Table_Index (T, shellnumber - 1, 4);
+  PRW = Table_Index (T, shellnumber - 1, 5);
 %}
 
 /* instrument is defined as a sequence of components.  */
@@ -109,11 +108,11 @@ COMPONENT srcradsym = Arm()
 AT(0,0,0) RELATIVE Origin
 EXTEND
 %{
-    do {
-        x=0;
-        double eta=2*M_PI*rand01();
-        rotate(x,y,z, x,y,z, eta, 0,0,1);
-    } while(0);
+  do {
+    x = 0;
+    double eta = 2 * M_PI * rand01 ();
+    rotate (x, y, z, x, y, z, eta, 0, 0, 1);
+  } while (0);
 %}
 
 COMPONENT detector_pre_optics = PSD_monitor(restore_xray=1, xwidth=2.5, yheight=2.5, nx=101, ny=51, filename="det_preo.dat")

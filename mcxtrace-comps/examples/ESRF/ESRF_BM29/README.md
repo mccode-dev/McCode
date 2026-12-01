@@ -17,7 +17,7 @@ mimicking the geometry of the BM29 beamline at ESRF:
 https://www.esrf.fr/home/UsersAndScience/Experiments/MX/About_our_beamlines/bm29/beamline-specifications.html
 
 Note that this model does not include much of the beamline optics, instead it emulates their effect
-by settgin relevant beam parameters from a model source.
+by setting relevant beam parameters from a model source.
 ```
 
 ## Examples

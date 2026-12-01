@@ -15,8 +15,8 @@
 McStas model of the ICON imaging instrument at PSI, CH. Based on earlier model from Ludovic Giller, see links below.
 Beamline and camera are %include'd from PSI_ICON_beamline and PSI_ICON_camera.
 
-The model was developed for an ICON beamtime focussing on exeriments using 'Propagation-based phase-contrast' aka. the Paganin-method.
-The sample in the model is a series of metal sheets, each with different scattring/refracting properties. A refined version of this
+The model was developed for an ICON beamtime focussing on experiments using 'Propagation-based phase-contrast' aka. the Paganin-method.
+The sample in the model is a series of metal sheets, each with different scattering/refracting properties. A refined version of this
 instrument file was later used in the publication by Estrid B. Naver et. al., see links below.
 ```
 

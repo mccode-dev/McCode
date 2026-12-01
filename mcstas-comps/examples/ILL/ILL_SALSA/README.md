@@ -1,6 +1,6 @@
 # The `ILL_SALSA` Instrument
 
-*McStas: ILL_SALSA instrument*
+*McStas: Residual-stress diffractometer SALSA at the ILL*
 
 ## Identification
 
@@ -12,7 +12,6 @@
 ## Description
 
 ```text
-ESCRIPTION
 SALSA is a instrument developed mainly for measuring residual stress
 in a gauge volume defined by its collimators.
 The instrument has three possible collimator positions, with three available collimators at each position.
@@ -23,7 +22,7 @@ The vertical collimator {0: 2mm, 1: 4mm, 2: 10mm}
 The horizontal collimator {0: 0.6mm, 1: 2mm, 2: 4mm}
 The depth collimator {0: 0.6mm, 1: 2mm, 2: 4mm}
 
-The instument showcases the Monochromator_bent component,
+The instrument showcases the Monochromator_bent component,
 and the focusing use of the Collimator_radial component.
 
 Some of the monitors used in this instrument are not actually present in the real instrument.

@@ -1,4 +1,4 @@
-# The `ATHENA_1mm` Instrument
+# The `ATHENA_cfgA_1mm` Instrument
 
 *McXtrace: Single pore version of the ATHENA SPO-optic in use as telescope.*
 
@@ -22,11 +22,11 @@ There is some redundancy between the two files. The latter will be rendered unne
 An example of mmdef_file is "MM_Definitions-cfgA.csv" which is distributed by ESA.
 An example of ringfile is "ref_design.dat" which is taken from the ATHENA_reference design white-paper.
 
-Reflectivity may be modelled using a datafile. In this telscope model only the top (intentionally reflecting) surface
+Reflectivity may be modelled using a datafile. In this telescope model only the top (intentionally reflecting) surface
 is given a data-file. However, the MM-components can cope with non-zero reflectivity for side-walls and bottom surfaces.
 The reflectivity datafile follows a simple ascii-format with 6 header lines the define the ranges in energy E and grazing
 angle theta, followed by a 2D-data block with reflectivity numbers. This is expected to be substituted for a 1D-parametrization '
-in q, to avoid overly lagre data-files.
+in q, to avoid overly large data-files.
 
 Example: ATHENA_cfgA_1mm.instr porenumber=3
 ```
@@ -42,7 +42,7 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | FL | m | The focal length of the optical system | 12 |
-| optics_dist | m | The distance between souce and optic. In space this would be quite large :-). | 10 |
+| optics_dist | m | The distance between source and optic. In space this would be quite large :-). | 10 |
 | XWidth | m | The width of the user detector default is that of the ATHENA WFI large area detector | 0.13312 |
 | YHeight | m | The height of the user detector default is that of the ATHENA WFI large area detector | 0.13312 |
 | NX |  | Number of pixels along X in the user detector | 1024 |
@@ -66,10 +66,10 @@ Parameters in **boldface** are required; the others are optional.
 | dE | keV | Half spread of energy spectrum to be emitted from source | 0.001 |
 | porenumber |  | Actually the mirror module number. | 1 |
 | mmdef_file |  | File containing the positions and overall geometry of Mirror Modules. | "MM_Definitions-cfgA.csv" |
-| ringfile |  | File which contains deatiled plate descriptions. | "ref_design_breaks.txt" |
+| ringfile |  | File which contains detailed plate descriptions. | "ref_design_breaks.txt" |
 | Hyper |  | If non-zero the secondary mirror (hyperbolic) is active. Useful for debugging. | 1 |
-| Para |  | If non-zero the primary mirror is acive (parabolic) is active. Useful for debugging. | 1 |
-| lists |  | If non-zero drop event mode monitr are active. Turn-off to save disk-space. | 0 |
+| Para |  | If non-zero the primary mirror is active (parabolic) is active. Useful for debugging. | 1 |
+| lists |  | If non-zero drop event mode monitor are active. Turn-off to save disk-space. | 0 |
 
 ## Links
 

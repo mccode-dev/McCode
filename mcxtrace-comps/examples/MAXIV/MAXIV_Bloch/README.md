@@ -31,26 +31,26 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | Wanted_energy | keV | The grating reflection energy. Uses E0 when not set. | 0.378 |
-| m |  | Diffraction order, used for Monochromator angle. (fungerer ikke). | 3 |
+| m |  | Diffraction order, used only for the cPGM grating angle when cff is non-zero. Not passed to the grating component. | 3 |
 | cff |  | Constant cff value for the grating. | 0 |
 | r_rho | l/mm | Ruling density of the grating. | 800 |
-| SourceChoice | 0/1 | Choice of souce. For easy simulation do Flat souce [0],in nonzero, the undulator is used. | 0 |
+| SourceChoice | 0/1 | Choice of source. For easy simulation do Flat source [0],in nonzero, the undulator is used. | 0 |
 | E0 | keV | The central energy to sample from source model. | 0.6 |
 | dE | keV | Spectral width to sample from source model. | 0.4 |
 | undK |  | Undulator K parameter, overrides E0, only used if SourceChoice is non zero. | 5.6 |
 | Nper |  | Number of magnetic periods in the undulator. | 187 |
 | grating_mode | 0/1 | If 1 the NIM mode will be used. If 0 cPGM. Otherwise, optimum will be calculated. | -1 |
 | zm_mirror2 | m | distance(z) to mirror2 from previous component. | 2 |
-| R0_M2 |  | Constant relectivity of Mirror2 [0;1]. | 1 |
+| R0_M2 |  | Constant reflectivity of Mirror2 [0;1]. | 1 |
 | zm_mirror1 | m | distance(z) to first mirror from previous component. | 14 |
 | theta_mirror1 | m | glancing angle of first mirror. | 3 |
-| R0_M1 |  | Constant relectivity of Mirror2 [0;1]. | 1 |
+| R0_M1 |  | Constant reflectivity of Mirror2 [0;1]. | 1 |
 | zm_mirror3 | m | distance(z) to mirror3 from previous component. | 1 |
 | theta_mirror3 | deg | glancing angle of mirror3. | 3 |
-| R0_M3 |  | Constant relectivity of Mirror3 [0;1]. | 1 |
+| R0_M3 |  | Constant reflectivity of Mirror3 [0;1]. | 1 |
 | zm_mirror4 | m | distance(z) to mirror4 from previous component. | 19 |
 | theta_mirror4 | deg | glancing angle of mirror4. | 3 |
-| R0_M4 |  | Constant relectivity of Mirror4 [0;1] | 1 |
+| R0_M4 |  | Constant reflectivity of Mirror4 [0;1] | 1 |
 | zm_ExitSlit | m | distance from Mirror4 to exit slit. | 9 |
 | xwidth_ExSlit | m | xwidth of exit slit. | 1e-2 |
 | yheight_ExSlit | m | yheight of exit slit. | 1e-2 |

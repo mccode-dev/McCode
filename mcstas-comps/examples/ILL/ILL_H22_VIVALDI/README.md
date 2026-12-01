@@ -30,7 +30,7 @@ This model include a cryostat and container description, with a crystal sample.
 
 ## Examples
 
-
+- **Test: lambda=3 Detector: PSD_Vivaldi_I=2.6e+08**
 
 ## Input parameters
 

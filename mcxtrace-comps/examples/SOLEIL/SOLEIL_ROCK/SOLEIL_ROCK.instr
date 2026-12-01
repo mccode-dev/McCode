@@ -1,5 +1,5 @@
 /*******************************************************************************
-* Instrument: ROCK beam-line at SOLEIL
+* Instrument: SOLEIL_ROCK beam-line at SOLEIL
 *
 * %Identification
 * Written by: Stephane Bac, Antoine Padovani, Emmanuel Farhi
@@ -42,7 +42,7 @@
 * Examples:
 * Copper ROCK_scan: mxrun SOLEIL_ROCK.instr ROCK_E0=8.500,9.500 ROCK_scan=1 ROCK_cc=2 -N100
 * Manganese and chrome ROCK_scan: mxrun SOLEIL_ROCK.instr ROCK_E0=5.700,6.800 ROCK_scan=1 ROCK_sample_file=MnCr ROCK_cc=2 -N100
-* Pretty energy repartition monitor result: mxrun SOLEIL_ROCK.instr ROCK_E0=17.000 ROCK_cc=2 -n1e8
+* Pretty energy distribution monitor result: mxrun SOLEIL_ROCK.instr ROCK_E0=17.000 ROCK_cc=2 -n1e8
 *
 * %Test: ROCK_E0=15.918 ROCK_dE=0.01 -n1e7 Detector: ROCK_fluo_monitor_I=8.2e+09
 *
@@ -78,106 +78,99 @@ DEFINE INSTRUMENT SOLEIL_ROCK (ROCK_E0=15.918, ROCK_dE=1,
 
 DECLARE
 %{
-    double ROCK_calculated_angle;
-    double ROCK_Eminkev;
-    double ROCK_Emaxkev;
-    double ROCK_incr;
-    int ROCK_n;
-    int ROCK_i_h;
-    int ROCK_i_k;
-    int ROCK_i_l;
-    double ROCK_length_first_crystal;
-    double ROCK_length_second_crystal;
-    double ROCK_center_first_crystal;
-    double ROCK_dist_center_to_center;
-    double ROCK_center_to_c_mono_angle;
-    char ROCK_e_repartition_options[512];     
-    double ROCK_I_err_calc; 
-    double ROCK_absorption_coefficient;
-    double ROCK_absorption_coefficient_error;   
-    double ROCK_number_events_after_sample;       
+  double ROCK_calculated_angle;
+  double ROCK_Eminkev;
+  double ROCK_Emaxkev;
+  double ROCK_incr;
+  int ROCK_n;
+  int ROCK_i_h;
+  int ROCK_i_k;
+  int ROCK_i_l;
+  double ROCK_length_first_crystal;
+  double ROCK_length_second_crystal;
+  double ROCK_center_first_crystal;
+  double ROCK_dist_center_to_center;
+  double ROCK_center_to_c_mono_angle;
+  char ROCK_e_repartition_options[512];
+  double ROCK_I_err_calc;
+  double ROCK_absorption_coefficient;
+  double ROCK_absorption_coefficient_error;
+  double ROCK_number_events_after_sample;
 %}
 
 INITIALIZE
 %{
-    ROCK_i_h=1;
-    ROCK_i_k=1;
-    ROCK_i_l=1;
-    
-    if(ROCK_cc>=3){ //automatically select the right ROCK_cc for the energy ROCK_E0
-        if(ROCK_E0<=15.516){ 
-            ROCK_cc = 2;
-        }
-        else if (ROCK_E0<=17.439){
-            ROCK_cc = 1;
-        }
-        else if (ROCK_E0<=34.055){
-            ROCK_cc = 0;	
-        }
-    }
+  ROCK_i_h = 1;
+  ROCK_i_k = 1;
+  ROCK_i_l = 1;
 
-    if(ROCK_cc<=0){ //ROCK_cc 220
-        ROCK_Eminkev=5.62883;
-        ROCK_Emaxkev=46.2834;
-        ROCK_incr=0.995/(ROCK_Emaxkev-ROCK_Eminkev);
-        ROCK_n=8;
-        ROCK_i_h=2;
-        ROCK_i_k=2;
-        ROCK_i_l=0;
-        ROCK_length_first_crystal=70e-3;
-        ROCK_length_second_crystal=70e-3;
-        ROCK_center_first_crystal=20;
-        ROCK_dist_center_to_center = sqrt(0.01*0.01+0.07*0.07);
-        /// ROCK_center_to_c_mono_angle is arctan(e/(ROCK_length_first_crystal/2 + ROCK_length_second_crystal/2))
-        ROCK_center_to_c_mono_angle=0.14189;
+  if (ROCK_cc >= 3) { // automatically select the right ROCK_cc for the energy ROCK_E0
+    if (ROCK_E0 <= 15.516) {
+      ROCK_cc = 2;
+    } else if (ROCK_E0 <= 17.439) {
+      ROCK_cc = 1;
+    } else if (ROCK_E0 <= 34.055) {
+      ROCK_cc = 0;
     }
-    else if (ROCK_cc<=1){ //ROCK_cc long 111
-        ROCK_Eminkev=3.44694;
-        ROCK_Emaxkev=28.3427;
-        ROCK_incr=0.995/(ROCK_Emaxkev-ROCK_Eminkev);
-        ROCK_n=3;
-        ROCK_length_first_crystal=70e-3;
-        ROCK_length_second_crystal=70e-3;
-        ROCK_center_first_crystal=18.92;
-        ROCK_dist_center_to_center = sqrt(0.01*0.01+0.07*0.07);
-        ROCK_center_to_c_mono_angle=0.14189;
-    } else if (ROCK_cc<=2){ //ROCK_cc short 111
-        ROCK_Eminkev=3.44694;
-        ROCK_Emaxkev=18.9143;
-        ROCK_incr=0.995/(ROCK_Emaxkev-ROCK_Eminkev);
-        ROCK_n=3;
-        ROCK_length_first_crystal=50e-3;
-        ROCK_length_second_crystal=70e-3;
-        ROCK_center_first_crystal=19.25;
-        ROCK_dist_center_to_center = sqrt(0.01*0.01+0.06*0.06);
-        ROCK_center_to_c_mono_angle=0.1651;
+  }
+
+  if (ROCK_cc <= 0) { // ROCK_cc 220
+    ROCK_Eminkev = 5.62883;
+    ROCK_Emaxkev = 46.2834;
+    ROCK_incr = 0.995 / (ROCK_Emaxkev - ROCK_Eminkev);
+    ROCK_n = 8;
+    ROCK_i_h = 2;
+    ROCK_i_k = 2;
+    ROCK_i_l = 0;
+    ROCK_length_first_crystal = 70e-3;
+    ROCK_length_second_crystal = 70e-3;
+    ROCK_center_first_crystal = 20;
+    ROCK_dist_center_to_center = sqrt (0.01 * 0.01 + 0.07 * 0.07);
+    /// ROCK_center_to_c_mono_angle is arctan(e/(ROCK_length_first_crystal/2 + ROCK_length_second_crystal/2))
+    ROCK_center_to_c_mono_angle = 0.14189;
+  } else if (ROCK_cc <= 1) { // ROCK_cc long 111
+    ROCK_Eminkev = 3.44694;
+    ROCK_Emaxkev = 28.3427;
+    ROCK_incr = 0.995 / (ROCK_Emaxkev - ROCK_Eminkev);
+    ROCK_n = 3;
+    ROCK_length_first_crystal = 70e-3;
+    ROCK_length_second_crystal = 70e-3;
+    ROCK_center_first_crystal = 18.92;
+    ROCK_dist_center_to_center = sqrt (0.01 * 0.01 + 0.07 * 0.07);
+    ROCK_center_to_c_mono_angle = 0.14189;
+  } else if (ROCK_cc <= 2) { // ROCK_cc short 111
+    ROCK_Eminkev = 3.44694;
+    ROCK_Emaxkev = 18.9143;
+    ROCK_incr = 0.995 / (ROCK_Emaxkev - ROCK_Eminkev);
+    ROCK_n = 3;
+    ROCK_length_first_crystal = 50e-3;
+    ROCK_length_second_crystal = 70e-3;
+    ROCK_center_first_crystal = 19.25;
+    ROCK_dist_center_to_center = sqrt (0.01 * 0.01 + 0.06 * 0.06);
+    ROCK_center_to_c_mono_angle = 0.1651;
+  }
+
+  ROCK_calculated_angle = RAD2DEG * asin (12.39842 * sqrt (ROCK_n) / (2 * 5.4309 * ROCK_E0));
+
+  if (!ROCK_reflec_material_M2A_M2B || !strlen (ROCK_reflec_material_M2A_M2B) || !strcmp (ROCK_reflec_material_M2A_M2B, "NULL")
+      || !strcmp (ROCK_reflec_material_M2A_M2B, "0")) {
+
+    if (ROCK_E0 <= 7.98) {
+      ROCK_reflec_material_M2A_M2B = "B4C.dat";
+    } else if (ROCK_E0 <= 16.46) {
+      ROCK_reflec_material_M2A_M2B = "Pd.dat";
+    } else if (ROCK_E0 > 16.46) {
+      ROCK_reflec_material_M2A_M2B = "Pt.dat";
     }
+  }
 
-    ROCK_calculated_angle=RAD2DEG*asin(12.39842*sqrt(ROCK_n)/(2*5.4309*ROCK_E0));
-    
-    if (!ROCK_reflec_material_M2A_M2B || !strlen(ROCK_reflec_material_M2A_M2B) 
-        || !strcmp(ROCK_reflec_material_M2A_M2B, "NULL") || !strcmp(ROCK_reflec_material_M2A_M2B, "0")) {
+  MPI_MASTER (fprintf (stdout,
+                       "%s: Energy=%g [keV]n"
+                       "\tM2 mirror=%sn"
+                       "\tMonochromator Si<%i %i %i> angle %g [deg], config=%i\n",
+                       NAME_INSTRUMENT, ROCK_E0, ROCK_reflec_material_M2A_M2B, ROCK_i_h, ROCK_i_k, ROCK_i_l, ROCK_calculated_angle, ROCK_cc););
 
-      if(ROCK_E0<=7.98){
-          ROCK_reflec_material_M2A_M2B="B4C.dat";
-      }
-      else if (ROCK_E0<=16.46){
-          ROCK_reflec_material_M2A_M2B="Pd.dat";
-      }
-      else if (ROCK_E0>16.46){
-          ROCK_reflec_material_M2A_M2B="Pt.dat";
-      }
-    }
-    
-    MPI_MASTER(
-    fprintf(stdout,"%s: Energy=%g [keV]n"
-      "\tM2 mirror=%sn"
-      "\tMonochromator Si<%i %i %i> angle %g [deg], config=%i\n", 
-      NAME_INSTRUMENT, ROCK_E0, ROCK_reflec_material_M2A_M2B, ROCK_i_h,ROCK_i_k,ROCK_i_l, ROCK_calculated_angle, ROCK_cc);
-    );
-
-    sprintf(ROCK_e_repartition_options,"energy limits=[%g %g], y",
-        ROCK_E0-0.02*ROCK_E0, ROCK_E0+0.02*ROCK_E0);  
+  sprintf (ROCK_e_repartition_options, "energy limits=[%g %g], y", ROCK_E0 - 0.02 * ROCK_E0, ROCK_E0 + 0.02 * ROCK_E0);
 %}
 
 TRACE
@@ -217,7 +210,8 @@ AT (0, 0, 10.15-8.6486) RELATIVE PREVIOUS
 ROTATED (-ROCK_angle_m1*RAD2DEG/2, 0, 0) RELATIVE PREVIOUS
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT ROCK_mirror_m1_out = Arm()
@@ -245,7 +239,8 @@ AT (0, 0, (16.82-11.6905)) RELATIVE PREVIOUS
 ROTATED (-ROCK_angle_m2a_m2b*RAD2DEG/2, 0, 0) RELATIVE PREVIOUS
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT ROCK_mirror_m2a_out = Arm()
@@ -280,7 +275,8 @@ AT (0, 0, 0) RELATIVE ROCK_arm_crystal0
 ROTATED (-ROCK_calculated_angle, 0, 0) RELATIVE ROCK_arm_crystal0
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT ROCK_arm_crystal1 = Arm()
@@ -295,7 +291,8 @@ AT (0, 0.01, ROCK_calculated_angle ? 0.01/tan(ROCK_calculated_angle*DEG2RAD) : 0
 ROTATED (ROCK_calculated_angle, 0, 0) RELATIVE ROCK_arm_crystal1
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT ROCK_arm_crystal2 = Arm()
@@ -330,7 +327,8 @@ AT (0, 0, 22.44-21.25) RELATIVE PREVIOUS
 ROTATED (ROCK_angle_m2a_m2b*RAD2DEG/2, 0, 90) RELATIVE PREVIOUS
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB; 
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT ROCK_mirror_m2b_out = Arm()
@@ -394,39 +392,40 @@ AT (0, 0, 0) RELATIVE PREVIOUS
 
 FINALLY
 %{
-    // If there is a ROCK_scan, calculate the absorption coefficient.
-    if(ROCK_scan>=1){ 
-#ifdef USE_MPI
-      if (mpi_node_rank==0) {
-#endif 
-        MCDETECTOR e_before_sample = COMP_GETPAR2(ROCK_EnergyMonitor_before_sample,detector);
-        MCDETECTOR e_after_sample =  COMP_GETPAR2(ROCK_EnergyMonitor_before_sample,detector);
-        ROCK_absorption_coefficient = log(e_before_sample.intensity/e_after_sample.intensity);              
-        ROCK_I_err_calc = ((e_before_sample.error/e_before_sample.intensity)+(e_after_sample.error/e_after_sample.intensity));                  
-        ROCK_absorption_coefficient_error = ROCK_I_err_calc;  
-        ROCK_number_events_after_sample = e_after_sample.events; 
+  // If there is a ROCK_scan, calculate the absorption coefficient.
+  if (ROCK_scan >= 1) {
+    #ifdef USE_MPI
+    if (mpi_node_rank == 0) {
+      #endif
+      MCDETECTOR e_before_sample = COMP_GETPAR2 (ROCK_EnergyMonitor_before_sample, detector);
+      MCDETECTOR e_after_sample = COMP_GETPAR2 (ROCK_EnergyMonitor_before_sample, detector);
+      ROCK_absorption_coefficient = log (e_before_sample.intensity / e_after_sample.intensity);
+      ROCK_I_err_calc = ((e_before_sample.error / e_before_sample.intensity) + (e_after_sample.error / e_after_sample.intensity));
+      ROCK_absorption_coefficient_error = ROCK_I_err_calc;
+      ROCK_number_events_after_sample = e_after_sample.events;
 
-        fprintf(stdout,"*** \n");    
-        fprintf(stdout,"Before the sample: I %g I_error %g N %g \n", e_before_sample.intensity, e_before_sample.error, e_before_sample.events);
-        fprintf(stdout,"After the sample: I %g I_error %g N %g \n", e_after_sample.intensity, e_after_sample.error, e_after_sample.events); 
-        fprintf(stdout,"ROCK_I_err_calc: I %g \n", ROCK_I_err_calc);
-        fprintf(stdout,"*** ROCK_n ");  
-                                                 
-#ifdef USE_MPI                  
-       }
-        //MPI_Barrier(MPI_COMM_WORLD);
-#endif  
-                      
-        // This set of defines is to avoid getting a '.' in the COMPONENT ROCK_name
-        #ifdef NAME_CURRENT_COMP
-        #undef NAME_CURRENT_COMP
-        #define NAME_CURRENT_COMP "ROCK_absorption_coefficient"
-        #endif           
-	Coords dummy;
-	Rotation Rot;
-	rot_set_rotation(Rot,0,0,0);
-	mcdetector_out_0D("XANES EXAFS",ROCK_number_events_after_sample, ROCK_absorption_coefficient, ROCK_absorption_coefficient_error,instrument_name,dummy,Rot,9999);  
+      fprintf (stdout, "*** \n");
+      fprintf (stdout, "Before the sample: I %g I_error %g N %g \n", e_before_sample.intensity, e_before_sample.error, e_before_sample.events);
+      fprintf (stdout, "After the sample: I %g I_error %g N %g \n", e_after_sample.intensity, e_after_sample.error, e_after_sample.events);
+      fprintf (stdout, "ROCK_I_err_calc: I %g \n", ROCK_I_err_calc);
+      fprintf (stdout, "*** ROCK_n ");
+
+      #ifdef USE_MPI
     }
+    // MPI_Barrier(MPI_COMM_WORLD);
+    #endif
+
+    // This set of defines is to avoid getting a '.' in the COMPONENT ROCK_name
+    #ifdef NAME_CURRENT_COMP
+    #undef NAME_CURRENT_COMP
+    #define NAME_CURRENT_COMP "ROCK_absorption_coefficient"
+    #endif
+    Coords dummy;
+    Rotation Rot;
+    rot_set_rotation (Rot, 0, 0, 0);
+    mcdetector_out_0D ("XANES EXAFS", ROCK_number_events_after_sample, ROCK_absorption_coefficient, ROCK_absorption_coefficient_error, instrument_name, dummy,
+                       Rot, 9999);
+  }
 %}
 
 END

@@ -13,7 +13,7 @@
 
 ```text
 This instrument uses a basic Union system and investigates scattering within
-using the 2DQ logger that histograms occurances of the scattering vectors for
+using the 2DQ logger that histograms occurrences of the scattering vectors for
 scattering events in the Union system projected onto a chosen 2D plane.
 
 Includes conditional component to test record_to_temp functionality
