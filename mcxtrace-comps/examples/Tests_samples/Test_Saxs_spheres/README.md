@@ -5,9 +5,9 @@
 ## Identification
 
 - **Site:** Tests_samples
-- **Author:** Your name (email)
-- **Origin:** Your institution
-- **Date:** Current Date
+- **Author:** Erik B Knudsen
+- **Origin:** DTU Physics
+- **Date:** May 2012
 
 ## Description
 

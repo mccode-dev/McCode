@@ -47,7 +47,7 @@ Parameters in **boldface** are required; the others are optional.
 | SAMBA_M1_angle | mrad | Incidence angle of M1 (vertical collimation) | 3 |
 | SAMBA_M2_angle | mrad | Incidence angle of M2 (vertical focusing) | 3 |
 | SAMBA_sample | str | Sample structure file | "LaB6.cif" |
-| splits |  |  | 10 |
+| splits | 1 | Number of SPLIT repetitions at the sample | 10 |
 
 ## Links
 

@@ -16,7 +16,7 @@ This instrument shows the use of essential McStas polarisation components, inclu
 
 Pol_mirror is used to polarize and analyze the incoming and scattered beams.
 Pol_FieldBox is used to define guidefields and flippers.
-MeanPolLambda_montior is used to monitor beam polarisation.
+MeanPolLambda_monitor is used to monitor beam polarisation.
 ```
 
 ## Examples

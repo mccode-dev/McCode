@@ -15,7 +15,7 @@
 JUMP WHEN unittest.
 
 One unit of intensity is emitted from a 1x1 m. The particles generated in
-one source quadrant is repteated 'jumps' times. Resulting intensity should be:
+one source quadrant is repeated 'jumps' times. Resulting intensity should be:
 1 + 0.25*jumps;
 ```
 

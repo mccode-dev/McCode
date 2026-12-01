@@ -1,6 +1,6 @@
 # The `Template_DCM` Instrument
 
-*McXtrace: Template for a vertically defleting DCM*
+*McXtrace: Template for a vertically deflecting DCM*
 
 ## Identification
 

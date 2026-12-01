@@ -25,7 +25,7 @@ At 4m we actually use 1.75 to 16.5 angstrom.
 <p>Rear detector can be offset -300mm or +269mm sideways.
 <p>Front detector is closest at approx 1.4m,  furthest at approx((read det position) - 1.6m) , offset  up to -1200mm sideways
 there are 2 baffles between front & rear detector
-<p>NIMROD (W5) spectrum might better than SANS2d (E2) spectrum for liquid H2 face incurent use.
+<p>NIMROD (W5) spectrum might better than SANS2d (E2) spectrum for liquid H2 face incoherent use.
 Stu Ansell's McStas spectra for TS-2 actually have no angle variation included.
 In reality spectra and backgrounds will vary, fast background is likely much higher on ZOOM(E1) than SANS2d (E2)
 <p>RKH 2014

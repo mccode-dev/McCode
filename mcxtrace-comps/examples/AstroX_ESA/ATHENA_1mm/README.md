@@ -23,7 +23,7 @@ The data in the position file is assumed to be columnar with the following forma
 ...
 
 index: a running number identifying the mirror module within a petal.
-row: the a running number for which row (ring) this mirror module belongs to (n.b. this is used as an index inot the geomfile).
+row: the a running number for which row (ring) this mirror module belongs to (n.b. this is used as an index into the geomfile).
 X: The x-coordinate of the mirror module (ignored because redundant with R,alpha)
 Y: The y-coordinate of the mirror module (ignored because redundant with R,alpha)
 R: The radial position of the mirror module
@@ -53,7 +53,7 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | FL | m | The focal length of the optical system | 12 |
-| optics_dist | m | The distance between souce and optic. In space this would be quite large :-). | 10 |
+| optics_dist | m | The distance between source and optic. In space this would be quite large :-). | 10 |
 | SRC_POS_X | m | Displacement of source along X | 0 |
 | SRC_POS_Y | m | Displacement of source along Y | 0 |
 | offaxis_angle | arcmin | Angle of collimated light from source | 0 |
@@ -73,11 +73,11 @@ Parameters in **boldface** are required; the others are optional.
 | E0 | keV | Central energy of X-rays | 5 |
 | dE | keV | Half spread of energy spectrum to be emitted from source | 0.001 |
 | porenumber |  | Actually the mirror module number. | 1 |
-| ringfile |  | File which contains deatiled plate descriptions. | "ref_design_breaks.txt" |
+| ringfile |  | File which contains detailed plate descriptions. | "ref_design_breaks.txt" |
 | positionfile |  | File containing the pore/mirror module positions. | "ATHENA_mm_1petal.dat" |
 | geomfile |  | File which contains the geometry of the pores (i.e. radii,lengths) | "ATHENA_rings_1_20.dat" |
 | Hyper |  | If non-zero the secondary mirror (hyperbolic) is active. Useful for debugging. | 1 |
-| Para |  | If non-zero the primary mirror is acive (parabolic) is active. Useful for debugging. | 1 |
+| Para |  | If non-zero the primary mirror is active (parabolic) is active. Useful for debugging. | 1 |
 
 ## Links
 
