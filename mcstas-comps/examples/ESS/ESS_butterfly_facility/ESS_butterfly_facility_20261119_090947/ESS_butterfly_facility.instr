@@ -1,0 +1,90 @@
+/*******************************************************************************
+* Instrument: ESS_butterfly_facility
+*
+* %I
+* Written by: Peter Willendrup
+* Date: November 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: ESS
+*
+* Several ESS beamports, in several sectors, fed from one butterfly moderator
+*
+* %D
+* Facility-level skeleton: one ESS_butterfly instance per beamport, all placed
+* in a common frame centred on the moderator. Per neutron, Origin picks a
+* port index into the USERVAR "port"; only the matching source (and the
+* downstream components of that instrument) run, via WHEN (port==i).
+* The weight is multiplied by NPORTS to compensate for the 1/NPORTS sampling.
+*
+* To add a beamport / instrument model:
+* - copy a Src_* line, set sector, beamline and the next WHEN index,
+*   AT (+-0.0925, 0, +-0.0585) per sector as below, ROTATED (0, angle, 0)
+*   with angle from the Beamlines{N,W,S,E} tables in ESS_butterfly.comp
+* - add its components after the sources with the same WHEN (port==i)
+* - increase NPORTS
+* The Test Beamline (W11) uses its own centring; its AT x-offset differs.
+*
+* %Example: ESS_butterfly_facility.instr Detector: Mon_N5_I=6.7e+09
+*
+* %P
+* Lmin: [AA] Minimum wavelength simulated
+* Lmax: [AA] Maximum wavelength simulated
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT ESS_butterfly_facility(Lmin=0.5, Lmax=10)
+
+DECLARE
+%{
+  #define NPORTS 4
+%}
+
+USERVARS
+%{
+  int port;
+%}
+
+TRACE
+
+/* Moderator centre; picks the beamport for this neutron */
+COMPONENT Origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+EXTEND %{
+  port = (int)floor(NPORTS*rand01());
+  if (port >= NPORTS) port = NPORTS-1; /* rand01() may return 1 */
+%}
+
+/* Sector focal points: N (0.0925,0,0.0585), W (0.0925,0,-0.0585),
+   S (-0.0925,0,-0.0585), E (-0.0925,0,0.0585) relative to the moderator centre */
+COMPONENT Src_N5 = ESS_butterfly(sector="N", beamline=5, Lmin=Lmin, Lmax=Lmax, dist=30, focus_xw=0.05, focus_yh=0.05, logo=1)
+WHEN (port==0) AT (0.0925, 0, 0.0585) RELATIVE Origin ROTATED (0, 54, 0) RELATIVE Origin
+
+COMPONENT Src_W2 = ESS_butterfly(sector="W", beamline=2, Lmin=Lmin, Lmax=Lmax, dist=30, focus_xw=0.05, focus_yh=0.05, logo=0)
+WHEN (port==1) AT (0.0925, 0, -0.0585) RELATIVE Origin ROTATED (0, 144.7, 0) RELATIVE Origin
+
+COMPONENT Src_S8 = ESS_butterfly(sector="S", beamline=8, Lmin=Lmin, Lmax=Lmax, dist=30, focus_xw=0.05, focus_yh=0.05, logo=0)
+WHEN (port==2) AT (-0.0925, 0, -0.0585) RELATIVE Origin ROTATED (0, -108.7, 0) RELATIVE Origin
+
+COMPONENT Src_E3 = ESS_butterfly(sector="E", beamline=3, Lmin=Lmin, Lmax=Lmax, dist=30, focus_xw=0.05, focus_yh=0.05, logo=0)
+WHEN (port==3) AT (-0.0925, 0, 0.0585) RELATIVE Origin ROTATED (0, -42, 0) RELATIVE Origin
+
+COMPONENT Weight = Arm()
+AT (0, 0, 0) RELATIVE Origin
+EXTEND %{
+  p *= NPORTS;
+%}
+
+/* Instrument models go here, each component gated with its WHEN (port==i) */
+COMPONENT Mon_N5 = PSD_monitor(xwidth=0.05, yheight=0.05, nx=50, ny=50, filename="N5")
+WHEN (port==0) AT (0, 0, 30) RELATIVE Src_N5
+
+COMPONENT Mon_W2 = PSD_monitor(xwidth=0.05, yheight=0.05, nx=50, ny=50, filename="W2")
+WHEN (port==1) AT (0, 0, 30) RELATIVE Src_W2
+
+COMPONENT Mon_S8 = PSD_monitor(xwidth=0.05, yheight=0.05, nx=50, ny=50, filename="S8")
+WHEN (port==2) AT (0, 0, 30) RELATIVE Src_S8
+
+COMPONENT Mon_E3 = PSD_monitor(xwidth=0.05, yheight=0.05, nx=50, ny=50, filename="E3")
+WHEN (port==3) AT (0, 0, 30) RELATIVE Src_E3
+
+END
