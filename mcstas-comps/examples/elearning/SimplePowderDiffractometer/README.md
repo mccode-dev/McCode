@@ -1,4 +1,4 @@
-# The `SimplePowderDIffractometer` Instrument
+# The `SimplePowderDiffractometer` Instrument
 
 *McStas: SimplePowderDIffractometer from e-neutrons.org: A simple monochromatic powder diffractometer with variable bandwidth, aluminium sample container with powder sample (default nickel powder).*
 
