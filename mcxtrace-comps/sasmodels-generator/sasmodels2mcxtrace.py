@@ -399,7 +399,7 @@ END\n\n"""
 *         DTU Physics, Kgs. Lyngby, Denmark
 *         Synchrotron SOLEIL, Saint-Aubin, France
 *
-* Component: SasView_{MODELS[i]}
+* Component: SasView_{MODELS[i]}{suffix}
 *
 * %Identification
 * Written by: Jose Robledo
