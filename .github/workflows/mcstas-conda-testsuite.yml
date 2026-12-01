@@ -35,6 +35,7 @@ jobs:
 
     name: ${{ matrix.os }}.${{ matrix.mpi }}.${{ matrix.cogen }}${{ matrix.method == 'debian' && '.debian' || '' }}.conda-testsuite
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.cogen == 'antlr' }}
     env:
       # Compile instruments in parallel, except with mccode-antlr (shared cogen cache)
       MCTEST_JOBS: ${{ matrix.cogen != 'antlr' && '-j auto' || '' }}
@@ -265,6 +266,10 @@ jobs:
       if: always() && (inputs.manual-debugging == true)
       with:
         limit-access-to-actor: true
+
+    - name: Flag non-blocking antlr failure
+      if: failure() && matrix.cogen == 'antlr'
+      run: echo "::warning::mccode-antlr leg failed (non-blocking, upstream git main)"
 
   compare:
     name: mcstas-conda-testsuite-comparison
