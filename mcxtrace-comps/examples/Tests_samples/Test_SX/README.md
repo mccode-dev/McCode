@@ -1,13 +1,6 @@
 # The `Test_SX` Instrument
 
-*McXtrace: Unit-test instrument for the Single_crystal sample component.
-
-Simply a model source illuminating a SX sample.
-The default sample itself is a Mo bulk crystal.
-The idea is to compare the fluorescence and diffraction patterns:
-- index=1: use Single_crystal
-- index=2: use FluoCrystal
-- index=3: use Fluorescence+Single_crystal in a GROUP*
+*McXtrace: Unit-test instrument for the Single_crystal sample component.*
 
 ## Identification
 
@@ -19,7 +12,12 @@ The idea is to compare the fluorescence and diffraction patterns:
 ## Description
 
 ```text
-
+Simply a model source illuminating a SX sample.
+The default sample itself is a Mo bulk crystal.
+The idea is to compare the fluorescence and diffraction patterns:
+- index=1: use Single_crystal
+- index=2: use FluoCrystal
+- index=3: use Fluorescence+Single_crystal in a GROUP
 ```
 
 ## Examples

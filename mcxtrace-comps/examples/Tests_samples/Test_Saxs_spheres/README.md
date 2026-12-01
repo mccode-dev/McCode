@@ -1,9 +1,6 @@
 # The `Test_Saxs_spheres` Instrument
 
-*McXtrace: Test instrument for the Saxs_spheres sample component.
-
-Simply a model source illuminating a Saxs_spheres sample.
-The spheres are nominally made from Be in non-absorbing solution.*
+*McXtrace: Test instrument for the Saxs_spheres sample component.*
 
 ## Identification
 
@@ -15,7 +12,8 @@ The spheres are nominally made from Be in non-absorbing solution.*
 ## Description
 
 ```text
-
+Simply a model source illuminating a Saxs_spheres sample.
+The spheres are nominally made from Be in non-absorbing solution.
 ```
 
 ## Examples
