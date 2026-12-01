@@ -1,7 +1,7 @@
 /*******************************************************************************
 *         McStas instrument definition URL=http://www.mcstas.org
 *
-* Instrument: Template monochromator Diffractometer
+* Instrument: templateDIFF monochromator Diffractometer
 *
 * %Identification
 * Written by: E. Farhi
@@ -17,10 +17,10 @@
 *
 * If included after a guide, use ALPHA1=0 and L1=0 (the first collimator is then
 * the guide with effective ALPHA1=m*0.1*lambda). If you prefer to include
-* explicitely a collimator before the monochromator, use L1=1.2.
+* explicitly a collimator before the monochromator, use L1=1.2.
 *
 * Monochromator lattice parameter
-* PG       002 DM=3.355 AA (Highly Oriented Pyrolythic Graphite)
+* PG       002 DM=3.355 AA (Highly Oriented Pyrolytic Graphite)
 * PG       004 DM=1.607 AA
 * Heusler  111 DM=3.362 AA (Cu2MnAl)
 * CoFe         DM=1.771 AA (Co0.92Fe0.08)
@@ -64,46 +64,51 @@ DECLARE %{
 /* (C code). You may use them as component parameter values.         */
 INITIALIZE
 %{
-	double L;
-	double KI, Vi, EI;
+  double L;
+  double KI, Vi, EI;
 
-	if (!THETA_M && lambda && DM)
-		THETA_M =asin(lambda/(2*DM))*RAD2DEG;
-	else if (THETA_M && !lambda && DM)
-		lambda = fabs(sin(THETA_M*DEG2RAD))*2*DM;
-	else if (THETA_M && lambda)
-		DM = fabs(lambda/sin(DEG2RAD*THETA_M)/2.0);
+  if (!THETA_M && lambda && DM)
+    THETA_M = asin (lambda / (2 * DM)) * RAD2DEG;
+  else if (THETA_M && !lambda && DM)
+    lambda = fabs (sin (THETA_M * DEG2RAD)) * 2 * DM;
+  else if (THETA_M && lambda)
+    DM = fabs (lambda / sin (DEG2RAD * THETA_M) / 2.0);
 
-	THETA_M *= SM; /* take-off direction left or right */
+  THETA_M *= SM; /* take-off direction left or right */
 
-	/* test input parameters */
-	if (!THETA_M || !DM || !lambda) exit(fprintf(stderr,
-	      "templateDIFF: ERROR: Monochromator take-off, d-spacing or wavelength is null (THETA_M=%g, DM=%g, lambda=%g). Abort.\n",
-	      THETA_M, DM, lambda));
+  /* test input parameters */
+  if (!THETA_M || !DM || !lambda)
+    exit (fprintf (stderr, "templateDIFF: ERROR: Monochromator take-off, d-spacing or wavelength is null (THETA_M=%g, DM=%g, lambda=%g). Abort.\n", THETA_M, DM,
+                   lambda));
 
-	if (L1<1.1) L = L2;
-	else        L = 1/(1/L1+1/L2);
-	if (RV < 0) RV=fabs(2*L*sin(DEG2RAD*THETA_M));
-	KI=2*PI/lambda;
-	Vi = K2V*fabs(KI);
-	EI = VS2E*Vi*Vi;
+  if (L1 < 1.1)
+    L = L2;
+  else
+    L = 1 / (1 / L1 + 1 / L2);
+  if (RV < 0)
+    RV = fabs (2 * L * sin (DEG2RAD * THETA_M));
+  KI = 2 * PI / lambda;
+  Vi = K2V * fabs (KI);
+  EI = VS2E * Vi * Vi;
 
-	if (ALPHA1< 0) ALPHA1=600;
-	if (ALPHA2< 0) ALPHA2=600;
-	if (ALPHA3< 0) ALPHA3=600;
-	if (ETA<=0)    ETA   =30;
+  if (ALPHA1 < 0)
+    ALPHA1 = 600;
+  if (ALPHA2 < 0)
+    ALPHA2 = 600;
+  if (ALPHA3 < 0)
+    ALPHA3 = 600;
+  if (ETA <= 0)
+    ETA = 30;
 
-	if (verbose) {
-	  printf("templateDIFF: Detailed DIF configuration\n");
-	  printf("* Incoming beam: lambda=%.4g [Angs] EI=%.4g [meV]  KI=%.4g [Angs-1] Vi=%g [m/s]\n",
-	    lambda, EI, KI, Vi);
-	  printf("* Monochromator:  DM=%.4g [Angs] RV=%.4g [m] %s, take-off THETA_M=%.4g [deg]\n",
-	    DM, RV, (!RV ? "flat" : "curved"), THETA_M*2);
-	}
+  if (verbose) {
+    printf ("templateDIFF: Detailed DIF configuration\n");
+    printf ("* Incoming beam: lambda=%.4g [Angs] EI=%.4g [meV]  KI=%.4g [Angs-1] Vi=%g [m/s]\n", lambda, EI, KI, Vi);
+    printf ("* Monochromator:  DM=%.4g [Angs] RV=%.4g [m] %s, take-off THETA_M=%.4g [deg]\n", DM, RV, (!RV ? "flat" : "curved"), THETA_M * 2);
+  }
 
-	RV = fabs(RV)*SM;
-	
-  sprintf(lmonopts,"lambda limits=[%g %g] bins=100",0.985*lambda,1.025*lambda);
+  RV = fabs (RV) * SM;
+
+  sprintf (lmonopts, "lambda limits=[%g %g] bins=100", 0.985 * lambda, 1.025 * lambda);
 %}
 
 /* Here comes the TRACE section, where the actual      */
@@ -174,7 +179,8 @@ SPLIT COMPONENT Sample = PowderN(
   AT (0, 0, L2) RELATIVE mono_out
 EXTEND
 %{
-  if (!SCATTERED) ABSORB; /* TIP: perfect beamstop */
+  if (!SCATTERED)
+    ABSORB; /* TIP: perfect beamstop */
 %}
 
 /* ALPHA3 radial collimator */

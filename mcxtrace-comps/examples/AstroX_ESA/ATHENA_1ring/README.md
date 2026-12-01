@@ -41,7 +41,7 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | FL | m | The focal length of the optical system | 12 |
-| optics_dist | m | The distance between souce and optic. In space this would be quite large :-). | 10 |
+| optics_dist | m | The distance between source and optic. In space this would be quite large :-). | 10 |
 | SRC_POS_X | m | Displacement of source along X | 0 |
 | SRC_POS_Y | m | Displacement of source along Y | 0 |
 | offaxis_angle | arcmin | Angle of collimated light from source | 0 |

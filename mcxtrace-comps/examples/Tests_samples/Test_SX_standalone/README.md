@@ -1,9 +1,6 @@
 # The `Test_SX_standalone` Instrument
 
-*McXtrace: Unit-test instrument for the Single_crystal sample component.
-
-Simply a model source illuminating a SX sample.
-The default sample itself is a Mo bulk crystal.*
+*McXtrace: Unit-test instrument for the Single_crystal sample component.*
 
 ## Identification
 
@@ -15,7 +12,8 @@ The default sample itself is a Mo bulk crystal.*
 ## Description
 
 ```text
-
+Simply a model source illuminating a SX sample.
+The default sample itself is a Mo bulk crystal.
 ```
 
 ## Examples

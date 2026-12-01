@@ -12,9 +12,9 @@
 ## Description
 
 ```text
-ESCRIPTION
-
 Simple instrumentfile for estimating SNS brilliance, moderator is a rescaled ESS short-pulsed Mezei description.
+The source is followed directly by a Brilliance_monitor, which records the peak and
+mean brilliance between Lambda_min and Lambda_max.
 ```
 
 ## Examples

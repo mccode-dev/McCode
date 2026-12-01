@@ -13,7 +13,7 @@
 
 ```text
 Example showing the use of the "number_of_activations" parameter to include
-an external component into an ensamle of Union components
+an external component into an ensemble of Union components
 
 Example: stick_displacement=0 Detector: detector_I=189.144
 ```

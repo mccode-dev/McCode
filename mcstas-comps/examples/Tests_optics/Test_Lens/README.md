@@ -1,8 +1,6 @@
 # The `Test_Lens` Instrument
 
-*McStas: Demonstrate focusing effect of refractive lenses
-
-%Test: lambda=10 position_PSD=8.2 Detector: Last_PSD_I=2.6829e-19*
+*McStas: Demonstrate focusing effect of refractive lenses*
 
 ## Identification
 
@@ -14,16 +12,14 @@
 ## Description
 
 ```text
-
+Very simple setup with 30 stacked lenses which focus a cold neutron,
+non diverging beam (ideal case). A set of PSD monitors is positioned
+around the focusing point to show the beam spot.
 ```
 
 ## Examples
 
-- %Description
-- 
-- Very simple setup with 30 stacked lenses which focus a cold neutron,
-- non diverging beam (ideal case). A set of PSD monitors is positioned
-- around the focusing point to show the beam spot.
+- **Test: lambda=10 position_PSD=8.2 Detector: Last_PSD_I=2.6829e-19**
 
 ## Input parameters
 

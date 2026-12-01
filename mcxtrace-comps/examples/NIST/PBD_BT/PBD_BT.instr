@@ -1,12 +1,12 @@
 /*******************************************************************************
 *         McXtrace instrument definition URL=http://www.mcxtrace.org
 *
-* Instrument: PBD with mirror and monochromator
+* Instrument: PBD_BT with mirror and monochromator
 *
 * %Identification
 * Written by: Marcus H. Mendenhall (marcus.mendenhall@nist.gov)
-* Date: Current Date
-* Origin: Your institution
+* Date: Jan 2019
+* Origin: NIST
 * Version: 0.2
 * %INSTRUMENT_SITE: NIST
 *
@@ -32,7 +32,7 @@
 * mono_rotation: [deg]      Rotation angle of the monochromator crystal.
 * use_mono: [ ]           Flag enabling/disabling the monochromator.
 * mono_detuning_seconds: [arcsec]  Detuning angle for the monochromator crystal(s).
-* mono_misalignment_angle_arcsec: [arcsec] Mislignment of the monochromator.
+* mono_misalignment_angle_arcsec: [arcsec] Misalignment of the monochromator.
 * mono_incident_angle_deg: [deg] Nominal angle of incidence for beam vs. monochromator.
 * slit_1_vert: [m]        1st aperture vertical.
 * slit_1_hor: [m]         1st aperture horizontal.
@@ -40,7 +40,7 @@
 * slit_2_hor: [m]         2nd aperture horizontal.
 * emin: [keV]             Minimal energy to sample.
 * emax: [keV]             Maximal energy to sample.
-* omega: [deg]            Sample roation around the Y-axis.
+* omega: [deg]            Sample rotation around the Y-axis.
 * theta: [deg]            Sample rotation around the X-axis.
 * crystal_central_angle: [deg]    sample_crystal_angle.
 * hh: [ ]                 1st Miller index of the sample crystal reflection under study.
@@ -78,82 +78,84 @@ DEFINE INSTRUMENT PBD_BT(source_y=0.0, source_rotation=0.0, beam_vert=0.002, bea
 /* functions in C syntax. These may be used in the whole instrument. */
 DECLARE
 %{
-    double inch;
-    double crystal_1_back_length;
-    double crystal_1_front_length;
-    double crystal_1_channel_width;
-    double crystal_2_back_length;
-    double crystal_2_front_length;
-    double crystal_2_channel_width;
-    double debye_waller_B;
+  double inch;
+  double crystal_1_back_length;
+  double crystal_1_front_length;
+  double crystal_1_channel_width;
+  double crystal_2_back_length;
+  double crystal_2_front_length;
+  double crystal_2_channel_width;
+  double debye_waller_B;
 
-    /* set up the parameters for the focusing mirror..
-       note that the Mirror_parabolic.comp has a mirror with surface y=x^2/a^2 + z^2 / b^2 = z^2/(4 p)+x^2/a^2
-       where 'p' is the focal length of the parabola
-       Since a parabola with equation 4 p y = z^2 has a focal length of p,
-       the focal length of such a mirror is p=b^2/4 (assuming a=infinity), or b=sqrt(4*p).
-       To focus along the 'z' axis, it must be rotated 90 degrees around 'x'.
+  /* set up the parameters for the focusing mirror..
+     note that the Mirror_parabolic.comp has a mirror with surface y=x^2/a^2 + z^2 / b^2 = z^2/(4 p)+x^2/a^2
+     where 'p' is the focal length of the parabola
+     Since a parabola with equation 4 p y = z^2 has a focal length of p,
+     the focal length of such a mirror is p=b^2/4 (assuming a=infinity), or b=sqrt(4*p).
+     To focus along the 'z' axis, it must be rotated 90 degrees around 'x'.
 
-       If the mirror is operated at a half deflection angle of theta_m near its active center,
-       the angle of the surface is theta_m=arctan(dy/dz)=arctan(z/(2 p)) so tan(theta_m)=z/(2 p), but z=l sin(2 theta_m)
-       so p=l sin(2 theta_m)/(2 tan(theta_m)) = l (2 cos(theta_m) sin(theta_m)) / (2 sin(theta_m)/cos(theta_m)) = l sin(theta_m)^2
-       where 'l' is the distance from the focus to the active center.
-     */
+     If the mirror is operated at a half deflection angle of theta_m near its active center,
+     the angle of the surface is theta_m=arctan(dy/dz)=arctan(z/(2 p)) so tan(theta_m)=z/(2 p), but z=l sin(2 theta_m)
+     so p=l sin(2 theta_m)/(2 tan(theta_m)) = l (2 cos(theta_m) sin(theta_m)) / (2 sin(theta_m)/cos(theta_m)) = l sin(theta_m)^2
+     where 'l' is the distance from the focus to the active center.
+   */
 
-    double mirror_focal_length, mirror_tantheta, mirror_tansq, mirror_cosrot, mirror_sinrot;
-    double mirror_vertex_x, mirror_vertex_z;
-    double mirror_a, mirror_face_offset;
+  double mirror_focal_length, mirror_tantheta, mirror_tansq, mirror_cosrot, mirror_sinrot;
+  double mirror_vertex_x, mirror_vertex_z;
+  double mirror_a, mirror_face_offset;
 
-    double mono_channel_width; /* from Albert MONO.dwg */
-    double mono_misalignment_angle;
+  double mono_channel_width; /* from Albert MONO.dwg */
+  double mono_misalignment_angle;
 
-    double mono_face_length; /* ditto */
-    double silicon_lattice_V; /* Angstroms^3 */
-    int mono_hh, mono_kk, mono_ll;
-    double mono_center_wavelength; /* kalpha 1,1 from Cu Kalpha paper */
-    double mono_omega_deg, mono_alpha_deg, mono_lattice_d, mono_dhkl;
-    double alphax, alphay, alphaz; /* monochromator asymmetry vector */
+  double mono_face_length;  /* ditto */
+  double silicon_lattice_V; /* Angstroms^3 */
+  int mono_hh, mono_kk, mono_ll;
+  double mono_center_wavelength; /* kalpha 1,1 from Cu Kalpha paper */
+  double mono_omega_deg, mono_alpha_deg, mono_lattice_d, mono_dhkl;
+  double alphax, alphay, alphaz; /* monochromator asymmetry vector */
 %}
 
 /* The INITIALIZE section is executed WHEN the simulation starts     */
 /* (C code). You may use them as component parameter values.         */
 INITIALIZE
 %{
-    inch=0.0254;
-    crystal_1_back_length=(1.895*inch);
-    crystal_1_front_length=(0.960*inch);
-    crystal_1_channel_width=(0.628*inch);
-    crystal_2_back_length=(3.141*inch);
-    crystal_2_front_length=(1.583*inch);
-    crystal_2_channel_width=(1.047*inch);
-    debye_waller_B=0.4632;
-    mono_channel_width=0.37*inch; /* from Albert MONO.dwg */
-    mono_face_length=1.08*inch; /* ditto */
-    silicon_lattice_V=160.19329232; /* Angstroms^3 */
-    mono_hh=2; mono_kk=2; mono_ll=0;
-    mono_center_wavelength=1.5405925; /* kalpha 1,1 from Cu Kalpha paper */
-    double theta_m_rad=mirror_full_deflection_angle/2.0*DEG2RAD;
-    double sth=sin(theta_m_rad);
-    mirror_focal_length=mirror_center_distance*sth*sth;
-    mirror_a=sqrt(4*mirror_focal_length);
-    mirror_cosrot=cos(2*theta_m_rad);
-    mirror_sinrot=-sin(2*theta_m_rad);
-    mirror_vertex_z= -mirror_focal_length-mirror_center_distance*mirror_cosrot;
-    mirror_vertex_x=  mirror_center_distance*mirror_sinrot;
+  inch = 0.0254;
+  crystal_1_back_length = (1.895 * inch);
+  crystal_1_front_length = (0.960 * inch);
+  crystal_1_channel_width = (0.628 * inch);
+  crystal_2_back_length = (3.141 * inch);
+  crystal_2_front_length = (1.583 * inch);
+  crystal_2_channel_width = (1.047 * inch);
+  debye_waller_B = 0.4632;
+  mono_channel_width = 0.37 * inch; /* from Albert MONO.dwg */
+  mono_face_length = 1.08 * inch;   /* ditto */
+  silicon_lattice_V = 160.19329232; /* Angstroms^3 */
+  mono_hh = 2;
+  mono_kk = 2;
+  mono_ll = 0;
+  mono_center_wavelength = 1.5405925; /* kalpha 1,1 from Cu Kalpha paper */
+  double theta_m_rad = mirror_full_deflection_angle / 2.0 * DEG2RAD;
+  double sth = sin (theta_m_rad);
+  mirror_focal_length = mirror_center_distance * sth * sth;
+  mirror_a = sqrt (4 * mirror_focal_length);
+  mirror_cosrot = cos (2 * theta_m_rad);
+  mirror_sinrot = -sin (2 * theta_m_rad);
+  mirror_vertex_z = -mirror_focal_length - mirror_center_distance * mirror_cosrot;
+  mirror_vertex_x = mirror_center_distance * mirror_sinrot;
 
-    fprintf(stderr, "mirror vertex=(%.3f,%.3f), focal length (mm)= %.3f \n",
-            mirror_vertex_x, mirror_vertex_z, mirror_focal_length*1000);
+  fprintf (stderr, "mirror vertex=(%.3f,%.3f), focal length (mm)= %.3f \n", mirror_vertex_x, mirror_vertex_z, mirror_focal_length * 1000);
 
-    mono_lattice_d=pow(silicon_lattice_V, 1./3.);
-    mono_dhkl=mono_lattice_d/sqrt(mono_hh*mono_hh+mono_kk*mono_kk+mono_ll*mono_ll);
-    mono_omega_deg=asin(mono_center_wavelength/(2.0*mono_dhkl))/DEG2RAD;
-    mono_alpha_deg=-(mono_omega_deg-mono_incident_angle_deg);
-    mono_misalignment_angle=mono_misalignment_angle_arcsec/3600.;
+  mono_lattice_d = pow (silicon_lattice_V, 1. / 3.);
+  mono_dhkl = mono_lattice_d / sqrt (mono_hh * mono_hh + mono_kk * mono_kk + mono_ll * mono_ll);
+  mono_omega_deg = asin (mono_center_wavelength / (2.0 * mono_dhkl)) / DEG2RAD;
+  mono_alpha_deg = -(mono_omega_deg - mono_incident_angle_deg);
+  mono_misalignment_angle = mono_misalignment_angle_arcsec / 3600.;
 
-    fprintf(stderr, "monochromator angle, alpha = %.6f, %.6f\n", mono_omega_deg, mono_alpha_deg);
+  fprintf (stderr, "monochromator angle, alpha = %.6f, %.6f\n", mono_omega_deg, mono_alpha_deg);
 
-    alphax=0; alphay=cos(mono_alpha_deg*DEG2RAD); alphaz=-sin(mono_alpha_deg*DEG2RAD);
-
+  alphax = 0;
+  alphay = cos (mono_alpha_deg * DEG2RAD);
+  alphaz = -sin (mono_alpha_deg * DEG2RAD);
 %}
 
 /* Here comes the TRACE section, where the actual      */

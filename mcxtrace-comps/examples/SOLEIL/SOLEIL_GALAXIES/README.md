@@ -68,7 +68,7 @@ Parameters in **boldface** are required; the others are optional.
 | GALAXIES_ana_R | m | Analyzer Rowland radius (0.5 - 2 m). | 1.0 |
 | GALAXIES_ana_deg | deg | Spectrometer scattering angle (2-theta at the sample). | 10 |
 | GALAXIES_sample | str | Sample LAU/CIF structure file for the RIXS sample. | "Si.lau" |
-| splits |  |  | 10 |
+| splits | 1 | Number of SPLIT repetitions at the sample | 10 |
 
 ## Links
 

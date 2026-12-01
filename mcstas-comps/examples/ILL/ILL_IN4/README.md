@@ -39,7 +39,7 @@ A sapphire (Al2O3) filter can be inserted in the beam to remove the fast neutron
 background.
 
 Monochromators:
-PG       002 DM=3.355 AA (Highly Oriented Pyrolythic Graphite)
+PG       002 DM=3.355 AA (Highly Oriented Pyrolytic Graphite)
 PG       004 DM=1.677 AA (used for lambda=1.1)
 PG       006 DM=1.118 AA
 Cu       220 DM=1.278 AA

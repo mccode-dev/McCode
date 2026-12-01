@@ -51,7 +51,7 @@ Parameters in **boldface** are required; the others are optional.
 | SWING_mirror_grazing_angle | rad | Tilt angle of the mirrors (4 mrad). | 4e-3 |
 | SWING_sample | str | Sample given as a PDB file, or NULL for a 100A dilute Sphere model. | "6lyz.pdb" |
 | SWING_sample_det | m | Sample to detector distance in m. | 2 |
-| splits |  |  | 10 |
+| splits | 1 | Number of SPLIT repetitions at the sample | 10 |
 
 ## Links
 

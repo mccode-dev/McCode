@@ -33,8 +33,8 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| Emin | keV | Minmium energy of radiation emitted from wiggler. | 1e-3 |
-| Emax | keV | Maxmium energy of radiation emitted from wiggler. | 12 |
+| Emin | keV | Minimum energy of radiation emitted from wiggler. | 1e-3 |
+| Emax | keV | Maximum energy of radiation emitted from wiggler. | 12 |
 | E0 | keV | Central energy to be emitted by the source. 0=set from theta. | 0 |
 | prim_h | m | Horizontal opening of primary slits. | .40e-3 |
 | prim_v | m | Vertical opening of primary slits. | 0.6e-3 |
@@ -56,5 +56,6 @@ Parameters in **boldface** are required; the others are optional.
 ## Links
 
 - [Source code](MAXII_811.instr) for `MAXII_811.instr`.
+- http://www.maxlab.lu.se/beamlines/bli811/
 
 ---

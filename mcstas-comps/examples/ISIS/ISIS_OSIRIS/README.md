@@ -18,7 +18,7 @@ interval LAMBDA +- DLAMBDA.
 
 IMPORTANT NOTES:
 
-1) Monchromator is not realistic in the sense that it does NOT
+1) Monochromator is not realistic in the sense that it does NOT
 smear the beam out according to the mosaicity, only does the N=1
 reflection, and the d-spread is handled in a simple way
 

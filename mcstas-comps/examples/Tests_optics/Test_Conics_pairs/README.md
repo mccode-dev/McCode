@@ -40,7 +40,7 @@ Parameters in **boldface** are required; the others are optional.
 |------|------|-------------|---------|
 | OPTIC |  | Flag to choose between 1: EH pair, 2: PH pair, 3: HE pair, 4: PP pair | 1 |
 | ssize | m | Source radius | 1e-6 |
-| fs | m | Distance betwee nsource and optic mid plane | 10 |
+| fs | m | Distance between nsource and optic mid plane | 10 |
 | fi | m | Distance between optics mid plane and focal point. | 10 |
 | R0 | 1 | Mirror substrate reflectivity | 0.99 |
 | m | 1 | m-value of supermirrors | 3 |

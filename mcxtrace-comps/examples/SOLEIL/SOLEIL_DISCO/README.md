@@ -34,7 +34,7 @@ Parameters in **boldface** are required; the others are optional.
 | DISCO_second_HFP_shift | m | z translation second HFP position | 0 |
 | DISCO_x_screw | mm | length of the screw | 50 |
 | DISCO_scan |  | if there is an DISCO_x_screw DISCO_scan [1], calculate the Wavelength(Angstroms) as a function of DISCO_x_screw(mm) | 0 |
-| splits |  |  | 10 |
+| splits | 1 | Number of SPLIT repetitions at the grating | 10 |
 
 ## Links
 

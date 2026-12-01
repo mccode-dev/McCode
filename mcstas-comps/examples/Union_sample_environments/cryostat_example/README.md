@@ -1,4 +1,4 @@
-# The `Cryostat_example` Instrument
+# The `cryostat_example` Instrument
 
 *McStas: Cryostat model made with Union components that can be included in other instruments*
 

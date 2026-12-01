@@ -12,7 +12,11 @@
 ## Description
 
 ```text
-
+Model of the primary spectrometer of the cold triple-axis FLEX: the NL1B
+guide with velocity selector, an elliptical and a vertically channelled
+guide section, and a flat or curved monochromator (Mono_flatswitch)
+selecting kI. Monitors follow along the guide, after the monochromator and
+at the sample position. The analyser and detector are not modelled.
 ```
 
 ## Examples
