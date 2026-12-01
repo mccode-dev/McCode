@@ -1,8 +1,6 @@
 # The `Pump_probe` Instrument
 
-*McXtrace: Design study of a pump and probe type instrument. The sample is an excitable molecule
-
-Instrument short description*
+*McXtrace: Design study of a pump and probe type instrument. The sample is an excitable molecule*
 
 ## Identification
 
@@ -14,7 +12,10 @@ Instrument short description*
 ## Description
 
 ```text
-Instrument longer description (type, elements, usage...)
+A point source and a Chopper_simple form a short X-ray pulse, which probes a
+Molecule_2state sample a time Dt after a laser pulse has excited a fraction
+excitation_prob of the molecules. Scattering between PMN and PMX is recorded
+on a 4pi PSD, a banana Monitor_nD and a flat PSD.
 ```
 
 ## Examples
@@ -28,8 +29,8 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | excitation_prob | 1 | Fraction of the molecules in solution that are excited at t=0. | 0.2 |
-| Dt | 1 | Time delay between laser pulse exciting the sample and the x-ray pulse. | 100e-9 |
-| PMN | deg. | Minimum scatterign angle to be sampled | 0 |
+| Dt | s | Time delay between laser pulse exciting the sample and the x-ray pulse. | 100e-9 |
+| PMN | deg. | Minimum scattering angle to be sampled | 0 |
 | PMX | deg. | Maximum scattering angle to be sampled | 45 |
 
 ## Links

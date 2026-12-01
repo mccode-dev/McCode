@@ -42,8 +42,8 @@ Parameters in **boldface** are required; the others are optional.
 | CRISTAL_M1_radius | m | Bending radius of mirror M1 (0=flat) | 0 |
 | CRISTAL_M2_radius | m | Bending radius of mirror M2 (0=flat) | 0 |
 | CRISTAL_M_coating | str | Mirror coating (Rh or Pt stripe), e.g. "Rh.txt" or "Pt.dat" | "Rh.txt" |
-| CRISTAL_reflections |  |  | "LaB6_660b_AVID2.hkl" |
-| splits |  |  | 10 |
+| CRISTAL_reflections | str | Sample structure file, LAU/CIF/HKL format | "LaB6_660b_AVID2.hkl" |
+| splits | 1 | Number of SPLIT repetitions at the sample | 10 |
 
 ## Links
 

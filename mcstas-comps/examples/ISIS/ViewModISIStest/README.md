@@ -1,4 +1,4 @@
-# The `ViewModISIS_test` Instrument
+# The `ViewModISIStest` Instrument
 
 *McStas: Simple test instrument for the ISIS_moderator component*
 

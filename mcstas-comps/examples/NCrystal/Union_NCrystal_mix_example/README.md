@@ -12,7 +12,7 @@
 ## Description
 
 ```text
-This instrument examplifies how NCrystal may be used in Union
+This instrument exemplifies how NCrystal may be used in Union
 constructions. It is adopted from NCrystal_example.instr where both
 monochromator and samples are described via NCrystal_sample components. Here,
 the monochromator is described via a Union components, but the sample is still

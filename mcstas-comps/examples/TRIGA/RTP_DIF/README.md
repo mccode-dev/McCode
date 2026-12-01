@@ -12,7 +12,10 @@
 ## Description
 
 ```text
-
+A three-slab curved monochromator (d-spacing DM) selects lambda for a
+PowderN sample (file powder) in a container. The diffracted beam is
+recorded by a large detector and by a portable detector rotated by
+det_rotation.
 ```
 
 ## Examples

@@ -13,6 +13,8 @@
 
 ```text
 Simple test instrument for the FZP_simple component
+A Source_simple illuminates the Fresnel zone plate, and a series of PSD monitors placed
+1 m to 10 m after it shows the beam profile through the focus.
 ```
 
 ## Examples

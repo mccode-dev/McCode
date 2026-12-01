@@ -39,7 +39,7 @@ Parameters in **boldface** are required; the others are optional.
 | LUCIA_dcm_theta | deg | Rotation angle of the DCM. 0=set from energy LUCIA_E0. | 38.9 |
 | LUCIA_sample_material | str | Absorption data file for the sample. | "CaCO3AlP" |
 | LUCIA_sample_geometry | str | OFF/PLY file name for sample 3D geometry, or NULL for a box. | "plant_cell.ply" |
-| splits |  |  | 10 |
+| splits | 1 | Number of SPLIT repetitions at the sample | 10 |
 
 ## Links
 

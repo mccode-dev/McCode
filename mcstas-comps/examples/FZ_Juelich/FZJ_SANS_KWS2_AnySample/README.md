@@ -1,4 +1,4 @@
-# The `SANS_KWS2_AnySample` Instrument
+# The `FZJ_SANS_KWS2_AnySample` Instrument
 
 *McStas: KWS2 SANS instrument at FZ-Juelich. 2 detectors. 4 available sample models.*
 

@@ -13,6 +13,9 @@
 
 ```text
 Validation of Union powder against standard PowderN component.
+comp_select selects a cylinder built from Union components (Powder_process and
+Incoherent_process) or PowderN with the same parameters. Both should give the same
+results on the 4π, banana and linear monitors.
 ```
 
 ## Examples

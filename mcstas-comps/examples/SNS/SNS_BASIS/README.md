@@ -1,21 +1,20 @@
 # The `SNS_BASIS` Instrument
 
-*McStas: Written by: N.Tsapatsaris (nikolaos.tsapatsaris@esss.se) and Peter K. Wilendrup (pkwi@fysik.dtu.dk)*
+*McStas: Written by: N.Tsapatsaris (nikolaos.tsapatsaris@esss.se) and Peter K. Willendrup (pkwi@fysik.dtu.dk)*
 
 ## Identification
 
 - **Site:** SNS
-- **Author:** N.Tsapatsaris (nikolaos.tsapatsaris@esss.se) and Peter K. Wilendrup (pkwi@fysik.dtu.dk)
+- **Author:** N.Tsapatsaris (nikolaos.tsapatsaris@esss.se) and Peter K. Willendrup (pkwi@fysik.dtu.dk)
 - **Origin:** NBI
 - **Date:** 2013-2015
 
 ## Description
 
 ```text
-ESCRIPTION
 The approximative, analytic SNS Source description of this instrument is realised
 by use of the ESS_moderator_short model, but weighted due to the opposite moderator
-arrangement at the SNS and at the once-planned ESS short pluse facility. The correct
+arrangement at the SNS and at the once-planned ESS short pulse facility. The correct
 SNS Source File to use with SNS_Source is source_sct091_tu_02_1.dat.
 
 The instrument serves as a test instrument for the components

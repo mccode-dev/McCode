@@ -54,7 +54,7 @@ Parameters in **boldface** are required; the others are optional.
 | dlambda | AA | wavelength HALF spread. default is 0.075 | 0.075 |
 | SPEED | rpm | Fermi chopper speed.  -1=auto, 0=stopped in open pos. | -1 |
 | M1 | coder values | monochromator motor 1 position. -1=auto | -1 |
-| M2 | coder values | monochromator motor 2 positinn. -1=auto | -1 |
+| M2 | coder values | monochromator motor 2 position. -1=auto | -1 |
 | M3 | coder values | monochromator motor 3 position. -1=auto | -1 |
 | MONITOR | something    like time in s | monitor preset | 1 |
 | CHA_WIDTH | us | channel width. -1=auto | -1 |

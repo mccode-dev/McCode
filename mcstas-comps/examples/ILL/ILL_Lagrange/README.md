@@ -18,7 +18,7 @@ The dedicated liquid and amorphous instrument Lagrange is a spectrometer with
 constant final neutron energy, and variable incoming neutron energy.
 The analyser is a focusing barrel covered with PG analyser, all focusing to
 the detector. The flux is thus very high, and the resolution is that given
-buy the PG crystal mocaicity.
+buy the PG crystal mosaicity.
 
 The monochromator take-off angle is 2Theta_M ~ 20-25 deg, variable. The available
 monochromators are all vertically focusing, Cu (200) for 0.7 Angs, Cu (220)

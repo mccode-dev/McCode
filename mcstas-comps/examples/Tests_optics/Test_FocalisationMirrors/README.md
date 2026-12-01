@@ -1,6 +1,6 @@
 # The `Test_FocalisationMirrors` Instrument
 
-*McStas: Test instrument for neutron focalisation with a set of supermirrors.
+*McStas: Test instrument for neutron focusing with a set of supermirrors.
 No guide / velocity selector
 One parabolic SM converges the incoming beam to its focal point, then one
 elliptic SM (with primary focal point at same location as parabolic SM focal point)
@@ -36,7 +36,7 @@ Parameters in **boldface** are required; the others are optional.
 | DET | m | Distance between the two elliptic focal points | 8.2 |
 | lambda | AA | Mean wavelength of neutrons | 14 |
 | divergence | deg | Source divergence | .1 |
-| BeamWidth | m | Length of the source to focalize | .05 |
+| BeamWidth | m | Length of the source to focus | .05 |
 | TetaMin | deg | Minimum angle that must be reflected by the device assuming m=3 SM (TetaMin=3 for 5A and above neutron) | 3 |
 
 ## Links

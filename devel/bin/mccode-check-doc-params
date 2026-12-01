@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Fail if a .comp/.instr header lacks %P, has an empty or repeated description for an
-input parameter, or documents an input that is not a parameter. Also fail if a .comp
+"""Fail if a .comp/.instr header has a name that differs from the file name, lacks %D or %P, has an empty %D or one that only repeats the short description, an empty or repeated description for an
+input parameter, or documents an input that is not a parameter. Also fail if a file
 is not formatted with mccode-clangformat.
 
 Usage: mccode-check-doc-params FILE.comp|FILE.instr ...
@@ -45,25 +45,48 @@ bad = 0
 for f in sys.argv[1:]:
     if is_snippet(f):
         continue
-    if f.endswith('.comp'):
-        r = subprocess.run([sys.executable, os.path.join(BIN, 'mccode-clangformat'), '--check', '-f', f],
-                           capture_output=True, text=True)
-        if r.returncode or 'Changed:' in r.stdout:
-            print(f'{f}: not formatted with mccode-clangformat {r.stderr.strip()}')
-            bad += 1
+    r = subprocess.run([sys.executable, os.path.join(BIN, 'mccode-clangformat'), '--check', '-f', f],
+                       capture_output=True, text=True)
+    if r.returncode or 'Changed:' in r.stdout:
+        print(f'{f}: not formatted with mccode-clangformat {r.stderr.strip()}')
+        bad += 1
     with open(f, encoding='utf-8') as fh:
         header = utils.read_header(fh)
         if not header.lstrip().startswith('/*'):
             fh.seek(0)  # no header: read_header consumed the DEFINE line
         if f.endswith('.comp'):
             define = utils.read_define_comp(fh)
-            _, p1, p2, out = utils.parse_define_comp(define)
+            name, p1, p2, out = utils.parse_define_comp(define)
             params = p1 + p2
             extra = {p[1] for p in out}  # OUTPUT PARAMETERS
             inherits = re.search(r'DEFINE\s+COMPONENT\s+\w+\s+(INHERIT|COPY)\b', define)
         else:
-            _, params = utils.parse_define_instr(utils.read_define_instr(fh))
+            name, params = utils.parse_define_instr(utils.read_define_instr(fh))
             extra, inherits = included_params(f), None
+    stem = os.path.splitext(os.path.basename(f))[0]
+    kind = 'Component' if f.endswith('.comp') else 'Instrument'
+    if name != re.sub(r'\W', '_', stem):
+        print(f'{f}: DEFINE {kind.upper()} name "{name}" does not match the file name')
+        bad += 1
+    m = re.search(r'^\W*' + kind + r'\s*:[ \t]*(\S*)', header, flags=re.M | re.I)
+    if not m:
+        print(f'{f}: header has no "{kind}: {stem}" line')
+        bad += 1
+    elif m.group(1) != stem:
+        print(f'{f}: header "{kind}: {m.group(1)}" does not match the file name')
+        bad += 1
+    if '%D' not in header:
+        print(f'{f}: header has no %D (%Description) section')
+        bad += 1
+    else:
+        h = utils.parse_header(header)
+        norm = lambda s: re.sub(r'\W+', ' ', s or '').strip().lower()
+        if not norm(h.description):
+            print(f'{f}: %D (%Description) section is empty')
+            bad += 1
+        elif norm(h.description) == norm(h.short_descr):
+            print(f'{f}: %D (%Description) only repeats the short description')
+            bad += 1
     if params and '%P' not in header:
         print(f'{f}: header has no %P section for its {len(params)} parameter(s)')
         bad += 1
