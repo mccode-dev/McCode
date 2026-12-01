@@ -13,7 +13,7 @@ This is the geometry before the major H5 guide hall upgrade (up to 2013).*
 ## Description
 
 ```text
-This model decribes the full H5 cold guide at the ILL, with IN14, IN16, D16,
+This model describes the full H5 cold guide at the ILL, with IN14, IN16, D16,
 Super-Adam, IN15, D22.
 
 The IN14 Cold neutron three-axis spectrometer IN14

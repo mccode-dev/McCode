@@ -24,7 +24,7 @@ divergence to 0 (ALFn BETn).
 Default instrument geometry is from IN20@ILL with PG monochromator/analyzer.
 
 Monochromator lattice parameter
-PG       002 DM=3.355 AA (Highly Oriented Pyrolythic Graphite)
+PG       002 DM=3.355 AA (Highly Oriented Pyrolytic Graphite)
 PG       004 DM=1.607 AA
 Heusler  111 DM=3.362 AA (Cu2MnAl)
 CoFe         DM=1.771 AA (Co0.92Fe0.08)
@@ -110,8 +110,8 @@ Parameters in **boldface** are required; the others are optional.
 | BY | rlu | Second reciprocal lattice vector in scattering plane, Y | 1 |
 | BZ | rlu | Second reciprocal lattice vector in scattering plane, Z | 0 |
 | verbose | 1 | print TAS configuration. 0 to be quiet | 1 |
-| A1 | deg | Monohromator rotation angle | 0 |
-| A2 | deg | Monohromator take-off angle | 0 |
+| A1 | deg | Monochromator rotation angle | 0 |
+| A2 | deg | Monochromator take-off angle | 0 |
 | A3 | deg | Sample rotation angle | 0 |
 | A4 | deg | Sample take-off angle | 0 |
 | A5 | deg | Analyzer rotation angle | 0 |

@@ -1,4 +1,4 @@
-# The `test_SasView_bcc_paracrystal` Instrument
+# The `Test_SasView_bcc_paracrystal_aniso` Instrument
 
 *McStas: Test instrument for the SasView bcc_paracrystal model component as sample description.*
 
@@ -35,9 +35,9 @@ Parameters in **boldface** are required; the others are optional.
 | radius |  | ([0, inf]) Particle radius. | 40 |
 | sld |  | ([-inf, inf]) Particle scattering length density. | 4 |
 | sld_solvent |  | ([-inf, inf]) Solvent scattering length density. | 1 |
-| theta |  |  | 60 |
-| phi |  |  | 60 |
-| Psi |  |  | 60 |
+| theta | deg | ([-360, 360]) c axis to beam angle. | 60 |
+| phi | deg | ([-360, 360]) rotation about beam. | 60 |
+| Psi | deg | ([-360, 360]) rotation about c axis. | 60 |
 | model_scale |  | Global scale factor for scattering kernel. For systems without inter-particle interference, the form factors can be related to the scattering intensity by the particle volume fraction. | 1.0 |
 | model_abs |  | Absorption cross section density at 2200 m/s. | 0.0 |
 | xwidth | m | ([-inf, inf]) Horiz. dimension of sample, as a width. | 0.01 |
@@ -52,7 +52,7 @@ Parameters in **boldface** are required; the others are optional.
 | focus_yh | m | , vert. dimension of a rectangular area. | 0.5 |
 | focus_aw | deg | , horiz. angular dimension of a rectangular area. | 0 |
 | focus_ah | deg | , vert. angular dimension of a rectangular area. | 0 |
-| focus_r |  |  | 0 |
+| focus_r | m | case of circular focusing, focusing radius. | 0 |
 
 ## Links
 

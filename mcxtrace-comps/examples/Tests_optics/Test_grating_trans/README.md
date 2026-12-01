@@ -12,7 +12,7 @@
 ## Description
 
 ```text
-A simple test insrument for the transmission grating component. Two examples
+A simple test instrument for the transmission grating component. Two examples
 of gratings are included matching those in the Chandra X-ray Observatory
 ```
 
@@ -33,7 +33,7 @@ Parameters in **boldface** are required; the others are optional.
 | Rx | deg | Rotation of grating around the X-axis. | 0 |
 | Ry | deg | Rotation of grating around the Y-axis. | 0 |
 | Rz | deg | Rotation of grating around the Z-axis. | 0 |
-| MEG |  | Flag to chosse between the two included gratings. 1: medium energy grating (MEG), 0: high energy grating (HEG). | 0 |
+| MEG |  | Flag to choose between the two included gratings. 1: medium energy grating (MEG), 0: high energy grating (HEG). | 0 |
 
 ## Links
 

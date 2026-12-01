@@ -6,9 +6,9 @@ with NeXus output, in the NXentry (timing_init, timing_trace, timing_finally).*
 ## Identification
 
 - **Site:** Tests
-- **Author:** 
+- **Author:** Peter Willendrup
 - **Origin:** DTU
-- **Date:** 
+- **Date:** Nov 2026
 
 ## Description
 

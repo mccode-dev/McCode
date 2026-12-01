@@ -1,4 +1,4 @@
-# The `SANS2_liposomes` Instrument
+# The `SANSsimple` Instrument
 
 *McStas: SANSsimple from e-neutrons.org*
 

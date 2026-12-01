@@ -13,6 +13,8 @@
 
 ```text
 Quick and dirty test instrument write-up for Vertical_Bender.
+A Source_simple illuminates the bender, with wavelength and PSD monitors before it and
+after it, so the transmission and the beam deflection can be compared.
 ```
 
 ## Examples

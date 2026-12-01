@@ -14,7 +14,7 @@
 ```text
 Instrument to get basic test output from random number generator.
 
-The instrument generates 2 randon numbers pr. particle using randpm1(),
+The instrument generates 2 random numbers pr. particle using randpm1(),
 encoded into the particle x and y coordinates.
 
 For a low statistics, one may e.g. check that setting the seed gives
@@ -33,7 +33,7 @@ Parameters in **boldface** are required; the others are optional.
 |------|------|-------------|---------|
 | Ncount | 1 | Specify statistics | 1000000 |
 | seed | 1 | Specify RNG seed | 0 |
-| angle | deg | Angular focusing settin | 45 |
+| angle | deg | Angular focusing setting | 45 |
 
 ## Links
 

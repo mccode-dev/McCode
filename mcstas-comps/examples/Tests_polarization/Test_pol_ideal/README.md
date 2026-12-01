@@ -27,7 +27,7 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| xory |  | 1:check polarisatoin along x, 0:check polarisation along y | 1 |
+| xory |  | 1:check polarisation along x, 0:check polarisation along y | 1 |
 
 ## Links
 

@@ -13,6 +13,8 @@
 
 ```text
 Test instrument for Transmission_V_polarisator, single layer reflectivity.
+An unpolarised beam passes a guide and the V-cavity polariser, followed by spin-up and
+spin-down PSD monitors, polarisation and wavelength-divergence monitors.
 ```
 
 ## Examples

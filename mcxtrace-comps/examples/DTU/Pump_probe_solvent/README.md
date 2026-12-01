@@ -25,7 +25,7 @@ parameter which introduces a random uncertainty in the timing of the pulse.
 The X-ray pulse is allowed to propagate to the sample which is excited by an instantaneous laser
 pulse at t=0. The whole sample is assumed to be excited uniformly.
 A Monte Carlo choice between interacting with solvent or solute is performed at the sample position.
-The chopper is set such that the X-ray pulse front will arive at the sample at t=Dt. Thus,
+The chopper is set such that the X-ray pulse front will arrive at the sample at t=Dt. Thus,
 setting Dt<-tau (chopper opening time) will simulate the "laser-off" setting.
 
 The sampling of the scattered signal may be controlled by PSIMAX,PSIMIN and ETAMAX,ETAMIN
@@ -52,7 +52,7 @@ Parameters in **boldface** are required; the others are optional.
 | ETAMIN | deg. | Minimum azimuthal angle for scattered photons. | -180 |
 | ETAMAX | deg. | Maximum azimuthal angle for scattered photons. | 180 |
 | NOSOLVENT |  | If nonzero - ignore scattering from solvent. | 0 |
-| NOSOLUTE |  | If nonzeor - ignore scattering from solute. | 0 |
+| NOSOLUTE |  | If nonzero - ignore scattering from solute. | 0 |
 
 ## Links
 

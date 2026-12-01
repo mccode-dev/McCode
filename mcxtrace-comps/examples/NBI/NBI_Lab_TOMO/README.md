@@ -6,7 +6,7 @@
 
 - **Site:** NBI
 - **Author:** Erik B Knudsen and M Thomsen
-- **Origin:** Your institution
+- **Origin:** NBI
 - **Date:** March 3rd 2014
 
 ## Description

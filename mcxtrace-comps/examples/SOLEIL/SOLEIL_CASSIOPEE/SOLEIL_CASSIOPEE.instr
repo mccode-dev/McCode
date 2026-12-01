@@ -1,5 +1,5 @@
 /*******************************************************************************
-* Instrument: CASSIOPEE beamline at SOLEIL
+* Instrument: SOLEIL_CASSIOPEE beamline at SOLEIL
 *
 * %Identification
 * Written by: François Bertran
@@ -64,46 +64,48 @@ DEFINE INSTRUMENT SOLEIL_CASSIOPEE (
 
 INITIALIZE
 %{
-#define sqr(x) ((x)*(x))
+  #define sqr(x) ((x)*(x))
 
-double cos_alpha= 0;
-double c        = 0.2;  // Petersen law coefficient sin(b) / sin(a) = c = 0.2 */
-double order    = 1;
+  double cos_alpha = 0;
+  double c = 0.2; // Petersen law coefficient sin(b) / sin(a) = c = 0.2 */
+  double order = 1;
 
-{ // use block to protect local variables
-  // source choice
-  if (!CASSIOPEE_E0 && !CASSIOPEE_lambda) {
-    if (CASSIOPEE_undulator_index == 1)      CASSIOPEE_E0 = 300e-3;
-    else if (CASSIOPEE_undulator_index == 2) CASSIOPEE_E0 = 40e-3;
+  { // use block to protect local variables
+    // source choice
+    if (!CASSIOPEE_E0 && !CASSIOPEE_lambda) {
+      if (CASSIOPEE_undulator_index == 1)
+        CASSIOPEE_E0 = 300e-3;
+      else if (CASSIOPEE_undulator_index == 2)
+        CASSIOPEE_E0 = 40e-3;
+    }
+
+    if (CASSIOPEE_lambda && !CASSIOPEE_E0)
+      CASSIOPEE_E0 = 1.24125e-6 / CASSIOPEE_lambda;
+    else if (!CASSIOPEE_lambda && CASSIOPEE_E0)
+      CASSIOPEE_lambda = 1.24125e-6 / CASSIOPEE_E0;
+
+    if (!CASSIOPEE_M1_angle)
+      CASSIOPEE_M1_angle = (CASSIOPEE_undulator_index == 1 ? 2.44 : 5.02); // degrees
+    if (!CASSIOPEE_r_rho)
+      CASSIOPEE_r_rho = (CASSIOPEE_undulator_index == 1 ? 1600 : 400); // lines/mm
+
+    /* grating deviation angles */
+    cos_alpha = (-CASSIOPEE_r_rho * CASSIOPEE_lambda + sqrt (sqr (c * CASSIOPEE_r_rho * CASSIOPEE_lambda) + sqr (1 - sqr (c)))) / (1 - sqr (c));
+
+    if (!CASSIOPEE_PG_angle) // alpha angle = incoming, order = 0
+      CASSIOPEE_PG_angle = RAD2DEG * acos (cos_alpha);
+
+    if (!CASSIOPEE_beta_mono) // beta angle  = outging,  order = 1
+      CASSIOPEE_beta_mono = RAD2DEG * acos (cos_alpha + order * CASSIOPEE_r_rho * CASSIOPEE_lambda);
+
+    if (!CASSIOPEE_PM_angle)
+      CASSIOPEE_PM_angle = (CASSIOPEE_PG_angle + CASSIOPEE_beta_mono) / 2;
   }
 
-  if (CASSIOPEE_lambda && !CASSIOPEE_E0) CASSIOPEE_E0     = 1.24125e-6/CASSIOPEE_lambda;
-  else if (!CASSIOPEE_lambda && CASSIOPEE_E0) CASSIOPEE_lambda = 1.24125e-6/CASSIOPEE_E0;
-
-  if (!CASSIOPEE_M1_angle) CASSIOPEE_M1_angle = (CASSIOPEE_undulator_index == 1 ? 2.44 : 5.02); // degrees
-  if (!CASSIOPEE_r_rho)    CASSIOPEE_r_rho    = (CASSIOPEE_undulator_index == 1 ? 1600 : 400 ); // lines/mm
-
-  /* grating deviation angles */
-  cos_alpha = (-CASSIOPEE_r_rho*CASSIOPEE_lambda + sqrt( sqr(c*CASSIOPEE_r_rho*CASSIOPEE_lambda) + sqr(1 - sqr(c)) ))/(1 - sqr(c) );
-
-  if (!CASSIOPEE_PG_angle)  // alpha angle = incoming, order = 0
-    CASSIOPEE_PG_angle  = RAD2DEG*acos( cos_alpha );
-    
-  if (!CASSIOPEE_beta_mono) // beta angle  = outging,  order = 1
-    CASSIOPEE_beta_mono = RAD2DEG*acos( cos_alpha + order*CASSIOPEE_r_rho*CASSIOPEE_lambda );
-
-  if (!CASSIOPEE_PM_angle) 
-    CASSIOPEE_PM_angle = (CASSIOPEE_PG_angle + CASSIOPEE_beta_mono)/2;
-}
-
-MPI_MASTER(
-printf("%s: Undulator %s CASSIOPEE_E0=%g [eV] CASSIOPEE_lambda=%g [Angs] CASSIOPEE_M1_angle=%g [deg] CASSIOPEE_PG_angle=%g [deg] CASSIOPEE_PM_angle=%g [deg]\n", 
-  NAME_INSTRUMENT,
-  CASSIOPEE_undulator_index == 1 ? "HU60":"HU256",
-  CASSIOPEE_E0, CASSIOPEE_lambda, 
-  CASSIOPEE_M1_angle, CASSIOPEE_PG_angle, CASSIOPEE_PM_angle);
-);
-
+  MPI_MASTER (printf ("%s: Undulator %s CASSIOPEE_E0=%g [eV] CASSIOPEE_lambda=%g [Angs] CASSIOPEE_M1_angle=%g [deg] CASSIOPEE_PG_angle=%g [deg] "
+                      "CASSIOPEE_PM_angle=%g [deg]\n",
+                      NAME_INSTRUMENT, CASSIOPEE_undulator_index == 1 ? "HU60" : "HU256", CASSIOPEE_E0, CASSIOPEE_lambda, CASSIOPEE_M1_angle, CASSIOPEE_PG_angle,
+                      CASSIOPEE_PM_angle););
 %}
 
 

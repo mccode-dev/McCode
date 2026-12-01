@@ -1,4 +1,4 @@
-# The `test_SasView_guinier` Instrument
+# The `Test_SasView_guinier` Instrument
 
 *McStas: Test instrument for the SasView guinier model component as sample description.*
 
@@ -42,7 +42,7 @@ Parameters in **boldface** are required; the others are optional.
 | focus_yh | m | , vert. dimension of a rectangular area. | 0.5 |
 | focus_aw | deg | , horiz. angular dimension of a rectangular area. | 0 |
 | focus_ah | deg | , vert. angular dimension of a rectangular area. | 0 |
-| focus_r |  |  | 0 |
+| focus_r | m | case of circular focusing, focusing radius. | 0 |
 
 ## Links
 
