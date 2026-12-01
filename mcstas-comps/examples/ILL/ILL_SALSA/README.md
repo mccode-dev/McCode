@@ -12,7 +12,6 @@
 ## Description
 
 ```text
-ESCRIPTION
 SALSA is a instrument developed mainly for measuring residual stress
 in a gauge volume defined by its collimators.
 The instrument has three possible collimator positions, with three available collimators at each position.

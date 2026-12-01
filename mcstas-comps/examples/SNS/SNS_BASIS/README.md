@@ -12,7 +12,6 @@
 ## Description
 
 ```text
-ESCRIPTION
 The approximative, analytic SNS Source description of this instrument is realised
 by use of the ESS_moderator_short model, but weighted due to the opposite moderator
 arrangement at the SNS and at the once-planned ESS short pluse facility. The correct

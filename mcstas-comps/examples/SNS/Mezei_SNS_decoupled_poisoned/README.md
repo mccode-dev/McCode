@@ -12,8 +12,6 @@
 ## Description
 
 ```text
-ESCRIPTION
-
 Simple instrumentfile for estimating SNS brilliance, moderator is a rescaled ESS short-pulsed Mezei description.
 ```
 
