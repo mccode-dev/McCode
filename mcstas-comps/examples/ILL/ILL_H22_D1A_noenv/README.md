@@ -1,4 +1,4 @@
-# The `ILL_H22_D1A` Instrument
+# The `ILL_H22_D1A_noenv` Instrument
 
 *McStas: Simple monochromator Diffractometer for powders (D1A) installed on H22, with
 container/sample environment and radial collimator.*

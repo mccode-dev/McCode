@@ -1,4 +1,4 @@
-# The `test_SasView_bcc_paracrystal` Instrument
+# The `Test_SasView_bcc_paracrystal_aniso` Instrument
 
 *McStas: Test instrument for the SasView bcc_paracrystal model component as sample description.*
 

@@ -1,4 +1,4 @@
-# The `test_SasView_guinier` Instrument
+# The `Test_SasView_guinier` Instrument
 
 *McStas: Test instrument for the SasView guinier model component as sample description.*
 
