@@ -58,46 +58,46 @@ DECLARE
   double SWING_dcm_gap;
   double SWING_Lambda;
   double SWING_Ki;
-  int    SWING_flag_sample_sphere;
+  int SWING_flag_sample_sphere;
 %}
 
 USERVARS
 %{
-  int    SWING_flag_hfm;
-  int    SWING_flag_vfm;
+  int SWING_flag_hfm;
+  int SWING_flag_vfm;
 %}
 
 INITIALIZE
 %{
   {
-  double DM= 5.4309;     // Si d-spacing for the Monochromator
-  double d = DM/sqrt(3); // <111> reflection |<111>|=3
-  SWING_dcm_gap  = 0.02;       // gap between the 2 monochromator crystals
-   
-  if (!SWING_dcm_theta && SWING_E0) {
-    // n.lambda = 2 d sin(SWING_dcm_theta) = 2*PI/E2K / SWING_E0 with n=ORDER=1
-    double sin_theta = 2*PI/E2K/SWING_E0 / 2 / d;
-    if (fabs(sin_theta) < 1)
-      SWING_dcm_theta = asin(sin_theta)*RAD2DEG;
-  } else if (SWING_dcm_theta && !SWING_E0)
-    SWING_E0 = 2*PI/E2K / (2*d*sin(SWING_dcm_theta*DEG2RAD));
-  if (!SWING_dcm_theta || !SWING_E0 || SWING_dE <=0)
-    exit(fprintf(stderr, "%s: ERROR: Monochromator can not reflect SWING_E0=%g +/- %g [keV]. Aborting.\n", NAME_INSTRUMENT, SWING_E0, SWING_dE));
-  SWING_Ki     = SWING_E0*E2K;
-  SWING_Lambda = 2*PI/SWING_Ki;
-  MPI_MASTER(
-    printf("%s: SWING_E0=%g [keV] SWING_Ki=%g [1/Angs] SWING_Lambda=%g [Angs] Monochromator SWING_dcm_theta=%g [deg]\n", 
-      NAME_INSTRUMENT, SWING_E0, SWING_dcm_theta, SWING_Ki, SWING_Lambda);
-    if (!strlen(SWING_sample) || !strcmp(SWING_sample,"0") || !strcmp(SWING_sample,"NULL")) {
-      SWING_flag_sample_sphere=1;
-      printf("%s: Using ideal sample %s\n", NAME_INSTRUMENT, "Sphere colloid");
-      strcpy(SWING_sample, "6lyz.pdb"); // avoid stop at init of SAXSPDBFast
-    } else {
-      SWING_flag_sample_sphere=0;
-      printf("%s: Using PDB sample %s\n", NAME_INSTRUMENT, SWING_sample);
-    }
-  );
-  if (fabs(SWING_dE/SWING_E0)>0.1) SWING_dE = 3e-2*SWING_E0;
+    double DM = 5.4309;       // Si d-spacing for the Monochromator
+    double d = DM / sqrt (3); // <111> reflection |<111>|=3
+    SWING_dcm_gap = 0.02;     // gap between the 2 monochromator crystals
+
+    if (!SWING_dcm_theta && SWING_E0) {
+      // n.lambda = 2 d sin(SWING_dcm_theta) = 2*PI/E2K / SWING_E0 with n=ORDER=1
+      double sin_theta = 2 * PI / E2K / SWING_E0 / 2 / d;
+      if (fabs (sin_theta) < 1)
+        SWING_dcm_theta = asin (sin_theta) * RAD2DEG;
+    } else if (SWING_dcm_theta && !SWING_E0)
+      SWING_E0 = 2 * PI / E2K / (2 * d * sin (SWING_dcm_theta * DEG2RAD));
+    if (!SWING_dcm_theta || !SWING_E0 || SWING_dE <= 0)
+      exit (fprintf (stderr, "%s: ERROR: Monochromator can not reflect SWING_E0=%g +/- %g [keV]. Aborting.\n", NAME_INSTRUMENT, SWING_E0, SWING_dE));
+    SWING_Ki = SWING_E0 * E2K;
+    SWING_Lambda = 2 * PI / SWING_Ki;
+    MPI_MASTER (
+        printf ("%s: SWING_E0=%g [keV] SWING_Ki=%g [1/Angs] SWING_Lambda=%g [Angs] Monochromator SWING_dcm_theta=%g [deg]\n", NAME_INSTRUMENT, SWING_E0,
+                SWING_dcm_theta, SWING_Ki, SWING_Lambda);
+        if (!strlen (SWING_sample) || !strcmp (SWING_sample, "0") || !strcmp (SWING_sample, "NULL")) {
+          SWING_flag_sample_sphere = 1;
+          printf ("%s: Using ideal sample %s\n", NAME_INSTRUMENT, "Sphere colloid");
+          strcpy (SWING_sample, "6lyz.pdb"); // avoid stop at init of SAXSPDBFast
+        } else {
+          SWING_flag_sample_sphere = 0;
+          printf ("%s: Using PDB sample %s\n", NAME_INSTRUMENT, SWING_sample);
+        });
+    if (fabs (SWING_dE / SWING_E0) > 0.1)
+      SWING_dE = 3e-2 * SWING_E0;
   }
 %}
 

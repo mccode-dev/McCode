@@ -57,98 +57,103 @@ DEFINE INSTRUMENT WOFSANS(double focusing_rectangle = 0.15,double width=0.15, do
 
 DECLARE
 %{
-/* #include "WOFSANS_functions.c" */
-/* Actual file embedded here: */
-//functions
+  /* #include "WOFSANS_functions.c" */
+  /* Actual file embedded here: */
+  // functions
 
-// calculate chopper open time
-double calcopentime(double pos, double minl, double maxl){
-	// base calculation on minl from start of pulse,
-	// maxl from end of pulse.
-	// it is assumed that maxl-minl is not greater than frame width
-	double opentime;
-	//printf("pos=%g; minl=%g; maxl=%g;\n",pos,minl,maxl);
-	opentime = ((maxl-minl)*(pos)/3.96)+2.86;
+  // calculate chopper open time
+  double
+  calcopentime (double pos, double minl, double maxl) {
+    // base calculation on minl from start of pulse,
+    // maxl from end of pulse.
+    // it is assumed that maxl-minl is not greater than frame width
+    double opentime;
+    // printf("pos=%g; minl=%g; maxl=%g;\n",pos,minl,maxl);
+    opentime = ((maxl - minl) * (pos) / 3.96) + 2.86;
 
-	return opentime;
-}
+    return opentime;
+  }
 
-double calcOT(double opening, double freq){
-	//opentime in ms
-	return 1000*opening/(360*freq);
-}
+  double
+  calcOT (double opening, double freq) {
+    // opentime in ms
+    return 1000 * opening / (360 * freq);
+  }
 
-// calculate chopper disk 1 delay
-double calcdisk1delay(double pos, double opening, double minl, double freq){
-	// base calculation on leading edge at guide centre
-	// delay is tof for leading edge + rotation of half opening
-	double delay;
+  // calculate chopper disk 1 delay
+  double
+  calcdisk1delay (double pos, double opening, double minl, double freq) {
+    // base calculation on leading edge at guide centre
+    // delay is tof for leading edge + rotation of half opening
+    double delay;
 
-	delay = (minl*(pos)/3.96)+((opening/2)*1000/(freq*360));
-    delay = delay/1000;
-	
-	return delay;
-}
+    delay = (minl * (pos) / 3.96) + ((opening / 2) * 1000 / (freq * 360));
+    delay = delay / 1000;
 
-// calculate chopper disk 2 delay
-double calcdisk2delay(double pos, double opening, double maxl, double freq){
-	// base calculation on trailing edge at guide centre
-	// delay is tof for trailing edge - rotation of half opening
-	double delay;
+    return delay;
+  }
 
-	delay = (maxl*(pos)/3.96)+2.86-((opening/2)*1000/(freq*360));
-	delay = delay/1000;
+  // calculate chopper disk 2 delay
+  double
+  calcdisk2delay (double pos, double opening, double maxl, double freq) {
+    // base calculation on trailing edge at guide centre
+    // delay is tof for trailing edge - rotation of half opening
+    double delay;
 
-	return delay;
-}
+    delay = (maxl * (pos) / 3.96) + 2.86 - ((opening / 2) * 1000 / (freq * 360));
+    delay = delay / 1000;
 
-//calculate lambda
-double calclambda(double starttime,double tof,double dist){
-  return (tof-starttime)*3.96/dist;
-}
+    return delay;
+  }
 
-// calculate angle of arm after vertically curved guide
-//double calcAlpha(double length, double radius) {
-//	return RAD2DEG * length/radius;
-//}
+  // calculate lambda
+  double
+  calclambda (double starttime, double tof, double dist) {
+    return (tof - starttime) * 3.96 / dist;
+  }
 
-// calculate position and angle of arm after vertically curved guide/
-//double calcY(double length, double radius) {
-//	double alpha = DEG2RAD * calcAlpha(length, radius);
-//	return radius*(1.0-cos(alpha));
-//}
+  // calculate angle of arm after vertically curved guide
+  // double calcAlpha(double length, double radius) {
+  //	return RAD2DEG * length/radius;
+  //}
 
-// calculate position and angle of arm after vertically curved guide
-//double calcZ(double length, double radius) {
-//	double alpha = DEG2RAD * calcAlpha(length, radius);
-//	return radius*sin(alpha);
-//}
+  // calculate position and angle of arm after vertically curved guide/
+  // double calcY(double length, double radius) {
+  //	double alpha = DEG2RAD * calcAlpha(length, radius);
+  //	return radius*(1.0-cos(alpha));
+  //}
 
-/* end of WOFSANS_functions.c */
-double round_par=10.0;
+  // calculate position and angle of arm after vertically curved guide
+  // double calcZ(double length, double radius) {
+  //	double alpha = DEG2RAD * calcAlpha(length, radius);
+  //	return radius*sin(alpha);
+  //}
 
-double u=0.0001; //gap between components
+  /* end of WOFSANS_functions.c */
+  double round_par = 10.0;
 
-double coeff1, coeff2;
-#pragma acc declare create(coeff1,coeff2)
+  double u = 0.0001; // gap between components
 
-char BrillianceFile[256];
+  double coeff1, coeff2;
+  #pragma acc declare create(coeff1,coeff2)
 
-double bandwidth;
-double l_max;
+  char BrillianceFile[256];
 
-//Optics Variables
-double optics_start_pos;
-double focus_pos;
+  double bandwidth;
+  double l_max;
 
-// Variables for time generation
-double npulses_declare;
-double t_between_pulses;
-double pulse_n;
-double pulse_delay;
+  // Optics Variables
+  double optics_start_pos;
+  double focus_pos;
 
-double Lmin_source;
-double Lmax_source;
+  // Variables for time generation
+  double npulses_declare;
+  double t_between_pulses;
+  double pulse_n;
+  double pulse_delay;
+
+  double Lmin_source;
+  double Lmax_source;
 %}
 
 USERVARS %{
@@ -158,41 +163,41 @@ int was_scattered2;
 
 INITIALIZE
 %{
-bandwidth = (71.4*(1.0+(double)pulseskip)*3.96/det);
-printf("bandwidth = %g\n",bandwidth);
-l_max=l_min+round(bandwidth*round_par)/round_par;
-printf("l_min = %g\n",l_min);
-printf("l_max = %g\n",l_max);
+  bandwidth = (71.4 * (1.0 + (double)pulseskip) * 3.96 / det);
+  printf ("bandwidth = %g\n", bandwidth);
+  l_max = l_min + round (bandwidth * round_par) / round_par;
+  printf ("l_min = %g\n", l_min);
+  printf ("l_max = %g\n", l_max);
 
-optics_start_pos =2.0;
+  optics_start_pos = 2.0;
 
-npulses_declare = npulses;
+  npulses_declare = npulses;
 
-if (width==0.15) {
-      sprintf(BrillianceFile,"HighNESS_Mean_Brilliance_15x15.dat");
-    } else if (width==0.10) {
-      sprintf(BrillianceFile,"HighNESS_Mean_Brilliance_10x10.dat");
-    } else if (width==0.05) {
-      sprintf(BrillianceFile,"HighNESS_Mean_Brilliance_5x5.dat");
-    } else if (width==0.03) {
-      sprintf(BrillianceFile,"HighNESS_Mean_Brilliance_3x3.dat");
-}
+  if (width == 0.15) {
+    sprintf (BrillianceFile, "HighNESS_Mean_Brilliance_15x15.dat");
+  } else if (width == 0.10) {
+    sprintf (BrillianceFile, "HighNESS_Mean_Brilliance_10x10.dat");
+  } else if (width == 0.05) {
+    sprintf (BrillianceFile, "HighNESS_Mean_Brilliance_5x5.dat");
+  } else if (width == 0.03) {
+    sprintf (BrillianceFile, "HighNESS_Mean_Brilliance_3x3.dat");
+  }
 
-if (width==0.15) {
-      coeff1 = 1.0824, coeff2 = 1.8;
-    } else if (width==0.10) {
-      coeff1 = 1.0716, coeff2 = 1.8;
-    } else if (width==0.05) {
-      coeff1 = 1.0575, coeff2 = 1.8;
-    } else if (width==0.03) {
-      coeff1 = 1.0494, coeff2 = 1.9;
-}
-#pragma acc update device(coeff1,coeff2)
+  if (width == 0.15) {
+    coeff1 = 1.0824, coeff2 = 1.8;
+  } else if (width == 0.10) {
+    coeff1 = 1.0716, coeff2 = 1.8;
+  } else if (width == 0.05) {
+    coeff1 = 1.0575, coeff2 = 1.8;
+  } else if (width == 0.03) {
+    coeff1 = 1.0494, coeff2 = 1.9;
+  }
+  #pragma acc update device(coeff1,coeff2)
 
- /* Calculate wavelengths via sqrt(E) -> v and v->k */
- Lmin_source = 2*PI/(V2K*(SE2V*sqrt(Emax)));
- Lmax_source = 2*PI/(V2K*(SE2V*sqrt(Emin)));
- printf("Source Wavelength band: %g %g\n",Lmin_source,Lmax_source);
+  /* Calculate wavelengths via sqrt(E) -> v and v->k */
+  Lmin_source = 2 * PI / (V2K * (SE2V * sqrt (Emax)));
+  Lmax_source = 2 * PI / (V2K * (SE2V * sqrt (Emin)));
+  printf ("Source Wavelength band: %g %g\n", Lmin_source, Lmax_source);
 %}
 
 //-------------------------------------------------------------------------------------------//

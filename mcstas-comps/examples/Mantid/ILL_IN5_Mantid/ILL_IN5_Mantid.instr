@@ -44,31 +44,31 @@ DEFINE INSTRUMENT ILL_IN5_Mantid(lambda=4.5,dlambda=0.05,speed=8500, ratio=0.5, 
 DECLARE
 %{
 
-//---Guide (1st part of guide) --------------------------------------
+  //---Guide (1st part of guide) --------------------------------------
   double L_Guide1, L_Guide21;
-  double L_Guide22, L_Guide23;             // gerade dimensions
+  double L_Guide22, L_Guide23; // gerade dimensions
   double L_Guide3, L_Guide41;
   double L_Guide42, L_Guide43;
   double L_Guide44, L_Guide45;
   double L_Collimator, L_CollSample;
-  double L_gap, disk_gap,mono_gap;
+  double L_gap, disk_gap, mono_gap;
   //---Reactor & Krumm Guide coating (2nd part of guide) ------------
-  double alt_Guide_Qc,alt_Guide_Ro,alt_Guide_alpha,alt_Guide_W;
+  double alt_Guide_Qc, alt_Guide_Ro, alt_Guide_alpha, alt_Guide_W;
   //---Neue Guide coating--------------------------------------------
-  double Guide_Qc,Guide_Ro,Guide_alpha,Guide_W;
+  double Guide_Qc, Guide_Ro, Guide_alpha, Guide_W;
   //---Choppers-------------------------------------------------------
-  double Ch_mean_R[7];               // <R> = rotation axis - guide axis
-  double Ch_width[7],Ch_height[7];   // slots widht and height
-  double Ch_alpha[7];                // angular aperture of choppers
-  double Ch_phase[7];                // matching (phase) time for choppers
-  double Ch_phase_angle[7];          // matching (angle) for choppers
-  double Ch_Ltot[7];                 // distance - ref_time chopper
-  double Ch_Vp[7];                   // angular velocity of choppers
-  double disk_N;                     // slot number on the disks
+  double Ch_mean_R[7];              // <R> = rotation axis - guide axis
+  double Ch_width[7], Ch_height[7]; // slots widht and height
+  double Ch_alpha[7];               // angular aperture of choppers
+  double Ch_phase[7];               // matching (phase) time for choppers
+  double Ch_phase_angle[7];         // matching (angle) for choppers
+  double Ch_Ltot[7];                // distance - ref_time chopper
+  double Ch_Vp[7];                  // angular velocity of choppers
+  double disk_N;                    // slot number on the disks
 
-//---Sample-by-itself---------------------------------------------------
+  //---Sample-by-itself---------------------------------------------------
   double L_sample;
-//---Detector PSD-------------------------------------------------------
+  //---Detector PSD-------------------------------------------------------
   double ang_ini, ang_fin, det_angle;
 %}
 
@@ -77,92 +77,91 @@ DECLARE
 INITIALIZE
 %{
   int i;
-  double v0;                         // neutron mean velocity
+  double v0; // neutron mean velocity
 
-//==========================================================================
-//                 Guide
-//==========================================================================
-  L_gap     = 0.2130;     // gap VTE+OT-H16
-  L_Guide1  = 4.3900;     // for gerade Guide1
-  L_Guide21 = 0.6950;     // for gerade Guide21
-  L_Guide22 = 0.1300;     // for gerade Guide22
-  L_Guide23 = 0.69500;    // for gerade Guide23
-  disk_gap  = 0.02;       // full gap at choppers
-  L_Guide3  = 5.5125;     // for gerade Guide3
-  L_Guide41 = 0.7425;     // for gerade Guide41
-  L_Guide42 = 0.0350;     // for gerade Guide42
-  L_Guide43 = 0.7500;     // for gerade Guide43
-  L_Guide44 = 0.0350;     // for gerade Guide44
-  L_Guide45 = 0.7900;     // for gerade Guide45
-  mono_gap  = 0.0300;     // gap for the 1st monitor
-  L_Collimator= 0.1300;           // for gerade Collimator
-  L_CollSample= 0.2400-0.025;     // the sample chamber size & keep
+  //==========================================================================
+  //                 Guide
+  //==========================================================================
+  L_gap = 0.2130;                // gap VTE+OT-H16
+  L_Guide1 = 4.3900;             // for gerade Guide1
+  L_Guide21 = 0.6950;            // for gerade Guide21
+  L_Guide22 = 0.1300;            // for gerade Guide22
+  L_Guide23 = 0.69500;           // for gerade Guide23
+  disk_gap = 0.02;               // full gap at choppers
+  L_Guide3 = 5.5125;             // for gerade Guide3
+  L_Guide41 = 0.7425;            // for gerade Guide41
+  L_Guide42 = 0.0350;            // for gerade Guide42
+  L_Guide43 = 0.7500;            // for gerade Guide43
+  L_Guide44 = 0.0350;            // for gerade Guide44
+  L_Guide45 = 0.7900;            // for gerade Guide45
+  mono_gap = 0.0300;             // gap for the 1st monitor
+  L_Collimator = 0.1300;         // for gerade Collimator
+  L_CollSample = 0.2400 - 0.025; // the sample chamber size & keep
 
-  printf("Instrument: %s (IN5 disk chopper time-of-flight spectrometer).\n  Wavelength lambda=%g [Angs]\n",
-    NAME_INSTRUMENT, lambda);
+  printf ("Instrument: %s (IN5 disk chopper time-of-flight spectrometer).\n  Wavelength lambda=%g [Angs]\n", NAME_INSTRUMENT, lambda);
 
   // Alt Guide coating
-  alt_Guide_Qc    = 0.021745; // for m=1 alpha and W aren't used.
-  alt_Guide_Ro    = 0.995;
+  alt_Guide_Qc = 0.021745; // for m=1 alpha and W aren't used.
+  alt_Guide_Ro = 0.995;
   alt_Guide_alpha = 6.07;
-  alt_Guide_W     = 0.0023;
+  alt_Guide_W = 0.0023;
   // New Guide and super-mirors
-  Guide_Qc    = 0.02275;
-  Guide_Ro    = 0.996;
+  Guide_Qc = 0.02275;
+  Guide_Ro = 0.996;
   Guide_alpha = 5.75;
-  Guide_W     = 0.00125;
+  Guide_W = 0.00125;
 
-//==========================================================================
-//                 Choppers
-//==========================================================================
-  Ch_mean_R[0]  =  0.285;            //
-  Ch_mean_R[1]  =  0.285;            //
-  Ch_mean_R[2]  =  0.285;            //
-  Ch_mean_R[3]  =  0.299;            // <R> = rotation axis - guide axis
-  Ch_mean_R[4]  =  0.299;            //
-  Ch_mean_R[5]  =  0.304;            //
-  Ch_mean_R[6]  =  0.304;            //
+  //==========================================================================
+  //                 Choppers
+  //==========================================================================
+  Ch_mean_R[0] = 0.285; //
+  Ch_mean_R[1] = 0.285; //
+  Ch_mean_R[2] = 0.285; //
+  Ch_mean_R[3] = 0.299; // <R> = rotation axis - guide axis
+  Ch_mean_R[4] = 0.299; //
+  Ch_mean_R[5] = 0.304; //
+  Ch_mean_R[6] = 0.304; //
 
-  Ch_height[0]  =  0.2;              //
-  Ch_height[1]  =  0.17   ;          //
-  Ch_height[2]  =  0.16813;          //
-  Ch_height[3]  =  0.081;            // Height of the disk which "see" the guide
-  Ch_height[4]  =  0.08031;          //
-  Ch_height[5]  =  0.07069;          //
-  Ch_height[6]  =  0.0700;           //
+  Ch_height[0] = 0.2;     //
+  Ch_height[1] = 0.17;    //
+  Ch_height[2] = 0.16813; //
+  Ch_height[3] = 0.081;   // Height of the disk which "see" the guide
+  Ch_height[4] = 0.08031; //
+  Ch_height[5] = 0.07069; //
+  Ch_height[6] = 0.0700;  //
 
-  Ch_alpha[0]   =  9.0;              //
-  Ch_alpha[1]   =  9.0;              //
-  Ch_alpha[2]   =  9.0;              //
-  Ch_alpha[3]   =  9.5;              // angular apperture of choppers [degrees]
-  Ch_alpha[4]   =  9.5;              //
-  Ch_alpha[5]   =  3.25;             //
-  Ch_alpha[6]   =  3.25;             //
+  Ch_alpha[0] = 9.0;  //
+  Ch_alpha[1] = 9.0;  //
+  Ch_alpha[2] = 9.0;  //
+  Ch_alpha[3] = 9.5;  // angular apperture of choppers [degrees]
+  Ch_alpha[4] = 9.5;  //
+  Ch_alpha[5] = 3.25; //
+  Ch_alpha[6] = 3.25; //
 
-  disk_N  = 2;
+  disk_N = 2;
 
-  for (i=1;i<=6;i++){
-     Ch_Vp[i]    = 0.0;
-     Ch_Ltot[i]  = 0.0;
-     //printf("Ch%d: Rmin = %f, alpha = %f\n",i,Ch_mean_R[i],Ch_alpha[i]);
-     //printf("Alpha_guide at Ch. %d = %f deg\n",i,Gu_alpha[i]*180/PI);
+  for (i = 1; i <= 6; i++) {
+    Ch_Vp[i] = 0.0;
+    Ch_Ltot[i] = 0.0;
+    // printf("Ch%d: Rmin = %f, alpha = %f\n",i,Ch_mean_R[i],Ch_alpha[i]);
+    // printf("Alpha_guide at Ch. %d = %f deg\n",i,Gu_alpha[i]*180/PI);
   }
 
-  if (speed==0){
-    printf("FATAL ERROR: Chopper speed = 0 !");
-    exit(-1);
+  if (speed == 0) {
+    printf ("FATAL ERROR: Chopper speed = 0 !");
+    exit (-1);
   }
 
   // set the choppers speed [rad/s]
-  Ch_Vp[0]   =  speed*2*PI/60;
-  Ch_Vp[1]   =  speed*2*PI/60;
-  Ch_Vp[2]   =  speed*2*PI/60;
-  Ch_Vp[3]   =  speed*2*PI/60*ratio;
-  Ch_Vp[4]   =  speed*2*PI/60;
-  Ch_Vp[5]   =  speed*2*PI/60;
-  Ch_Vp[6]   =  speed*2*PI/60;
+  Ch_Vp[0] = speed * 2 * PI / 60;
+  Ch_Vp[1] = speed * 2 * PI / 60;
+  Ch_Vp[2] = speed * 2 * PI / 60;
+  Ch_Vp[3] = speed * 2 * PI / 60 * ratio;
+  Ch_Vp[4] = speed * 2 * PI / 60;
+  Ch_Vp[5] = speed * 2 * PI / 60;
+  Ch_Vp[6] = speed * 2 * PI / 60;
 
-  v0  = 3956.035/lambda;
+  v0 = 3956.035 / lambda;
 
   //----------------------------------------------------------------
   // Compute the phases of each choppers
@@ -172,36 +171,31 @@ INITIALIZE
   // 2nd compute the phase as distance/velocity, it means, the time delay
   //----------------------------------------------------------------
 
-
   Ch_Ltot[0] = 0;
-  Ch_Ltot[1] = L_gap+L_Guide1+0.0003+L_Guide21+disk_gap/2.0;
-  Ch_Ltot[2] = Ch_Ltot[1]+disk_gap+L_Guide22;
-  Ch_Ltot[3] = Ch_Ltot[2]+disk_gap+L_Guide23+L_Guide3+L_Guide41+2*0.0003;
-  Ch_Ltot[4] = Ch_Ltot[3]+disk_gap+L_Guide42;
-  Ch_Ltot[5] = Ch_Ltot[4]+disk_gap+L_Guide43;
-  Ch_Ltot[6] = Ch_Ltot[5]+disk_gap+L_Guide44;
+  Ch_Ltot[1] = L_gap + L_Guide1 + 0.0003 + L_Guide21 + disk_gap / 2.0;
+  Ch_Ltot[2] = Ch_Ltot[1] + disk_gap + L_Guide22;
+  Ch_Ltot[3] = Ch_Ltot[2] + disk_gap + L_Guide23 + L_Guide3 + L_Guide41 + 2 * 0.0003;
+  Ch_Ltot[4] = Ch_Ltot[3] + disk_gap + L_Guide42;
+  Ch_Ltot[5] = Ch_Ltot[4] + disk_gap + L_Guide43;
+  Ch_Ltot[6] = Ch_Ltot[5] + disk_gap + L_Guide44;
 
-
-  for (i=0;i<=6;i++)
-  {
-    Ch_phase[i]  =  Ch_Ltot[i]/v0;
-    printf("Chopper %d: L=%lf [m] V=%lf [rad/s] Phase=%f [mu-sec]"
-           "           op-times(%lf+n*%lf)s +/- %lf\n",
-            i,Ch_Ltot[i],Ch_Vp[i], Ch_phase[i]*1.0e+6,
-            Ch_phase[i],PI/Ch_Vp[i],2*PI/Ch_Vp[i]*Ch_alpha[i]/360.0);
+  for (i = 0; i <= 6; i++) {
+    Ch_phase[i] = Ch_Ltot[i] / v0;
+    printf ("Chopper %d: L=%lf [m] V=%lf [rad/s] Phase=%f [mu-sec]"
+            "           op-times(%lf+n*%lf)s +/- %lf\n",
+            i, Ch_Ltot[i], Ch_Vp[i], Ch_phase[i] * 1.0e+6, Ch_phase[i], PI / Ch_Vp[i], 2 * PI / Ch_Vp[i] * Ch_alpha[i] / 360.0);
   }
 
-//========================================
-//   Actual sample and detector
-//========================================
-  thickness    = 0.0125;
-  radius    = 0.015;
-  height     = 0.06;
+  //========================================
+  //   Actual sample and detector
+  //========================================
+  thickness = 0.0125;
+  radius = 0.015;
+  height = 0.06;
 
-  ang_ini = -11.9175;            //angular range of de detector in degrees
-  ang_fin = 134.8172;            //
-  det_angle = fabs(ang_fin-ang_ini)/2.0 + ang_ini;
-
+  ang_ini = -11.9175; // angular range of de detector in degrees
+  ang_fin = 134.8172; //
+  det_angle = fabs (ang_fin - ang_ini) / 2.0 + ang_ini;
 %}
 
 
@@ -435,7 +429,8 @@ AT (0,0,0) RELATIVE arm2
 ROTATED (0,0,0) RELATIVE arm2
 EXTEND
 %{
-   if(!SCATTERED) ABSORB;
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 /*------------------------------*/

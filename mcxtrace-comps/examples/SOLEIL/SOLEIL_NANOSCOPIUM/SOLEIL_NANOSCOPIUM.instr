@@ -51,65 +51,69 @@ DEFINE INSTRUMENT SOLEIL_NANOSCOPIUM(NANO_E0=11, NANO_dE=1, NANO_Emono=0, int NA
 
 DECLARE
 %{
-    double NANO_angle_dcm; // incident angle on monochromator -> depends on energy wanted
-    double NANO_delta_dcm; // translation of the second crystal according to the energy selected
-    char   NANO_material_coating_m2[20];
-    double NANO_E1_target;  // First harmonic coresponding to the energy selected
-    // double f_fresnel;  // focal length of the fresnel zone plate (depends on energy selected)
+  double NANO_angle_dcm; // incident angle on monochromator -> depends on energy wanted
+  double NANO_delta_dcm; // translation of the second crystal according to the energy selected
+  char NANO_material_coating_m2[20];
+  double NANO_E1_target; // First harmonic coresponding to the energy selected
+                         // double f_fresnel;  // focal length of the fresnel zone plate (depends on energy selected)
 %}
 
 INITIALIZE
 %{
   {
     // COMPUTE THE BRAGG ANGLE -------------------------------------------------------------
-    if (NANO_Emono==0) NANO_Emono=NANO_E0;
-    
-    // check if NANO_Emono is accessible and calculate the coresponding Bragg angle (if possible)
-    if (NANO_E0-NANO_dE < NANO_Emono && NANO_Emono < NANO_E0+NANO_dE) {
+    if (NANO_Emono == 0)
+      NANO_Emono = NANO_E0;
 
-      double arg= (12.39842*sqrt(3)) / (2*5.4309*NANO_Emono);
-      if (fabs(arg) > 1)
-        exit(printf("%s: ERROR: Monochromator can not reach this energy.\n", NAME_INSTRUMENT));
-       NANO_angle_dcm = RAD2DEG*asin(arg);
-       NANO_delta_dcm = 0.02 / tan(2.0*DEG2RAD*NANO_angle_dcm);
+    // check if NANO_Emono is accessible and calculate the coresponding Bragg angle (if possible)
+    if (NANO_E0 - NANO_dE < NANO_Emono && NANO_Emono < NANO_E0 + NANO_dE) {
+
+      double arg = (12.39842 * sqrt (3)) / (2 * 5.4309 * NANO_Emono);
+      if (fabs (arg) > 1)
+        exit (printf ("%s: ERROR: Monochromator can not reach this energy.\n", NAME_INSTRUMENT));
+      NANO_angle_dcm = RAD2DEG * asin (arg);
+      NANO_delta_dcm = 0.02 / tan (2.0 * DEG2RAD * NANO_angle_dcm);
     } else {
-      exit(printf("%s: ERROR: Monochromator energy is outside the Undulator bandwidth.\n", NAME_INSTRUMENT));
+      exit (printf ("%s: ERROR: Monochromator energy is outside the Undulator bandwidth.\n", NAME_INSTRUMENT));
     }
 
     // COMPUTE THE 1st HARMONIC FOR UNDULATOR ---------------------------------------------
     // search the largest odd harmonic so that K is valid (K>0 and K<K_max)
     double K_max = 1.95;
-    int harmonic=1;
-    double K=0;
-    double Ee=2.75; // in GeV
+    int harmonic = 1;
+    double K = 0;
+    double Ee = 2.75;     // in GeV
     double lambda_u = 18; // in cm
 
-    while ((K<=0 || K>K_max ) && harmonic < 51) {  // check if K is valid for the undulator
-        NANO_E1_target = NANO_E0 / harmonic;
-        double K2 = 2.0*( (0.95*Ee*Ee)/(NANO_E1_target*lambda_u) - 1);
+    while ((K <= 0 || K > K_max) && harmonic < 51) { // check if K is valid for the undulator
+      NANO_E1_target = NANO_E0 / harmonic;
+      double K2 = 2.0 * ((0.95 * Ee * Ee) / (NANO_E1_target * lambda_u) - 1);
 
-        if (K2>=0) K = sqrt(K2);
-        harmonic += 2;
+      if (K2 >= 0)
+        K = sqrt (K2);
+      harmonic += 2;
     }
-    harmonic -=2;
-    if (harmonic==51) {printf("Harmonic = %d, has stopped. NANO_E1_target = %g and K = %g \n", harmonic,NANO_E1_target, K);}
-    printf("With the selected energy %g keV, the calculated first harmonic is : harmonic %d = %g keV. \n", NANO_E0, harmonic, NANO_E1_target);
-    printf("The corresponding K is : %g\n", K);
+    harmonic -= 2;
+    if (harmonic == 51) {
+      printf ("Harmonic = %d, has stopped. NANO_E1_target = %g and K = %g \n", harmonic, NANO_E1_target, K);
+    }
+    printf ("With the selected energy %g keV, the calculated first harmonic is : harmonic %d = %g keV. \n", NANO_E0, harmonic, NANO_E1_target);
+    printf ("The corresponding K is : %g\n", K);
 
     // SET STRIPE USED IN M2 MIRROR --------------------------------------------------------
-    if (NANO_coating_m2==0) {
-        // uncoated surface_
-        sprintf(NANO_material_coating_m2,"Si.txt");
-    } else if (NANO_coating_m2==1) {
-        // coated surface
-        sprintf(NANO_material_coating_m2,"Rh.txt");
+    if (NANO_coating_m2 == 0) {
+      // uncoated surface_
+      sprintf (NANO_material_coating_m2, "Si.txt");
+    } else if (NANO_coating_m2 == 1) {
+      // coated surface
+      sprintf (NANO_material_coating_m2, "Rh.txt");
     } else {
-        exit(printf("%s: ERROR: Invalid coating for M2, must be 0 (uncoated) or 1 (coated).\n", NAME_INSTRUMENT));
+      exit (printf ("%s: ERROR: Invalid coating for M2, must be 0 (uncoated) or 1 (coated).\n", NAME_INSTRUMENT));
     }
     /*
     // COMPUTE FOCAL LENGTH OF ZONE PLATE
-    // the beam is approximately 100micrometers extended while entering in the zone plate -> diameter will be 100e-6m. We want a 50nm beam after the zone plate (Rayleigh criterion) delta_r_N = 40nm.
-    f_fresnel = (100e-6 * 40e-9 * NANO_E0) / 12.39842;
+    // the beam is approximately 100micrometers extended while entering in the zone plate -> diameter will be 100e-6m. We want a 50nm beam after the zone plate
+    (Rayleigh criterion) delta_r_N = 40nm. f_fresnel = (100e-6 * 40e-9 * NANO_E0) / 12.39842;
     */
   }
 %}
@@ -401,7 +405,8 @@ AT (0, 0, 0)                      RELATIVE PREVIOUS
 ROTATED (0, RAD2DEG*NANO_angle_kb1, 0) RELATIVE PREVIOUS
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB; 
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT NANO_kb_beam_deviation = Arm()
@@ -420,7 +425,8 @@ AT (0, 0, 0.105)                   RELATIVE PREVIOUS
 ROTATED (0, -RAD2DEG*NANO_angle_kb2, 0) RELATIVE PREVIOUS
 EXTEND
 %{ 
-	if (!SCATTERED) ABSORB; 
+  if (!SCATTERED)
+    ABSORB;
 %}
 
 COMPONENT NANO_kb_out = Arm()

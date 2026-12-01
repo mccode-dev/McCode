@@ -173,185 +173,194 @@ DECLARE
   } machine_hkl;
 
   struct machine_real_struct {
-    double a1,a2,a3,a4,a5,a6;
+    double a1, a2, a3, a4, a5, a6;
     double rmh, rmv, rah, rav;
     double qm, qs, qt[3];
-    char   message[256];
+    char message[256];
   } machine_real;
 
-  struct machine_real_struct qhkl2angles(
-    struct sample_struct      sample,
-    struct machine_hkl_struct machine_hkl,
-    struct machine_real_struct machine_real) {
+  struct machine_real_struct
+  qhkl2angles (struct sample_struct sample, struct machine_hkl_struct machine_hkl, struct machine_real_struct machine_real) {
 
-      /* code from TASMAD/t_rlp.F:SETRLP */
-      double qhkl[3];
-      double alpha[3];
-      double a[3];
-      double aspv[3][2];
-      double cosa[3], sina[3];
-      double cosb[3], sinb[3];
-      double b[3], c[3], s[4][4];
-      double vv[3][3], bb[3][3];
-      double arg, cc;
-      int i,j,k,l,m,n;
-      char liquid_case=1;
-      /* transfer parameters to local arrays */
-      qhkl[0]   = machine_hkl.qh; /* HKL target */
-      qhkl[1]   = machine_hkl.qk;
-      qhkl[2]   = machine_hkl.ql;
-      alpha[0]  = sample.aa; /* cell angles */
-      alpha[1]  = sample.bb;
-      alpha[2]  = sample.cc;
-      a[0]      = sample.as; /* cell parameters */
-      a[1]      = sample.bs;
-      a[2]      = sample.cs;
-      aspv[0][0]= sample.ax; /* cell axis A */
-      aspv[1][0]= sample.ay;
-      aspv[2][0]= sample.az;
-      aspv[0][1]= sample.bx; /* cell axis B */
-      aspv[1][1]= sample.by;
-      aspv[2][1]= sample.bz;
+    /* code from TASMAD/t_rlp.F:SETRLP */
+    double qhkl[3];
+    double alpha[3];
+    double a[3];
+    double aspv[3][2];
+    double cosa[3], sina[3];
+    double cosb[3], sinb[3];
+    double b[3], c[3], s[4][4];
+    double vv[3][3], bb[3][3];
+    double arg, cc;
+    int i, j, k, l, m, n;
+    char liquid_case = 1;
+    /* transfer parameters to local arrays */
+    qhkl[0] = machine_hkl.qh; /* HKL target */
+    qhkl[1] = machine_hkl.qk;
+    qhkl[2] = machine_hkl.ql;
+    alpha[0] = sample.aa; /* cell angles */
+    alpha[1] = sample.bb;
+    alpha[2] = sample.cc;
+    a[0] = sample.as; /* cell parameters */
+    a[1] = sample.bs;
+    a[2] = sample.cs;
+    aspv[0][0] = sample.ax; /* cell axis A */
+    aspv[1][0] = sample.ay;
+    aspv[2][0] = sample.az;
+    aspv[0][1] = sample.bx; /* cell axis B */
+    aspv[1][1] = sample.by;
+    aspv[2][1] = sample.bz;
 
-      /* default return values */
-      strcpy(machine_real.message, "");
-      machine_real.a3 = machine_real.a4 = 0;
-      machine_real.a1 = machine_real.a5 = 0;
+    /* default return values */
+    strcpy (machine_real.message, "");
+    machine_real.a3 = machine_real.a4 = 0;
+    machine_real.a1 = machine_real.a5 = 0;
 
-      /* if using HKL positioning in crystal (QM = 0) */
-      if (machine_real.qm <= 0) {
-        liquid_case = 0;
-        /* compute reciprocal cell */
-        for (i=0; i< 3; i++)
-          if (a[i] <=0) sprintf(machine_real.message, "Lattice parameters a[%i]=%g", i, a[i]);
-          else {
-            a[i]    /= 2*PI;
-            alpha[i]*= DEG2RAD;
-            cosa[i]  = cos(alpha[i]);
-            sina[i]  = sin(alpha[i]);
-          }
-        cc = cosa[0]*cosa[0]+cosa[1]*cosa[1]+cosa[2]*cosa[2]; /* norm */
-        cc = 1 + 2*cosa[0]*cosa[1]*cosa[2] - cc;
-        if (cc <= 0) sprintf(machine_real.message, "Lattice angles (AA,BB,CC) cc=%g", cc);
-        else cc = sqrt(cc);
-
-        if (strlen(machine_real.message)) return machine_real;
-
-        /* compute bb */
-        j=1; k=2;
-        for (i=0; i<3; i++) {
-          b[i] = sina[i]/(a[i]*cc);
-          cosb[i] = (cosa[j]*cosa[k] - cosa[i])/(sina[j]*sina[k]);
-          sinb[i] = sqrt(1 - cosb[i]*cosb[i]);
-          j=k; k=i;
+    /* if using HKL positioning in crystal (QM = 0) */
+    if (machine_real.qm <= 0) {
+      liquid_case = 0;
+      /* compute reciprocal cell */
+      for (i = 0; i < 3; i++)
+        if (a[i] <= 0)
+          sprintf (machine_real.message, "Lattice parameters a[%i]=%g", i, a[i]);
+        else {
+          a[i] /= 2 * PI;
+          alpha[i] *= DEG2RAD;
+          cosa[i] = cos (alpha[i]);
+          sina[i] = sin (alpha[i]);
         }
-
-        bb[0][0] = b[0];
-        bb[1][0] = 0;
-        bb[2][0] = 0;
-        bb[0][1] = b[1]*cosb[2];
-        bb[1][1] = b[1]*sinb[2];
-        bb[2][1] = 0;
-        bb[0][2] = b[2]*cosb[1];
-        bb[1][2] =-b[2]*sinb[1]*cosa[0];
-        bb[2][2] = 1/a[2];
-
-        /* compute vv */
-        for (k=0; k< 3; k++)
-          for (i=0; i< 3; i++) vv[k][i] = 0;
-
-        for (k=0; k< 2; k++)
-          for (i=0; i< 3; i++)
-            for (j=0; j< 3; j++)
-              vv[k][i] += bb[i][j]*aspv[j][k];
-
-        for (m=2; m>=1; m--)
-          for (n=0; n<3; n++) {
-            i = (int)fmod(m+1,3); j= (int)fmod(m+2,3);
-            k = (int)fmod(n+1,3); l= (int)fmod(n+2,3);
-            vv[m][n]=vv[i][k]*vv[j][l]-vv[i][l]*vv[j][k];
-          }
-
-        for (i=0; i< 3; i++) { /* compute norm(vv) */
-          c[i]=0;
-          for (j=0; j< 3; j++)
-            c[i] += vv[i][j]*vv[i][j];
-          if (c[i]>0) c[i] =  sqrt(c[i]);
-          else {
-            sprintf(machine_real.message, "Vectors A and B, c[%i]=%g", i, c[i]);
-            return machine_real;
-          }
-        }
-
-        for (i=0; i< 3; i++) /* normalize vv */
-          for (j=0; j< 3; j++)
-            vv[j][i] /= c[j];
-
-        for (i=0; i< 3; i++) /* compute S */
-          for (j=0; j< 3; j++) {
-            s[i][j] = 0;
-            for (k=0; k< 3; k++)
-              s[i][j] += vv[i][k]*bb[k][j];
-          }
-        s[3][3]=1;
-        for (i=0;  i< 3;  i++)  s[3][i]=s[i][3]=0;
-
-        /* compute q modulus and transverse component */
-        machine_real.qs = 0;
-        for (i=0; i< 3; i++) {
-          machine_real.qt[i] = 0;
-          for (j=0; j< 3; j++) machine_real.qt[i] += qhkl[j]*s[i][j];
-          machine_real.qs += machine_real.qt[i]*machine_real.qt[i];
-        }
-        if (machine_real.qs > 0) machine_real.qm = sqrt(machine_real.qs);
-        else sprintf(machine_real.message, "Q modulus too small QM^2=%g", machine_real.qs);
-      } else {
-        machine_real.qs = machine_real.qm*machine_real.qm;
-      }
-      /* end if  qm <= 0 ********************************************* */
-
-      /* positioning of monochromator and analyser */
-      arg = PI/machine_hkl.dm/machine_hkl.ki;
-      if (fabs(arg > 1))
-        sprintf(machine_real.message, "Monochromator can not reach this KI. arg=%g", arg);
-      else {
-        if (machine_hkl.dm <= 0 || machine_hkl.ki <= 0)
-          strcpy(machine_real.message, "Monochromator DM=0 or KI=0.");
-        else
-          machine_real.a1 = asin(arg)*RAD2DEG;
-        machine_real.a1 *= machine_hkl.sm;
-      }
-      machine_real.a2=2*machine_real.a1;
-
-      arg = PI/machine_hkl.da/machine_hkl.kf;
-      if (fabs(arg > 1))
-        sprintf(machine_real.message, "Analyzer can not reach this KF. arg=%g",arg);
-      else {
-        if (machine_hkl.da <= 0 || machine_hkl.kf <= 0)
-          strcpy(machine_real.message, "Analyzer DA=0 or KF=0.");
-        else
-          machine_real.a5 = asin(arg)*RAD2DEG;
-        machine_real.a5 *= machine_hkl.sa;
-      }
-      machine_real.a6=2*machine_real.a5;
-      if (strlen(machine_real.message)) return machine_real;
-
-
-      /* code from TASMAD/t_conv.F:SAM_CASE */
-      arg = (machine_hkl.ki*machine_hkl.ki + machine_hkl.kf*machine_hkl.kf - machine_real.qs)
-          / (2*machine_hkl.ki*machine_hkl.kf);
-      if (fabs(arg) < 1)
-        machine_real.a4 = RAD2DEG*acos(arg);
+      cc = cosa[0] * cosa[0] + cosa[1] * cosa[1] + cosa[2] * cosa[2]; /* norm */
+      cc = 1 + 2 * cosa[0] * cosa[1] * cosa[2] - cc;
+      if (cc <= 0)
+        sprintf (machine_real.message, "Lattice angles (AA,BB,CC) cc=%g", cc);
       else
-        sprintf(machine_real.message, "Q modulus too big. Can not close triangle. arg=%g", arg);
-      machine_real.a4 *= machine_hkl.ss;
+        cc = sqrt (cc);
 
-      if (!liquid_case) { /* compute a3 in crystals */
-        machine_real.a3 =
-            -atan2(machine_real.qt[1],machine_real.qt[0])
-            -acos( (machine_hkl.kf*machine_hkl.kf-machine_real.qs-machine_hkl.ki*machine_hkl.ki)
-                  /(-2*machine_real.qm*machine_hkl.ki) );
-        machine_real.a3 *= RAD2DEG*(machine_real.a4 > 0 ? 1 : -1 );
+      if (strlen (machine_real.message))
+        return machine_real;
+
+      /* compute bb */
+      j = 1;
+      k = 2;
+      for (i = 0; i < 3; i++) {
+        b[i] = sina[i] / (a[i] * cc);
+        cosb[i] = (cosa[j] * cosa[k] - cosa[i]) / (sina[j] * sina[k]);
+        sinb[i] = sqrt (1 - cosb[i] * cosb[i]);
+        j = k;
+        k = i;
+      }
+
+      bb[0][0] = b[0];
+      bb[1][0] = 0;
+      bb[2][0] = 0;
+      bb[0][1] = b[1] * cosb[2];
+      bb[1][1] = b[1] * sinb[2];
+      bb[2][1] = 0;
+      bb[0][2] = b[2] * cosb[1];
+      bb[1][2] = -b[2] * sinb[1] * cosa[0];
+      bb[2][2] = 1 / a[2];
+
+      /* compute vv */
+      for (k = 0; k < 3; k++)
+        for (i = 0; i < 3; i++)
+          vv[k][i] = 0;
+
+      for (k = 0; k < 2; k++)
+        for (i = 0; i < 3; i++)
+          for (j = 0; j < 3; j++)
+            vv[k][i] += bb[i][j] * aspv[j][k];
+
+      for (m = 2; m >= 1; m--)
+        for (n = 0; n < 3; n++) {
+          i = (int)fmod (m + 1, 3);
+          j = (int)fmod (m + 2, 3);
+          k = (int)fmod (n + 1, 3);
+          l = (int)fmod (n + 2, 3);
+          vv[m][n] = vv[i][k] * vv[j][l] - vv[i][l] * vv[j][k];
+        }
+
+      for (i = 0; i < 3; i++) { /* compute norm(vv) */
+        c[i] = 0;
+        for (j = 0; j < 3; j++)
+          c[i] += vv[i][j] * vv[i][j];
+        if (c[i] > 0)
+          c[i] = sqrt (c[i]);
+        else {
+          sprintf (machine_real.message, "Vectors A and B, c[%i]=%g", i, c[i]);
+          return machine_real;
+        }
+      }
+
+      for (i = 0; i < 3; i++) /* normalize vv */
+        for (j = 0; j < 3; j++)
+          vv[j][i] /= c[j];
+
+      for (i = 0; i < 3; i++) /* compute S */
+        for (j = 0; j < 3; j++) {
+          s[i][j] = 0;
+          for (k = 0; k < 3; k++)
+            s[i][j] += vv[i][k] * bb[k][j];
+        }
+      s[3][3] = 1;
+      for (i = 0; i < 3; i++)
+        s[3][i] = s[i][3] = 0;
+
+      /* compute q modulus and transverse component */
+      machine_real.qs = 0;
+      for (i = 0; i < 3; i++) {
+        machine_real.qt[i] = 0;
+        for (j = 0; j < 3; j++)
+          machine_real.qt[i] += qhkl[j] * s[i][j];
+        machine_real.qs += machine_real.qt[i] * machine_real.qt[i];
+      }
+      if (machine_real.qs > 0)
+        machine_real.qm = sqrt (machine_real.qs);
+      else
+        sprintf (machine_real.message, "Q modulus too small QM^2=%g", machine_real.qs);
+    } else {
+      machine_real.qs = machine_real.qm * machine_real.qm;
+    }
+    /* end if  qm <= 0 ********************************************* */
+
+    /* positioning of monochromator and analyser */
+    arg = PI / machine_hkl.dm / machine_hkl.ki;
+    if (fabs (arg > 1))
+      sprintf (machine_real.message, "Monochromator can not reach this KI. arg=%g", arg);
+    else {
+      if (machine_hkl.dm <= 0 || machine_hkl.ki <= 0)
+        strcpy (machine_real.message, "Monochromator DM=0 or KI=0.");
+      else
+        machine_real.a1 = asin (arg) * RAD2DEG;
+      machine_real.a1 *= machine_hkl.sm;
+    }
+    machine_real.a2 = 2 * machine_real.a1;
+
+    arg = PI / machine_hkl.da / machine_hkl.kf;
+    if (fabs (arg > 1))
+      sprintf (machine_real.message, "Analyzer can not reach this KF. arg=%g", arg);
+    else {
+      if (machine_hkl.da <= 0 || machine_hkl.kf <= 0)
+        strcpy (machine_real.message, "Analyzer DA=0 or KF=0.");
+      else
+        machine_real.a5 = asin (arg) * RAD2DEG;
+      machine_real.a5 *= machine_hkl.sa;
+    }
+    machine_real.a6 = 2 * machine_real.a5;
+    if (strlen (machine_real.message))
+      return machine_real;
+
+    /* code from TASMAD/t_conv.F:SAM_CASE */
+    arg = (machine_hkl.ki * machine_hkl.ki + machine_hkl.kf * machine_hkl.kf - machine_real.qs) / (2 * machine_hkl.ki * machine_hkl.kf);
+    if (fabs (arg) < 1)
+      machine_real.a4 = RAD2DEG * acos (arg);
+    else
+      sprintf (machine_real.message, "Q modulus too big. Can not close triangle. arg=%g", arg);
+    machine_real.a4 *= machine_hkl.ss;
+
+    if (!liquid_case) { /* compute a3 in crystals */
+      machine_real.a3 = -atan2 (machine_real.qt[1], machine_real.qt[0])
+                        - acos ((machine_hkl.kf * machine_hkl.kf - machine_real.qs - machine_hkl.ki * machine_hkl.ki) / (-2 * machine_real.qm * machine_hkl.ki));
+      machine_real.a3 *= RAD2DEG * (machine_real.a4 > 0 ? 1 : -1);
     }
 
     return machine_real;
@@ -362,29 +371,31 @@ DECLARE
 INITIALIZE
 %{
 
-#ifdef OPENACC
+  #ifdef OPENACC
   OpenACC = 1;
-#else
+  #else
   OpenACC = 0;
-#endif
+  #endif
   #pragma acc update device(OpenACC)
 
   double Vi, Vf;
-  char   anglemode = 0;
+  char anglemode = 0;
 
   if (KFIX && FX) {
-    if      (FX == 1) KI = KFIX;
-    else if (FX == 2) KF = KFIX;
+    if (FX == 1)
+      KI = KFIX;
+    else if (FX == 2)
+      KF = KFIX;
   }
 
   /* determine neutron energy from input */
   if (KI && !EI) {
-    Vi = K2V*fabs(KI);
-    EI = VS2E*Vi*Vi;
+    Vi = K2V * fabs (KI);
+    EI = VS2E * Vi * Vi;
   }
   if (KF && !EF) {
-    Vf = K2V*fabs(KF);
-    EF = VS2E*Vf*Vf;
+    Vf = K2V * fabs (KF);
+    EF = VS2E * Vf * Vf;
   }
 
   machine_real.a1 = A1;
@@ -394,171 +405,168 @@ INITIALIZE
   machine_real.a5 = A5;
   machine_real.a6 = A6;
 
-  if (A1 || A2 || A3 || A4 || A5 || A6) anglemode=1;
+  if (A1 || A2 || A3 || A4 || A5 || A6)
+    anglemode = 1;
 
   if (!anglemode) {
     if (!EI && !EF)
-        exit(fprintf(stderr,
-          "templateTAS: ERROR: neutron beam energy is not defined (EI, EF, KI, KF)\n"));
+      exit (fprintf (stderr, "templateTAS: ERROR: neutron beam energy is not defined (EI, EF, KI, KF)\n"));
 
-  /* energy conservation */
-  if (EI)
-    EF = EI - EN;
-  else if (EF)
-    EI = EF + EN;
+    /* energy conservation */
+    if (EI)
+      EF = EI - EN;
+    else if (EF)
+      EI = EF + EN;
 
-  /* determine remaining neutron energies */
-  if (!KI && EI) {
-    Vi = SE2V*sqrt(EI);
-    KI = V2K*Vi;
+    /* determine remaining neutron energies */
+    if (!KI && EI) {
+      Vi = SE2V * sqrt (EI);
+      KI = V2K * Vi;
+    }
+    if (!KF && EF) {
+      Vf = SE2V * sqrt (EF);
+      KF = V2K * Vf;
+    }
+
+    if (!QM && !QH && !QK && !QL)
+      exit (fprintf (stderr, "templateTAS: ERROR: No Q transfer defined (QM, QH, QK, QL)\n"));
+  } else {
+    /* compute KI, KF if angles are consistent */
+    if (!KI && fabs (A2 - 2 * A1) < 0.01) {
+      KI = PI / DM / fabs (sin (DEG2RAD * A1 * SM));
+    }
+    if (!KF && fabs (A6 - 2 * A5) < 0.01) {
+      KF = PI / DA / fabs (sin (DEG2RAD * A5 * SA));
+    }
+    double qs = (KI * KI + KF * KF - cos (A4 * DEG2RAD * SS) * (2 * KI * KF));
+    if (!QM && qs >= 0)
+      QM = sqrt (qs);
+    else
+      fprintf (stderr, "templateTAS: Warning: Can not compute Q-modulus from A4=%g [deg].\n", A4);
   }
-  if (!KF && EF) {
-    Vf = SE2V*sqrt(EF);
-    KF = V2K*Vf;
+
+  /* transfer sample parameters */
+  sample.aa = AA;
+  sample.bb = BB;
+  sample.cc = CC;
+  sample.as = AS;
+  sample.bs = BS;
+  sample.cs = CS;
+  sample.ax = AX;
+  sample.ay = AY;
+  sample.az = AZ;
+  sample.bx = BX;
+  sample.by = BY;
+  sample.bz = BZ;
+
+  /* transfer target parameters */
+  machine_hkl.ki = KI;
+  machine_hkl.kf = KF;
+  machine_hkl.ei = EI;
+  machine_hkl.ef = EF;
+  machine_hkl.qh = QH;
+  machine_hkl.qk = QK;
+  machine_hkl.ql = QL;
+  machine_hkl.en = EN;
+  machine_real.qm = QM;
+
+  if (verbose) {
+    printf ("templateTAS: Detailed TAS configuration\n");
+    printf ("* Incoming beam: EI=%.4g [meV] KI=%.4g [Angs-1] Vi=%g [m/s]\n", EI, KI, Vi);
+    printf ("* Outgoing beam: EF=%.4g [meV] KF=%.4g [Angs-1] Vf=%g [m/s]\n", EF, KF, Vf);
   }
 
-  if (!QM && !QH && !QK && !QL)
-    exit(fprintf(stderr,
-      "templateTAS: ERROR: No Q transfer defined (QM, QH, QK, QL)\n"));
-} else {
-  /* compute KI, KF if angles are consistent */
-  if (!KI && fabs(A2-2*A1) < 0.01) {
-    KI  = PI/DM/fabs(sin(DEG2RAD*A1*SM));
+  /* transfer machine parameters */
+  machine_hkl.l1 = L1;
+  machine_hkl.l2 = L2;
+  machine_hkl.l3 = L3;
+  machine_hkl.l4 = L4;
+  machine_hkl.sm = SM;
+  machine_hkl.ss = SS;
+  machine_hkl.sa = SA;
+  machine_hkl.dm = DM;
+  machine_hkl.da = DA;
+  machine_real.rmv = RMV;
+  machine_real.rmh = RMH;
+  machine_real.rav = RAV;
+  machine_real.rah = RAH;
+  machine_hkl.etam = ETAM;
+  machine_hkl.etaa = ETAA;
+  machine_hkl.alf1 = ALF1;
+  machine_hkl.alf2 = ALF2;
+  machine_hkl.alf3 = ALF3;
+  machine_hkl.alf4 = ALF4;
+  machine_hkl.bet1 = BET1;
+  machine_hkl.bet2 = BET2;
+  machine_hkl.bet3 = BET3;
+  machine_hkl.bet4 = BET4;
+
+  /* geometry tests w/r to collimator lengths */
+  if (machine_hkl.l1 <= 1)
+    fprintf (stderr, "templateTAS: Warning: L1 too short. Min=1\n");
+
+  if (machine_hkl.l2 <= 0.35)
+    exit (fprintf (stderr, "templateTAS: ERROR: L2 too short. Min=0.35\n"));
+
+  if (machine_hkl.l3 <= 0.40)
+    exit (fprintf (stderr, "templateTAS: ERROR: L3 too short. Min=0.40\n"));
+
+  if (machine_hkl.l4 <= 0.24)
+    exit (fprintf (stderr, "templateTAS: ERROR: L4 too short. Min=0.24\n"));
+
+  if (!anglemode) {
+    machine_real = qhkl2angles (sample, machine_hkl, machine_real);
+    if (strlen (machine_real.message))
+      exit (fprintf (stderr, "templateTAS: ERROR: %s [qhkl2angles]\n", machine_real.message));
   }
-  if (!KF && fabs(A6-2*A5) < 0.01) {
-    KF  = PI/DA/fabs(sin(DEG2RAD*A5*SA));
+
+  /* compute optimal curvatures */
+  double L;
+  L = 1 / (1 / L1 + 1 / L2);
+  if (RMV < 0)
+    machine_real.rmv = fabs (2 * L * sin (DEG2RAD * machine_real.a1));
+  if (RMH < 0)
+    machine_real.rmh = fabs (2 * L / sin (DEG2RAD * machine_real.a1));
+  L = 1 / (1 / L3 + 1 / L4);
+  if (RAV < 0)
+    machine_real.rav = fabs (2 * L * sin (DEG2RAD * machine_real.a5));
+  if (RAH < 0)
+    machine_real.rah = fabs (2 * L / sin (DEG2RAD * machine_real.a5));
+
+  if (verbose) {
+    printf ("* Transfer:     EN=%g [meV] QM=%g [Angs-1]\n", EN, machine_real.qm);
+    printf ("Angles: A1=%.4g A2=%.4g A3=%.4g A4=%.4g A5=%.4g A6=%.4g [deg]\n", machine_real.a1, machine_real.a2, machine_real.a3, machine_real.a4,
+            machine_real.a5, machine_real.a6);
+    printf ("Monochromator: DM=%.4g [Angs] RMH=%.4g [m] RMV=%.4g [m] %s\n", machine_hkl.dm, machine_real.rmh, machine_real.rmv,
+            (!machine_real.rmh && !machine_real.rmv ? "flat" : "curved"));
+    printf ("Analyzer:      DA=%.4g [Angs] RAH=%.4g [m] RAV=%.4g [m] %s\n", machine_hkl.da, machine_real.rah, machine_real.rav,
+            (!machine_real.rah && !machine_real.rav ? "flat" : "curved"));
+
+    printf ("Sample:        ");
+    if (strcmp (Sqw_coh, "NULL") && !strstr (Sqw_coh, ".laz") && !strstr (Sqw_coh, ".lau"))
+      printf ("Isotropic (liquid/polymer) %s\n", Sqw_coh);
+    if (!strcmp (Sqw_coh, "NULL"))
+      printf ("Incoherent\n");
+    if (strstr (Sqw_coh, ".laz") || strstr (Sqw_coh, ".lau"))
+      printf ("Powder %s\n", Sqw_coh);
   }
-  double qs=(KI*KI + KF*KF - cos(A4*DEG2RAD*SS)*(2*KI*KF));
-  if (!QM && qs>=0) QM = sqrt(qs);
-  else fprintf(stderr,
-      "templateTAS: Warning: Can not compute Q-modulus from A4=%g [deg].\n",
-      A4);
-}
 
-/* transfer sample parameters */
-sample.aa = AA;
-sample.bb = BB;
-sample.cc = CC;
-sample.as = AS;
-sample.bs = BS;
-sample.cs = CS;
-sample.ax = AX;
-sample.ay = AY;
-sample.az = AZ;
-sample.bx = BX;
-sample.by = BY;
-sample.bz = BZ;
+  machine_real.rmv = fabs (machine_real.rmv) * machine_hkl.sm;
+  machine_real.rmh = fabs (machine_real.rmh) * machine_hkl.sm;
+  machine_real.rav = fabs (machine_real.rav) * machine_hkl.sa;
+  machine_real.rah = fabs (machine_real.rah) * machine_hkl.sa;
 
-/* transfer target parameters */
-machine_hkl.ki = KI;
-machine_hkl.kf = KF;
-machine_hkl.ei = EI;
-machine_hkl.ef = EF;
-machine_hkl.qh = QH;
-machine_hkl.qk = QK;
-machine_hkl.ql = QL;
-machine_hkl.en = EN;
-machine_real.qm = QM;
+  sprintf (ethmonopts, "theta limits=[-180 180] energy limits=[%g %g], banana", 0.95 * EF, 1.05 * EF);
+  sprintf (lmonopts, "lambda limits=[%g %g] cm", 0.95 * (2 * PI) / fabs (KI), 1.05 * (2 * PI) / fabs (KI));
 
-if (verbose) {
-  printf("templateTAS: Detailed TAS configuration\n");
-  printf("* Incoming beam: EI=%.4g [meV] KI=%.4g [Angs-1] Vi=%g [m/s]\n", EI, KI, Vi);
-  printf("* Outgoing beam: EF=%.4g [meV] KF=%.4g [Angs-1] Vf=%g [m/s]\n", EF, KF, Vf);
-}
-
-/* transfer machine parameters */
-machine_hkl.l1 = L1;
-machine_hkl.l2 = L2;
-machine_hkl.l3 = L3;
-machine_hkl.l4 = L4;
-machine_hkl.sm = SM;
-machine_hkl.ss = SS;
-machine_hkl.sa = SA;
-machine_hkl.dm = DM;
-machine_hkl.da = DA;
-machine_real.rmv= RMV;
-machine_real.rmh= RMH;
-machine_real.rav= RAV;
-machine_real.rah= RAH;
-machine_hkl.etam= ETAM;
-machine_hkl.etaa= ETAA;
-machine_hkl.alf1= ALF1;
-machine_hkl.alf2= ALF2;
-machine_hkl.alf3= ALF3;
-machine_hkl.alf4= ALF4;
-machine_hkl.bet1= BET1;
-machine_hkl.bet2= BET2;
-machine_hkl.bet3= BET3;
-machine_hkl.bet4= BET4;
-
-/* geometry tests w/r to collimator lengths */
-if (machine_hkl.l1 <= 1)
-  fprintf(stderr, "templateTAS: Warning: L1 too short. Min=1\n");
-
-if (machine_hkl.l2 <= 0.35)
-  exit(fprintf(stderr, "templateTAS: ERROR: L2 too short. Min=0.35\n"));
-
-if (machine_hkl.l3 <= 0.40)
-  exit(fprintf(stderr, "templateTAS: ERROR: L3 too short. Min=0.40\n"));
-
-if (machine_hkl.l4 <= 0.24)
-  exit(fprintf(stderr, "templateTAS: ERROR: L4 too short. Min=0.24\n"));
-
-if (!anglemode) {
-  machine_real = qhkl2angles(sample, machine_hkl, machine_real);
-  if (strlen(machine_real.message))
-    exit(fprintf(stderr, "templateTAS: ERROR: %s [qhkl2angles]\n",
-      machine_real.message));
-}
-
-/* compute optimal curvatures */
-double L;
-L = 1/(1/L1+1/L2);
-if (RMV < 0) machine_real.rmv = fabs(2*L*sin(DEG2RAD*machine_real.a1));
-if (RMH < 0) machine_real.rmh = fabs(2*L/sin(DEG2RAD*machine_real.a1));
-L = 1/(1/L3+1/L4);
-if (RAV < 0) machine_real.rav = fabs(2*L*sin(DEG2RAD*machine_real.a5));
-if (RAH < 0) machine_real.rah = fabs(2*L/sin(DEG2RAD*machine_real.a5));
-
-if (verbose) {
-  printf("* Transfer:     EN=%g [meV] QM=%g [Angs-1]\n", EN, machine_real.qm);
-  printf("Angles: A1=%.4g A2=%.4g A3=%.4g A4=%.4g A5=%.4g A6=%.4g [deg]\n",
-    machine_real.a1, machine_real.a2,
-    machine_real.a3, machine_real.a4,
-    machine_real.a5, machine_real.a6);
-  printf("Monochromator: DM=%.4g [Angs] RMH=%.4g [m] RMV=%.4g [m] %s\n",
-    machine_hkl.dm, machine_real.rmh, machine_real.rmv,
-    (!machine_real.rmh && !machine_real.rmv ? "flat" : "curved"));
-  printf("Analyzer:      DA=%.4g [Angs] RAH=%.4g [m] RAV=%.4g [m] %s\n",
-    machine_hkl.da, machine_real.rah, machine_real.rav,
-    (!machine_real.rah && !machine_real.rav ? "flat" : "curved"));
-
-  printf("Sample:        ");
-    if (strcmp(Sqw_coh, "NULL") && !strstr(Sqw_coh, ".laz") && !strstr(Sqw_coh, ".lau"))
-      printf("Isotropic (liquid/polymer) %s\n", Sqw_coh);
-    if (!strcmp(Sqw_coh, "NULL"))
-      printf("Incoherent\n");
-    if (strstr(Sqw_coh, ".laz") || strstr(Sqw_coh, ".lau"))
-      printf("Powder %s\n", Sqw_coh);
-}
-
-machine_real.rmv = fabs(machine_real.rmv)*machine_hkl.sm;
-machine_real.rmh = fabs(machine_real.rmh)*machine_hkl.sm;
-machine_real.rav = fabs(machine_real.rav)*machine_hkl.sa;
-machine_real.rah = fabs(machine_real.rah)*machine_hkl.sa;
-
-sprintf(ethmonopts,"theta limits=[-180 180] energy limits=[%g %g], banana", 0.95*EF, 1.05*EF);
-sprintf(lmonopts,"lambda limits=[%g %g] cm", 0.95*(2*PI)/fabs(KI), 1.05*(2*PI)/fabs(KI));
-
-/* Based on d-spacing, figure out if we should use HOPG.refl or just use scalar reflectivity: */
-if (fabs(machine_hkl.dm-3.355) < 0.2) {
-  sprintf(Mono_refl,"HOPG.rfl");
-  Mono_r0=1;
-} else {
-  sprintf(Mono_refl,"");
-  Mono_r0=0.7;
-}
-
+  /* Based on d-spacing, figure out if we should use HOPG.refl or just use scalar reflectivity: */
+  if (fabs (machine_hkl.dm - 3.355) < 0.2) {
+    sprintf (Mono_refl, "HOPG.rfl");
+    Mono_r0 = 1;
+  } else {
+    sprintf (Mono_refl, "");
+    Mono_r0 = 0.7;
+  }
 %}
 /* end of INITIALIZE */
 
