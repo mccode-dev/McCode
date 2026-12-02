@@ -247,6 +247,46 @@ jobs:
       with:
         limit-access-to-actor: true
 
+  lint:
+    name: mcxtrace-conda-testsuite-lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        path: src
+
+    - name: Get conda dependency list
+      run: ./src/devel/bin/mccode-create-conda-yml -m mcxtrace -n mcxtrace -o dependencies.yml
+
+    - uses: mamba-org/setup-micromamba@v3
+      with:
+        environment-name: mcxtrace
+        environment-file: dependencies.yml
+
+    - name: Configure build and install mcxtrace
+      run: ./src/devel/bin/mccode-build-conda -m mcxtrace -s $PWD/src -b $PWD/build_mcxtrace
+
+    - name: Lint all instruments
+      run: |
+           mkdir run_lint && cd run_lint
+           mxtest --verbose --lint -j auto --testdir $PWD
+
+    - name: 'Tar output files'
+      if: always()
+      run: tar cvfz mcxtrace-lint.conda-testsuite_output.tgz run_lint
+
+    - name: 'Upload Artifact'
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: mcxtrace-lint.conda-testsuite
+        path: mcxtrace-lint.conda-testsuite_output.tgz
+
   compare:
     name: mcxtrace-conda-testsuite-comparison
     needs: build

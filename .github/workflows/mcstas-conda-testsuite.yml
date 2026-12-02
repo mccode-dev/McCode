@@ -266,6 +266,46 @@ jobs:
       with:
         limit-access-to-actor: true
 
+  lint:
+    name: mcstas-conda-testsuite-lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        path: src
+
+    - name: Get conda dependency list
+      run: ./src/devel/bin/mccode-create-conda-yml -m mcstas -n mcstas -o dependencies.yml
+
+    - uses: mamba-org/setup-micromamba@v3
+      with:
+        environment-name: mcstas
+        environment-file: dependencies.yml
+
+    - name: Configure build and install mcstas
+      run: ./src/devel/bin/mccode-build-conda -m mcstas -s $PWD/src -b $PWD/build_mcstas
+
+    - name: Lint all instruments
+      run: |
+           mkdir run_lint && cd run_lint
+           mctest --verbose --lint -j auto --testdir $PWD
+
+    - name: 'Tar output files'
+      if: always()
+      run: tar cvfz mcstas-lint.conda-testsuite_output.tgz run_lint
+
+    - name: 'Upload Artifact'
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: mcstas-lint.conda-testsuite
+        path: mcstas-lint.conda-testsuite_output.tgz
+
   compare:
     name: mcstas-conda-testsuite-comparison
     needs: build
