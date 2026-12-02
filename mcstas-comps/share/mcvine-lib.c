@@ -1724,7 +1724,7 @@ mcvine_dos_from_arrays (mcvine_dos* d, const double* E0, const double* g0, int n
         g[i] = g0[n0 - 1];
       else {
         j = mcvine_bracket (E0, n0, e, &f);
-        g[i] = j < 0 ? 0 : g0[j] * (1 - f) + g0[j + 1] * f;
+        g[i] = j < 0 ? 0 : g0[j] * (1 - f) + g0[j + 1] * f; /* j < 0 only for NaN e */
       }
     }
   } else {
