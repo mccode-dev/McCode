@@ -306,6 +306,7 @@ FILE *sm_open_file(char *File, const char *Mode, char *Path, int*file_location_o
 
 	char path[PATH_MAX];
 	FILE *hfile = NULL;
+	char *home = getenv("HOME"), *env = getenv(FLAVOR_UPPER);
 	
 	if (!File || !file_location_option) return(NULL);
 	if (File[0]=='\0' || *file_location_option<0) return(NULL);
@@ -358,29 +359,25 @@ FILE *sm_open_file(char *File, const char *Mode, char *Path, int*file_location_o
 		case 3: 
 			++(*file_location_option);
 			// search in HOME or . 
-			{ char *env = getenv("HOME");
-			snprintf(path, PATH_MAX, "%s%c%s", env ? env : ".", MC_PATHSEP_C, File); }
+			snprintf(path, PATH_MAX, "%s%c%s", home ? home : ".", MC_PATHSEP_C, File);
 			hfile = fopen(path, Mode);
 			if (hfile) break;
 		case 4: 
 			++(*file_location_option);
 			// search in MCSTAS/data 
-			{ char *env = getenv(FLAVOR_UPPER);
-			snprintf(path, PATH_MAX, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "data", MC_PATHSEP_C, File); }
+			snprintf(path, PATH_MAX, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "data", MC_PATHSEP_C, File);
 			hfile = fopen(path, Mode);
 			if (hfile) break;
 		case 5: 
 			++(*file_location_option);
 			// search in MVCSTAS/contrib 
-			{ char *env = getenv(FLAVOR_UPPER);
-			snprintf(path, PATH_MAX, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "contrib", MC_PATHSEP_C, File); }
+			snprintf(path, PATH_MAX, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "contrib", MC_PATHSEP_C, File);
 			hfile = fopen(path, Mode);
 			if (hfile) break;
 		case 6: 
 			++(*file_location_option);
 			// search in MVCSTAS/share 
-			{ char *env = getenv(FLAVOR_UPPER);
-			snprintf(path, PATH_MAX, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "share", MC_PATHSEP_C, File); }
+			snprintf(path, PATH_MAX, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "share", MC_PATHSEP_C, File);
 			hfile = fopen(path, Mode);
 			if (hfile) break;
 		default: 
