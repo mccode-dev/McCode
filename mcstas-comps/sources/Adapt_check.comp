@@ -44,16 +44,23 @@ DECLARE
 
 TRACE
 %{
-  double new_v, psi;
+  double new_v, psi, psi_idx, n_idx, factor;
+  int idx;
   struct source_adapt* adpt = COMP_GETPAR3 (Source_adapt, source_comp, adpt);
+  double* psi_arr = adpt->psi;
 
   if (p == 0)
     ABSORB;
-  psi = p / adpt->pi;
-  adpt->psi[adpt->idx] += psi;
-  adpt->psi_tot += psi / adpt->n[adpt->idx];
-  new_v = (1 - adpt->a_beta) * adpt->factor * adpt->psi[adpt->idx] / (adpt->n[adpt->idx] * adpt->psi_tot) + adpt->a_beta / adpt->num;
-  adapt_tree_add (adpt->atree, adpt->idx, new_v - adpt->atree->v[adpt->idx]);
+  idx = particle_getvar (_particle, *COMP_GETPAR3 (Source_adapt, source_comp, idx_var), NULL);
+  psi = p / particle_getvar (_particle, *COMP_GETPAR3 (Source_adapt, source_comp, pi_var), NULL);
+  factor = particle_getvar (_particle, *COMP_GETPAR3 (Source_adapt, source_comp, factor_var), NULL);
+  n_idx = adpt->n[idx];
+  #pragma acc atomic capture
+  { psi_arr[idx] += psi; psi_idx = psi_arr[idx]; }
+  #pragma acc atomic update
+  adpt->psi_tot += psi / n_idx;
+  new_v = (1 - adpt->a_beta) * factor * psi_idx / (n_idx * adpt->psi_tot) + adpt->a_beta / adpt->num;
+  adapt_tree_set (adpt->atree, idx, new_v);
 %}
 
 END
