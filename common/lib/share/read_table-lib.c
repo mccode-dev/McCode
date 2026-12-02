@@ -232,6 +232,7 @@ void *Table_File_List_store(t_Table *tab){
     if(!hfile)
     {
       char dir[1024];
+      char *env = getenv(FLAVOR_UPPER);
 
       if (!hfile && instrument_source[0] != '\0' && strlen(instrument_source)) /* search in instrument source location */
       {
@@ -265,13 +266,11 @@ void *Table_File_List_store(t_Table *tab){
       }
       if (!hfile) /* search in MCSTAS/data */
       {
-        char *env = getenv(FLAVOR_UPPER);
         snprintf(path, 1024, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "data", MC_PATHSEP_C, File);
         hfile = fopen(path, Mode);
       }
       if (!hfile) /* search in MVCSTAS/contrib */
       {
-        char *env = getenv(FLAVOR_UPPER);
         snprintf(path, 1024, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "contrib", MC_PATHSEP_C, File);
         hfile = fopen(path, Mode);
       }

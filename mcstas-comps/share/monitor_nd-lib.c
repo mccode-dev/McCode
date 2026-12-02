@@ -1806,7 +1806,7 @@ MCDETECTOR Monitor_nD_Save(MonitornD_Defines_type *DEFS, MonitornD_Variables_typ
             {
               if (Vars->Flag_Verbose) printf("Monitor_nD: %s cannot allocate memory for output. Using raw data.\n", Vars->compcurname);
               if (p1m != NULL) free(p1m);
-              if (p2m != NULL) free(p2m);
+              free(p2m);
               detector = mcdetector_out_1D(
               label,
               Vars->Coord_Label[i+1],
@@ -1864,7 +1864,7 @@ MCDETECTOR Monitor_nD_Save(MonitornD_Defines_type *DEFS, MonitornD_Variables_typ
             /* comment out 'free memory' lines to avoid loosing arrays if
                'detector' structure is used by other instrument parts
             if (p1m != NULL) free(p1m); p1m=NULL;
-            if (p2m != NULL) free(p2m); p2m=NULL;
+            free(p2m); p2m=NULL;
             */
           } else { /* 0d monitor */
             detector = mcdetector_out_0D(label, Vars->Mon2D_p[i][0], Vars->Mon2D_p2[i][0], Vars->Mon2D_N[i][0], Vars->compcurname, Vars->compcurpos, Vars->compcurrot,Vars->compcurindex);
@@ -1886,7 +1886,7 @@ MCDETECTOR Monitor_nD_Save(MonitornD_Defines_type *DEFS, MonitornD_Variables_typ
           if (Vars->Flag_Verbose) printf("Monitor_nD: %s cannot allocate memory for 2D array (%zi). Skipping.\n", Vars->compcurname, 3*Vars->Coord_Bin[1]*Vars->Coord_Bin[2]*sizeof(double));
           if (p0m != NULL) free(p0m);
           if (p1m != NULL) free(p1m);
-          if (p2m != NULL) free(p2m);
+          free(p2m);
         }
         else
         {
@@ -1983,7 +1983,7 @@ MCDETECTOR Monitor_nD_Save(MonitornD_Defines_type *DEFS, MonitornD_Variables_typ
                'detector' structure is used by other instrument parts
           if (p0m != NULL) free(p0m);
           if (p1m != NULL) free(p1m);
-          if (p2m != NULL) free(p2m);
+          free(p2m);
           */
         }
       }
