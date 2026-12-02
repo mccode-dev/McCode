@@ -126,15 +126,17 @@ INITIALIZE
   elength_h = focus_e_h - focus_s_h;
   elength_w = focus_e_w - focus_s_w;
 
-  h[0] = small_axis_w * sqrt (1 - (((0 - focus_s_h) - elength_h / 2) / (elength_h / 2)) * (((0 - focus_s_h) - elength_h / 2) / (elength_h / 2)));
-
-  h[1] = small_axis_w
-         * sqrt (1 - (((1 * guide_length - focus_s_h) - elength_h / 2) / (elength_h / 2)) * (((1 * guide_length - focus_s_h) - elength_h / 2) / (elength_h / 2)));
-
-  w[0] = small_axis_h * sqrt (1 - (((0 - focus_s_w) - elength_w / 2) / (elength_w / 2)) * (((0 - focus_s_w) - elength_w / 2) / (elength_w / 2)));
-
-  w[1] = small_axis_h
-         * sqrt (1 - (((1 * guide_length - focus_s_w) - elength_w / 2) / (elength_w / 2)) * (((1 * guide_length - focus_s_w) - elength_w / 2) / (elength_w / 2)));
+  {
+    /* guide size at entrance and exit: semi-minor axis b, foci from focus_* */
+    double bh = small_axis_w / 2, bv = small_axis_h / 2;
+    double ch = elength_w / 2, cv = elength_h / 2;
+    double ah = sqrt (ch * ch + bh * bh), av = sqrt (cv * cv + bv * bv);
+    double zh = ch + focus_s_w, zv = cv + focus_s_h; /* ellipse centres */
+    w[0] = 2 * bh * sqrt (1 - zh * zh / (ah * ah));
+    w[1] = 2 * bh * sqrt (1 - (guide_length - zh) * (guide_length - zh) / (ah * ah));
+    h[0] = 2 * bv * sqrt (1 - zv * zv / (av * av));
+    h[1] = 2 * bv * sqrt (1 - (guide_length - zv) * (guide_length - zv) / (av * av));
+  }
 
   printf ("-------------------------- h0, h1 = %g, %g m \n", h[0], h[1]);
   printf ("-------------------------- w0, w1 = %g, %g m \n", w[0], w[1]);
