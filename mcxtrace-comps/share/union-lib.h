@@ -414,9 +414,8 @@ union conditional_data_union {
 
 // General input for conditional functions: Position, Velocity/Wavevector, weight, time, total_scat, scattered_flag, scattered_flag_VP,
 // Optional extras: data_union? tree base(s)? tree base for current ray?
-typedef int (*conditional_function_pointer)(union conditional_data_union*, _class_particle*, int*, int*, int*, int**);
-int union_check_conditional(conditional_function_pointer callback, union conditional_data_union *data, _class_particle *particle,
-                            int *volume, int *total, int *per_volume, int **per_process, int safe_mode);
+// Conditionals get the final particle as const in the master frame.
+typedef int (*conditional_function_pointer)(union conditional_data_union*, const _class_particle*, int*, int*, int*, int**);
 //typedef int (**conditional_function_pointer_array)(union *conditional_data_union,Coords*, Coords*, double*, double*, int*, int*, int**);
 
 struct conditional_list_struct{
@@ -471,12 +470,6 @@ struct abs_logger_struct {
   struct conditional_list_struct conditional_list;
 };
 
-void union_record_scattering(struct logger_struct *logger, const _class_particle *before, const _class_particle *after,
-                             int scattered_in_volume, int scattered_in_process, int total_scattering_events,
-                             struct logger_with_data_struct *logger_with_data, int safe_mode);
-void union_record_absorption(struct abs_logger_struct *logger, const _class_particle *particle, double absorbed_weight,
-                             int scattered_in_volume, int total_scattering_events,
-                             struct abs_logger_with_data_struct *abs_logger_with_data, int safe_mode);
 
 // To be stored in volume, a list of pointers to the relevant abs loggers corresponding to each process
 /*

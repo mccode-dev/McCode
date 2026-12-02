@@ -37,10 +37,11 @@
 * restored after callbacks. With safe_mode=2, forbidden changes to standard
 * particle fields cause an error. Instrument USERVARS and JUMP state are not checked.
 * Cross-section queries always use snapshots and retain only RNG
-* advancement. Loggers receive const before/after snapshots, and absorption
-* loggers receive a const event particle with its full pre-attenuation weight
-* plus a separate absorbed weight. Safe mode isolates each logger invocation
-* from the next. It does not protect shared process storage or pointer targets.
+* advancement. Loggers receive const before/after particles, absorption
+* loggers a const event particle with its full pre-attenuation weight plus a
+* separate absorbed weight, and conditionals a const final particle, all in
+* master coordinates. Safe mode applies to process and surface callbacks only.
+* It does not protect shared process storage or pointer targets.
 *
 * %P
 * INPUT PARAMETERS:
@@ -1739,10 +1740,10 @@ TRACE
               abs_distance = -log (1.0 - rand0max (1.0 - exp (-my_sum_plus_abs * length_to_boundary))) / my_sum_plus_abs;
             }
 
-            union_particle_snapshot segment_state, absorption_state;
+            // Move the particle to the absorption event; abs loggers get it as const in the master frame.
+            union_particle_snapshot segment_state;
             union_particle_snapshot_capture (&segment_state, _particle);
             union_particle_at_absorption_event (_particle, abs_distance, initial_weight);
-            union_particle_snapshot_capture (&absorption_state, _particle);
             double absorbed_weight = initial_weight * (1.0 - abs_weight_factor);
 
             // Logging for detector components associated with this volume.
@@ -1750,9 +1751,9 @@ TRACE
             printf ("Running abs_logger system for specific volumes \n");
             #endif
             for (log_index = 0; log_index < Volumes[current_volume]->abs_loggers.num_elements; log_index++) {
-              union_record_absorption (Volumes[current_volume]->abs_loggers.p_abs_logger[log_index], _particle, absorbed_weight, scattered_flag[current_volume],
-                                       number_of_scattering_events, &abs_loggers_with_data_array, safe_mode);
-              union_particle_snapshot_restore (_particle, &absorption_state);
+              struct abs_logger_struct* abs_logger = Volumes[current_volume]->abs_loggers.p_abs_logger[log_index];
+              abs_logger->function_pointers.active_record_function (_particle, absorbed_weight, scattered_flag[current_volume], number_of_scattering_events,
+                                                                    abs_logger, &abs_loggers_with_data_array);
             }
 
             // Logging for detector components associated with all volumes.
@@ -1760,9 +1761,9 @@ TRACE
             printf ("Running abs_logger system for all volumes \n");
             #endif
             for (log_index = 0; log_index < global_all_volume_abs_logger_list_master->num_elements; log_index++) {
-              union_record_absorption (global_all_volume_abs_logger_list_master->elements[log_index].abs_logger, _particle, absorbed_weight,
-                                       scattered_flag[current_volume], number_of_scattering_events, &abs_loggers_with_data_array, safe_mode);
-              union_particle_snapshot_restore (_particle, &absorption_state);
+              struct abs_logger_struct* abs_logger = global_all_volume_abs_logger_list_master->elements[log_index].abs_logger;
+              abs_logger->function_pointers.active_record_function (_particle, absorbed_weight, scattered_flag[current_volume], number_of_scattering_events,
+                                                                    abs_logger, &abs_loggers_with_data_array);
             }
             union_particle_snapshot_restore (_particle, &segment_state);
           }
@@ -1878,23 +1879,24 @@ TRACE
         #ifdef Union_trace_verbal_setting
         printf ("Running logger system for specific volumes \n");
         #endif
-        if (Volumes[current_volume]->loggers.num_elements > 0 || global_all_volume_logger_list_master->num_elements > 0) {
-          // Logging for detector components associated with this volume.
-          for (log_index = 0; log_index < Volumes[current_volume]->loggers.num_elements; log_index++) {
-            if (Volumes[current_volume]->loggers.p_logger_volume[log_index].p_logger_process[selected_process] != NULL) {
-              union_record_scattering (Volumes[current_volume]->loggers.p_logger_volume[log_index].p_logger_process[selected_process], &particle_copy, _particle,
-                                       scattered_flag[current_volume], scattered_flag_VP[current_volume][selected_process], number_of_scattering_events,
-                                       &loggers_with_data_array, safe_mode);
-            }
+        // Logging for detector components associated with this volume; loggers get const master-frame particles.
+        for (log_index = 0; log_index < Volumes[current_volume]->loggers.num_elements; log_index++) {
+          struct logger_struct* logger = Volumes[current_volume]->loggers.p_logger_volume[log_index].p_logger_process[selected_process];
+          if (logger != NULL) {
+            logger->function_pointers.active_record_function (&particle_copy, _particle, scattered_flag[current_volume],
+                                                              scattered_flag_VP[current_volume][selected_process], number_of_scattering_events, logger,
+                                                              &loggers_with_data_array);
           }
+        }
 
-          #ifdef Union_trace_verbal_setting
-          printf ("Running logger system for all volumes \n");
-          #endif
-          for (log_index = 0; log_index < global_all_volume_logger_list_master->num_elements; log_index++) {
-            union_record_scattering (global_all_volume_logger_list_master->elements[log_index].logger, &particle_copy, _particle, scattered_flag[current_volume],
-                                     scattered_flag_VP[current_volume][selected_process], number_of_scattering_events, &loggers_with_data_array, safe_mode);
-          }
+        #ifdef Union_trace_verbal_setting
+        printf ("Running logger system for all volumes \n");
+        #endif
+        for (log_index = 0; log_index < global_all_volume_logger_list_master->num_elements; log_index++) {
+          struct logger_struct* logger = global_all_volume_logger_list_master->elements[log_index].logger;
+          logger->function_pointers.active_record_function (&particle_copy, _particle, scattered_flag[current_volume],
+                                                            scattered_flag_VP[current_volume][selected_process], number_of_scattering_events, logger,
+                                                            &loggers_with_data_array);
         }
         #ifdef Union_trace_verbal_setting
         printf ("Outgoing event: %g %g %g // %g %g %g\n", x, y, z, vx, vy, vz);
@@ -2706,8 +2708,8 @@ TRACE
           printf ("Checking conditional number %d for logger named %s \n", iterator, loggers_with_data_array.logger_pointers[log_index]->name);
           #endif
           if (0
-              == union_check_conditional (this_logger->conditional_list.conditional_functions[iterator], this_logger->conditional_list.p_data_unions[iterator],
-                                          _particle, &current_volume, &number_of_scattering_events, scattered_flag, scattered_flag_VP, safe_mode)) {
+              == this_logger->conditional_list.conditional_functions[iterator](this_logger->conditional_list.p_data_unions[iterator], _particle, &current_volume,
+                                                    &number_of_scattering_events, scattered_flag, scattered_flag_VP)) {
             conditional_status = 0;
             break;
           }
@@ -2758,9 +2760,8 @@ TRACE
           printf ("Checking conditional number %d for abs logger named %s \n", iterator, abs_loggers_with_data_array.abs_logger_pointers[log_index]->name);
           #endif
           if (0
-              == union_check_conditional (this_abs_logger->conditional_list.conditional_functions[iterator],
-                                          this_abs_logger->conditional_list.p_data_unions[iterator], _particle, &current_volume, &number_of_scattering_events,
-                                          scattered_flag, scattered_flag_VP, safe_mode)) {
+              == this_abs_logger->conditional_list.conditional_functions[iterator](this_abs_logger->conditional_list.p_data_unions[iterator], _particle, &current_volume,
+                                                    &number_of_scattering_events, scattered_flag, scattered_flag_VP)) {
             conditional_status = 0;
             break;
           }
@@ -2807,8 +2808,8 @@ TRACE
         printf ("Checking tagging conditional number %d\n", iterator);
         #endif
         if (0
-            == union_check_conditional (tagging_conditional_list->conditional_functions[iterator], tagging_conditional_list->p_data_unions[iterator], _particle,
-                                        &current_volume, &number_of_scattering_events, scattered_flag, scattered_flag_VP, safe_mode)) {
+            == tagging_conditional_list->conditional_functions[iterator](tagging_conditional_list->p_data_unions[iterator], _particle, &current_volume,
+                                                                         &number_of_scattering_events, scattered_flag, scattered_flag_VP)) {
           conditional_status = 0;
           break;
         }

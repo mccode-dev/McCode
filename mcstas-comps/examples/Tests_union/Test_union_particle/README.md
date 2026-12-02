@@ -20,8 +20,8 @@ The default McStas run also builds four isolated copies of
 
 Coverage includes native particle state and RNG dumps, forbidden process and
 cross-section writes, rotated/focused nested boxes, upstream pure absorption,
-before/after logger snapshots, full versus absorbed event weights, conditional
-logger temporary storage, global and volume-specific scattering loggers,
+before/after logger particles, full versus absorbed event weights,
+global and volume-specific scattering loggers,
 absorption loggers (alone, mixed, absent, and limited to a subset of volumes),
 inhomogeneous scattering, and Mirror surface plus
 refraction paths. Detector headers and numeric payloads are compared exactly;
@@ -43,9 +43,11 @@ surface and logger particles are in the master frame. Absorption event particles
 retain their full pre-attenuation weight, with absorbed weight passed separately.
 
 `safe_mode=1` preserves only outgoing velocity/wavevector, weight and advanced RNG
-state after scattering. Queries use isolated snapshots, and safe-mode observers
-receive fresh copies per invocation. These are shallow copies, not protection
-against writes through pointers or modifications to shared process storage.
+state after process and surface callbacks. Queries use isolated snapshots. These
+are shallow copies, not protection against writes through pointers or
+modifications to shared process storage. Loggers, absorption loggers and
+conditionals receive the particle as `const` in the master frame, so the
+compiler rejects writes to it; safe mode does not apply to them.
 
 Compared with the previous implementation, explicit particle RNG forwarding in
 focus and sampling helpers changes seeded trajectories. Reduced representation

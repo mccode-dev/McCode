@@ -173,22 +173,22 @@ def require_file(run_dir: Path, name: str) -> str:
 
 
 def verify_callback_logs(run_dir: Path) -> None:
-    ordinary_corrupt = require_file(run_dir, "ordinary_corrupt.log")
+    ordinary_first = require_file(run_dir, "ordinary_first.log")
     ordinary_observer = require_file(run_dir, "ordinary_observer.log")
-    abs_corrupt = require_file(run_dir, "abs_corrupt.log")
+    abs_first = require_file(run_dir, "abs_first.log")
     abs_observer = require_file(run_dir, "abs_observer.log")
     sequence = require_file(run_dir, "union_particle_sequence.log")
 
-    if "before " not in ordinary_corrupt or "after " not in ordinary_corrupt:
+    if "before " not in ordinary_first or "after " not in ordinary_first:
         raise AssertionError("ordinary logger did not record before and after particles")
-    if "absorbed_weight=" not in abs_corrupt or "event " not in abs_corrupt:
+    if "absorbed_weight=" not in abs_first or "event " not in abs_first:
         raise AssertionError("absorption logger did not record event weight and particle")
-    if ordinary_corrupt != ordinary_observer:
-        raise AssertionError("scattering logger changed the subsequent observer input")
-    if abs_corrupt != abs_observer:
-        raise AssertionError("absorption logger changed the subsequent observer input")
+    if ordinary_first != ordinary_observer:
+        raise AssertionError("scattering loggers received different input")
+    if abs_first != abs_observer:
+        raise AssertionError("absorption loggers received different input")
 
-    ordinary_records = [line for line in ordinary_corrupt.splitlines() if line.startswith(("before ", "after "))]
+    ordinary_records = [line for line in ordinary_first.splitlines() if line.startswith(("before ", "after "))]
     if len(ordinary_records) < 2 or len(ordinary_records) % 2:
         raise AssertionError("ordinary logger did not record complete before/after pairs")
     for before, after in zip(ordinary_records[::2], ordinary_records[1::2]):
@@ -203,7 +203,7 @@ def verify_callback_logs(run_dir: Path) -> None:
 
     absorption_records = []
     pending_weight = None
-    for line in abs_corrupt.splitlines():
+    for line in abs_first.splitlines():
         if line.startswith("absorbed_weight="):
             try:
                 pending_weight = float.fromhex(line.split("=", 1)[1])
@@ -227,7 +227,7 @@ def verify_callback_logs(run_dir: Path) -> None:
         raise AssertionError("absorption callbacks did not receive positive absorbed weight")
     if "PROCESS_SCATTER" not in sequence:
         raise AssertionError("test process never scattered")
-    if "ABS_OBSERVER" not in sequence:
+    if "ABS_LOGGER" not in sequence:
         raise AssertionError("absorption callback never ran")
     first_scatter = sequence.index("PROCESS_SCATTER")
     if "ABS_" not in sequence[:first_scatter]:
@@ -238,8 +238,8 @@ def verify_callback_logs(run_dir: Path) -> None:
 
 def build_and_run(generator: str, resources: Path, compiler: list[str], work_dir: Path,
                   safe_mode: int, ncount: int, seed: int, flavour: str, bad_process: int = 2,
-                  abs_scope: int = 0, logger_scope: int = 0, corrupt_loggers: int = 0) -> Path:
-    run_dir = work_dir / f"{flavour}-safe-{safe_mode}-bad-{bad_process}-abs-{abs_scope}-logger-{logger_scope}-corrupt-{corrupt_loggers}"
+                  abs_scope: int = 0, logger_scope: int = 0) -> Path:
+    run_dir = work_dir / f"{flavour}-safe-{safe_mode}-bad-{bad_process}-abs-{abs_scope}-logger-{logger_scope}"
     run_dir.mkdir()
     source = run_dir / "Test_union_particle.c"
     executable = run_dir / "Test_union_particle"
@@ -262,11 +262,11 @@ def build_and_run(generator: str, resources: Path, compiler: list[str], work_dir
     run(compiler + ["-std=c99", "-O0", "-g", "-o", str(executable), str(source), "-lm"], run_dir)
     run([str(executable), "--ncount", str(ncount), "--seed", str(seed),
          f"safe_mode={safe_mode}", f"bad_process={bad_process}", f"abs_scope={abs_scope}",
-         f"logger_scope={logger_scope}", f"corrupt_loggers={corrupt_loggers}"], run_dir)
+         f"logger_scope={logger_scope}"], run_dir)
     if abs_scope not in (2, 4) and logger_scope != 2:
         verify_callback_logs(run_dir)
     if abs_scope == 4:
-        for name in ("abs_corrupt.log", "abs_observer.log"):
+        for name in ("abs_first.log", "abs_observer.log"):
             if "absorbed_weight=" not in require_file(run_dir, name):
                 raise AssertionError(f"volume-specific logger received no events: {name}")
     if not require_file(run_dir, "final_state.log").strip():
@@ -444,38 +444,21 @@ def compare_runs(run_zero: Path, run_one: Path) -> None:
 def verify_strict_mode(run_dir: Path, ncount: int, seed: int) -> None:
     executable = run_dir / "Test_union_particle"
     cases = (
-        ("clean", 2, 0, 0, 1, 0, None),
-        ("bad-process", 1, 2, 2, 0, 0, "process"),
-        ("bad-logger", 2, 2, 0, 0, 1, "logger"),
-        ("bad-logger-rng", 2, 2, 0, 0, 2, "logger ordinary_corrupt.log modified particle field randstate"),
-        ("bad-abs-logger", 2, 0, 2, 0, 1, "absorption logger"),
-        ("bad-conditional", 2, 2, 2, 2, 0, "conditional"),
-        ("bad-conditional-rng", 2, 2, 2, 3, 0, "conditional  modified particle field randstate"),
+        ("clean", 2, 0, 0, None),
+        ("bad-process", 1, 2, 2, "process"),
     )
-    for name, bad_process, abs_scope, logger_scope, conditional_test, corrupt_loggers, expected in cases:
+    for name, bad_process, abs_scope, logger_scope, expected in cases:
         output_dir = run_dir.parent / f"strict-{name}"
         output_dir.mkdir()
         command = [str(executable), "--ncount", str(ncount), "--seed", str(seed),
                    "--dir", str(output_dir / "data"), "safe_mode=2", f"bad_process={bad_process}",
-                   f"abs_scope={abs_scope}", f"logger_scope={logger_scope}",
-                   f"conditional_test={conditional_test}", f"corrupt_loggers={corrupt_loggers}"]
+                   f"abs_scope={abs_scope}", f"logger_scope={logger_scope}"]
         result = subprocess.run(command, cwd=output_dir, capture_output=True, text=True, timeout=300)
         if expected is None:
             if result.returncode:
                 raise AssertionError(f"strict clean run failed: {result.stdout}\n{result.stderr}")
         elif result.returncode == 0 or f"Union safe_mode=2: {expected}" not in result.stderr:
             raise AssertionError(f"strict {name} was not detected: {result.stdout}\n{result.stderr}")
-    for conditional_test in (2, 3):
-        output_dir = run_dir.parent / f"restore-conditional-{conditional_test}"
-        output_dir.mkdir()
-        result = subprocess.run(
-            [str(executable), "--ncount", str(ncount), "--seed", str(seed), "--dir", str(output_dir / "data"),
-             "safe_mode=1", "bad_process=2", "abs_scope=2", "logger_scope=2",
-             f"conditional_test={conditional_test}"],
-            cwd=output_dir, capture_output=True, text=True, timeout=300,
-        )
-        if result.returncode:
-            raise AssertionError(f"conditional restoration failed: {result.stdout}\n{result.stderr}")
 
 
 def main() -> int:
@@ -512,7 +495,7 @@ def main() -> int:
         compare_runs(run_zero, run_one)
         verify_strict_mode(run_zero, args.ncount, args.seed)
         run_bad = build_and_run(generator, resources, compiler, work_dir, 1, args.ncount, args.seed, flavour,
-                                bad_process=1, corrupt_loggers=1)
+                                bad_process=1)
         compare_runs(run_one, run_bad)
         scoped_runs = {}
         for safe_mode, global_run in ((0, run_zero), (1, run_one)):
@@ -522,7 +505,7 @@ def main() -> int:
                 scoped_runs[safe_mode, abs_scope] = scoped_run
                 if abs_scope in (1, 3):
                     compare_runs(global_run, scoped_run)
-                    for name in ("abs_corrupt.log", "abs_observer.log"):
+                    for name in ("abs_first.log", "abs_observer.log"):
                         if require_file(global_run, name) != require_file(scoped_run, name):
                             raise AssertionError(f"absorption logger scope changed {name}")
         for abs_scope in (1, 2, 3, 4):
@@ -534,7 +517,7 @@ def main() -> int:
                                            args.ncount, args.seed, flavour, logger_scope=logger_scope)
                 compare_runs(global_run, scoped_run)
                 if logger_scope == 1:
-                    for name in ("ordinary_corrupt.log", "ordinary_observer.log"):
+                    for name in ("ordinary_first.log", "ordinary_observer.log"):
                         if require_file(global_run, name) != require_file(scoped_run, name):
                             raise AssertionError(f"scattering logger scope changed {name}")
         print("scattering logger global, volume-specific and absent cases preserve state and RNG")

@@ -9,20 +9,17 @@
 * %P
 * INPUT PARAMETERS:
 * mode: [1] 0 seeds the particle, 1 writes the final particle state
-* corrupt_loggers: [1] Allow the adversarial loggers to modify their inputs
 *
 * %E
 *******************************************************************************/
 DEFINE COMPONENT Union_particle_test_support
-SETTING PARAMETERS(int mode=0, int conditional_test=0, int check_mode=0, int corrupt_loggers=0)
+SETTING PARAMETERS(int mode=0)
 
 NOACC
 
 SHARE
 %{
   %include "union-lib"
-
-  static int union_particle_test_corrupt_loggers;
 
   struct Template_physics_storage_struct {
     double my_scattering;
@@ -181,32 +178,6 @@ SHARE
   }
 
   int
-  union_particle_test_conditional (union conditional_data_union *data, _class_particle *particle, int *volume,
-                                   int *total, int *per_volume, int **per_process) {
-    (void)data; (void)total; (void)per_volume; (void)per_process;
-    if (particle->test_marker != 42.25)
-      return 0;
-    if (*volume == 2)
-      particle->x += 1;
-    if (*volume == 3)
-      particle->randstate[0] ^= 1;
-    return 1;
-  }
-
-  void union_particle_test_conditional_run(_class_particle *particle, int test, int safe_mode) {
-    int volume = test, total = 0, per_volume = 0;
-    int *per_process = &per_volume;
-    _class_particle before = *particle;
-    int result = union_check_conditional(union_particle_test_conditional, NULL, particle,
-                                         &volume, &total, &per_volume, &per_process, safe_mode);
-    if (!result || (safe_mode == 1 &&
-        (before.x != particle->x || before.randstate[0] != particle->randstate[0]))) {
-      fprintf(stderr, "Conditional test failed\n");
-      exit(-1);
-    }
-  }
-
-  int
   union_particle_test_physics_my (double* my, _class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
     FILE* file = fopen ("process_local.log", "a");
     if (!file)
@@ -285,7 +256,6 @@ SHARE
   union_particle_test_record (const _class_particle* before, const _class_particle* after, int scattered_in_volume, int scattered_in_process,
                               int total_scattering_events, struct logger_struct* logger, struct logger_with_data_struct* logger_with_data) {
     FILE* file;
-    int corrupt = strstr (logger->name, "corrupt") != NULL;
     (void)scattered_in_volume;
     (void)scattered_in_process;
     (void)total_scattering_events;
@@ -296,20 +266,13 @@ SHARE
     union_particle_test_dump (file, "before", before);
     union_particle_test_dump (file, "after", after);
     fclose (file);
-    union_particle_test_sequence (corrupt ? "LOGGER_CORRUPT" : "LOGGER_OBSERVER", after, 0.0);
-    if (corrupt && union_particle_test_corrupt_loggers == 2) {
-      ((_class_particle*)after)->randstate[0] ^= 1;
-    } else if (corrupt && union_particle_test_corrupt_loggers) {
-      union_particle_test_corrupt ((_class_particle*)before, 3);
-      union_particle_test_corrupt ((_class_particle*)after, 4);
-    }
+    union_particle_test_sequence ("LOGGER", after, 0.0);
   }
 
   void
   union_particle_test_abs_record (const _class_particle* event, double absorbed_weight, int scattered_in_volume, int total_scattering_events,
                                   struct abs_logger_struct* logger, struct abs_logger_with_data_struct* logger_with_data) {
     FILE* file;
-    int corrupt = strstr (logger->name, "corrupt") != NULL;
     (void)scattered_in_volume;
     (void)total_scattering_events;
     (void)logger_with_data;
@@ -319,9 +282,7 @@ SHARE
     fprintf (file, "absorbed_weight=%a\n", absorbed_weight);
     union_particle_test_dump (file, "event", event);
     fclose (file);
-    union_particle_test_sequence (corrupt ? "ABS_CORRUPT" : "ABS_OBSERVER", event, absorbed_weight);
-    if (corrupt && union_particle_test_corrupt_loggers)
-      union_particle_test_corrupt ((_class_particle*)event, 5);
+    union_particle_test_sequence ("ABS_LOGGER", event, absorbed_weight);
   }
 %}
 
@@ -333,9 +294,7 @@ DECLARE
 INITIALIZE
 %{
   state_file = NULL;
-  if (mode == 0) {
-    union_particle_test_corrupt_loggers = corrupt_loggers;
-  } else {
+  if (mode == 1) {
     state_file = fopen ("final_state.log", "w");
     if (!state_file)
       exit (1);
@@ -347,8 +306,6 @@ TRACE
   if (mode == 0) {
     union_particle_test_seed (_particle);
     union_particle_test_snapshot (_particle);
-    if (conditional_test)
-      union_particle_test_conditional_run (_particle, conditional_test, check_mode);
   } else
     union_particle_test_dump (state_file, "final", _particle);
 %}

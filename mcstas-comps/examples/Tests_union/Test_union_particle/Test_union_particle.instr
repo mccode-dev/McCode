@@ -2,18 +2,16 @@
 * %Identification
 * %INSTRUMENT_SITE: Tests_union
 * %Test: -n4096 safe_mode=0 Detector: detector_I=10.9502 detector_ERR=1.14961
-* %Test: -n4096 safe_mode=1 bad_process=1 corrupt_loggers=1 Detector: detector_I=10.9502 detector_ERR=1.14961
+* %Test: -n4096 safe_mode=1 bad_process=1 Detector: detector_I=10.9502 detector_ERR=1.14961
 * Run run_union_particle.py for exact state comparisons and strict-mode checks.
 * %Parameters
 * safe_mode: [1] Restore fields modified by callbacks
 * bad_process: [1] Exercise forbidden particle writes
 * abs_scope: [1] Select absorption logger scope
 * logger_scope: [1] Select scattering logger scope
-* conditional_test: [1] Exercise particle conditional checks
-* corrupt_loggers: [1] Exercise forbidden logger writes
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_union_particle(int safe_mode=0, int bad_process=2, int abs_scope=0, int logger_scope=0, int conditional_test=0, int corrupt_loggers=0)
+DEFINE INSTRUMENT Test_union_particle(int safe_mode=0, int bad_process=2, int abs_scope=0, int logger_scope=0)
 
 USERVARS
 %{
@@ -22,7 +20,7 @@ USERVARS
 
 TRACE
 
-COMPONENT seed = Union_particle_test_support(mode=0, conditional_test=conditional_test, check_mode=safe_mode, corrupt_loggers=corrupt_loggers)
+COMPONENT seed = Union_particle_test_support(mode=0)
 AT (0,0,0) ABSOLUTE
 
 COMPONENT incoherent = Incoherent_process(sigma=0.2, interact_fraction=0.25)
@@ -55,13 +53,13 @@ COMPONENT inner = Union_box(xwidth=0.03, yheight=0.03, zdepth=0.24,
 AT (0,0,1.02) ABSOLUTE
 ROTATED (0,-13,5) ABSOLUTE
 
-COMPONENT ordinary_corrupt = Union_particle_test_logger(filename="ordinary_corrupt.log", scope=logger_scope)
+COMPONENT ordinary_first = Union_particle_test_logger(filename="ordinary_first.log", scope=logger_scope)
 AT (0,0,0) ABSOLUTE
 
 COMPONENT ordinary_observer = Union_particle_test_logger(filename="ordinary_observer.log", scope=logger_scope)
 AT (0,0,0) ABSOLUTE
 
-COMPONENT absorption_corrupt = Union_particle_test_abs_logger(filename="abs_corrupt.log", scope=(abs_scope == 3 ? 1 : abs_scope))
+COMPONENT absorption_first = Union_particle_test_abs_logger(filename="abs_first.log", scope=(abs_scope == 3 ? 1 : abs_scope))
 AT (0,0,0) ABSOLUTE
 
 COMPONENT absorption_observer = Union_particle_test_abs_logger(filename="abs_observer.log", scope=(abs_scope == 3 ? 0 : abs_scope))
