@@ -165,7 +165,7 @@ int box_intersect(double *dl_in, double *dl_out,
 {
 
   double k, l,xf,yf,zf, l_[6],dx_2,dy_2,dz_2;
-  double ab[2];
+  double ab[6]; /* one per face, so near-edge rounding can not overflow */
   unsigned int count=0;
   k=sqrt(scalar_prod(kx,ky,kz,kx,ky,kz));
   dx_2=dx/2.0;dy_2=dy/2.0;dz_2=dz/2.0; 
@@ -224,7 +224,7 @@ int box_intersect(double *dl_in, double *dl_out,
       l_[5]=0;
     }
   }
-  if (!count){
+  if (count < 2){ /* a single (grazing) hit is a miss */
     *dl_in=0;*dl_out=0;
     return 0;
   }

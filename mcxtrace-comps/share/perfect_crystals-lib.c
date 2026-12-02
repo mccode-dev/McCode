@@ -454,6 +454,7 @@ void Mx_DarwinReflectivity(double *R, double *Thetah, double *Theta0, double *De
 
     /* Define polarization factor: */
     switch(pol){
+        default:
         case 0:
             C = (1 + fabs(cos(2*theta)))/2;         	/* unpolarized */
             break;
