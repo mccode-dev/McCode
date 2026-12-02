@@ -864,8 +864,8 @@ struct tagging_tree_node_struct *make_tagging_tree_node(void) {
 }
 
 
-struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node, struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume) {
-    new_node = make_tagging_tree_node();
+struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume) {
+    struct tagging_tree_node_struct *new_node = make_tagging_tree_node();
 
     new_node->intensity = (double) 0;
     new_node->number_of_rays = (int) 0;
@@ -900,7 +900,7 @@ struct tagging_tree_node_struct *goto_process_node(struct tagging_tree_node_stru
     // Either create a new node if it has not been created yet, or travel down the tree
     if (current_node->process_branches[process_index] == NULL) {
       if (stop_creating_nodes == 0) {
-        current_node->process_branches[process_index] = initialize_tagging_tree_node(current_node->process_branches[process_index],current_node,this_volume);
+        current_node->process_branches[process_index] = initialize_tagging_tree_node(current_node,this_volume);
         return current_node->process_branches[process_index];
       } else {
         // This stops the ray from using more goto node functions and being counted in the statistics.
@@ -948,7 +948,7 @@ struct tagging_tree_node_struct *goto_volume_node(struct tagging_tree_node_struc
     // Either create a new node if it has not been created yet, or travel down the tree
     if (current_node->volume_branches[next_volume_list_index] == NULL) {
       if (stop_creating_nodes == 0) {
-        current_node->volume_branches[next_volume_list_index] =  initialize_tagging_tree_node(current_node->volume_branches[next_volume_list_index],current_node,Volumes[next_volume]);
+        current_node->volume_branches[next_volume_list_index] =  initialize_tagging_tree_node(current_node,Volumes[next_volume]);
         return current_node->volume_branches[next_volume_list_index];
       } else {
         // This stops the ray from using more goto node functions and being counted in the statistics.
