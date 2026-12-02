@@ -784,6 +784,7 @@ mcvine_grid2d_load_sqw (mcvine_grid2d* g, const char* file, const char* owner) {
     return 1;
   if (r.nrows < 3) {
     fprintf (stderr, "%s: '%s': expected q row, w row and S matrix\n", owner, file);
+    mcvine_free_rows (&r);
     return 1;
   }
   g->nx = r.ncols[0];
@@ -815,6 +816,7 @@ mcvine_grid2d_load_image (mcvine_grid2d* g, const char* file, const char* owner)
     return 1;
   if (r.nrows < 3) {
     fprintf (stderr, "%s: '%s': expected x row, y row and data\n", owner, file);
+    mcvine_free_rows (&r);
     return 1;
   }
   g->nx = r.ncols[0];
@@ -847,11 +849,13 @@ mcvine_grid3d_load (mcvine_grid3d* g, const char* file, const char* owner) {
     return 1;
   if (r.nrows < 4) {
     fprintf (stderr, "%s: '%s': expected 3 axis rows (min max n) + data\n", owner, file);
+    mcvine_free_rows (&r);
     return 1;
   }
   for (i = 0; i < 3; i++) {
     if (r.ncols[i] < 3) {
       fprintf (stderr, "%s: '%s': axis row %d must be 'min max n'\n", owner, file, i + 1);
+      mcvine_free_rows (&r);
       return 1;
     }
     g->min[i] = r.rows[i][0];
@@ -859,6 +863,7 @@ mcvine_grid3d_load (mcvine_grid3d* g, const char* file, const char* owner) {
     g->n[i] = (int)(r.rows[i][2] + 0.5);
     if (g->n[i] < 2 || g->max[i] <= g->min[i]) {
       fprintf (stderr, "%s: '%s': bad axis %d\n", owner, file, i + 1);
+      mcvine_free_rows (&r);
       return 1;
     }
     g->step[i] = (g->max[i] - g->min[i]) / (g->n[i] - 1);
@@ -1719,7 +1724,7 @@ mcvine_dos_from_arrays (mcvine_dos* d, const double* E0, const double* g0, int n
         g[i] = g0[n0 - 1];
       else {
         j = mcvine_bracket (E0, n0, e, &f);
-        g[i] = g0[j] * (1 - f) + g0[j + 1] * f;
+        g[i] = j < 0 ? 0 : g0[j] * (1 - f) + g0[j + 1] * f; /* j < 0 only for NaN e */
       }
     }
   } else {
@@ -1884,6 +1889,10 @@ mcvine_dw_core_from_dos (const mcvine_dos* d, double mass, double T, int ns) {
   double core = 0, wmin = d->e0, wmax = d->emax, dw = (wmax - wmin) / (ns - 1 + .00000001), *f, f0;
   int i, first = -1;
   f = (double*)calloc (ns, sizeof (double));
+  if (!f) {
+    fprintf (stderr, "mcvine-lib: out of memory (mcvine_dw_core_from_dos)\n");
+    exit (-1);
+  }
   for (i = 0; i < ns; i++) {
     double w = dw * i + wmin, Z = mcvine_dos_value (d, w), frac = 1;
     if (w < wmax / ns / 100.)
@@ -1916,11 +1925,17 @@ mcvine_atoms_load (mcvine_atom** atoms, const char* file, const char* owner) {
   if (mcvine_read_rows (file, &r, owner))
     return -1;
   *atoms = (mcvine_atom*)calloc (r.nrows, sizeof (mcvine_atom));
+  if (!*atoms) {
+    fprintf (stderr, "mcvine-lib: out of memory (mcvine_atoms_load)\n");
+    exit (-1);
+  }
   for (i = 0; i < r.nrows; i++) {
     mcvine_atom* a;
     if (r.ncols[i] < 7) {
       fprintf (stderr, "%s: atoms file '%s' row %d: need x y z mass b_coh sigma_inc sigma_abs\n", owner, file, i + 1);
       mcvine_free_rows (&r);
+      free (*atoms);
+      *atoms = NULL;
       return -1;
     }
     a = &(*atoms)[n++];
