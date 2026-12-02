@@ -866,8 +866,6 @@ struct list_of_tagging_tree_node_pointers {
 struct tagging_tree_node_struct *make_tagging_tree_node(void);
 
 
-
-
 struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node, struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume);
 
 struct tagging_tree_node_struct *goto_process_node(struct tagging_tree_node_struct *current_node, int process_index, struct Volume_struct *this_volume, int *stop_tagging_ray, int stop_creating_nodes);

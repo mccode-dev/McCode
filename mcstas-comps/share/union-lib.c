@@ -8267,7 +8267,7 @@ void fill_surface_stack(char *input_string, struct pointer_to_global_surface_lis
 
 void overwrite_if_empty(char *input_string, char *overwrite) {
    if (!input_string) return;
-   if (!(input_string && strlen(input_string) && strcmp(input_string, "NULL") && strcmp(input_string, "0"))) {
+   if (!(strlen(input_string) && strcmp(input_string, "NULL") && strcmp(input_string, "0"))) {
        strcpy(input_string, overwrite);
    }
 }
