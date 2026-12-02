@@ -226,7 +226,7 @@ void destroy_iarr1d(IArray1d a){
 
 IArray2d create_iarr2d(int nx, int ny){
   IArray2d arr2d;
-  arr2d = nx>0 && ny>0 ? calloc(nx, sizeof(int *)) : NULL;
+  arr2d = nx>0 ? calloc(nx, sizeof(int *)) : NULL;
   if (!arr2d) {
     fprintf(stderr, "Error allocating IArray2d of dimension %i x %i\n",nx,ny);
     exit(-1);
@@ -257,7 +257,7 @@ IArray3d create_iarr3d(int nx, int ny, int nz){
   int i, j;
 
   // 1d
-  arr3d = nx>0 && ny>0 && nz>0 ? calloc(nx, sizeof(int **)) : NULL;
+  arr3d = nx>0 && ny>0 ? calloc(nx, sizeof(int **)) : NULL;
   if (!arr3d) {
     fprintf(stderr, "Error allocating IArray3d of dimension %i x %i x %i\n",nx,ny,nz);
     exit(-1);
@@ -313,7 +313,7 @@ void destroy_darr1d(DArray1d a){
 
 DArray2d create_darr2d(int nx, int ny){
   DArray2d arr2d;
-  arr2d = nx>0 && ny>0 ? calloc(nx, sizeof(double *)) : NULL;
+  arr2d = nx>0 ? calloc(nx, sizeof(double *)) : NULL;
   if (!arr2d) {
     fprintf(stderr, "Error allocating DArray2d of dimension %i x %i\n",nx,ny);
     exit(-1);
@@ -342,7 +342,7 @@ DArray3d create_darr3d(int nx, int ny, int nz){
   int i, j;
 
   // 1d
-  arr3d = nx>0 && ny>0 && nz>0 ? calloc(nx, sizeof(double **)) : NULL;
+  arr3d = nx>0 && ny>0 ? calloc(nx, sizeof(double **)) : NULL;
   if (!arr3d) {
     fprintf(stderr, "Error allocating DArray3d of dimension %i x %i x %i\n",nx,ny,nz);
     exit(-1);
