@@ -229,13 +229,13 @@ int box_intersect(double *dl_in, double *dl_out,
     return 0;
   }
 
-  if (ab[0]<ab[1]){
-    *dl_in=ab[0];*dl_out=ab[1];
-    return 1;
-  }else{
-    *dl_in=ab[1];*dl_out=ab[0];
-    return 1;
+  /* first and last hit; at edges/corners rounding can give more than two */
+  *dl_in=*dl_out=ab[0];
+  for (unsigned int i=1; i<count; i++){
+    if (ab[i]<*dl_in)  *dl_in=ab[i];
+    if (ab[i]>*dl_out) *dl_out=ab[i];
   }
+  return 1;
 
 } /* box_intersect */
 
