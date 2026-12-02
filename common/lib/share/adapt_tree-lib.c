@@ -89,6 +89,11 @@ adapt_tree_init(int N)
   int i;
   int depth;
 
+  if(N < 1)
+  {
+    fprintf(stderr, "Error: adapt_tree_init needs N > 0, got %d.\n", N);
+    exit(-1);
+  }
   /* Round up to nearest 2**k - 2 */
   for(depth = 0; ((1 << (depth + 1)) - 2) < N; depth++);
   N = (1 << (depth + 1)) - 2;
@@ -102,7 +107,7 @@ adapt_tree_init(int N)
   if(!(t && t->s && t->v))
   {
     fprintf(stderr, "Error: Out of memory (adapt_tree_init).\n");
-    exit(1);
+    exit(-1);
   }
   t->N = N;
   t->depth = depth;
