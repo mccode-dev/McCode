@@ -52,13 +52,13 @@
 
 #ifdef PROP_MAGNET
 #undef PROP_MAGNET
-#define PROP_MAGNET(dt) \
+#define PROP_MAGNET(dt, ax, ay, az) \
   do { \
     /* change coordinates from local system to lab system. The magnet stack always refers to the lab system. */ \
     Rotation rotLM; \
     Coords   posLM = POS_A_CURRENT_COMP; \
     rot_transpose(ROT_A_CURRENT_COMP, rotLM); \
-    SimpleNumMagnetPrecession(posLM, rotLM, _particle, dt); \
+    SimpleNumMagnetPrecession(posLM, rotLM, _particle, dt, coords_set(ax, ay, az)); \
   } while(0)
 #endif
 
@@ -392,7 +392,7 @@ void SetMonoPolTransOut(double mc_pol_FN, double mc_pol_FM,
 *
 *****************************************************************************/
 #pragma acc routine seq
-void SimpleNumMagnetPrecession(Coords posMagnet, Rotation rotMagnet, _class_particle *precess_particle, double dt) {
+void SimpleNumMagnetPrecession(Coords posMagnet, Rotation rotMagnet, _class_particle *precess_particle, double dt, Coords acc) {
 
   double Bx, By, Bz, mc_pol_phiz;
   double BxStart, ByStart, BzStart, Bstart;
@@ -405,6 +405,8 @@ void SimpleNumMagnetPrecession(Coords posMagnet, Rotation rotMagnet, _class_part
   
   /* change coordinates from current local system to lab system */
   mccoordschange(posMagnet, rotMagnet, pp);
+  /* acceleration (e.g. gravity) from local to lab system, rotation only */
+  Coords g = rot_apply(rotMagnet, acc);
   mcmagnet_get_field(pp, pp->x, pp->y, pp->z, pp->t,&BxTemp, &ByTemp, &BzTemp,NULL);
 
   do {
@@ -421,9 +423,9 @@ void SimpleNumMagnetPrecession(Coords posMagnet, Rotation rotMagnet, _class_part
     }
     double xp,yp,zp; 
     do {
-      xp = pp->x+ pp->vx*mc_pol_timeStep;
-      yp = pp->y+ pp->vy*mc_pol_timeStep;
-      zp = pp->z+ pp->vz*mc_pol_timeStep;
+      xp = pp->x + pp->vx*mc_pol_timeStep + 0.5*g.x*mc_pol_timeStep*mc_pol_timeStep;
+      yp = pp->y + pp->vy*mc_pol_timeStep + 0.5*g.y*mc_pol_timeStep*mc_pol_timeStep;
+      zp = pp->z + pp->vz*mc_pol_timeStep + 0.5*g.z*mc_pol_timeStep*mc_pol_timeStep;
 
       mcmagnet_get_field(pp,xp,yp,zp, pp->t+mc_pol_timeStep, &BxTemp, &ByTemp, &BzTemp, NULL);
       /* not so elegant, but this is how we make sure that the steps decrease
@@ -443,6 +445,9 @@ void SimpleNumMagnetPrecession(Coords posMagnet, Rotation rotMagnet, _class_part
     pp->x = xp;
     pp->y = yp;
     pp->z = zp;
+    pp->vx += g.x*mc_pol_timeStep;
+    pp->vy += g.y*mc_pol_timeStep;
+    pp->vz += g.z*mc_pol_timeStep;
     pp->t += mc_pol_timeStep;
     dt -= mc_pol_timeStep;
 
