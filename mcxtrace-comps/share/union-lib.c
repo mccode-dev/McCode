@@ -377,9 +377,9 @@ void add_function_to_conditional_list(struct conditional_list_struct *list,condi
     for (iterate=0;iterate<list->num_elements-1;iterate++) {
       list->conditional_functions[iterate] = temp_fp[iterate];
       list->p_data_unions[iterate] = temp_du[iterate];
-	  free(temp_fp);
-	  free(temp_du);
     }
+    free(temp_fp);
+    free(temp_du);
     list->conditional_functions[list->num_elements-1] = new;
     list->p_data_unions[list->num_elements-1] = data_union;
     }
@@ -746,7 +746,7 @@ void add_initialized_logger_in_volume(struct loggers_struct *loggers,int number_
       exit(EXIT_FAILURE);
     }
     loggers->p_logger_volume[0].num_elements = number_of_processes;
-    loggers->p_logger_volume[0].p_logger_process = malloc(number_of_processes * sizeof(struct logger_struct**));
+    loggers->p_logger_volume[0].p_logger_process = malloc(number_of_processes * sizeof(struct logger_struct*));
     if (!loggers->p_logger_volume[0].p_logger_process) {
       fprintf(stderr,"Failure allocating list in Union function add_initialized_logger_in_volume 2 - Exit!\n");
       exit(EXIT_FAILURE);
@@ -771,7 +771,7 @@ void add_initialized_logger_in_volume(struct loggers_struct *loggers,int number_
     for (iterate=0;iterate<loggers->num_elements-1;iterate++) loggers->p_logger_volume[iterate] = temp[iterate];
     free(temp);
     loggers->p_logger_volume[loggers->num_elements-1].num_elements = number_of_processes;
-    loggers->p_logger_volume[loggers->num_elements-1].p_logger_process = malloc(number_of_processes * sizeof(struct logger_struct**));
+    loggers->p_logger_volume[loggers->num_elements-1].p_logger_process = malloc(number_of_processes * sizeof(struct logger_struct*));
     if (!loggers->p_logger_volume[loggers->num_elements-1].p_logger_process) {
       fprintf(stderr,"Failure allocating list in Union function add_initialized_logger_in_volume 5 - Exit!\n");
       exit(EXIT_FAILURE);
@@ -855,19 +855,14 @@ void update_current_mask_intersect_status(struct pointer_to_1d_int_list *current
 }
 
 struct tagging_tree_node_struct *make_tagging_tree_node(void) {
-    return (struct tagging_tree_node_struct *) malloc(sizeof(struct tagging_tree_node_struct));
+    struct tagging_tree_node_struct *node = malloc(sizeof(struct tagging_tree_node_struct));
+    if (!node) {
+      fprintf(stderr,"Failure allocating node in Union function make_tagging_tree_node - Exit!\n");
+      exit(-1);
+    }
+    return node;
 }
 
-struct tagging_tree_node_struct  *simple_initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node) {
-    new_node = make_tagging_tree_node();
-
-    if (new_node == NULL) printf("ERROR, Union tagging system could not allocate memory\n");
-    new_node->intensity = 4.2; // (double) 4.2;
-    new_node->number_of_rays = 42; //(int) 42;
-
-    printf("new_node->intensity = %f, new_node->number_of_rays = %d \n",new_node->intensity,new_node->number_of_rays);
-    return new_node;
-}
 
 struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node, struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume) {
     new_node = make_tagging_tree_node();
@@ -2436,38 +2431,6 @@ int sample_cone_intersect(double *t,int *num_solutions,double *r,double *v,struc
     
 
     
-    // Test if the ray gets close to the cone by making a sphere around cone and check intersection
-    double Y;
-    double max_r;
-
-    Y = -(0.5*height)-(radius_top*radius_top-radius_bottom*radius_bottom)/(2*height);
-    if (radius_top > radius_bottom){
-        max_r = radius_top;
-    }else{
-        max_r = radius_bottom;
-    }
-    double sphere_radius =  sqrt((Y+(1/2)*height)*(Y+(1/2)*height)+max_r*max_r);
-    Coords sphere_pos = coords_set(center.x+direction.x*Y,center.y+direction.y*Y,center.z+direction.z*Y);
-    
-    double x_sphere = sphere_pos.x - geometry->center.x;
-    double y_sphere = sphere_pos.y - geometry->center.y;
-    double z_sphere = sphere_pos.z - geometry->center.z;
-    double sphere_t[2];
-    
-    
-    int output = 0;
-    // Run McXtrace built in sphere intersect funtion (sphere centered around origin)
-    if ((output = sphere_intersect(&sphere_t[0],&sphere_t[1],x_sphere,y_sphere,z_sphere,v[0],v[1],v[2],sphere_radius)) == 0)
-    
-
-    if (sphere_t[0] > -1){
-        if (sphere_t[1] > -1){
-            t[0] = -1;
-            t[1] = -1;
-            return 0;
-        }
-    }
-
     double tmp;
 
     // Check if the ray intersects with the top and bottom circles
@@ -6239,20 +6202,8 @@ void generate_intersect_check_lists(struct pointer_to_1d_int_list **overlap_list
   // The intersect check list for volume 0 is done manually
   // Declare list for holding logic data for each index in the overlap list of this volume
   struct pointer_to_1d_int_list logic_list;
-  logic_list.num_elements = overlap_lists[0]->num_elements;
-  logic_list.elements = malloc(logic_list.num_elements * sizeof(int));
-  if (!logic_list.elements) {
-    fprintf(stderr,"Failure allocating list in Union function generate_overlap_lists 9 - Exit!\n");
-    exit(EXIT_FAILURE);
-  }
   // Declare similar list for List A
   struct pointer_to_1d_int_list mask_logic_list;
-  mask_logic_list.num_elements = overlap_lists[0]->num_elements;
-  mask_logic_list.elements = malloc(mask_logic_list.num_elements * sizeof(int));
-  if (!mask_logic_list.elements) {
-    fprintf(stderr,"Failure allocating list in Union function generate_overlap_lists 10 - Exit!\n");
-    exit(EXIT_FAILURE);
-  }
   
   int iterate;
   int overlap_index;
@@ -6684,7 +6635,7 @@ void generate_intersect_check_lists_experimental(struct pointer_to_1d_int_list *
       }
     }
 
-    if (work_list.num_elements > 0) free(work_list.elements);
+    free(work_list.elements);
     }
 
     char string_output[128];
