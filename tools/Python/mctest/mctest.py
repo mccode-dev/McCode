@@ -681,7 +681,7 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             if test.scan and isdir(join(simdir, "0")):  # NeXus scans: one file, first point in its first entry
                 simdir = join(simdir, "0")
             display = join(testdir, test.instrname, "display")
-            if isdir(display) and (os.path.exists(join(simdir, "mccode.sim")) or os.path.exists(join(simdir, "mccode.h5"))):
+            if test.displayed and isdir(display) and (os.path.exists(join(simdir, "mccode.sim")) or os.path.exists(join(simdir, "mccode.h5"))):
                 try:
                     with contextlib.redirect_stdout(sys.stdout if args.verbose else io.StringIO()):  # loader messages
                         add_simdir(display, read_simdir(simdir))
