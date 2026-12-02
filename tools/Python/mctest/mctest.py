@@ -575,7 +575,11 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             logging.info(formatstr % test.instrname)
             continue
         elif test.linted:
-            formatstr = "%-" + "%ds:  Linter only" % (maxnamelen+1)
+            with open(join(testdir, test.instrname, "compile_stdout.txt"), errors="replace") as f:
+                out = f.read().partition("INFO: Linting generated code")[2].partition("\n")[2]
+            nwarn = re.search(r"(\d+) warnings? generated", out)
+            formatstr = "%-" + "%ds:  Linter only, %d warnings, %d lines of linter output" % (
+                maxnamelen+1, int(nwarn.group(1)) if nwarn else 0, out.count("\n"))
             logging.info(formatstr % test.instrname)
             continue
         elif not test.compiled:
