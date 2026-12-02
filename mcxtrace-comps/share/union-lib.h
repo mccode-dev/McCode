@@ -118,7 +118,7 @@ enum process {
 
 /* Transport state only: leave RNG and instrument state on the live particle. */
 typedef struct {
-  double position[3], wavevector[3], time, weight, field[3], phase;
+  double x, y, z, kx, ky, kz, t, p, Ex, Ey, Ez, phi;
 } union_particle_snapshot;
 void union_particle_snapshot_capture(union_particle_snapshot *snapshot, const _class_particle *particle);
 void union_particle_snapshot_restore(_class_particle *particle, const union_particle_snapshot *snapshot);

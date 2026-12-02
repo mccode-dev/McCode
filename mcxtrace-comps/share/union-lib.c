@@ -7805,24 +7805,37 @@ void union_release(const char *comp_name) {
 }
 
 void union_particle_snapshot_capture(union_particle_snapshot *snapshot, const _class_particle *particle) {
-  snapshot->position[0] = particle->x; snapshot->position[1] = particle->y; snapshot->position[2] = particle->z;
-  snapshot->wavevector[0] = particle->kx; snapshot->wavevector[1] = particle->ky; snapshot->wavevector[2] = particle->kz;
-  snapshot->time = particle->t; snapshot->weight = particle->p;
-  snapshot->field[0] = particle->Ex; snapshot->field[1] = particle->Ey; snapshot->field[2] = particle->Ez;
-  snapshot->phase = particle->phi;
+  snapshot->x = particle->x;
+  snapshot->y = particle->y;
+  snapshot->z = particle->z;
+  snapshot->kx = particle->kx;
+  snapshot->ky = particle->ky;
+  snapshot->kz = particle->kz;
+  snapshot->t = particle->t;
+  snapshot->p = particle->p;
+  snapshot->Ex = particle->Ex;
+  snapshot->Ey = particle->Ey;
+  snapshot->Ez = particle->Ez;
+  snapshot->phi = particle->phi;
 }
 
 void union_particle_snapshot_restore_except_direction_weight(_class_particle *particle, const union_particle_snapshot *snapshot) {
-  particle->x = snapshot->position[0]; particle->y = snapshot->position[1]; particle->z = snapshot->position[2];
-  particle->t = snapshot->time;
-  particle->Ex = snapshot->field[0]; particle->Ey = snapshot->field[1]; particle->Ez = snapshot->field[2];
-  particle->phi = snapshot->phase;
+  particle->x = snapshot->x;
+  particle->y = snapshot->y;
+  particle->z = snapshot->z;
+  particle->t = snapshot->t;
+  particle->Ex = snapshot->Ex;
+  particle->Ey = snapshot->Ey;
+  particle->Ez = snapshot->Ez;
+  particle->phi = snapshot->phi;
 }
 
 void union_particle_snapshot_restore(_class_particle *particle, const union_particle_snapshot *snapshot) {
   union_particle_snapshot_restore_except_direction_weight(particle, snapshot);
-  particle->kx = snapshot->wavevector[0]; particle->ky = snapshot->wavevector[1]; particle->kz = snapshot->wavevector[2];
-  particle->p = snapshot->weight;
+  particle->kx = snapshot->kx;
+  particle->ky = snapshot->ky;
+  particle->kz = snapshot->kz;
+  particle->p = snapshot->p;
 }
 
 void union_particle_set_wavevector(_class_particle *particle, const double *wavevector) {
