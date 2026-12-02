@@ -15,12 +15,8 @@
 
 int reflec_Init(t_Reflec *R, enum reflec_Type typ, char *file, void *pars){
   if (R==NULL){
-    R=calloc(1,sizeof(t_Reflec));
-    /* Exit if allocation failed */
-    if (!R) {
-      fprintf(stderr, "Error, allocting t_Reflect in reflec_Init - exit!\n");
-      exit(-1);
-    }
+    fprintf(stderr, "Error: NULL t_Reflec passed to reflec_Init - exit!\n");
+    exit(-1);
   }
   int status;
   R->type=typ;
@@ -131,7 +127,8 @@ int reflec_Init_kinematic(t_Reflec *R, int N, double Gamma, double Lambda, doubl
 
 int reflec_Init_File(t_Reflec *R, char *filename){
     if (R==NULL){
-      R=calloc(1,sizeof(t_Reflec));
+      fprintf(stderr, "Error: NULL t_Reflec passed to reflec_Init_File - exit!\n");
+      exit(-1);
     }
     /*a pointer representation has to be used here - otherwise the memory may be garbage collected
       upon return from this function.*/
@@ -142,6 +139,7 @@ int reflec_Init_File(t_Reflec *R, char *filename){
     if(!(filename && strlen(filename) && strcmp(filename,"NULL") && (status = Table_Read(table, filename, 1)!=-1) ) ) {
       fprintf(stderr,"Warning: %s: No reflectivity file given. Surface is opaque.\n",
               REFLIBNAME);
+      free(table);
       R->type=CONSTANT;
       R->rconst.R=0;
       return 0;
@@ -279,6 +277,8 @@ int reflec_Init_File(t_Reflec *R, char *filename){
         {
           fprintf(stderr,"Warning: %s: Undetermined reflectivity parametrization type. R set to 1.\n",
                   REFLIBNAME);
+          Table_Free(table);
+          free(table);
           return 1;
         }
     }
