@@ -130,7 +130,6 @@ Coords union_particle_position(const _class_particle *particle);
 Coords union_particle_direction(const _class_particle *particle);
 void union_particle_to_local(_class_particle *particle, Coords center, Rotation rotation);
 void union_particle_translate_to_local(_class_particle *particle, Coords center);
-void union_particle_restore(_class_particle *particle, const _class_particle *before, int scattering);
 void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name);
 void union_particle_at_absorption_event(_class_particle *particle, double distance, double full_weight);
 

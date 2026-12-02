@@ -172,8 +172,6 @@ void union_particle_snapshot_capture(union_particle_snapshot *snapshot, const _c
 void union_particle_snapshot_restore(_class_particle *particle, const union_particle_snapshot *snapshot);
 #pragma acc routine
 void union_particle_snapshot_restore_except_direction_weight(_class_particle *particle, const union_particle_snapshot *snapshot);
-#pragma acc routine
-void union_particle_restore(_class_particle *particle, const _class_particle *before, int scattering);
 void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name);
 #pragma acc routine
 void union_particle_at_absorption_event(_class_particle *particle, double distance, double full_weight);

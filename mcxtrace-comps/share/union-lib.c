@@ -7875,21 +7875,6 @@ void union_particle_translate_to_local(_class_particle *particle, Coords center)
   particle->z -= center.z;
 }
 
-void union_particle_restore(_class_particle *particle, const _class_particle *before, int scattering) {
-  double kx = particle->kx, ky = particle->ky, kz = particle->kz, p = particle->p;
-  randstate_t rng[RANDSTATE_LEN];
-  int i;
-  for (i = 0; i < RANDSTATE_LEN; i++) rng[i] = particle->randstate[i];
-  *particle = *before;
-  for (i = 0; i < RANDSTATE_LEN; i++) particle->randstate[i] = rng[i];
-  if (scattering) {
-    particle->kx = kx;
-    particle->ky = ky;
-    particle->kz = kz;
-    particle->p = p;
-  }
-}
-
 void union_particle_at_absorption_event(_class_particle *particle, double distance, double full_weight) {
   double wavevector_length = length_of_position_vector(union_particle_direction(particle));
   if (wavevector_length > 0) {
@@ -7907,7 +7892,7 @@ void union_particle_at_absorption_event(_class_particle *particle, double distan
 void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name) {
 #define UNION_CHECK_FIELD(field) do { \
   if (memcmp(&before->field, &after->field, sizeof(before->field)) != 0) { \
-    fprintf(stderr, "Union safe_mode=2: %s %s modified particle field %s\n", kind, name, #field); \
+    fprintf(stderr, "Union safe_mode=1: %s %s modified particle field %s\n", kind, name, #field); \
     exit(-1); \
   } \
 } while (0)

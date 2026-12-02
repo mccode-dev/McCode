@@ -8710,21 +8710,6 @@ void union_particle_snapshot_restore(_class_particle *particle, const union_part
   particle->p = snapshot->p;
 }
 
-#pragma acc routine
-void union_particle_restore(_class_particle *particle, const _class_particle *before, int scattering) {
-  double vx = particle->vx, vy = particle->vy, vz = particle->vz, p = particle->p;
-  randstate_t rng[RANDSTATE_LEN];
-  for (int i = 0; i < RANDSTATE_LEN; i++) rng[i] = particle->randstate[i];
-  *particle = *before;
-  for (int i = 0; i < RANDSTATE_LEN; i++) particle->randstate[i] = rng[i];
-  if (scattering) {
-    particle->vx = vx;
-    particle->vy = vy;
-    particle->vz = vz;
-    particle->p = p;
-  }
-}
-
 void union_particle_at_absorption_event(_class_particle *particle, double distance, double full_weight) {
   double speed = length_of_position_vector(union_particle_direction(particle));
   if (speed > 0) {
@@ -8742,7 +8727,7 @@ void union_particle_at_absorption_event(_class_particle *particle, double distan
 void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name) {
 #define UNION_CHECK_FIELD(field) do { \
   if (memcmp(&before->field, &after->field, sizeof(before->field)) != 0) { \
-    fprintf(stderr, "Union safe_mode=2: %s %s modified particle field %s\n", kind, name, #field); \
+    fprintf(stderr, "Union safe_mode=1: %s %s modified particle field %s\n", kind, name, #field); \
     exit(-1); \
   } \
 } while (0)

@@ -31,17 +31,16 @@
 * Algorithm:
 * Described elsewhere
 *
-* The live particle is kept in master coordinates. Process callbacks receive a
-* process-local particle; only its outgoing velocity, weight and RNG state are
-* valid scattering outputs. With safe_mode=1, all other particle fields are
-* restored after callbacks. With safe_mode=2, forbidden changes to standard
-* particle fields cause an error. Instrument USERVARS and JUMP state are not checked.
-* Cross-section queries always use snapshots and retain only RNG
-* advancement. Loggers receive const before/after particles, absorption
-* loggers a const event particle with its full pre-attenuation weight plus a
-* separate absorbed weight, and conditionals a const final particle, all in
-* master coordinates. Safe mode applies to process and surface callbacks only.
-* It does not protect shared process storage or pointer targets.
+* The live particle is kept in master coordinates. Process callbacks receive it
+* in the process frame. Cross-section queries may only advance the RNG state;
+* scattering may also update velocity and weight. Surface callbacks receive the
+* master-frame particle and may update velocity and weight. Loggers receive
+* const before/after particles, absorption loggers a const event particle with
+* its full pre-attenuation weight plus a separate absorbed weight, and
+* conditionals a const final particle, all in master coordinates.
+* With safe_mode=1, a process or surface callback that changes any other
+* standard particle field stops the simulation with an error. Instrument
+* USERVARS, JUMP state, shared process storage and pointer targets are not checked.
 *
 * %P
 * INPUT PARAMETERS:
@@ -55,8 +54,7 @@
 *   history_limit:                       [1]   Limit the number of unique histories that are saved
 *   enable_conditionals:                 [0/1] Use conditionals with this master
 *   inherit_number_of_scattering_events: [0/1] Inherit the number of scattering events from last master
-*   safe_mode:                           [1] 0: unchecked, 1: restore forbidden changes, 2: abort on forbidden standard particle field changes
-*                                        In mode 0 callbacks can receive the live particle and must respect their write contract.
+*   safe_mode:                           [0/1] Exit with an error if a process or surface callback changes a particle field it may not change
 *   weight_ratio_limit:                  [1]   Limit on the ratio between initial weight and current, ray absorbed if ratio becomes lower than limit
 *   display_mode:                        [0/1/2] Volume display in mcdisplay: 0 follows --trace, 1 forces lines, 2 polyhedra (only with --trace=2, --trace=1 always gives lines)
 * init:              [string]    Deprecated and unused. Accepted so that instruments written for McStas/McXtrace 3.8.7 and earlier, which name the Union_init component here, still compile.
@@ -310,8 +308,8 @@ INITIALIZE
   // Start at 0 error messages, quit after 100.
   component_error_msg = 0;
 
-  if (safe_mode < 0 || safe_mode > 2) {
-    printf ("ERROR in Union_master: safe_mode must be 0, 1 or 2.\n");
+  if (safe_mode < 0 || safe_mode > 1) {
+    printf ("ERROR in Union_master: safe_mode must be 0 or 1.\n");
     exit (-1);
   }
 
@@ -1561,52 +1559,44 @@ TRACE
             double mu;
             current_p_physics->dist = length_to_boundary / current_p_physics->sampling_points - safety_distance;
 
-            // Normally query the live particle and roll back its transport state, not its RNG.
-            // In safe modes isolate arbitrary callback writes, including instrument USERVARS.
+            // Query the live particle and roll back its transport state, not its RNG.
+            // With safe_mode, exit if a query changes anything but the RNG state.
             union_particle_snapshot query_state;
-            _class_particle query_copy, query_before;
-            _class_particle* query_particle = safe_mode ? &query_copy : _particle;
-            if (!safe_mode)
-              union_particle_snapshot_capture (&query_state, _particle);
+            _class_particle query_before;
+            union_particle_snapshot_capture (&query_state, _particle);
 
             if (process_needs_inhomogenous_sampling (current_p_physics, process)) {
               // If mulitple sampling is required for this process, populate the neutron distance and probability arrays:
               *p_my_trace = 0;
               for (int i = 0; i < current_p_physics->sampling_points; i++) {
                 inhomogenous_set_cumul_dist_array (current_p_physics, i);
-                if (safe_mode)
-                  query_copy = *_particle;
-                move_and_aim_neutron (current_p_physics, i, process, query_particle, Volumes[current_volume], this_focus_data);
+                move_and_aim_neutron (current_p_physics, i, process, _particle, Volumes[current_volume], this_focus_data);
                 // Calculate mu and probability
-                if (safe_mode == 2)
-                  query_before = query_copy;
-                UNION_PHYSICS_MY (physics_output, process, &mu, this_focus_data, query_particle);
-                if (safe_mode == 2)
-                  union_particle_check (&query_before, query_particle, 1, "process", process->name);
                 if (safe_mode)
-                  union_particle_copy_rng (_particle, query_particle);
-                else
-                  union_particle_snapshot_restore (_particle, &query_state);
+                  query_before = *_particle;
+                UNION_PHYSICS_MY (physics_output, process, &mu, this_focus_data, _particle);
+                if (safe_mode) {
+                  union_particle_copy_rng (&query_before, _particle);
+                  union_particle_check (&query_before, _particle, 0, "process", process->name);
+                }
+                union_particle_snapshot_restore (_particle, &query_state);
                 current_p_physics->mus[p_index][i] = mu;
                 *p_my_trace += mu / current_p_physics->sampling_points;
               }
             } else { // process does not need inhomogenous sampling
-              if (safe_mode)
-                query_copy = *_particle;
               if (process->non_isotropic_rot_index != -1)
-                union_particle_to_local (query_particle, Volumes[current_volume]->geometry.center,
+                union_particle_to_local (_particle, Volumes[current_volume]->geometry.center,
                                          Volumes[current_volume]->geometry.process_rot_matrix_array[process->non_isotropic_rot_index]);
               else
-                union_particle_translate_to_local (query_particle, Volumes[current_volume]->geometry.center);
-              if (safe_mode == 2)
-                query_before = query_copy;
-              UNION_PHYSICS_MY (physics_output, process, p_my_trace, this_focus_data, query_particle);
-              if (safe_mode == 2)
-                union_particle_check (&query_before, query_particle, 1, "process", process->name);
+                union_particle_translate_to_local (_particle, Volumes[current_volume]->geometry.center);
               if (safe_mode)
-                union_particle_copy_rng (_particle, query_particle);
-              else
-                union_particle_snapshot_restore (_particle, &query_state);
+                query_before = *_particle;
+              UNION_PHYSICS_MY (physics_output, process, p_my_trace, this_focus_data, _particle);
+              if (safe_mode) {
+                union_particle_copy_rng (&query_before, _particle);
+                union_particle_check (&query_before, _particle, 0, "process", process->name);
+              }
+              union_particle_snapshot_restore (_particle, &query_state);
               if (current_p_physics->sampling_points != -1) {
                 current_p_physics->mus[p_index][0] = *p_my_trace;
               }
@@ -1811,8 +1801,7 @@ TRACE
         // Save information before scattering event needed in logging section
         particle_copy = *_particle;
         union_particle_snapshot scattering_state;
-        if (!safe_mode)
-          union_particle_snapshot_capture (&scattering_state, _particle);
+        union_particle_snapshot_capture (&scattering_state, _particle);
 
         // Find correct focus_data_array index for this volume/process and correct for ray position
         focus_data_index = Volumes[current_volume]->geometry.focus_array_indices.elements[selected_process];
@@ -1842,18 +1831,15 @@ TRACE
         }
         int scattering_output;
         _class_particle process_before;
-        if (safe_mode == 2)
+        if (safe_mode)
           process_before = *_particle;
         UNION_PHYSICS_SCATTERING (scattering_output, process, this_focus_data, _particle);
-        if (safe_mode == 2)
+        if (safe_mode)
           union_particle_check (&process_before, _particle, 1, "process", process->name);
         if (process_rotation_index != -1) {
           mccoordschange_polarisation (Volumes[current_volume]->geometry.transpose_process_rot_matrix_array[process_rotation_index], &vx, &vy, &vz);
         }
-        if (safe_mode)
-          union_particle_restore (_particle, &particle_copy, 1);
-        else
-          union_particle_snapshot_restore_except_direction_weight (_particle, &scattering_state);
+        union_particle_snapshot_restore_except_direction_weight (_particle, &scattering_state);
         if (0 == scattering_output) {
           /*
           // PowderN and Single_crystal requires the option of absorbing the neutron, which is weird. If there is a scattering probability, there should be a new
@@ -2316,10 +2302,8 @@ TRACE
               if (safe_mode)
                 surface_particle_before = *_particle;
               UNION_PHYSICS_SURFACE (surface_output, surface_pointer, _particle, &continues, normal_vector, inward_or_outward);
-              if (safe_mode == 2)
-                union_particle_check (&surface_particle_before, _particle, 1, "surface", "");
               if (safe_mode)
-                union_particle_restore (_particle, &surface_particle_before, 1);
+                union_particle_check (&surface_particle_before, _particle, 1, "surface", "");
               #ifdef Union_trace_verbal_setting
               printf (" physics_surface reported continues = %d \n", continues);
               #endif
@@ -2709,7 +2693,7 @@ TRACE
           #endif
           if (0
               == this_logger->conditional_list.conditional_functions[iterator](this_logger->conditional_list.p_data_unions[iterator], _particle, &current_volume,
-                                                    &number_of_scattering_events, scattered_flag, scattered_flag_VP)) {
+                                                                               &number_of_scattering_events, scattered_flag, scattered_flag_VP)) {
             conditional_status = 0;
             break;
           }
@@ -2760,8 +2744,9 @@ TRACE
           printf ("Checking conditional number %d for abs logger named %s \n", iterator, abs_loggers_with_data_array.abs_logger_pointers[log_index]->name);
           #endif
           if (0
-              == this_abs_logger->conditional_list.conditional_functions[iterator](this_abs_logger->conditional_list.p_data_unions[iterator], _particle, &current_volume,
-                                                    &number_of_scattering_events, scattered_flag, scattered_flag_VP)) {
+              == this_abs_logger->conditional_list.conditional_functions[iterator](this_abs_logger->conditional_list.p_data_unions[iterator], _particle,
+                                                                                   &current_volume, &number_of_scattering_events, scattered_flag,
+                                                                                   scattered_flag_VP)) {
             conditional_status = 0;
             break;
           }
