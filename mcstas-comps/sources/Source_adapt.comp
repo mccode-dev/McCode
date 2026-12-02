@@ -216,7 +216,7 @@ TRACE
 
   /* Randomly select a bin in the current distribution */
   r = rand01 ();
-  idx = adapt_tree_search (adpt.atree, adpt.atree->total * r);
+  idx = adapt_tree_search (adpt.atree, adpt.atree->total* r);
   if (idx >= adpt.num) /* rand01() == 1, or a concurrent tree update on GPU */
     idx = adpt.num - 1;
   /* Now find the bin coordinates. */
@@ -254,14 +254,20 @@ TRACE
   /* Adjust neutron weight. */
   p = p_in;
   #pragma acc atomic capture
-  { cnt = count; count++; }
+  {
+    cnt = count;
+    count++;
+  }
   factor = y_0 / (y_0 + (1 - y_0) * exp (-r_0 * cnt));
   p /= adpt.atree->v[idx] / (adpt.atree->total / adpt.num);
   p *= C * factor * (thmax - thmin) * (sin (phmax) - sin (phmin));
   SCATTER;
   /* Update distribution, assuming absorbtion. */
   #pragma acc atomic capture
-  { n_old = n_arr[idx]; n_arr[idx]++; }
+  {
+    n_old = n_arr[idx];
+    n_arr[idx]++;
+  }
   if (n_old > 0) {
     #pragma acc atomic update
     adpt.psi_tot -= adpt.psi[idx] / (n_old * (n_old + 1));
