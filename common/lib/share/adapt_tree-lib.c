@@ -53,28 +53,58 @@ int adapt_tree_search(struct adapt_tree *t, adapt_t v)
 }
 
 /*******************************************************************************
-* Add v to v[i], updating the cumulative sums appropriately.
+* Add v to the cumulative sums for node i (not to v[i] itself).
+* Atomic updates, so concurrent rays on GPU keep the tree consistent.
 *******************************************************************************/
-void adapt_tree_add(struct adapt_tree *t, int i, adapt_t v)
+#pragma acc routine
+static void adapt_tree_add_sums(struct adapt_tree *t, int i, adapt_t v)
 {
   int j = t->root;
   int step = t->initstep;
   adapt_t *s = t->s;
+  #pragma acc atomic update
   t->total += v;
-  t->v[i++] += v;
+  i++;
   for(;;)
   {
     while(j < i)
       j += step, step >>= 1;
+    #pragma acc atomic update
     s[j] += v;
     while(j > i)
       j -= step, step >>= 1;
     if(j == i)
       break;
+    #pragma acc atomic update
     s[j] -= v;
   }
-  if(step)
+  if(step) {
+    #pragma acc atomic update
     s[j - step] -= v;
+  }
+}
+
+/*******************************************************************************
+* Add v to v[i], updating the cumulative sums appropriately.
+*******************************************************************************/
+void adapt_tree_add(struct adapt_tree *t, int i, adapt_t v)
+{
+  adapt_t *leaf = t->v;
+  #pragma acc atomic update
+  leaf[i] += v;
+  adapt_tree_add_sums(t, i, v);
+}
+
+/*******************************************************************************
+* Set v[i] to v, updating the cumulative sums appropriately.
+*******************************************************************************/
+void adapt_tree_set(struct adapt_tree *t, int i, adapt_t v)
+{
+  adapt_t *leaf = t->v;
+  adapt_t old;
+  #pragma acc atomic capture
+  { old = leaf[i]; leaf[i] = v; }
+  adapt_tree_add_sums(t, i, v - old);
 }
 
 /*******************************************************************************
