@@ -67,6 +67,9 @@
 * minus_z_surface:       [string] Comma separated string of Union surface definitions defined prior to this component, applied to -z face of box
 * all_face_surface:      [string] Comma separated string of Union surface definitions defined prior to this component, applied to all faces above
 * cut_surface:           [string] Comma separated string of Union surface definitions defined prior to this component, applied to all internal cuts
+* pol_axis_x:            [1] Local x component of the polarization axis for surface processes
+* pol_axis_y:            [1] Local y component of the polarization axis for surface processes
+* pol_axis_z:            [1] Local z component of the polarization axis for surface processes
 * init:              [string]    Deprecated and unused. Accepted so that instruments written for McStas/McXtrace 3.8.7 and earlier, which name the Union_init component here, still compile.
 * CALCULATED PARAMETERS:
 *
@@ -84,7 +87,8 @@ SETTING PARAMETERS(string material_string=0, priority,
 				   string plus_x_surface=0, string minus_x_surface=0,
 				   string plus_y_surface=0, string minus_y_surface=0,
 				   string all_face_surface=0, string cut_surface=0, 
-				   p_interact = 0, string mask_string=0, string mask_setting=0, number_of_activations=1, string init="")
+				   p_interact = 0, string mask_string=0, string mask_setting=0, number_of_activations=1, string init="",
+                   pol_axis_x=0, pol_axis_y=1, pol_axis_z=0)
 
 SHARE
 %{
@@ -245,6 +249,7 @@ INITIALIZE
   struct union_state_struct* union_state_p = union_acquire ();
   // Initialize this Volume
   geometry_struct_init (&(this_box_volume.geometry));
+  this_box_volume.geometry.pol_axis = union_geometry_pol_axis (pol_axis_x, pol_axis_y, pol_axis_z, NAME_CURRENT_COMP);
   // Initializes the focusing system for this volume including input sanitation.
   focus_initialize (&this_box_volume.geometry, POS_A_COMP_INDEX (INDEX_CURRENT_COMP + target_index), POS_A_CURRENT_COMP, ROT_A_CURRENT_COMP, target_index,
                     target_x, target_y, target_z, focus_aw, focus_ah, focus_xw, focus_xh, focus_r, NAME_CURRENT_COMP);

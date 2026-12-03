@@ -1,0 +1,173 @@
+/*******************************************************************************
+*
+* Component: Pol_mirror_surface
+*
+* %I
+* Written by: McStas contributors
+* Origin: McStas
+*
+* Polarizing specular mirror for a Union surface stack.
+*
+* %D
+* Uses the Pol_mirror spin-dependent reflection and transmission model. Set the
+* spin-up direction on the owning Union geometry using pol_axis_x, pol_axis_y,
+* and pol_axis_z. The geometry normal determines the momentum transfer and the
+* reflected direction.
+*
+* As in Pol_mirror, different up and down reflectivities project the incoming
+* spin onto the polarization axis before calculating the outgoing spin. Equal
+* reflectivities leave the spin unchanged. There is no physical absorption.
+*
+* %P
+* INPUT PARAMETERS:
+* rUpPar:    [1] Parameters {R0, Qc, alpha, m, W} for spin-up reflectivity
+* rDownPar:  [1] Parameters {R0, Qc, alpha, m, W} for spin-down reflectivity
+* rUpData:   [str] Optional spin-up reflectivity file with columns Q [AA^-1] and R [1]
+* rDownData: [str] Optional spin-down reflectivity file with columns Q [AA^-1] and R [1]
+* p_reflect: [1] Sampling probability for reflection, with statistical reweighting. Use -1 to sample from the physical reflectivity, 0 to sample only transmission, or 1 to sample only reflection
+*
+* %L
+* Pol_mirror
+*
+* %E
+*******************************************************************************/
+
+DEFINE COMPONENT Pol_mirror_surface
+
+SETTING PARAMETERS (
+    vector rUpPar={0.99,0.0219,6.07,2.0,0.003},
+    vector rDownPar={0.99,0.0219,6.07,2.0,0.003},
+    string rUpData="", string rDownData="",
+    p_reflect=-1)
+
+SHARE
+%{
+  %include "union-lib"
+  %include "pol-lib"
+  %include "ref-lib"
+
+  struct Pol_mirror_surface_storage_struct {
+    double up_par[5];
+    double down_par[5];
+    t_Table up_table;
+    t_Table down_table;
+    int up_table_present;
+    int down_table_present;
+    double sampling_probability;
+  };
+
+  #pragma acc routine seq
+  int
+  Pol_mirror_surface_function (_class_particle* _particle, union surface_data_transfer_union data_transfer, int* continues, const Coords normal,
+                               const Coords pol_axis, enum in_or_out inward_or_outward) {
+    // The polarized model is the same from either side. Silence the warning
+    // for the unused parameter in the shared callback signature.
+    (void)inward_or_outward;
+    struct Pol_mirror_surface_storage_struct* storage = data_transfer.pointer_to_a_Pol_mirror_surface_storage_struct;
+    double velocity_normal = _particle->vx * normal.x + _particle->vy * normal.y + _particle->vz * normal.z;
+    double q = fabs (2 * velocity_normal * V2K);
+    double up, down;
+    if (storage->up_table_present)
+      up = Table_Value (storage->up_table, q, 1);
+    else
+      StdReflecFunc (q, storage->up_par, &up);
+    if (storage->down_table_present)
+      down = Table_Value (storage->down_table, q, 1);
+    else
+      StdReflecFunc (q, storage->down_par, &down);
+
+    int polarizing = up != down;
+    double reflection = up;
+    double fn, fm, spin_along_axis;
+    if (polarizing) {
+      spin_along_axis = _particle->sx * pol_axis.x + _particle->sy * pol_axis.y + _particle->sz * pol_axis.z;
+      GetMonoPolFNFM (up, down, &fn, &fm);
+      GetMonoPolRefProb (fn, fm, spin_along_axis, &reflection);
+    }
+    if (!isfinite (reflection) || reflection < 0) {
+      _particle->p = 0;
+      *continues = 1;
+      return 1;
+    }
+    reflection = fmin (reflection, 1);
+
+    double sampling = storage->sampling_probability;
+    int reweight = sampling >= 0 && sampling <= 1;
+    if (!reweight)
+      sampling = reflection;
+    double draw = rand01 ();
+    int reflected = sampling == 1 || draw < sampling;
+    *continues = !reflected;
+
+    double branch_weight = reflected ? reflection : 1 - reflection;
+    if (reweight)
+      _particle->p *= branch_weight / (reflected ? sampling : 1 - sampling);
+
+    if (reflected) {
+      _particle->vx -= 2 * velocity_normal * normal.x;
+      _particle->vy -= 2 * velocity_normal * normal.y;
+      _particle->vz -= 2 * velocity_normal * normal.z;
+    }
+    // A forced branch may have zero physical probability and zero weight.
+    if (polarizing && branch_weight > 0) {
+      double sx_local = 0, sz_local = 0;
+      if (reflected)
+        SetMonoPolRefOut (fn, fm, reflection, &sx_local, &spin_along_axis, &sz_local);
+      else
+        SetMonoPolTransOut (fn, fm, reflection, &sx_local, &spin_along_axis, &sz_local);
+      _particle->sx = spin_along_axis * pol_axis.x;
+      _particle->sy = spin_along_axis * pol_axis.y;
+      _particle->sz = spin_along_axis * pol_axis.z;
+    }
+    return 1;
+  }
+
+  #undef UNION_CASE_PHYSICS_SURFACE_POL_MIRROR
+  #define UNION_CASE_PHYSICS_SURFACE_POL_MIRROR(out, ...) case PolMirror: out = Pol_mirror_surface_function(__VA_ARGS__); break;
+%}
+
+DECLARE
+%{
+  struct Pol_mirror_surface_storage_struct storage;
+  struct global_surface_element_struct global_surface_element;
+  struct surface_process_struct this_surface;
+%}
+
+INITIALIZE
+%{
+  struct union_state_struct* union_state_p = union_acquire ();
+  for (int i = 0; i < 5; i++) {
+    storage.up_par[i] = rUpPar[i];
+    storage.down_par[i] = rDownPar[i];
+  }
+  storage.up_table_present = rUpData && *rUpData && strcmp (rUpData, "NULL");
+  storage.down_table_present = rDownData && *rDownData && strcmp (rDownData, "NULL");
+  if (storage.up_table_present && Table_Read (&storage.up_table, rUpData, 1) <= 0) {
+    fprintf (stderr, "%s: Cannot read spin-up reflectivity file %s.\n", NAME_CURRENT_COMP, rUpData);
+    exit (-1);
+  }
+  if (storage.down_table_present && Table_Read (&storage.down_table, rDownData, 1) <= 0) {
+    fprintf (stderr, "%s: Cannot read spin-down reflectivity file %s.\n", NAME_CURRENT_COMP, rDownData);
+    exit (-1);
+  }
+  storage.sampling_probability = p_reflect;
+
+  this_surface.eSurface = PolMirror;
+  this_surface.data_transfer.pointer_to_a_Pol_mirror_surface_storage_struct = &storage;
+  snprintf (this_surface.name, sizeof (this_surface.name), "%s", NAME_CURRENT_COMP);
+  snprintf (global_surface_element.name, sizeof (global_surface_element.name), "%s", NAME_CURRENT_COMP);
+  global_surface_element.component_index = INDEX_CURRENT_COMP;
+  global_surface_element.p_surface_process = &this_surface;
+  add_element_to_surface_list (&union_state_p->u_surface_list, global_surface_element);
+%}
+
+FINALLY
+%{
+  if (storage.up_table_present)
+    Table_Free (&storage.up_table);
+  if (storage.down_table_present)
+    Table_Free (&storage.down_table);
+  union_release (NAME_CURRENT_COMP);
+%}
+
+END
