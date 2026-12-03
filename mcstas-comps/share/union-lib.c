@@ -36,7 +36,7 @@ void geometry_struct_init(struct geometry_struct *geometry){
 
 Coords union_geometry_pol_axis(double x, double y, double z, const char *name) {
   double scale = fmax(fabs(x), fmax(fabs(y), fabs(z)));
-  if (!isfinite(x) || !isfinite(y) || !isfinite(z) || scale == 0) {
+  if (isnan(x) || isnan(y) || isnan(z) || isinf(scale) || scale == 0) {
     fprintf(stderr, "%s: The polarization axis must be finite and nonzero.\n", name);
     exit(-1);
   }
