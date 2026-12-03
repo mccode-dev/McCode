@@ -46,6 +46,11 @@ Parameters in **boldface** are required; the others are optional.
 | rx | m | Goniometer x-rotation | 0 |
 | ry | m | Goniometer y-rotation | 0 |
 | rz | m | Goniometer z-rotation | 0 |
+| extraap | 1 | Flag to enable the 10 mm extra aperture 2 m after the Blende | 1 |
+| focus | 1 | Source focusing target: 0 legacy 30 mm window 12.177 m from the source, 1 Blende_entrance, 2 Blende_exit, 3 Wagen4_exit, 4 extraaperture (Blende_entrance when extraap=0) | 0 |
+| dz_D200 | m | z-shift of the displayed D200 vacuum tube (display only) | 0 |
+| dz_DI300 | m | z-shift of the displayed DI300 flight tubes (display only) | 0 |
+| dz_DI411 | m | z-shift of the displayed DI411 flight tubes (display only) | 0 |
 
 ## Links
 
