@@ -8594,6 +8594,10 @@ void union_free_state(void) {
   struct union_state_struct *u = &union_state;
   int i;
   if (u->u_process_list.num_elements > 0) free(u->u_process_list.elements);
+  // Freed here, not in the material FINALLY: Union_master reads them in its FINALLY (tagging history)
+  for (i = 0; i < u->u_material_list.num_elements; i++)
+    if (u->u_material_list.elements[i].physics->number_of_processes > 0)
+      free(u->u_material_list.elements[i].physics->p_scattering_array);
   if (u->u_material_list.num_elements > 0) free(u->u_material_list.elements);
   if (u->u_surface_list.num_elements > 0) free(u->u_surface_list.elements);
   if (u->u_geometry_list.num_elements > 0) free(u->u_geometry_list.elements);
