@@ -37,6 +37,13 @@
 * ry:          [m] Goniometer y-rotation
 * rz:          [m] Goniometer z-rotation
 * all_mons:    [1] Flag to enable all monitors in the instrument
+* extraap:     [1] Flag to enable the 10 mm extra aperture 2 m after the Blende
+* blende:     [mm] Diameter of 'blende' aperture in mm
+* focus:       [1] Source focusing target: 0 legacy 30 mm window 12.177 m from the source, 1 Blende_entrance,
+*                  2 Blende_exit, 3 Wagen4_exit, 4 extraaperture (Blende_entrance when extraap=0)
+* dz_D200:     [m] z-shift of the displayed D200 vacuum tube (display only)
+* dz_DI300:    [m] z-shift of the displayed DI300 flight tubes (display only)
+* dz_DI411:    [m] z-shift of the displayed DI411 flight tubes (display only)
 *
 * %Link
 * <a href="https://doi.org/10.1016/j.nima.2007.11.061">Ludovic Gilller et. al., NIMA 586 (2008) pp. 59-63</a>
@@ -45,11 +52,12 @@
 ***************************************************/
 
 DEFINE INSTRUMENT PSI_ICON_beamline(lambda_min=0.3,lambda_max=10.0, int all_mons=0, int nx=512, int ny=512,
-			   Lambda_Min=4.1, Lambda_Max=10, sp=0,tx=0,ty=0,tz=0,rx=0,ry=0,rz=0)
+			   Lambda_Min=4.1, Lambda_Max=10, sp=0,tx=0,ty=0,tz=0,rx=0,ry=0,rz=0,
+			   int extraap=1, int focus=0, dz_D200=0, dz_DI300=0, dz_DI411=0, blende=20)
 
 DECLARE
 %{
-  double blende, blende_radius, blende_exit_radius, blende_propa_window;
+  double blende_radius, blende_exit_radius, blende_propa_window;
   int blende_int;
   // double Lambda_Min, Lambda_Max;									/* must be done to use the switch statement */
   double BL1_x_opening, BL1_y_opening;
@@ -79,6 +87,8 @@ DECLARE
   double lambda0;
   double sigma_coh, density, weight, sigma_inc, sigma_abs;
   double sp0;
+  double focus_dist, focus_xw, focus_yh;
+  int focus_index;
 %}
 
 INITIALIZE
@@ -87,7 +97,6 @@ INITIALIZE
   BL1_y_opening = 250;
   BL2_x_opening = 250;
   BL2_y_opening = 250;
-  blende = 20;
   blende_radius = blende / 2 / 1000;
 
   blende_propa_window = (blende + 2) / 1000;
@@ -145,6 +154,36 @@ INITIALIZE
 
   // "starting" sample position
   sp0 = 7.482;
+
+  // source focusing window; focus_index counts every component after csource,
+  // so update it when adding or removing components before the target
+  focus_dist = 0;
+  switch ((focus == 4 && !extraap) ? 1 : focus) {
+  case 0: // legacy setting, no component at this distance
+    focus_index = 0;
+    focus_dist = 4.677 + 7.5;
+    focus_xw = focus_yh = 0.03;
+    break;
+  case 1: // Blende_entrance
+    focus_index = 8;
+    focus_xw = focus_yh = 2 * blende_radius;
+    break;
+  case 2: // Blende_exit
+    focus_index = 11;
+    focus_xw = focus_yh = 2 * blende_exit_radius;
+    break;
+  case 3: // Wagen4_exit
+    focus_index = 14;
+    focus_xw = focus_yh = 0.08;
+    break;
+  case 4: // extraaperture
+    focus_index = 16;
+    focus_xw = focus_yh = 0.01;
+    break;
+  default:
+    fprintf (stderr, "PSI_ICON_beamline: focus=%d is not 0-4. Aborting.\n", focus);
+    exit (-1);
+  }
 %}
 
 TRACE
@@ -165,7 +204,7 @@ COMPONENT a1 = Arm()
 
 COMPONENT csource = Source_gen4(
     w = 0.06437, h=0.093,
-    dist=4.677+7.5, xw=0.03, yh=0.03,
+    dist=focus_dist, target_index=focus_index, xw=focus_xw, yh=focus_yh,
     Lmin = Lambda_Min, Lmax = Lambda_Max,
     /* Original source parameters from Ludovic Giller */
     /* T1=103.972, I1=(4.035e12/4/PI),
@@ -284,7 +323,7 @@ WHEN (all_mons) AT (0, 0, 6.124) Relative a1
   
 COMPONENT extraaperture = Slit(
       xwidth=0.01, yheight=0.01)
- AT (0, 0, 2.0) RELATIVE Blende_entrance
+WHEN (extraap) AT (0, 0, 2.0) RELATIVE Blende_entrance
 
   
 COMPONENT PSD9 = PSD_monitor(
@@ -295,12 +334,24 @@ WHEN (all_mons) AT (0, 0, 3.4279) Relative Blende_entrance
   
   
 COMPONENT Vac_pipe_entrance = Slit(
-    radius = 0.200)
+    radius = 0.100)
   AT (0, 0, 3.428) RELATIVE Blende_entrance
 
 COMPONENT Vac_pipe_exit = Slit(
-    radius = 0.200)
+    radius = 0.100)
   AT (0, 0, 4.263) RELATIVE Blende_entrance
+
+
+/* Flight tubes from the ICON CAD (outer radius, wall, flange-to-flange length).
+   For display only: they do not interact with neutrons. */
+COMPONENT Tube_D200 = Shape(radius=0.103, thickness=0.003, yheight=0.823, nx=0, ny=0, nz=1)
+AT (0, 0, 3.8395+dz_D200) RELATIVE Blende_entrance
+
+COMPONENT Tube_DI300 = Shape(radius=0.154, thickness=0.004, yheight=2.485, nx=0, ny=0, nz=1)
+AT (0, 0, 5.5155+dz_DI300) RELATIVE Blende_entrance
+
+COMPONENT Tube_DI411 = Shape(radius=0.2095, thickness=0.004, yheight=4.496, nx=0, ny=0, nz=1)
+AT (0, 0, 9.881+dz_DI411) RELATIVE Blende_entrance
 
 
 /**************************************************************************************/
