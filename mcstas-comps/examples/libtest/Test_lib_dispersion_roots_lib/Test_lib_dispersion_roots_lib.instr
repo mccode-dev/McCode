@@ -19,9 +19,9 @@
 * The roots are compared with those of a scan in steps of 0.005 m/s.
 * A ray scores 1 when the library finds the same roots, to 0.01 m/s, else 0.
 *
-* The second part checks dr_walk on a dispersion tabulated on a periodic 6 x 6 x 6
-* grid and interpolated trilinearly, along random final directions: a ray scores 1
-* when every root of a scan in steps of 0.002 m/s is found and every root found is one.
+* The second part checks dr_walk on a dispersion tabulated on a 6 x 6 x 6 grid whose
+* step (0.17 of the cell) does not divide the cell, interpolated trilinearly, along random
+* final directions: a ray scores 1 when every root of a scan in steps of 0.002 m/s is found and every root found is one.
 *
 * %Test: Ncount=100 Detector: PSD_I=100
 * %Test: Ncount=100 Detector: PSD_walk_I=100
@@ -83,11 +83,13 @@ DECLARE
     return n;
   }
 
-  /* A dispersion tabulated on a periodic 6 x 6 x 6 grid over the cell of a cubic
-     lattice, interpolated trilinearly, for dr_walk */
-  #define TAB_N 6     /* grid points per axis, step 1/TAB_N */
-  #define TAB_A 4.0   /* [AA] lattice constant */
-  #define TAB_EMAX 12 /* [meV] largest table value */
+  /* A dispersion tabulated on a 6 x 6 x 6 grid over the cell of a cubic lattice, interpolated
+     trilinearly, for dr_walk. The grid step does not divide the cell: the last interval of
+     each axis, from the last point to the edge of the cell, wraps to the first point. */
+  #define TAB_N 6       /* grid points per axis */
+  #define TAB_STEP 0.17 /* grid step, in units of the cell */
+  #define TAB_A 4.0     /* [AA] lattice constant */
+  #define TAB_EMAX 12   /* [meV] largest table value */
 
   #pragma acc routine seq
   double
@@ -103,11 +105,13 @@ DECLARE
     for (int a = 0; a < 3; a++) {
       double h = TAB_A * Q[a] / (2 * PI), r;
       h -= floor (h);
-      r = h * TAB_N;
+      r = h / TAB_STEP;
       id[a] = (int)floor (r);
-      if (id[a] >= TAB_N)
+      if (id[a] >= TAB_N - 1) {
         id[a] = TAB_N - 1;
-      fr[a] = r - id[a];
+        fr[a] = (h - (TAB_N - 1) * TAB_STEP) / (1 - (TAB_N - 1) * TAB_STEP);
+      } else
+        fr[a] = r - id[a];
     }
     for (int c = 0; c < 8; c++) {
       int i = (id[0] + (c & 1)) % TAB_N, j = (id[1] + ((c >> 1) & 1)) % TAB_N, k = (id[2] + ((c >> 2) & 1)) % TAB_N;
@@ -133,7 +137,7 @@ DECLARE
       if (x1 > c)
         x1 = c;
       double f1 = tab_f (vi, u, x1);
-      if (f0 * f1 < 0 && n < DR_MAXROOTS) {
+      if (f0 * f1 < 0 && n < DR_WALK_MAXROOTS) {
         double lo = x0, hi = x1, flo = f0;
         for (int i = 0; i < 60; i++) {
           double m = 0.5 * (lo + hi), fm = tab_f (vi, u, m);
@@ -234,7 +238,7 @@ EXTEND %{
   double v_in[3] = { 0, 0, vi }, R[3][3] = { { 0 } }, gmin[3] = { 0, 0, 0 }, gstep[3];
   for (int k = 0; k < 3; k++) {
     R[k][k] = TAB_A / (2 * PI);
-    gstep[k] = 1.0 / TAB_N;
+    gstep[k] = TAB_STEP;
   }
   dr_walk_state W;
   dr_walk_start (&W, TAB_EMAX, v_in, u, R, gmin, gstep);
@@ -242,7 +246,7 @@ EXTEND %{
     W.w = tab_w (W.Q);
 
   /* every root the scan finds is found, and every root found is a root */
-  double expected[DR_MAXROOTS];
+  double expected[DR_WALK_MAXROOTS];
   double lo = sqrt (fmax (0, vi * vi - TAB_EMAX / VS2E)), hi = sqrt (vi * vi + TAB_EMAX / VS2E);
   int n = tab_scan (vi, u, lo, vi, 0.002, expected, 0);
   n = tab_scan (vi, u, vi, hi, 0.002, expected, n);

@@ -2437,7 +2437,7 @@ mcvine_S_Phonon_CoherentInelastic_SingleXtal (void* kk, const double* r, double*
       while (dr_walk (&W))
         W.w = mcvine_dispersion_energy (D, c.branch, W.Q);
       nf = 0;
-      for (i = 0; i < W.n && i < DR_MAXROOTS; i++)
+      for (i = 0; i < W.n; i++)
         if (W.v[i] < 2 * vil) /* MCViNE's window for the final speed, [0, 2 v_i] */
           roots[nf++] = W.v[i];
     }

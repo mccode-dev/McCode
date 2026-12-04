@@ -67,6 +67,7 @@
 #include <math.h>
 
 #define DR_MAXROOTS 64 /* roots kept per neutron                                 */
+#define DR_WALK_MAXROOTS 256 /* roots kept per neutron by dr_walk                   */
 #define DR_DEPTH 64    /* subdivision stack; depth <= log2(window / DR_HMIN) ~ 30 */
 #define DR_HMIN 1e-6   /* [m/s] closer root pairs count as one tangency          */
 #define DR_XACC 1e-8   /* [m/s] root accuracy                                    */
@@ -107,12 +108,12 @@ typedef struct {
 typedef struct {
   double Q[3]; /* out: where omega is needed [1/AA]                      */
   double w;    /* in:  omega at Q [meV], as the component interpolates it */
-  int n;       /* out: number of roots, after dr_walk returns 0           */
-  double v[DR_MAXROOTS]; /* out: the roots [m/s], ascending               */
-  int overflow; /* out: 1 if there were more than DR_MAXROOTS roots       */
+  int n;       /* out: number of roots kept, after dr_walk returns 0      */
+  double v[DR_WALK_MAXROOTS]; /* out: the roots [m/s], ascending          */
+  int overflow; /* out: 1 if there were more than DR_WALK_MAXROOTS roots  */
   long segments; /* out: number of pieces the line was cut into          */
   /* internal */
-  double vi, vin[3], u[3], c0[3], c1[3], gmin[3], gstep[3], lo, hi, x, b, t[4], f[4];
+  double vi, vin[3], u[3], c0[3], c1[3], gmin[3], gstep[3], lo, hi, x, b, f[4];
   int k;
 } dr_walk_state;
 

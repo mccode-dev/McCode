@@ -308,16 +308,19 @@ dr_scan (dr_scan_state* sc, dr_bounds* b) {
 
 /* ---- search through a table interpolated multilinearly (dr_walk) ---- */
 
-/* The next v after x where h = c0 + c1 v crosses a grid plane gmin + j gstep or an integer */
+/* The next v after x where h = c0 + c1 v crosses an integer, or a grid plane n + gmin + j gstep
+   of the unit cell [n, n+1) it is in: the table is folded into one cell before it is read */
 #pragma acc routine seq
 static double
 dr_walk_next (double c0, double c1, double gmin, double gstep, double x) {
-  double best = DBL_MAX;
+  double best = DBL_MAX, h = c0 + c1 * x;
   if (c1 == 0)
     return best;
+  /* the cell the line is moving through; on a cell edge, within rounding, the one ahead */
+  double edge = floor (h + 0.5), cell = fabs (h - edge) < 1e-9 * fmax (1, fabs (h)) ? (c1 > 0 ? edge : edge - 1) : floor (h);
   for (int pass = 0; pass < 2; pass++) {
-    double origin = pass ? 0 : gmin, step = pass ? 1 : gstep, dir = c1 > 0 ? 1 : -1;
-    double s = (c0 + c1 * x - origin) / step, j = c1 > 0 ? floor (s) + 1 : ceil (s) - 1;
+    double origin = pass ? 0 : cell + gmin, step = pass ? 1 : gstep, dir = c1 > 0 ? 1 : -1;
+    double s = (h - origin) / step, j = c1 > 0 ? floor (s) + 1 : ceil (s) - 1;
     double xb = (origin + j * step - c0) / c1;
     if (xb <= x) /* rounding put the plane behind x */
       xb = (origin + (j + dir) * step - c0) / c1;
@@ -369,7 +372,7 @@ dr_walk_cubic (dr_walk_state* W, const double* p, double x, double h) {
       }
     else
       c = a;
-    if (W->n < DR_MAXROOTS)
+    if (W->n < DR_WALK_MAXROOTS)
       W->v[W->n] = x + 0.5 * (a + c) * h;
     else
       W->overflow = 1;
@@ -403,15 +406,18 @@ dr_walk_start (dr_walk_state* W, double wmax, const double vin[3], const double 
 int
 dr_walk (dr_walk_state* W) {
   /* the four sample points, interior Chebyshev nodes on [0, 1] */
-  const double tn[4] = { 0.5 * (1 - cos (PI / 8)), 0.5 * (1 - cos (3 * PI / 8)), 0.5 * (1 - cos (5 * PI / 8)), 0.5 * (1 - cos (7 * PI / 8)) };
+  const double tn[4] = { 0.038060233744356624, 0.30865828381745508, 0.69134171618254492, 0.96193976625564337 }; /* (1 - cos ((2 i + 1) pi / 8)) / 2 */
 
   if (W->k >= 0) /* a sample of the current piece has arrived */
     W->f[W->k++] = W->w;
 
   for (;;) {
     if (W->k < 0) { /* start the next piece [x, b] */
-      if (W->x >= W->hi)
+      if (W->x >= W->hi) {
+        if (W->n > DR_WALK_MAXROOTS)
+          W->n = DR_WALK_MAXROOTS;
         return 0;
+      }
       double b = W->x < W->vi ? W->vi : W->hi;
       for (int k = 0; k < 3; k++)
         b = fmin (b, dr_walk_next (W->c0[k], W->c1[k], W->gmin[k], W->gstep[k], W->x));
