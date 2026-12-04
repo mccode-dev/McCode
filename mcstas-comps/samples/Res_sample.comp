@@ -93,17 +93,16 @@ USERVARS %{
 
 DECLARE %{
   struct res_sample_vars vars;
-  char res_pi_var[20];
-  char res_ki_x_var[20];
-  char res_ki_y_var[20];
-  char res_ki_z_var[20];
-  char res_kf_x_var[20];
-  char res_kf_y_var[20];
-  char res_kf_z_var[20];
-  char res_rx_var[20];
-  char res_ry_var[20];
-  char res_rz_var[20];
-  int compindex;
+  int res_pi_id;
+  int res_ki_x_id;
+  int res_ki_y_id;
+  int res_ki_z_id;
+  int res_kf_x_id;
+  int res_kf_y_id;
+  int res_kf_z_id;
+  int res_rx_id;
+  int res_ry_id;
+  int res_rz_id;
 %}
 
 
@@ -147,17 +146,16 @@ INITIALIZE %{
   if (focus_ah) vars.ahdim = DEG2RAD*focus_ah;
 
   /* Initialize uservar strings */
-  sprintf(res_pi_var,"res_pi_%li", _comp->_index);
-  sprintf(res_ki_x_var,"res_ki_x_%li", _comp->_index);
-  sprintf(res_ki_y_var,"res_ki_y_%li", _comp->_index);
-  sprintf(res_ki_z_var,"res_ki_z_%li", _comp->_index);
-  sprintf(res_kf_x_var,"res_kf_x_%li", _comp->_index);
-  sprintf(res_kf_y_var,"res_kf_y_%li", _comp->_index);
-  sprintf(res_kf_z_var,"res_kf_z_%li", _comp->_index);
-  sprintf(res_rx_var,"res_rx_%li", _comp->_index);
-  sprintf(res_ry_var,"res_ry_%li", _comp->_index);
-  sprintf(res_rz_var,"res_rz_%li", _comp->_index);
-  compindex=_comp->_index;
+  res_pi_id = PARTICLE_USERVAR_ID ("res_pi", NAME_CURRENT_COMP, double);
+  res_ki_x_id = PARTICLE_USERVAR_ID ("res_ki_x", NAME_CURRENT_COMP, double);
+  res_ki_y_id = PARTICLE_USERVAR_ID ("res_ki_y", NAME_CURRENT_COMP, double);
+  res_ki_z_id = PARTICLE_USERVAR_ID ("res_ki_z", NAME_CURRENT_COMP, double);
+  res_kf_x_id = PARTICLE_USERVAR_ID ("res_kf_x", NAME_CURRENT_COMP, double);
+  res_kf_y_id = PARTICLE_USERVAR_ID ("res_kf_y", NAME_CURRENT_COMP, double);
+  res_kf_z_id = PARTICLE_USERVAR_ID ("res_kf_z", NAME_CURRENT_COMP, double);
+  res_rx_id = PARTICLE_USERVAR_ID ("res_rx", NAME_CURRENT_COMP, double);
+  res_ry_id = PARTICLE_USERVAR_ID ("res_ry", NAME_CURRENT_COMP, double);
+  res_rz_id = PARTICLE_USERVAR_ID ("res_rz", NAME_CURRENT_COMP, double);
 %}
 
 
@@ -209,13 +207,13 @@ TRACE %{
     /* Store initial neutron state. */
     if(p == 0) ABSORB;
     kix=V2K*vx; kiy=V2K*vy; kiz=V2K*vz;
-    particle_setvar_void(_particle, res_pi_var, &p);
-    particle_setvar_void(_particle, res_ki_x_var, &(kix));
-    particle_setvar_void(_particle, res_ki_y_var, &(kiy));
-    particle_setvar_void(_particle, res_ki_z_var, &(kiz));
-    particle_setvar_void(_particle, res_rx_var, &x);
-    particle_setvar_void(_particle, res_ry_var, &y);
-    particle_setvar_void(_particle, res_rz_var, &z);
+    PARTICLE_USERVAR (_particle, res_pi_id, double) = p;
+    PARTICLE_USERVAR (_particle, res_ki_x_id, double) = kix;
+    PARTICLE_USERVAR (_particle, res_ki_y_id, double) = kiy;
+    PARTICLE_USERVAR (_particle, res_ki_z_id, double) = kiz;
+    PARTICLE_USERVAR (_particle, res_rx_id, double) = x;
+    PARTICLE_USERVAR (_particle, res_ry_id, double) = y;
+    PARTICLE_USERVAR (_particle, res_rz_id, double) = z;
 
     aim_x = vars.targetx - x;         /* Vector pointing at target (anal./det.) */
     aim_y = vars.targety - y;
@@ -242,9 +240,9 @@ TRACE %{
 
      /* Store final neutron state. */
     kfx=V2K*vx; kfy=V2K*vy; kfz=V2K*vz;
-    particle_setvar_void(_particle, res_kf_x_var, &(kfx));
-    particle_setvar_void(_particle, res_kf_y_var, &(kfy));
-    particle_setvar_void(_particle, res_kf_z_var, &(kfz));
+    PARTICLE_USERVAR (_particle, res_kf_x_id, double) = kfx;
+    PARTICLE_USERVAR (_particle, res_kf_y_id, double) = kfy;
+    PARTICLE_USERVAR (_particle, res_kf_z_id, double) = kfz;
   }
 %}
 
