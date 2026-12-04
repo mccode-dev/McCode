@@ -27,65 +27,70 @@ DEFINE INSTRUMENT Test_lib_eigen(Ncount=10)
 
 DECLARE
 %{
-%include "mccode-complex-lib"
-%include "eigen"
+  %include "mccode-complex-lib"
+  %include "eigen"
 
-#define EIGTEST_NMAX 12
-#define EIGTEST_TOL 1e-10
+  #define EIGTEST_NMAX 12
+  #define EIGTEST_TOL 1e-10
 
-int eigtest_failures;
+  int eigtest_failures;
 
-/* Diagonalise the n x n Hermitian matrix A (row-major) and compare with the
-   ascending reference eigenvalues lref. Returns the number of failed checks. */
-int eigtest_check(const char *name, const cdouble *A, int n, const double *lref) {
-  double lam[EIGTEST_NMAX], srt[EIGTEST_NMAX], tmp;
-  cdouble Q[EIGTEST_NMAX * EIGTEST_NMAX], v[EIGTEST_NMAX], r;
-  double scale = 1, err_lam = 0, err_res = 0, err_ort = 0;
-  int i, j, k, fail = 0;
+  /* Diagonalise the n x n Hermitian matrix A (row-major) and compare with the
+     ascending reference eigenvalues lref. Returns the number of failed checks. */
+  int
+  eigtest_check (const char* name, const cdouble* A, int n, const double* lref) {
+    double lam[EIGTEST_NMAX], srt[EIGTEST_NMAX], tmp;
+    cdouble Q[EIGTEST_NMAX * EIGTEST_NMAX], v[EIGTEST_NMAX], r;
+    double scale = 1, err_lam = 0, err_res = 0, err_ort = 0;
+    int i, j, k, fail = 0;
 
-  for (i = 0; i < n; i++)
-    scale = fmax(scale, fabs(lref[i]));
+    for (i = 0; i < n; i++)
+      scale = fmax (scale, fabs (lref[i]));
 
-  eigensystem_hermitian(A, n, lam, Q);
+    eigensystem_hermitian (A, n, lam, Q);
 
-  /* Eigenvalues: sorted copy against analytic values */
-  for (i = 0; i < n; i++)
-    srt[i] = lam[i];
-  for (i = 1; i < n; i++)
-    for (j = i; j > 0 && srt[j - 1] > srt[j]; j--) {
-      tmp = srt[j]; srt[j] = srt[j - 1]; srt[j - 1] = tmp;
-    }
-  for (i = 0; i < n; i++)
-    err_lam = fmax(err_lam, fabs(srt[i] - lref[i]));
+    /* Eigenvalues: sorted copy against analytic values */
+    for (i = 0; i < n; i++)
+      srt[i] = lam[i];
+    for (i = 1; i < n; i++)
+      for (j = i; j > 0 && srt[j - 1] > srt[j]; j--) {
+        tmp = srt[j];
+        srt[j] = srt[j - 1];
+        srt[j - 1] = tmp;
+      }
+    for (i = 0; i < n; i++)
+      err_lam = fmax (err_lam, fabs (srt[i] - lref[i]));
 
-  /* Eigenvectors: rows of Q hold the conjugate eigenvectors */
-  for (k = 0; k < n; k++) {
-    for (j = 0; j < n; j++)
-      v[j] = conj(Q[k * n + j]);
-    for (i = 0; i < n; i++) {
-      r = rmul(-lam[k], v[i]);
+    /* Eigenvectors: rows of Q hold the conjugate eigenvectors */
+    for (k = 0; k < n; k++) {
       for (j = 0; j < n; j++)
-        r = cadd(r, cmul(A[i * n + j], v[j]));
-      err_res = fmax(err_res, cabs(r));
+        v[j] = conj (Q[k * n + j]);
+      for (i = 0; i < n; i++) {
+        r = rmul (-lam[k], v[i]);
+        for (j = 0; j < n; j++)
+          r = cadd (r, cmul (A[i * n + j], v[j]));
+        err_res = fmax (err_res, cabs (r));
+      }
     }
+
+    /* Unitarity: Q Q^H = 1 */
+    for (k = 0; k < n; k++)
+      for (i = 0; i < n; i++) {
+        r = cplx (k == i ? -1 : 0, 0);
+        for (j = 0; j < n; j++)
+          r = cadd (r, cmul (Q[k * n + j], conj (Q[i * n + j])));
+        err_ort = fmax (err_ort, cabs (r));
+      }
+
+    if (err_lam > EIGTEST_TOL * scale)
+      fail++;
+    if (err_res > EIGTEST_TOL * scale)
+      fail++;
+    if (err_ort > EIGTEST_TOL)
+      fail++;
+    printf ("Test_lib_eigen: %-28s n=%2d  eigenvalue err %.2e  residual %.2e  unitarity %.2e  %s\n", name, n, err_lam, err_res, err_ort, fail ? "FAIL" : "ok");
+    return fail;
   }
-
-  /* Unitarity: Q Q^H = 1 */
-  for (k = 0; k < n; k++)
-    for (i = 0; i < n; i++) {
-      r = cplx(k == i ? -1 : 0, 0);
-      for (j = 0; j < n; j++)
-        r = cadd(r, cmul(Q[k * n + j], conj(Q[i * n + j])));
-      err_ort = fmax(err_ort, cabs(r));
-    }
-
-  if (err_lam > EIGTEST_TOL * scale) fail++;
-  if (err_res > EIGTEST_TOL * scale) fail++;
-  if (err_ort > EIGTEST_TOL) fail++;
-  printf("Test_lib_eigen: %-28s n=%2d  eigenvalue err %.2e  residual %.2e  unitarity %.2e  %s\n",
-         name, n, err_lam, err_res, err_ort, fail ? "FAIL" : "ok");
-  return fail;
-}
 %}
 
 INITIALIZE
