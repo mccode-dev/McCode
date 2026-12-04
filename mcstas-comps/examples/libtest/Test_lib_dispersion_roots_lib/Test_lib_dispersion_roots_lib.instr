@@ -1,0 +1,141 @@
+/*******************************************************************************
+* Instrument: Test_lib_dispersion_roots_lib
+*
+* %I
+* Written by: Henrik Jacobsen
+* Date: December 2026
+* Origin: ESS
+* %INSTRUMENT_SITE: libtest
+*
+* Checks the roots found by dispersion-roots-lib against a fine scan.
+*
+* %D
+* For each ray, a model dispersion omega(Q) = E0 + A (1 - cos(b (Q_x + Qc))) is
+* searched for the final speeds v with omega(Q) = |E_i - E_f|, Q = k_i - k_f,
+* k_i along z and k_f along x. E0 is set so that where the dispersion and the
+* energy transfer have the same slope, the dispersion lies just below the energy
+* transfer (a pair of roots 2 to 200 m/s apart, often closer than the intervals
+* of a uniform search) or just above it (no root there).
+* The roots are compared with those of a scan in steps of 0.005 m/s.
+* A ray scores 1 when the library finds the same roots, to 0.01 m/s, else 0.
+*
+* %Test: Ncount=100 Detector: PSD_I=100
+*
+* %Parameters
+* Ncount: [1] Number of rays to simulate (overrides -n)
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_lib_dispersion_roots_lib(Ncount=100)
+
+DECLARE
+%{
+%include "dispersion-roots-lib"
+  double model_E0;
+  const double model_A = 4, model_b = 5, model_Qc = 2.5; /* [meV], [AA], [1/AA] */
+
+  double model_w2 (const double* Q) {
+    double omega = model_E0 + model_A * (1 - cos (model_b * (Q[0] + model_Qc)));
+    return omega * omega;
+  }
+
+  /* g = omega^2 - dE^2 at final speed v, k_i = V2K (0, 0, vi), k_f = V2K (v, 0, 0) */
+  double model_g (double vi, double v) {
+    double Q[3] = { -V2K * v, 0, V2K * vi }, dE = VS2E * (vi * vi - v * v);
+    return model_w2 (Q) - dE * dE;
+  }
+
+  /* Roots of g on [a, c] from a scan in steps h, each refined by bisection */
+  int scan_roots (double vi, double a, double c, double h, double* roots, int n) {
+    double x0 = a, g0 = model_g (vi, a);
+    for (double x1 = a + h; x0 < c; x1 += h) {
+      if (x1 > c)
+        x1 = c;
+      double g1 = model_g (vi, x1);
+      if (g0 * g1 < 0 && n < DR_MAXROOTS) {
+        double lo = x0, hi = x1, glo = g0;
+        for (int i = 0; i < 60; i++) {
+          double m = 0.5 * (lo + hi), gm = model_g (vi, m);
+          if ((gm < 0) == (glo < 0)) {
+            lo = m;
+            glo = gm;
+          } else
+            hi = m;
+        }
+        roots[n++] = 0.5 * (lo + hi);
+      }
+      x0 = x1;
+      g0 = g1;
+    }
+    return n;
+  }
+  dr_bounds bounds;
+%}
+
+INITIALIZE
+%{
+  mcset_ncount (Ncount);
+  /* Exact bounds: omega <= E0 + 2 A, |d2 omega^2 / ds2| <= 2 (E0 + 2 A) A b^2 + 2 A^2 b^2,
+     here for E0 up to 25 meV */
+  bounds.wmax = 25 + 2 * model_A;
+  bounds.Hd = 2 * (25 + 2 * model_A) * model_A * model_b * model_b + 2 * model_A * model_A * model_b * model_b;
+%}
+
+TRACE
+
+COMPONENT Arm = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  double vi = 1700 + 800 * rand01 ();
+  /* final speed vt where the dispersion and the energy transfer have equal slopes,
+     between the minimum of the dispersion (v = Qc/V2K) and a quarter period below */
+  double va = model_Qc / V2K - PI / (2 * model_b * V2K), vb = model_Qc / V2K, vt = 0;
+  for (int i = 0; i < 60; i++) {
+    vt = 0.5 * (va + vb);
+    if (model_A * model_b * V2K * sin (model_b * (model_Qc - V2K * vt)) > 2 * VS2E * vt)
+      va = vt;
+    else
+      vb = vt;
+  }
+  /* there omega is delta below (a pair of roots) or above (none) the energy transfer */
+  double delta = (rand01 () < 0.5 ? -1 : 1) * pow (10, -4 + 4 * rand01 ());
+  model_E0 = VS2E * (vi * vi - vt * vt) - model_A * (1 - cos (model_b * (model_Qc - V2K * vt))) - delta;
+
+  /* the library */
+  double v_in[3] = { 0, 0, vi }, u_out[3] = { 1, 0, 0 }, found[DR_MAXROOTS];
+  dr_search S;
+  dr_start (&S, &bounds, v_in, u_out);
+  while (dr_isolate (&S))
+    S.w2 = model_w2 (S.Q);
+  for (int i = 0; i < S.n; i++) {
+    dr_select (&S, i);
+    while (dr_polish (&S))
+      S.w2 = model_w2 (S.Q);
+    found[i] = S.v;
+  }
+
+  /* the scan */
+  double wmax = model_E0 + 2 * model_A, expected[DR_MAXROOTS];
+  double lo = sqrt (fmax (0, vi * vi - wmax / VS2E)), hi = sqrt (vi * vi + wmax / VS2E);
+  int n = scan_roots (vi, lo, vi, 0.005, expected, 0);
+  n = scan_roots (vi, vi, hi, 0.005, expected, n);
+
+  int ok = S.n == n && !S.overflow;
+  for (int i = 0; ok && i < n; i++) {
+    int match = 0;
+    for (int j = 0; j < n; j++)
+      match |= fabs (found[i] - expected[j]) < 0.01;
+    ok = match;
+  }
+  if (!ok)
+    printf ("Test_lib_dispersion_roots_lib: vi=%g E0=%g: library %d roots, scan %d\n", vi, model_E0, S.n, n);
+  x = 0;
+  y = 0;
+  vz = 1000;
+  p = ok;
+%}
+
+COMPONENT PSD = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib", nx=1, ny=1)
+  AT (0,0,0) ABSOLUTE
+
+END
