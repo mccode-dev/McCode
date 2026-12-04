@@ -48,6 +48,7 @@ No keywords or syntax change.
 ## Behaviour
 
 - Ported: Source_adapt/Adapt_check, Res_sample/Res_monitor, TOFRes_sample/TOFRes_monitor, Rotator/Derotator, Monochromator_curved. Consumers (and Derotator) exit with an error if the named producer is not found.
+- McXtrace: no library component has component USERVARS (Arm has an empty block); only the grammar unittests do. Nothing to port.
 - Unittest_USERVARS_TYPES (McStas, McXtrace) resolves ids for an `int`, a `double`, a `Rotation` and a component uservar, checks the size guard, and absorbs the ray if a value does not read back.
 - Tested on CPU (macOS arm64, clang): Unittest_USERVARS_TYPES passes; Test_Source_adapt, Test_TasReso, Test_TOFRes_sample, Test_Rotator, Test_DiskChoppers2 and Test_Monochromators `Mono=4` give results identical to the unported components (seed 1000).
 - Tested on GPU (Linux, nvc, `--openacc --mpi=8`, 1e6 to 1e8): Unittest_USERVARS_TYPES, Test_Source_adapt, Test_TasReso, Test_TOFRes_sample and all Test_Monochromators cases pass; Test_Rotator compiles and displays (no test value); Test_DiskChoppers2 cases 1-2 give 110 %, as on main. McXtrace was not built.
