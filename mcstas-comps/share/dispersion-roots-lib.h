@@ -48,6 +48,17 @@
 *               dr_select (&S, index);                       // pick one, 0 <= index < S.n
 *               while (dr_polish (&S)) S.w2 = my_w2 (S.Q);    // v_f = S.v
 *
+* A dispersion interpolated multilinearly from a table on a regular grid has kinks at
+* the cell faces, so it needs the other search, dr_walk. Give, for each grid axis k,
+* the row R[k] with h_k = R[k] . Q the coordinate the table is indexed by, gmin[k] and
+* gstep[k] its first grid point and spacing, and wmax the largest |omega| in the table.
+* The line is cut where any h_k crosses a grid plane or an integer (where a table over
+* one unit cell is folded) and at v_i; on each piece omega is a polynomial of degree at
+* most 3 in v, fitted from four values, and its roots are found exactly:
+*               dr_walk_state W;
+*               dr_walk_start (&W, wmax, v_i_vector, unit_final_direction, R, gmin, gstep);
+*               while (dr_walk (&W)) W.w = my_interpolated_omega (W.Q);   // W.n roots in W.v
+*
 *******************************************************************************/
 
 #ifndef DISPERSION_ROOTS_LIB_H
@@ -90,6 +101,25 @@ typedef struct {
   unsigned long long s;
   int n, i, k;
 } dr_scan_state;
+
+/* Search through a dispersion interpolated multilinearly from a table (see the end of the
+   header comment); the roots are exact, so no polishing step follows. */
+typedef struct {
+  double Q[3]; /* out: where omega is needed [1/AA]                      */
+  double w;    /* in:  omega at Q [meV], as the component interpolates it */
+  int n;       /* out: number of roots, after dr_walk returns 0           */
+  double v[DR_MAXROOTS]; /* out: the roots [m/s], ascending               */
+  int overflow; /* out: 1 if there were more than DR_MAXROOTS roots       */
+  long segments; /* out: number of pieces the line was cut into          */
+  /* internal */
+  double vi, vin[3], u[3], c0[3], c1[3], gmin[3], gstep[3], lo, hi, x, b, t[4], f[4];
+  int k;
+} dr_walk_state;
+
+#pragma acc routine seq
+void dr_walk_start (dr_walk_state* W, double wmax, const double vin[3], const double u[3], const double R[3][3], const double gmin[3], const double gstep[3]);
+#pragma acc routine seq
+int dr_walk (dr_walk_state* W);
 
 #pragma acc routine seq
 void dr_start (dr_search* S, const dr_bounds* b, const double vin[3], const double u[3]);

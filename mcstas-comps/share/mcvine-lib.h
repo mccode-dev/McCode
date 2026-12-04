@@ -22,6 +22,7 @@
  * kernels/sample) and https://github.com/mcvine/acc (SANS2D_ongrid).
  *
  *******************************************************************************/
+%include "dispersion-roots-lib"
 #ifndef MCVINE_LIB_H
 #define MCVINE_LIB_H
 

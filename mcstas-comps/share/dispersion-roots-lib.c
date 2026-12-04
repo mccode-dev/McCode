@@ -305,3 +305,150 @@ dr_scan (dr_scan_state* sc, dr_bounds* b) {
   sc->k = 1;
   return 1;
 }
+
+/* ---- search through a table interpolated multilinearly (dr_walk) ---- */
+
+/* The next v after x where h = c0 + c1 v crosses a grid plane gmin + j gstep or an integer */
+#pragma acc routine seq
+static double
+dr_walk_next (double c0, double c1, double gmin, double gstep, double x) {
+  double best = DBL_MAX;
+  if (c1 == 0)
+    return best;
+  for (int pass = 0; pass < 2; pass++) {
+    double origin = pass ? 0 : gmin, step = pass ? 1 : gstep, dir = c1 > 0 ? 1 : -1;
+    double s = (c0 + c1 * x - origin) / step, j = c1 > 0 ? floor (s) + 1 : ceil (s) - 1;
+    double xb = (origin + j * step - c0) / c1;
+    if (xb <= x) /* rounding put the plane behind x */
+      xb = (origin + (j + dir) * step - c0) / c1;
+    best = fmin (best, xb);
+  }
+  return best;
+}
+
+/* Roots in [0, 1) of p0 + p1 t + p2 t^2 + p3 t^3, appended to W->v as x + t h */
+#pragma acc routine seq
+static void
+dr_walk_cubic (dr_walk_state* W, const double* p, double x, double h) {
+  double cut[4], r[2];
+  int nc = 0, nr = 0;
+  double A = 3 * p[3], B = 2 * p[2], C = p[1]; /* critical points: A t^2 + B t + C = 0 */
+  cut[nc++] = 0;
+  if (A != 0) {
+    double D = B * B - 4 * A * C;
+    if (D > 0) {
+      double sq = sqrt (D), q = -0.5 * (B + (B >= 0 ? sq : -sq));
+      r[nr++] = q / A;
+      if (q != 0)
+        r[nr++] = C / q;
+    }
+  } else if (B != 0)
+    r[nr++] = -C / B;
+  if (nr == 2 && r[0] > r[1]) {
+    double tmp = r[0];
+    r[0] = r[1];
+    r[1] = tmp;
+  }
+  for (int j = 0; j < nr; j++)
+    if (r[j] > 0 && r[j] < 1)
+      cut[nc++] = r[j];
+  cut[nc++] = 1;
+  for (int j = 0; j + 1 < nc; j++) { /* the cubic is monotone between cuts */
+    double a = cut[j], c = cut[j + 1];
+    double fa = ((p[3] * a + p[2]) * a + p[1]) * a + p[0], fc = ((p[3] * c + p[2]) * c + p[1]) * c + p[0];
+    if (fa != 0 && fa * fc >= 0)
+      continue;
+    if (fa != 0)
+      for (int it = 0; it < 200 && (c - a) * h > DR_XACC; it++) {
+        double m = 0.5 * (a + c), fm = ((p[3] * m + p[2]) * m + p[1]) * m + p[0];
+        if ((fm < 0) == (fa < 0)) {
+          a = m;
+          fa = fm;
+        } else
+          c = m;
+      }
+    else
+      c = a;
+    if (W->n < DR_MAXROOTS)
+      W->v[W->n] = x + 0.5 * (a + c) * h;
+    else
+      W->overflow = 1;
+    W->n++;
+  }
+}
+
+#pragma acc routine seq
+void
+dr_walk_start (dr_walk_state* W, double wmax, const double vin[3], const double u[3], const double R[3][3], const double gmin[3], const double gstep[3]) {
+  W->vi = sqrt (vin[0] * vin[0] + vin[1] * vin[1] + vin[2] * vin[2]);
+  for (int k = 0; k < 3; k++) {
+    W->vin[k] = vin[k];
+    W->u[k] = u[k];
+    W->c0[k] = V2K * (R[k][0] * vin[0] + R[k][1] * vin[1] + R[k][2] * vin[2]);
+    W->c1[k] = -V2K * (R[k][0] * u[0] + R[k][1] * u[1] + R[k][2] * u[2]);
+    W->gmin[k] = gmin[k];
+    W->gstep[k] = gstep[k];
+  }
+  W->lo = sqrt (fmax (0, W->vi * W->vi - wmax / VS2E));
+  W->hi = sqrt (W->vi * W->vi + wmax / VS2E);
+  W->x = W->lo;
+  W->n = 0;
+  W->overflow = 0;
+  W->segments = 0;
+  W->k = -1; /* no piece started */
+}
+
+/* Returns 1 while it needs W->w = omega(W->Q), then 0 with the W->n roots in W->v. */
+#pragma acc routine seq
+int
+dr_walk (dr_walk_state* W) {
+  /* the four sample points, interior Chebyshev nodes on [0, 1] */
+  const double tn[4] = { 0.5 * (1 - cos (PI / 8)), 0.5 * (1 - cos (3 * PI / 8)), 0.5 * (1 - cos (5 * PI / 8)), 0.5 * (1 - cos (7 * PI / 8)) };
+
+  if (W->k >= 0) /* a sample of the current piece has arrived */
+    W->f[W->k++] = W->w;
+
+  for (;;) {
+    if (W->k < 0) { /* start the next piece [x, b] */
+      if (W->x >= W->hi)
+        return 0;
+      double b = W->x < W->vi ? W->vi : W->hi;
+      for (int k = 0; k < 3; k++)
+        b = fmin (b, dr_walk_next (W->c0[k], W->c1[k], W->gmin[k], W->gstep[k], W->x));
+      if (b <= W->x) /* no progress possible in floating point */
+        b = W->x < W->vi ? W->vi : W->hi;
+      W->b = b;
+      W->segments++;
+      W->k = 0;
+    }
+    if (W->k < 4) { /* ask for omega at the next sample */
+      double v = W->x + tn[W->k] * (W->b - W->x);
+      for (int k = 0; k < 3; k++)
+        W->Q[k] = V2K * (W->vin[k] - v * W->u[k]);
+      return 1;
+    }
+    /* omega on the piece is the cubic through the four samples: Newton form, then monomials in t */
+    double h = W->b - W->x, d[4], p[4];
+    for (int j = 0; j < 4; j++)
+      d[j] = W->f[j];
+    for (int lev = 1; lev < 4; lev++)
+      for (int j = 3; j >= lev; j--)
+        d[j] = (d[j] - d[j - 1]) / (tn[j] - tn[j - lev]);
+    p[0] = d[3];
+    p[1] = p[2] = p[3] = 0;
+    for (int j = 2; j >= 0; j--) { /* p <- p (t - tn[j]) + d[j] */
+      p[3] = p[2];
+      p[2] = p[1] - tn[j] * p[2];
+      p[1] = p[0] - tn[j] * p[1];
+      p[0] = d[j] - tn[j] * p[0];
+    }
+    /* minus |dE| = side VS2E (vi^2 - (x + t h)^2), side = +1 below vi (energy loss), -1 above */
+    double side = W->x < W->vi ? 1 : -1, x = W->x, vi2 = W->vi * W->vi;
+    p[0] -= side * VS2E * (vi2 - x * x);
+    p[1] += side * VS2E * 2 * x * h;
+    p[2] += side * VS2E * h * h;
+    dr_walk_cubic (W, p, x, h);
+    W->x = W->b;
+    W->k = -1;
+  }
+}

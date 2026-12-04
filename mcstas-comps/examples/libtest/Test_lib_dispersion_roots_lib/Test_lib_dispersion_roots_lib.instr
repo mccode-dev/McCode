@@ -19,7 +19,12 @@
 * The roots are compared with those of a scan in steps of 0.005 m/s.
 * A ray scores 1 when the library finds the same roots, to 0.01 m/s, else 0.
 *
+* The second part checks dr_walk on a dispersion tabulated on a periodic 6 x 6 x 6
+* grid and interpolated trilinearly, along random final directions: a ray scores 1
+* when every root of a scan in steps of 0.002 m/s is found and every root found is one.
+*
 * %Test: Ncount=100 Detector: PSD_I=100
+* %Test: Ncount=100 Detector: PSD_walk_I=100
 *
 * %Parameters
 * Ncount: [1] Number of rays to simulate (overrides -n)
@@ -74,6 +79,74 @@ DECLARE
       }
       x0 = x1;
       g0 = g1;
+    }
+    return n;
+  }
+
+  /* A dispersion tabulated on a periodic 6 x 6 x 6 grid over the cell of a cubic
+     lattice, interpolated trilinearly, for dr_walk */
+  #define TAB_N 6     /* grid points per axis, step 1/TAB_N */
+  #define TAB_A 4.0   /* [AA] lattice constant */
+  #define TAB_EMAX 12 /* [meV] largest table value */
+
+  #pragma acc routine seq
+  double
+  tab_E (int i, int j, int k) {
+    return 7 + 5 * sin (1.3 * i + 2.1 * j + 0.7 * k + 0.37 * i * j + 0.11 * j * k);
+  }
+
+  #pragma acc routine seq
+  double
+  tab_w (const double* Q) {
+    int id[3];
+    double fr[3], w = 0;
+    for (int a = 0; a < 3; a++) {
+      double h = TAB_A * Q[a] / (2 * PI), r;
+      h -= floor (h);
+      r = h * TAB_N;
+      id[a] = (int)floor (r);
+      if (id[a] >= TAB_N)
+        id[a] = TAB_N - 1;
+      fr[a] = r - id[a];
+    }
+    for (int c = 0; c < 8; c++) {
+      int i = (id[0] + (c & 1)) % TAB_N, j = (id[1] + ((c >> 1) & 1)) % TAB_N, k = (id[2] + ((c >> 2) & 1)) % TAB_N;
+      w += ((c & 1) ? fr[0] : 1 - fr[0]) * (((c >> 1) & 1) ? fr[1] : 1 - fr[1]) * (((c >> 2) & 1) ? fr[2] : 1 - fr[2]) * tab_E (i, j, k);
+    }
+    return w;
+  }
+
+  /* omega - |dE| at final speed v along u, k_i = V2K (0, 0, vi) */
+  #pragma acc routine seq
+  double
+  tab_f (double vi, const double* u, double v) {
+    double Q[3] = { -V2K * v * u[0], -V2K * v * u[1], V2K * (vi - v * u[2]) };
+    return tab_w (Q) - fabs (VS2E * (vi * vi - v * v));
+  }
+
+  /* Roots of tab_f on [a, c] from a scan in steps h, each refined by bisection */
+  #pragma acc routine seq
+  int
+  tab_scan (double vi, const double* u, double a, double c, double h, double* roots, int n) {
+    double x0 = a, f0 = tab_f (vi, u, a);
+    for (double x1 = a + h; x0 < c; x1 += h) {
+      if (x1 > c)
+        x1 = c;
+      double f1 = tab_f (vi, u, x1);
+      if (f0 * f1 < 0 && n < DR_MAXROOTS) {
+        double lo = x0, hi = x1, flo = f0;
+        for (int i = 0; i < 60; i++) {
+          double m = 0.5 * (lo + hi), fm = tab_f (vi, u, m);
+          if ((fm < 0) == (flo < 0)) {
+            lo = m;
+            flo = fm;
+          } else
+            hi = m;
+        }
+        roots[n++] = 0.5 * (lo + hi);
+      }
+      x0 = x1;
+      f0 = f1;
     }
     return n;
   }
@@ -142,6 +215,53 @@ EXTEND %{
 %}
 
 COMPONENT PSD = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib", nx=1, ny=1)
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT Arm_walk = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  /* dr_walk on the table, along a random final direction */
+  double vi = 800 + 2200 * rand01 (), u[3], u2;
+  do {
+    u2 = 0;
+    for (int k = 0; k < 3; k++) {
+      u[k] = 2 * rand01 () - 1;
+      u2 += u[k] * u[k];
+    }
+  } while (u2 > 1 || u2 < 1e-6);
+  for (int k = 0; k < 3; k++)
+    u[k] /= sqrt (u2);
+  double v_in[3] = { 0, 0, vi }, R[3][3] = { { 0 } }, gmin[3] = { 0, 0, 0 }, gstep[3];
+  for (int k = 0; k < 3; k++) {
+    R[k][k] = TAB_A / (2 * PI);
+    gstep[k] = 1.0 / TAB_N;
+  }
+  dr_walk_state W;
+  dr_walk_start (&W, TAB_EMAX, v_in, u, R, gmin, gstep);
+  while (dr_walk (&W))
+    W.w = tab_w (W.Q);
+
+  /* every root the scan finds is found, and every root found is a root */
+  double expected[DR_MAXROOTS];
+  double lo = sqrt (fmax (0, vi * vi - TAB_EMAX / VS2E)), hi = sqrt (vi * vi + TAB_EMAX / VS2E);
+  int n = tab_scan (vi, u, lo, vi, 0.002, expected, 0);
+  n = tab_scan (vi, u, vi, hi, 0.002, expected, n);
+  int ok = !W.overflow && W.n >= n;
+  for (int i = 0; ok && i < W.n; i++)
+    ok = fabs (tab_f (vi, u, W.v[i])) < 1e-6;
+  for (int j = 0; ok && j < n; j++) {
+    int match = 0;
+    for (int i = 0; i < W.n; i++)
+      match |= fabs (W.v[i] - expected[j]) < 0.01;
+    ok = match;
+  }
+  x = 0;
+  y = 0;
+  vz = 1000;
+  p = ok;
+%}
+
+COMPONENT PSD_walk = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib-walk", nx=1, ny=1)
   AT (0,0,0) ABSOLUTE
 
 END
