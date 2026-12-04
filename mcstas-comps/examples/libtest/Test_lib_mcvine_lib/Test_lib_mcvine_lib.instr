@@ -1,0 +1,635 @@
+/*******************************************************************************
+* Instrument: Test_lib_mcvine_lib
+*
+* %I
+* %INSTRUMENT_SITE: libtest
+*
+* Unit test of mcstas-comps/share/mcvine-lib on small synthetic inputs with
+* known answers.
+*
+* %D
+* INITIALIZE runs the checks below and exits with an error when one fails:
+* - the expression evaluator: precedence, functions, comparisons, if(), and
+*   that malformed expressions are refused (these print parse errors)
+* - mcvine_func_setup with a constant, an expression and the three file types,
+*   and the image reader, on bilinear and trilinear functions that the
+*   interpolation reproduces exactly (small files written to the run folder)
+* - mcvine_frame and mcvine_dir_from_frame give an orthonormal frame
+* - mcvine_shape_segments for a box, a sphere and a hollow cylinder
+* - mcvine_scatterer_interact with a box and a constant energy transfer: the
+*   energy transfer and the weight L sigma exp(-sigma (s_in + s_out))
+* - the ConstantQE, ConstantvQE, E_Q and E_vQ kernels conserve energy and
+*   momentum; E_vQ with a constant E(Q) has the weight kf/ki
+* - a DOS g(E) ~ E^2 read from file is normalised to 3 E^2/E_max^3, and its
+*   Debye-Waller core at low T is hbar^2/(2M) 3/(2 E_max)
+* - detailed balance of mcvine_phonon_bose_factor, and mcvine_xs2coeff
+* - mcvine_dispersion_energy on a dispersion tabulated in memory on a skewed
+*   reciprocal cell: grid values, interpolation and periodicity
+* - the single-crystal coherent phonon kernel, aimed at one direction: each
+*   final speed is a root of omega(Q) = |Ei - Ef|, and over many calls every
+*   root found by a fine scan is returned
+*
+* %Test: Ncount=10 Detector: PSD_I=10
+*
+* %Parameters
+* Ncount: [1] Number of rays to simulate (overrides -n)
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_lib_mcvine_lib(Ncount=10)
+
+DECLARE
+%{
+  %include "mcvine-lib"
+
+  // counts a failed check and prints what failed
+  void
+  mvt_check (int ok, const char* what, int* failures) {
+    if (!ok) {
+      fprintf (stderr, "Test_lib_mcvine_lib: FAILED: %s\n", what);
+      (*failures)++;
+    }
+  }
+
+  // relative tolerance; want = 0 must be met exactly
+  int
+  mvt_near (double got, double want, double tol) {
+    return fabs (got - want) <= tol * fabs (want);
+  }
+
+  // data file name, one per MPI process, as all processes run these checks
+  void
+  mvt_file (char* name, size_t n, const char* base) {
+    snprintf (name, n, "Test_lib_mcvine_lib_%s.dat", base);
+    #ifdef USE_MPI
+    snprintf (name, n, "Test_lib_mcvine_lib_%s_%d.dat", base, mpi_node_rank);
+    #endif
+  }
+
+  void
+  mvt_expr (int* fail) {
+    const char* vars[] = { "Qx", "Qy", "Qz" };
+    const double v[3] = { 0.5, -2, 3 };
+    const char* src[] = { "1+2*3", "(1+2)*3", "2^3^2", "2**3", "-2^2", "7%4", "Qx*Qy+Qz", "sin(pi/2)+cos(0)", "hypot(3,4)+max(Qy,Qz)",
+                          "if(Qx<1, 10, 20)", "Qy>=Qz || !(Qx==0.5)", "1<2 && 3>2", "exp(1)-e", "sqrt(abs(Qy))^2", NULL };
+    const double want[] = { 7, 9, 512, 8, -4, 3, 2, 2, 8, 10, 0, 1, 0, 2 };
+    const char* bad[] = { "1+", "Qx Qy", "foo(1)", "q", "sin(1,2)", "if(1,2)", "", NULL };
+    char what[256];
+    int i;
+    mcvine_expr e;
+    for (i = 0; src[i]; i++) {
+      int err = mcvine_expr_compile (&e, src[i], 3, vars, "Test_lib_mcvine_lib");
+      snprintf (what, sizeof (what), "expression \"%s\" = %g", src[i], want[i]);
+      mvt_check (!err && mvt_near (mcvine_expr_eval (&e, v), want[i], 1e-12), what, fail);
+      mcvine_expr_free (&e);
+    }
+    for (i = 0; bad[i]; i++) {
+      snprintf (what, sizeof (what), "expression \"%s\" is refused", bad[i]);
+      mvt_check (mcvine_expr_compile (&e, bad[i], 3, vars, "Test_lib_mcvine_lib (expected parse error)") != 0, what, fail);
+      mcvine_expr_free (&e);
+    }
+  }
+
+  // f(q,w) = 1 + q + 3 w + q w on q = 0,1,2 and w = 0,2: bilinear, so exact
+  double
+  mvt_f2 (double q, double w) {
+    return 1 + q + 3 * w + q * w;
+  }
+  // f(x,y,z) = 1 + x + 2 y + 3 z + x y z: trilinear, so exact
+  double
+  mvt_f3 (double x, double y, double z) {
+    return 1 + x + 2 * y + 3 * z + x * y * z;
+  }
+
+  void
+  mvt_func (int* fail) {
+    const char* v1[] = { "Q" };
+    const char* v3[] = { "x", "y", "z" };
+    char t1[256], sqw[256], img[256], g3[256];
+    double a[3];
+    mcvine_func f;
+    mcvine_grid2d g;
+    FILE* fp;
+    int ix, iy, iz, ok;
+    mvt_file (t1, sizeof (t1), "table1d");
+    mvt_file (sqw, sizeof (sqw), "sqw");
+    mvt_file (img, sizeof (img), "image");
+    mvt_file (g3, sizeof (g3), "grid3d");
+
+    ok = !mcvine_func_setup (&f, "2.5", NULL, 0, 1, v1, "Test_lib_mcvine_lib") && f.mode == 0;
+    a[0] = 7;
+    mvt_check (ok && mcvine_func_eval (&f, a) == 2.5, "mcvine_func_setup: constant", fail);
+    ok = !mcvine_func_setup (&f, "Q^2+1", NULL, 0, 1, v1, "Test_lib_mcvine_lib") && f.mode == 1;
+    a[0] = 3;
+    mvt_check (ok && mcvine_func_eval (&f, a) == 10, "mcvine_func_setup: expression", fail);
+    mcvine_expr_free (&f.expr);
+
+    // y = 2 x, linear interpolation, 0 outside
+    fp = fopen (t1, "w");
+    if (fp) {
+      fprintf (fp, "# x y\n0 0\n1 2\n\n3 6\n");
+      fclose (fp);
+    }
+    ok = !mcvine_func_setup (&f, NULL, t1, 2, 1, v1, "Test_lib_mcvine_lib") && f.mode == 2 && f.t1.n == 3;
+    if (ok) {
+      a[0] = 2;
+      ok = mvt_near (mcvine_func_eval (&f, a), 4, 1e-12);
+      a[0] = 0.25;
+      ok = ok && mvt_near (mcvine_func_eval (&f, a), 0.5, 1e-12);
+      a[0] = -0.1;
+      ok = ok && mcvine_func_eval (&f, a) == 0;
+      a[0] = 3.1;
+      ok = ok && mcvine_func_eval (&f, a) == 0;
+      free (f.t1.x);
+      free (f.t1.y);
+    }
+    mvt_check (ok, "1D table from file", fail);
+    remove (t1);
+
+    // S(q,w) file: q row, w row, then one row per q
+    fp = fopen (sqw, "w");
+    if (fp) {
+      fprintf (fp, "0 1 2\n0 2\n");
+      for (ix = 0; ix < 3; ix++)
+        fprintf (fp, "%g %g\n", mvt_f2 (ix, 0), mvt_f2 (ix, 2));
+      fclose (fp);
+    }
+    ok = !mcvine_func_setup (&f, NULL, sqw, 3, 2, v3, "Test_lib_mcvine_lib") && f.mode == 3;
+    if (ok) {
+      a[0] = 0.5;
+      a[1] = 1;
+      ok = mvt_near (mcvine_func_eval (&f, a), mvt_f2 (0.5, 1), 1e-12);
+      a[0] = 1.5;
+      a[1] = 0.5;
+      ok = ok && mvt_near (mcvine_func_eval (&f, a), mvt_f2 (1.5, 0.5), 1e-12);
+      a[1] = 2.5;
+      ok = ok && mcvine_func_eval (&f, a) == 0;
+      free (f.g2.x);
+      free (f.g2.y);
+      free (f.g2.f);
+    }
+    mvt_check (ok, "S(q,w) grid from file", fail);
+    remove (sqw);
+
+    // the same function as an image: x row, y row, then one row per y
+    fp = fopen (img, "w");
+    if (fp) {
+      fprintf (fp, "0 1 2\n0 2\n");
+      for (iy = 0; iy < 2; iy++)
+        fprintf (fp, "%g %g %g\n", mvt_f2 (0, 2 * iy), mvt_f2 (1, 2 * iy), mvt_f2 (2, 2 * iy));
+      fclose (fp);
+    }
+    ok = !mcvine_grid2d_load_image (&g, img, "Test_lib_mcvine_lib");
+    if (ok) {
+      ok = mvt_near (mcvine_grid2d_eval (&g, 0.5, 1), mvt_f2 (0.5, 1), 1e-12) && mvt_near (mcvine_grid2d_eval (&g, 1.5, 0.5), mvt_f2 (1.5, 0.5), 1e-12);
+      free (g.x);
+      free (g.y);
+      free (g.f);
+    }
+    mvt_check (ok, "2D image grid from file", fail);
+    remove (img);
+
+    // 3D grid: "min max n" for x, y, z, then x slowest, z fastest
+    fp = fopen (g3, "w");
+    if (fp) {
+      fprintf (fp, "0 1 2\n0 2 3\n-1 1 2\n");
+      for (ix = 0; ix < 2; ix++)
+        for (iy = 0; iy < 3; iy++) {
+          for (iz = 0; iz < 2; iz++)
+            fprintf (fp, "%g ", mvt_f3 (ix, iy, 2 * iz - 1));
+          fprintf (fp, "\n");
+        }
+      fclose (fp);
+    }
+    ok = !mcvine_func_setup (&f, NULL, g3, 4, 3, v3, "Test_lib_mcvine_lib") && f.mode == 4;
+    if (ok) {
+      a[0] = 0.3;
+      a[1] = 1.2;
+      a[2] = 0.4;
+      ok = mvt_near (mcvine_func_eval (&f, a), mvt_f3 (0.3, 1.2, 0.4), 1e-12);
+      a[1] = 2.1;
+      ok = ok && mcvine_func_eval (&f, a) == 0;
+      free (f.g3.f);
+    }
+    mvt_check (ok, "3D grid from file", fail);
+    remove (g3);
+
+    mvt_check (mcvine_func_setup (&f, NULL, "Test_lib_mcvine_lib_missing_file.dat", 2, 1, v1, "Test_lib_mcvine_lib (expected missing file)") != 0,
+               "a missing file is refused", fail);
+  }
+
+  void
+  mvt_frame (int* fail) {
+    const double vs[2][3] = { { 1, 2, 3 }, { 0, 0, 2 } };
+    double e1[3], e2[3], e3[3], c[3], d[3];
+    int k, ok = 1;
+    for (k = 0; k < 2; k++) {
+      double l = mcvine_len3 (vs[k]);
+      mcvine_frame (vs[k], e1, e2, e3);
+      mcvine_cross3 (e1, e2, c);
+      ok = ok && mvt_near (mcvine_len3 (e1), 1, 1e-12) && mvt_near (mcvine_len3 (e2), 1, 1e-12) && mvt_near (mcvine_len3 (e3), 1, 1e-12);
+      ok = ok && fabs (e1[0] * e2[0] + e1[1] * e2[1] + e1[2] * e2[2]) < 1e-12;
+      ok = ok && fabs (c[0] - e3[0]) + fabs (c[1] - e3[1]) + fabs (c[2] - e3[2]) < 1e-12;
+      ok = ok && fabs (e1[0] - vs[k][0] / l) + fabs (e1[1] - vs[k][1] / l) + fabs (e1[2] - vs[k][2] / l) < 1e-12;
+      mcvine_dir_from_frame (e1, e2, e3, 0.6, 0.8, 1.0, d);
+      ok = ok && mvt_near (mcvine_len3 (d), 1, 1e-12) && mvt_near (d[0] * e1[0] + d[1] * e1[1] + d[2] * e1[2], 0.6, 1e-12);
+    }
+    mvt_check (ok, "mcvine_frame / mcvine_dir_from_frame", fail);
+  }
+
+  void
+  mvt_shapes (int* fail) {
+    mcvine_shape s;
+    double seg[4];
+    int n;
+    n = !mcvine_shape_init (&s, 0, 0.02, 0.04, 0.02, 0, "Test_lib_mcvine_lib") && s.type == MCVINE_SHAPE_BOX ? mcvine_shape_segments (&s, 0, 0, -1, 0, 0, 1, seg)
+                                                                                                         : -1;
+    mvt_check (n == 1 && mvt_near (seg[0], 0.99, 1e-12) && mvt_near (seg[1], 1.01, 1e-12), "box segments", fail);
+    n = mcvine_shape_segments (&s, 0, 0, 0, 0, 0, 2, seg);
+    mvt_check (n == 1 && seg[0] == 0 && mvt_near (seg[1], 0.005, 1e-12), "box segments from inside", fail);
+    mvt_check (mcvine_shape_segments (&s, 0, 0.1, -1, 0, 0, 1, seg) == 0, "box missed", fail);
+    n = !mcvine_shape_init (&s, 0.01, 0, 0, 0, 0, "Test_lib_mcvine_lib") && s.type == MCVINE_SHAPE_SPHERE ? mcvine_shape_segments (&s, 0, 0, -1, 0, 0, 1, seg)
+                                                                                                          : -1;
+    mvt_check (n == 1 && mvt_near (seg[0], 0.99, 1e-12) && mvt_near (seg[1], 1.01, 1e-12), "sphere segments", fail);
+    n = !mcvine_shape_init (&s, 0.02, 0, 0.1, 0, 0.005, "Test_lib_mcvine_lib") && s.type == MCVINE_SHAPE_CYLINDER
+          ? mcvine_shape_segments (&s, 0, 0, -1, 0, 0, 1, seg)
+          : -1;
+    mvt_check (n == 2 && mvt_near (seg[0], 0.98, 1e-12) && mvt_near (seg[1], 0.985, 1e-12) && mvt_near (seg[2], 1.015, 1e-12) && mvt_near (seg[3], 1.02, 1e-12),
+               "hollow cylinder segments", fail);
+    mvt_check (mcvine_shape_init (&s, 0, 0, 0, 0, 0, "Test_lib_mcvine_lib (expected shape error)") != 0
+                 && mcvine_shape_init (&s, 0.02, 0, 0.1, 0, 0.02, "Test_lib_mcvine_lib (expected shape error)") != 0,
+               "bad shapes are refused", fail);
+  }
+
+  // box 2x2x2 cm, sigma = 10/m, no absorption, single scattering, 3 meV energy transfer
+  void
+  mvt_scatterer (int* fail, _class_particle* _particle) {
+    mcvine_shape s;
+    mcvine_scatterer sc;
+    mcvine_kernel_ConstantEnergyTransfer k;
+    double Ei = 20, vi = SE2V * sqrt (Ei), seg[4];
+    int i, ok = 1;
+    k.m_E = 3;
+    mcvine_shape_init (&s, 0, 0.02, 0.02, 0.02, 0, "Test_lib_mcvine_lib");
+    mcvine_scatterer_init (&sc, &s, 0, 10, 1, 0, 1);
+    for (i = 0; i < 100 && ok; i++) {
+      double v2, s_in, s_out = 0;
+      int j, n;
+      _particle->x = 0.018 * (rand01 () - 0.5);
+      _particle->y = 0.018 * (rand01 () - 0.5);
+      _particle->z = -1;
+      _particle->vx = _particle->vy = 0;
+      _particle->vz = vi;
+      _particle->t = 0;
+      _particle->p = 1;
+      ok = mcvine_scatterer_interact (&sc, &k, MCVINE_K_ConstantEnergyTransfer, _particle) == 1;
+      v2 = _particle->vx * _particle->vx + _particle->vy * _particle->vy + _particle->vz * _particle->vz;
+      ok = ok && mvt_near (Ei - VS2E * v2, 3, 1e-7) && fabs (_particle->x) <= 0.01 && fabs (_particle->y) <= 0.01 && fabs (_particle->z) <= 0.01;
+      s_in = _particle->z + 0.01;
+      n = mcvine_shape_segments (&s, _particle->x, _particle->y, _particle->z, _particle->vx, _particle->vy, _particle->vz, seg);
+      for (j = 0; j < n; j++)
+        s_out += (seg[2 * j + 1] - seg[2 * j]) * sqrt (v2);
+      ok = ok && mvt_near (_particle->p, 0.02 * 10 * exp (-10 * (s_in + s_out)), 1e-7);
+    }
+    mvt_check (ok, "mcvine_scatterer_interact: energy transfer and weight", fail);
+  }
+
+  void
+  mvt_kernels (int* fail, _class_particle* _particle) {
+    const char* v1[] = { "Q" };
+    const char* v3[] = { "Qx", "Qy", "Qz" };
+    const double r[3] = { 0, 0, 0 };
+    double Ei = 20, vi = SE2V * sqrt (Ei), v[3], p, Q[3];
+    int i, j, ok, nok;
+
+    { // |Q| = 2 AA^-1, E = 3 meV
+      mcvine_kernel_ConstantQE k = { 2, 3 };
+      ok = 1;
+      for (i = 0; i < 100 && ok; i++) {
+        v[0] = v[1] = 0;
+        v[2] = vi;
+        p = 1;
+        ok = mcvine_S_ConstantQE (&k, r, v, 0, &p, _particle);
+        for (j = 0; j < 3; j++)
+          Q[j] = V2K * ((j == 2 ? vi : 0) - v[j]);
+        ok = ok && mvt_near (mcvine_len3 (Q), 2, 1e-7) && mvt_near (Ei - VS2E * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 3, 1e-7);
+      }
+      mvt_check (ok, "ConstantQE kernel: |Q| and E", fail);
+    }
+
+    { // deterministic: kf = ki - Q, weight exp(-x^2/2)
+      mcvine_kernel_ConstantvQE k = { { 0.1, 0.2, 0.3 }, 1, 0.5 };
+      double x;
+      v[0] = 100;
+      v[1] = -50;
+      v[2] = vi;
+      p = 1;
+      ok = mcvine_S_ConstantvQE (&k, r, v, 0, &p, _particle);
+      ok = ok && mvt_near (v[0], 100 - 0.1 * K2V, 1e-7) && mvt_near (v[1], -50 - 0.2 * K2V, 1e-7) && mvt_near (v[2], vi - 0.3 * K2V, 1e-7);
+      x = (VS2E * (100 * 100 + 50 * 50 + vi * vi) - VS2E * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) - 1) / 0.5;
+      mvt_check (ok && mvt_near (p, exp (-x * x / 2), 1e-7), "ConstantvQE kernel: Q and weight", fail);
+    }
+
+    { // E(Q) = 2 + Q^2/2
+      mcvine_kernel_E_Q k;
+      memset (&k, 0, sizeof (k));
+      ok = !mcvine_func_setup (&k.m_E_Q, "2+0.5*Q^2", NULL, 0, 1, v1, "Test_lib_mcvine_lib") && !mcvine_func_setup (&k.m_S_Q, "1", NULL, 0, 1, v1, "Test_lib_mcvine_lib");
+      k.m_Qmin = 0;
+      k.m_Qmax = 4;
+      for (i = 0; i < 100 && ok; i++) {
+        double q;
+        v[0] = v[1] = 0;
+        v[2] = vi;
+        p = 1;
+        if (!mcvine_S_E_Q (&k, r, v, 0, &p, _particle))
+          continue;
+        for (j = 0; j < 3; j++)
+          Q[j] = V2K * ((j == 2 ? vi : 0) - v[j]);
+        q = mcvine_len3 (Q);
+        ok = mvt_near (Ei - VS2E * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), 2 + 0.5 * q * q, 1e-7) && p > 0;
+      }
+      mvt_check (ok, "E_Q kernel: E = E(|Q|)", fail);
+      mcvine_expr_free (&k.m_E_Q.expr);
+    }
+
+    { // E_vQ, root search in kf: constant E gives one root and the weight kf/ki
+      mcvine_kernel_E_vQ k;
+      memset (&k, 0, sizeof (k));
+      ok = !mcvine_func_setup (&k.m_E_Q, "5", NULL, 0, 3, v3, "Test_lib_mcvine_lib") && !mcvine_func_setup (&k.m_S_Q, "1", NULL, 0, 3, v3, "Test_lib_mcvine_lib");
+      k.m_Emax = 10;
+      k.m_nsteps = 1000;
+      k.m_xacc = 1e-10;
+      for (i = 0; i < 100 && ok; i++) {
+        double vf;
+        v[0] = v[1] = 0;
+        v[2] = vi;
+        p = 1;
+        ok = mcvine_S_E_vQ (&k, r, v, 0, &p, _particle);
+        vf = mcvine_len3 (v);
+        ok = ok && mvt_near (Ei - VS2E * vf * vf, 5, 1e-7) && mvt_near (p, vf / vi, 1e-6);
+      }
+      mvt_check (ok, "E_vQ kernel, constant E: E and weight kf/ki", fail);
+
+      // a Q-dependent E(Q): every accepted event conserves energy
+      ok = !mcvine_func_setup (&k.m_E_Q, "5+3*sin(Qx)^2*cos(Qy)+Qz^2", NULL, 0, 3, v3, "Test_lib_mcvine_lib");
+      nok = 0;
+      for (i = 0; i < 200 && ok; i++) {
+        v[0] = v[1] = 0;
+        v[2] = vi;
+        p = 1;
+        if (!mcvine_S_E_vQ (&k, r, v, 0, &p, _particle))
+          continue;
+        nok++;
+        for (j = 0; j < 3; j++)
+          Q[j] = V2K * ((j == 2 ? vi : 0) - v[j]);
+        ok = mvt_near (Ei - VS2E * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), mcvine_func_eval (&k.m_E_Q, Q), 1e-7) && p > 0;
+      }
+      mvt_check (ok && nok > 0, "E_vQ kernel, E(Q) from an expression: E = E(Q)", fail);
+      mcvine_expr_free (&k.m_E_Q.expr);
+    }
+  }
+
+  // DOS g(E) = E^2 up to 10 meV; Debye-Waller core and Bose factors
+  void
+  mvt_phonon_support (int* fail) {
+    char name[256];
+    mcvine_dos d;
+    FILE* fp;
+    int i, ok;
+    double kT = 10 * MCVINE_KELVIN2MEV, mass = 50, core;
+    mvt_file (name, sizeof (name), "dos");
+    fp = fopen (name, "w");
+    if (fp) {
+      fprintf (fp, "# E[meV] g(E)\n");
+      for (i = 0; i <= 100; i++)
+        fprintf (fp, "%g %g\n", 0.1 * i, 0.01 * i * i);
+      fclose (fp);
+    }
+    ok = !mcvine_dos_load (&d, name, 0, "Test_lib_mcvine_lib");
+    remove (name);
+    if (ok) {
+      // normalised to 1, so 3 E^2 / E_max^3 (to the resampling and rectangle rule)
+      ok = mvt_near (mcvine_dos_value (&d, 5), 3 * 25 / 1000., 0.01) && mvt_near (mcvine_dos_value (&d, 8), 3 * 64 / 1000., 0.01);
+      ok = ok && mcvine_dos_value (&d, 11) == 0;
+      mvt_check (ok, "DOS from file: normalised parabola", fail);
+      // at T = 1 K: 2W/Q^2 = hbar^2/(2M) int g(E)/E dE = hbar^2/(2M) 3/(2 E_max)
+      core = MCVINE_HBAR * MCVINE_HBAR / (2 * MCVINE_AMU * mass) * 1.5 / (10 * 1e-3 * MCVINE_ECHARGE) * 1e20;
+      mvt_check (mvt_near (mcvine_dw_core_from_dos (&d, mass, 1, 1000), core, 0.01), "Debye-Waller core from DOS", fail);
+      free (d.Z);
+    } else
+      mvt_check (0, "DOS from file", fail);
+    mvt_check (mvt_near (mcvine_phonon_bose_factor (1, 10) / mcvine_phonon_bose_factor (-1, 10), exp (1 / kT), 1e-12)
+                 && mvt_near (mcvine_phonon_bose_factor (1, 10) - mcvine_bose (1, 10), 1, 1e-12),
+               "Bose factors: n+1, n and detailed balance", fail);
+    mvt_check (mvt_near (mcvine_xs2coeff (4, 100), 4, 1e-12), "mcvine_xs2coeff", fail);
+  }
+
+  // dispersion on a 9x9x9 grid of a skewed cell: E = 10 - 4 cos(2 pi f1) - 3 cos(2 pi f2) - cos(2 pi f3)
+  #define MVT_N 9
+  double
+  mvt_disp_E (double f1, double f2, double f3) {
+    return 10 - 4 * cos (2 * MCVINE_PI * f1) - 3 * cos (2 * MCVINE_PI * f2) - cos (2 * MCVINE_PI * f3);
+  }
+  // Q of fractional coordinates f along the reciprocal basis vectors b
+  void
+  mvt_disp_Q (const mcvine_dispersion* d, double f1, double f2, double f3, double* Q) {
+    int i;
+    for (i = 0; i < 3; i++)
+      Q[i] = f1 * d->b[0][i] + f2 * d->b[1][i] + f3 * d->b[2][i];
+  }
+  void
+  mvt_disp_init (mcvine_dispersion* d) {
+    const double b[3][3] = { { 0.6, 0, 0 }, { 0, 0.5, 0 }, { 0.15, 0, 0.4 } };
+    const double a[3][3] = { { 1 / 0.6, 0, -0.625 }, { 0, 2, 0 }, { 0, 0, 2.5 } }; // a_i . b_j = delta_ij
+    int i, j, l, n = MVT_N * MVT_N * MVT_N;
+    memset (d, 0, sizeof (*d));
+    d->natoms = 1;
+    d->nbranches = 1;
+    for (i = 0; i < 3; i++) {
+      d->n[i] = MVT_N;
+      for (j = 0; j < 3; j++) {
+        d->b[i][j] = b[i][j];
+        d->a[i][j] = a[i][j];
+      }
+    }
+    d->E = (double*)malloc (n * sizeof (double));
+    d->eps = (double*)calloc (n * 6, sizeof (double));
+    d->Emin = (double*)malloc (sizeof (double));
+    d->Emax = (double*)malloc (sizeof (double));
+    if (!d->E || !d->eps || !d->Emin || !d->Emax) {
+      fprintf (stderr, "Test_lib_mcvine_lib: out of memory\n");
+      exit (-1);
+    }
+    d->Emin[0] = 2;
+    d->Emax[0] = 18;
+    for (i = 0; i < MVT_N; i++)
+      for (j = 0; j < MVT_N; j++)
+        for (l = 0; l < MVT_N; l++) {
+          int q = (i * MVT_N + j) * MVT_N + l;
+          d->E[q] = mvt_disp_E (i / (MVT_N - 1.0), j / (MVT_N - 1.0), l / (MVT_N - 1.0));
+          d->eps[6 * q] = 1; // polarisation (1, 0, 0)
+        }
+  }
+
+  void
+  mvt_dispersion (int* fail, _class_particle* _particle) {
+    mcvine_dispersion d;
+    double Q[3], Q2[3], re[3], im[3];
+    int i, j, ok = 1;
+    mvt_disp_init (&d);
+    for (i = 0; i < 3; i++)
+      for (j = 0; j < 3; j++)
+        ok = ok && fabs (d.a[i][0] * d.b[j][0] + d.a[i][1] * d.b[j][1] + d.a[i][2] * d.b[j][2] - (i == j)) < 1e-12;
+    mvt_check (ok, "test set-up: dual basis", fail);
+    // grid points, also one cell away
+    mvt_disp_Q (&d, 3 / 8., 5 / 8., 1 / 8., Q);
+    mvt_disp_Q (&d, 3 / 8. - 1, 5 / 8. + 2, 1 / 8. - 1, Q2);
+    mvt_check (mvt_near (mcvine_dispersion_energy (&d, 0, Q), mvt_disp_E (3 / 8., 5 / 8., 1 / 8.), 1e-9)
+                 && mvt_near (mcvine_dispersion_energy (&d, 0, Q2), mvt_disp_E (3 / 8., 5 / 8., 1 / 8.), 1e-9),
+               "dispersion energy at grid points, and periodic", fail);
+    // half-way between two grid points along f1
+    mvt_disp_Q (&d, 3.5 / 8., 5 / 8., 1 / 8., Q);
+    mvt_check (mvt_near (mcvine_dispersion_energy (&d, 0, Q), 0.5 * (mvt_disp_E (3 / 8., 5 / 8., 1 / 8.) + mvt_disp_E (4 / 8., 5 / 8., 1 / 8.)), 1e-9),
+               "dispersion energy interpolated", fail);
+    ok = 1;
+    for (i = 0; i < 100 && ok; i++) {
+      double f[3] = { rand01 (), rand01 (), rand01 () };
+      mvt_disp_Q (&d, f[0], f[1], f[2], Q);
+      mvt_disp_Q (&d, f[0] + 1, f[1] - 3, f[2] + 2, Q2);
+      ok = mvt_near (mcvine_dispersion_energy (&d, 0, Q), mcvine_dispersion_energy (&d, 0, Q2), 1e-9);
+    }
+    mvt_check (ok, "dispersion energy periodic in the reciprocal cell", fail);
+    mcvine_dispersion_polarization (&d, 0, 0, Q, re, im);
+    mvt_check (mvt_near (re[0], 1, 1e-12) && re[1] == 0 && re[2] == 0 && im[0] == 0 && im[1] == 0 && im[2] == 0, "dispersion polarisation", fail);
+    free (d.E);
+    free (d.eps);
+    free (d.Emin);
+    free (d.Emax);
+  }
+
+  // omega(Q(vf)) - |Ei - Ef| along the final direction dir
+  double
+  mvt_omq (const mcvine_dispersion* d, const double* vi, const double* dir, double vf) {
+    double Q[3], vil2 = vi[0] * vi[0] + vi[1] * vi[1] + vi[2] * vi[2];
+    int i;
+    for (i = 0; i < 3; i++)
+      Q[i] = V2K * (vi[i] - vf * dir[i]);
+    return mcvine_dispersion_energy (d, 0, Q) - VS2E * fabs (vil2 - vf * vf);
+  }
+
+  // single-crystal coherent phonon kernel aimed at one direction
+  void
+  mvt_single_xtal (int* fail, _class_particle* _particle) {
+    mcvine_dispersion d;
+    mcvine_atom atom;
+    mcvine_kernel_Phonon_CoherentInelastic_SingleXtal k;
+    const double r[3] = { 0, 0, 0 }, dir[3] = { 1 / sqrt (2.), 0, 1 / sqrt (2.) };
+    double vi = SE2V * sqrt (20.), vin[3] = { 0, 0, vi }, roots[64], v[3], p;
+    int seen[64], nroots = 0, nscan = 400000, i, j, ok = 1;
+    mvt_disp_init (&d);
+    memset (&atom, 0, sizeof (atom));
+    atom.mass = 50;
+    atom.b_coh = 5;
+    atom.xs_coh = 4 * MCVINE_PI * 25 / 100.;
+    memset (&k, 0, sizeof (k));
+    k.m_disp = &d;
+    k.m_atoms = &atom;
+    k.m_natoms = 1;
+    k.m_T = 300;
+    k.m_xs_coh_tot = atom.xs_coh;
+    k.m_deltaV_Jacobi = 1e-3;
+    k.m_target[0] = 1;
+    k.m_target[2] = 1;
+    k.m_target_radius = 1e-4; // 70 urad: much smaller and the solid angle rounds to 0
+    k.m_nsteps = 2000;
+    k.m_xacc = 1e-7;
+    k.m_unbiased = 1;
+    // the roots in vf in (0, 2 vi), from a fine scan and bisection
+    for (i = 0; i < nscan && nroots < 64; i++) {
+      double lo = 2 * vi * i / nscan, hi = 2 * vi * (i + 1) / nscan, flo = mvt_omq (&d, vin, dir, lo);
+      if (flo * mvt_omq (&d, vin, dir, hi) > 0)
+        continue;
+      for (j = 0; j < 60; j++) {
+        double mid = 0.5 * (lo + hi), fm = mvt_omq (&d, vin, dir, mid);
+        if (flo * fm > 0) {
+          lo = mid;
+          flo = fm;
+        } else
+          hi = mid;
+      }
+      seen[nroots] = 0;
+      roots[nroots++] = 0.5 * (lo + hi);
+    }
+    for (j = 1; j < nroots; j++)
+      ok = ok && roots[j] - roots[j - 1] > 10;
+    mvt_check (ok && nroots >= 4 && nroots < 64, "test set-up: 4 or more roots along the direction, 10 m/s apart or more", fail);
+    for (i = 0; i < 2000 && ok; i++) {
+      double vf, u[3];
+      v[0] = v[1] = 0;
+      v[2] = vi;
+      p = 1;
+      ok = mcvine_S_Phonon_CoherentInelastic_SingleXtal (&k, r, v, 0, &p, _particle) && p > 0;
+      vf = mcvine_len3 (v);
+      for (j = 0; j < 3; j++)
+        u[j] = v[j] / vf;
+      ok = ok && fabs (u[0] - dir[0]) + fabs (u[1] - dir[1]) + fabs (u[2] - dir[2]) < 3e-4;
+      ok = ok && fabs (mvt_omq (&d, vin, u, vf)) < 1e-4;
+      // the direction spread moves the roots by < 1 m/s
+      for (j = 0; j < nroots && ok; j++)
+        if (fabs (vf - roots[j]) < 1) {
+          seen[j]++;
+          break;
+        }
+      ok = ok && j < nroots;
+    }
+    mvt_check (ok, "single-crystal phonon kernel: final speed is a root of omega(Q) = |Ei - Ef|", fail);
+    for (j = 0; j < nroots; j++)
+      ok = ok && seen[j] > 0;
+    mvt_check (ok, "single-crystal phonon kernel: every root is returned", fail);
+    free (d.E);
+    free (d.eps);
+    free (d.Emin);
+    free (d.Emax);
+  }
+%}
+
+INITIALIZE
+%{
+  int failures = 0;
+  mcset_ncount (Ncount);
+  { // host-side checks, with a particle of their own for the random numbers
+    _class_particle mvt_particle = mcgenstate ();
+    _class_particle* _particle = &mvt_particle;
+    srandom (_hash (12345));
+    mvt_expr (&failures);
+    mvt_func (&failures);
+    mvt_frame (&failures);
+    mvt_shapes (&failures);
+    mvt_scatterer (&failures, _particle);
+    mvt_kernels (&failures, _particle);
+    mvt_phonon_support (&failures);
+    mvt_dispersion (&failures, _particle);
+    mvt_single_xtal (&failures, _particle);
+  }
+  if (failures) {
+    fprintf (stderr, "Test_lib_mcvine_lib: %d failed checks\n", failures);
+    exit (-1);
+  }
+  printf ("Test_lib_mcvine_lib: all checks passed\n");
+%}
+
+TRACE
+
+COMPONENT Arm = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  x = rand01()-0.5;
+  y = rand01()-0.5;
+  p = 1;
+  vz = 1000;
+%}
+
+COMPONENT PSD = PSD_monitor(xwidth=2.0, yheight=2.0, filename="mcvine-lib", nx=10, ny=10)
+  AT (0,0,0) ABSOLUTE
+
+END
