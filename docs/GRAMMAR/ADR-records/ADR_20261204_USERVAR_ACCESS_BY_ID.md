@@ -33,6 +33,8 @@ INITIALIZE %{ res_pi_id = PARTICLE_USERVAR_ID ("res_pi", res_sample_comp, double
 TRACE      %{ PARTICLE_USERVAR (_particle, res_pi_id, double) = p; %}
 ```
 
+cogen now suffixes component uservars with the instance's position in the final component list, as `_getcomp_index()` and `_comp->_index` do. It used the parse-time index, which also counts REMOVABLE components dropped when an instrument is included (e.g. ILL TAS instruments including templateTAS), so the name built from `_comp->_index` did not exist: string writes were silently lost, and id lookup returns -1. mccode-antlr already numbers this way.
+
 No keywords or syntax change.
 
 ## Consequences
@@ -50,5 +52,5 @@ No keywords or syntax change.
 - Ported: Source_adapt/Adapt_check, Res_sample/Res_monitor, TOFRes_sample/TOFRes_monitor, Rotator/Derotator, Monochromator_curved. Consumers (and Derotator) exit with an error if the named producer is not found.
 - McXtrace: no library component has component USERVARS (Arm has an empty block); only the grammar unittests do. Nothing to port.
 - Unittest_USERVARS_TYPES (McStas, McXtrace) resolves ids for an `int`, a `double`, a `Rotation` and a component uservar, checks the size guard, and absorbs the ray if a value does not read back.
-- Tested on CPU (macOS arm64, clang): Unittest_USERVARS_TYPES passes; Test_Source_adapt, Test_TasReso, Test_TOFRes_sample, Test_Rotator, Test_DiskChoppers2 and Test_Monochromators `Mono=4` give results identical to the unported components (seed 1000).
+- Tested on CPU (macOS arm64, clang): Unittest_USERVARS_TYPES passes; Test_Source_adapt, Test_TasReso, Test_TOFRes_sample, Test_Rotator, Test_DiskChoppers2 and Test_Monochromators `Mono=4` give results identical to the unported components (seed 1000). ILL_H10_IN8, ILL_H13_IN20, ILL_H142_IN12, ILL_H25_IN22, ILL_H53_IN14 and ILL_H8_IN1 run; ILL_H10_IN8 is identical to the unported Monochromator_curved.
 - Tested on GPU (Linux, nvc, `--openacc --mpi=8`, 1e6 to 1e8): Unittest_USERVARS_TYPES, Test_Source_adapt, Test_TasReso, Test_TOFRes_sample and all Test_Monochromators cases pass; Test_Rotator compiles and displays (no test value); Test_DiskChoppers2 cases 1-2 give 110 %, as on main. McXtrace was not built.
