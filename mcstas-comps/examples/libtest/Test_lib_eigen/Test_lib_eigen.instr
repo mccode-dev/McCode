@@ -1,0 +1,179 @@
+/*******************************************************************************
+* Instrument: Test_lib_eigen
+*
+* %I
+* %INSTRUMENT_SITE: libtest
+*
+* Unit test of the library eigen (eigensystem_hermitian).
+*
+* %D
+* Diagonalises small Hermitian matrices with known spectra using
+* eigensystem_hermitian, as done in Phonon_BvK_PG. For each case it checks
+* the sorted eigenvalues against the analytic values, the residual
+* A.v = lambda.v for each eigenvector (v = conjugate of a row of Q), and that
+* Q is unitary. Cases: real 2x2, complex 2x2, diagonal 4x4, complex 3x3 with a
+* doubly degenerate eigenvalue and complex 12x12 (size used in Phonon_BvK_PG)
+* with a triply degenerate eigenvalue.
+* All rays get weight 1 if every check passes, else weight 0.
+*
+* %Test: Ncount=10 Detector: PSD_I=10
+*
+* %Parameters
+* Ncount: [1] Number of rays to simulate (overrides -n)
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_lib_eigen(Ncount=10)
+
+DECLARE
+%{
+%include "mccode-complex-lib"
+%include "eigen"
+
+#define EIGTEST_NMAX 12
+#define EIGTEST_TOL 1e-10
+
+int eigtest_failures;
+
+/* Diagonalise the n x n Hermitian matrix A (row-major) and compare with the
+   ascending reference eigenvalues lref. Returns the number of failed checks. */
+int eigtest_check(const char *name, const cdouble *A, int n, const double *lref) {
+  double lam[EIGTEST_NMAX], srt[EIGTEST_NMAX], tmp;
+  cdouble Q[EIGTEST_NMAX * EIGTEST_NMAX], v[EIGTEST_NMAX], r;
+  double scale = 1, err_lam = 0, err_res = 0, err_ort = 0;
+  int i, j, k, fail = 0;
+
+  for (i = 0; i < n; i++)
+    scale = fmax(scale, fabs(lref[i]));
+
+  eigensystem_hermitian(A, n, lam, Q);
+
+  /* Eigenvalues: sorted copy against analytic values */
+  for (i = 0; i < n; i++)
+    srt[i] = lam[i];
+  for (i = 1; i < n; i++)
+    for (j = i; j > 0 && srt[j - 1] > srt[j]; j--) {
+      tmp = srt[j]; srt[j] = srt[j - 1]; srt[j - 1] = tmp;
+    }
+  for (i = 0; i < n; i++)
+    err_lam = fmax(err_lam, fabs(srt[i] - lref[i]));
+
+  /* Eigenvectors: rows of Q hold the conjugate eigenvectors */
+  for (k = 0; k < n; k++) {
+    for (j = 0; j < n; j++)
+      v[j] = conj(Q[k * n + j]);
+    for (i = 0; i < n; i++) {
+      r = rmul(-lam[k], v[i]);
+      for (j = 0; j < n; j++)
+        r = cadd(r, cmul(A[i * n + j], v[j]));
+      err_res = fmax(err_res, cabs(r));
+    }
+  }
+
+  /* Unitarity: Q Q^H = 1 */
+  for (k = 0; k < n; k++)
+    for (i = 0; i < n; i++) {
+      r = cplx(k == i ? -1 : 0, 0);
+      for (j = 0; j < n; j++)
+        r = cadd(r, cmul(Q[k * n + j], conj(Q[i * n + j])));
+      err_ort = fmax(err_ort, cabs(r));
+    }
+
+  if (err_lam > EIGTEST_TOL * scale) fail++;
+  if (err_res > EIGTEST_TOL * scale) fail++;
+  if (err_ort > EIGTEST_TOL) fail++;
+  printf("Test_lib_eigen: %-28s n=%2d  eigenvalue err %.2e  residual %.2e  unitarity %.2e  %s\n",
+         name, n, err_lam, err_res, err_ort, fail ? "FAIL" : "ok");
+  return fail;
+}
+%}
+
+INITIALIZE
+%{
+  mcset_ncount (Ncount);
+  int i, j;
+  eigtest_failures = 0;
+
+  /* Real symmetric 2x2: eigenvalues 1, 3 */
+  {
+    cdouble A[4] = { cplx (2, 0), cplx (1, 0), cplx (1, 0), cplx (2, 0) };
+    double l[2] = { 1, 3 };
+    eigtest_failures += eigtest_check ("real 2x2", A, 2, l);
+  }
+
+  /* Complex Hermitian 2x2: trace 5, det 4, eigenvalues 1, 4 */
+  {
+    cdouble A[4] = { cplx (2, 0), cplx (1, -1), cplx (1, 1), cplx (3, 0) };
+    double l[2] = { 1, 4 };
+    eigtest_failures += eigtest_check ("complex 2x2", A, 2, l);
+  }
+
+  /* Already diagonal 4x4 (no reflections needed) */
+  {
+    cdouble A[16];
+    double d[4] = { 4, -1, 2, 0.5 };
+    double l[4] = { -1, 0.5, 2, 4 };
+    for (i = 0; i < 16; i++)
+      A[i] = cplx (0, 0);
+    for (i = 0; i < 4; i++)
+      A[i * 4 + i] = cplx (d[i], 0);
+    eigtest_failures += eigtest_check ("diagonal 4x4", A, 4, l);
+  }
+
+  /* 2*1 + w w^H with w = (1, i, 1-i), |w|^2 = 4: eigenvalues 2, 2, 6 */
+  {
+    cdouble w[3] = { cplx (1, 0), cplx (0, 1), cplx (1, -1) };
+    cdouble A[9];
+    double l[3] = { 2, 2, 6 };
+    for (i = 0; i < 3; i++)
+      for (j = 0; j < 3; j++)
+        A[i * 3 + j] = radd (i == j ? 2 : 0, cmul (w[i], conj (w[j])));
+    eigtest_failures += eigtest_check ("degenerate complex 3x3", A, 3, l);
+  }
+
+  /* H D H with Householder H = 1 - 2 u u^H / |u|^2 (Hermitian, unitary) */
+  {
+    const int n = EIGTEST_NMAX;
+    double d[EIGTEST_NMAX] = { 7.5, 2, -3, 0, 2, 10, 0.5, -1, 4, 2, 1, 5 };
+    double l[EIGTEST_NMAX] = { -3, -1, 0, 0.5, 1, 2, 2, 2, 4, 5, 7.5, 10 };
+    cdouble u[EIGTEST_NMAX], H[EIGTEST_NMAX * EIGTEST_NMAX], A[EIGTEST_NMAX * EIGTEST_NMAX], s;
+    double unorm2 = 0;
+    int k;
+    for (i = 0; i < n; i++) {
+      u[i] = cplx (1 + 0.3 * i, 0.5 - 0.2 * i);
+      unorm2 += creal (cmul (u[i], conj (u[i])));
+    }
+    for (i = 0; i < n; i++)
+      for (j = 0; j < n; j++)
+        H[i * n + j] = radd (i == j ? 1 : 0, rmul (-2 / unorm2, cmul (u[i], conj (u[j]))));
+    for (i = 0; i < n; i++)
+      for (j = 0; j < n; j++) {
+        s = cplx (0, 0);
+        for (k = 0; k < n; k++)
+          s = cadd (s, rmul (d[k], cmul (H[i * n + k], H[k * n + j])));
+        A[i * n + j] = s;
+      }
+    eigtest_failures += eigtest_check ("degenerate complex 12x12", A, n, l);
+  }
+
+  if (eigtest_failures)
+    printf ("Test_lib_eigen: %d check(s) FAILED\n", eigtest_failures);
+  else
+    printf ("Test_lib_eigen: all checks passed\n");
+%}
+
+TRACE
+
+COMPONENT Arm = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  x = rand01()-0.5;
+  y = rand01()-0.5;
+  p = (eigtest_failures == 0);
+  vz = 1000;
+%}
+
+COMPONENT PSD = PSD_monitor(xwidth=2.0, yheight=2.0, filename="eigen", nx=10, ny=10)
+  AT (0,0,0) ABSOLUTE
+
+END
