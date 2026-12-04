@@ -323,6 +323,8 @@ METADATA      return TOK_METADATA;
         BEGIN(ccode);
         if (verbose) fprintf(stderr, "Embedding file      %s\n", yytext);
         push_include(yytext);
+        yylval.string = line_directive(1, instr_current_filename);
+        return TOK_CODE_LINE;
       }
   /* name ends with a quote char, but no ext -> include as ccode state
    * this occurs when importing a library .h/.c The .c is only included
@@ -349,6 +351,9 @@ METADATA      return TOK_METADATA;
           push_include(tmp1);
           symtab_add(lib_instances, tmp0, NULL);
           str_free(tmp1);
+          str_free(tmp0);
+          yylval.string = line_directive(1, instr_current_filename);
+          return TOK_CODE_LINE;
         }
         else
         {
@@ -411,12 +416,21 @@ METADATA      return TOK_METADATA;
           if (verbose) fprintf(stderr, "Embedding library   %s\n", tmp0);
           push_include(tmp0);
           str_free(tmp0);
+          yylval.string = line_directive(1, instr_current_filename);
+          return TOK_CODE_LINE;
         }
         else
         {
           BEGIN(file_stack[file_stack_ptr].oldstate);
           if(file_stack[file_stack_ptr].visible_eof)
             yyterminate();
+          /* back in a C block after its %include: the rest of the %include
+             line follows, then the includer's next lines */
+          if(YY_START == ccode)
+          {
+            yylval.string = line_directive(instr_current_line, instr_current_filename);
+            return TOK_CODE_LINE;
+          }
         }
 
       }
