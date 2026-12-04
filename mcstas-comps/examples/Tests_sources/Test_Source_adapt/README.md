@@ -22,7 +22,7 @@ slit must be the same.
 ## Examples
 
 - **Test: adapt=0 Detector: lmon_I=2.49443e+08**
-- **Test: adapt=1 Detector: lmon_I=2.50157e+08**
+- **Test: adapt=1 Detector: lmon_I=2.49809e+08**
 
 ## Input parameters
 
