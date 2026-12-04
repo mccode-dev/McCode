@@ -245,6 +245,9 @@ MSVC does not implement C99 `_Complex` arithmetic. Use the McCode complex wrappe
   ASan). For Fortran: `-fcheck=all -ffpe-trap=invalid`.
 - Run the relevant test/example instruments (e.g. `Test_<Component>.instr`) on CPU,
   and on GPU when the component is OpenACC-relevant.
+- A new or changed library/runtime file in a `share/` folder (`.c`, `.h`, `.h.in`) gets a
+  `Test_lib_<name>` instrument in `examples/libtest/` (McStas and/or McXtrace), with a
+  `%Test:` line where the result can be checked.
 - Validate numerical refactors with a standalone comparison test before
   integrating.
 - Isolate one variable at a time: MPI rank count → platform → compiler → flags.
