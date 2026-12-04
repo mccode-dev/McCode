@@ -32,6 +32,12 @@ env:
   NOPLOTS: ${{ inputs.plots && '' || '--noplots' }}
   NVHPC_VERSION: '26.9'
 
+# A new push to a pull request cancels its older run; push, schedule and
+# manual runs each get their own group and are never cancelled
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
