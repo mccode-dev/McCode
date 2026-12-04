@@ -7133,10 +7133,10 @@ void generate_intersect_check_lists_experimental(struct pointer_to_1d_int_list *
 
     } else {
       work_list.num_elements = true_overlap_lists[volume_index]->num_elements;
-      work_list.elements = work_list.num_elements > 0 ? malloc(work_list.num_elements * sizeof(int)) : NULL;
-      if (work_list.num_elements > 0 && !work_list.elements) {
+      work_list.elements = malloc(work_list.num_elements * sizeof(int));
+      if (!work_list.elements) {
 	fprintf(stderr,"Failure allocating list in Union function generate_intersect_check_lists_experimental 1 - Exit!\n");
-	exit(-1);
+	exit(EXIT_FAILURE);
       }
       for (iterate=0;iterate<work_list.num_elements;iterate++) work_list.elements[iterate] = true_overlap_lists[volume_index]->elements[iterate];
 
