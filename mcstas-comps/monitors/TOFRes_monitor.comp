@@ -92,16 +92,16 @@ DECLARE%{
   double* reso_events;
   double* reso_probabilities;
 
-  char res_pi_var[20];
-  char res_ki_x_var[20];
-  char res_ki_y_var[20];
-  char res_ki_z_var[20];
-  char res_kf_x_var[20];
-  char res_kf_y_var[20];
-  char res_kf_z_var[20];
-  char res_rx_var[20];
-  char res_ry_var[20];
-  char res_rz_var[20];
+  int res_pi_id;
+  int res_ki_x_id;
+  int res_ki_y_id;
+  int res_ki_z_id;
+  int res_kf_x_id;
+  int res_kf_y_id;
+  int res_kf_z_id;
+  int res_rx_id;
+  int res_ry_id;
+  int res_rz_id;
   /* Arrays for storing resolution matrix */
   DArray2d Covar_p;
   DArray2d Covar_p2;
@@ -171,18 +171,20 @@ INITIALIZE %{
   if (filename != NULL)
     strncpy(Vars.Mon_File, filename, 128);
   /* Initialize uservar strings */
-  int *index_ptr=COMP_GETPAR3(TOFRes_sample, res_sample_comp, compindex);
-  int index = *index_ptr;
-  sprintf(res_pi_var, "res_pi_%i", index);
-  sprintf(res_ki_x_var, "res_ki_x_%i", index);
-  sprintf(res_ki_y_var, "res_ki_y_%i", index);
-  sprintf(res_ki_z_var, "res_ki_z_%i", index);
-  sprintf(res_kf_x_var, "res_kf_x_%i", index);
-  sprintf(res_kf_y_var, "res_kf_y_%i", index);
-  sprintf(res_kf_z_var, "res_kf_z_%i", index);
-  sprintf(res_rx_var, "res_rx_%i", index);
-  sprintf(res_ry_var, "res_ry_%i", index);
-  sprintf(res_rz_var, "res_rz_%i", index);
+  res_pi_id = PARTICLE_USERVAR_ID ("res_pi", res_sample_comp, double);
+  res_ki_x_id = PARTICLE_USERVAR_ID ("res_ki_x", res_sample_comp, double);
+  res_ki_y_id = PARTICLE_USERVAR_ID ("res_ki_y", res_sample_comp, double);
+  res_ki_z_id = PARTICLE_USERVAR_ID ("res_ki_z", res_sample_comp, double);
+  res_kf_x_id = PARTICLE_USERVAR_ID ("res_kf_x", res_sample_comp, double);
+  res_kf_y_id = PARTICLE_USERVAR_ID ("res_kf_y", res_sample_comp, double);
+  res_kf_z_id = PARTICLE_USERVAR_ID ("res_kf_z", res_sample_comp, double);
+  res_rx_id = PARTICLE_USERVAR_ID ("res_rx", res_sample_comp, double);
+  res_ry_id = PARTICLE_USERVAR_ID ("res_ry", res_sample_comp, double);
+  res_rz_id = PARTICLE_USERVAR_ID ("res_rz", res_sample_comp, double);
+  if (res_pi_id < 0) {
+    fprintf (stderr, "TOFRes_monitor: %s: no TOFRes_sample named %s\n", NAME_CURRENT_COMP, res_sample_comp);
+    exit (-1);
+  }
   if(live_calc) {
       /* Allocate arrays to save cov and res matrix */
       Covar_p = create_darr2d(4, 4);
@@ -265,26 +267,26 @@ TRACE %{
           (struct Res_sample_struct *)(COMP_GETPAR3(Res_sample, res_sample_comp, res_struct));*/
 
       /* pi */
-      event_pi = particle_getvar(_particle, res_pi_var, NULL);
+      event_pi = PARTICLE_USERVAR (_particle, res_pi_id, double);
       if(event_pi > 0.)
       {
         /* pf */
         event_pf = p / event_pi;
 
         /* ki */
-        event_ki[0] = particle_getvar(_particle, res_ki_x_var, NULL);
-        event_ki[1] = particle_getvar(_particle, res_ki_y_var, NULL);
-        event_ki[2] = particle_getvar(_particle, res_ki_z_var, NULL);
+        event_ki[0] = PARTICLE_USERVAR (_particle, res_ki_x_id, double);
+        event_ki[1] = PARTICLE_USERVAR (_particle, res_ki_y_id, double);
+        event_ki[2] = PARTICLE_USERVAR (_particle, res_ki_z_id, double);
 
         /* kf */
-        event_kf[0] = particle_getvar(_particle, res_kf_x_var, NULL);
-        event_kf[1] = particle_getvar(_particle, res_kf_y_var, NULL);
-        event_kf[2] = particle_getvar(_particle, res_kf_z_var, NULL);
+        event_kf[0] = PARTICLE_USERVAR (_particle, res_kf_x_id, double);
+        event_kf[1] = PARTICLE_USERVAR (_particle, res_kf_y_id, double);
+        event_kf[2] = PARTICLE_USERVAR (_particle, res_kf_z_id, double);
 
         /* pos */
-        event_pos[0] = particle_getvar(_particle, res_rx_var, NULL);
-        event_pos[1] = particle_getvar(_particle, res_ry_var, NULL);
-        event_pos[2] = particle_getvar(_particle, res_rz_var, NULL);
+        event_pos[0] = PARTICLE_USERVAR (_particle, res_rx_id, double);
+        event_pos[1] = PARTICLE_USERVAR (_particle, res_ry_id, double);
+        event_pos[2] = PARTICLE_USERVAR (_particle, res_rz_id, double);
 
         #pragma acc atomic capture
         {

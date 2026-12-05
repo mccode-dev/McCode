@@ -1175,6 +1175,33 @@ void cogen_getvarpars_fct(struct instr_def *instr)
   cout("");
 }
 
+/* *****************************************************************************
+* cogen_uservar_id_fct: particle_uservar_id(), the host-side lookup of the id
+* used by particle_uservar_ptr() and particle_getuservar_byid()
+***************************************************************************** */
+void cogen_uservar_id_fct(struct instr_def *instr){
+  List_handle liter;
+  char *var;
+  int jvar;
+  cout("int particle_uservar_id(char *name, char *compname, size_t size){");
+  cout("  char fullname[256];");
+  cout("  if (compname && compname[0])");
+  cout("    snprintf(fullname, sizeof(fullname), \"%s_%i\", name, _getcomp_index(compname));");
+  cout("  else");
+  cout("    snprintf(fullname, sizeof(fullname), \"%s\", name);");
+  liter = list_iterate(instr->user_vars);
+  jvar=0;
+  while((var = list_next(liter))) {
+    int n = strcspn(var, "[");
+    coutf("  if (!strcmp(fullname, \"%.*s\")) return (!size || size == sizeof(((_class_particle*)0)->%.*s)) ? %d : -1;", n, var, n, var, jvar);
+    jvar++;
+  }
+  list_iterate_end(liter);
+  cout("  return -1;");
+  cout("}");
+  cout("");
+}
+
 /*
  * Generates the function that returns the index of a named component or -1 if 
  * it does not exist in the instrument
@@ -2588,7 +2615,9 @@ cogen_header(struct instr_def *instr, char *output_name)
   // Look in comp definitions
   List_handle liter3;
   liter3 = list_iterate(instr->complist);
+  int cindex = 0; /* comp->index is renumbered only in cogen_decls, after removed REMOVABLE comps */
   while((comp = list_next(liter3)) != NULL) {
+    cindex++;
     List cvars;
     List ctypes;
     cvars = list_create();
@@ -2604,7 +2633,7 @@ cogen_header(struct instr_def *instr, char *output_name)
         ctpe = list_next(cliter2);
         char *Numberedvar = malloc(256*sizeof(char));
 	/* We need to attach comp index to cvar */
-	sprintf(Numberedvar,"%s_%d",cvar,comp->index);
+	sprintf(Numberedvar,"%s_%d",cvar,cindex);
 	list_add(instr->user_vars, Numberedvar);
 	list_add(instr->user_vars_types, ctpe);
 	printf("\n--> Added COMPONENT %s USERVAR %s with type %s\n",comp->name,Numberedvar,ctpe);
@@ -2879,6 +2908,26 @@ cogen_header(struct instr_def *instr, char *output_name)
   cout("  }");
   cout("  if (suc!=0x0) {*suc=s;}");
   cout("  return rval;");
+  cout("}");
+  cout("");
+
+  /* Uservar access by id, same ids as particle_getuservar_byid. The id is
+     resolved once (host, e.g. in INITIALIZE) by particle_uservar_id; per ray,
+     particle_uservar_ptr gives the address of the uservar, any type, also on
+     GPU. See PARTICLE_USERVAR / PARTICLE_USERVAR_ID in mccode-r.h. */
+  cout("#pragma acc routine seq");
+  cout("void* particle_uservar_ptr(_class_particle *p, int id){");
+  cout("  switch(id){");
+  liter = list_iterate(instr->user_vars);
+  jvar=0;
+  while((var = list_next(liter))) {
+    int n = strcspn(var, "[");
+    coutf("  case %d: return (void*)&(p->%.*s);", jvar, n, var);
+    jvar++;
+  }
+  list_iterate_end(liter);
+  cout("  }");
+  cout("  return NULL;");
   cout("}");
   cout("");
 
@@ -3301,6 +3350,7 @@ cogen(char *output_name, struct instr_def *instr)
 
 
   cogen_getcompindex_fct(instr);
+  cogen_uservar_id_fct(instr);
 
   embed_file("metadata-r.c"); // functions used to query and display instrument/component-defined metadata strings
   embed_file("mccode_main.c");
