@@ -900,7 +900,9 @@ INITIALIZE
   for (volume_index = 0; volume_index < number_of_volumes; volume_index++) {
     Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements = Volumes[volume_index]->geometry.masked_by_list.num_elements;
     Volumes[volume_index]->geometry.masked_by_mask_index_list.elements
-        = malloc (Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements * sizeof (int));
+        = Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements > 0
+              ? malloc (Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements * sizeof (int))
+              : NULL;
     for (iterator = 0; iterator < Volumes[volume_index]->geometry.masked_by_list.num_elements; iterator++)
       Volumes[volume_index]->geometry.masked_by_mask_index_list.elements[iterator]
           = find_on_int_list (mask_volume_index_list, Volumes[volume_index]->geometry.masked_by_list.elements[iterator]);
@@ -2978,6 +2980,7 @@ FINALLY
 
   if (finally_verbal)
     printf ("Freeing Volumes \n");
+  free (Volumes[0]); // Volume 0, the surrounding vacuum, is allocated by this master
   free (Volumes);
 
   if (interface_stack.number_of_surfaces > 0)

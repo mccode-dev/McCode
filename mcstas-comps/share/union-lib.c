@@ -105,7 +105,11 @@ void remove_element_in_list_by_index(struct pointer_to_1d_int_list *list,int ind
             list->elements[iterate] = list->elements[iterate+1];
         }
         list->num_elements--;
-        //if (list->num_elements==0) printf("Making empty list!\n");
+        if (list->num_elements == 0) { // an empty list holds no allocation, as the frees elsewhere expect
+          free(list->elements);
+          list->elements = NULL;
+          return;
+        }
         temp = malloc(list->num_elements * sizeof(int));
 	if (!temp) {
 	  fprintf(stderr,"Failure allocating list in Union function remove_element_in_list_by_index 1/2 - Exit!\n");
@@ -4264,20 +4268,24 @@ int cone_overlaps_cone(struct geometry_struct *geometry1,struct geometry_struct 
         
         if (r_within_cone(cone_1_points.elements[i],geometry2) == 1){
             //printf("\nOne point on cone 1 is inside cone 2\n");
+            free(cone_1_points.elements);
             return 1;
         }
     }
-    
+    free(cone_1_points.elements);
+
     struct pointer_to_1d_coords_list cone_2_points = geometry2->shell_points(geometry2,resoultuion);
 
     // Test geometry 2 points inside geometry 1
     for (i = 0 ; i < cone_2_points.num_elements ; i++){
-        
+
         if (r_within_cone(cone_2_points.elements[i],geometry1) == 1){
             //printf("\nOne point on cone 2 is inside cone 1\n");
+            free(cone_2_points.elements);
             return 1;
         }
     }
+    free(cone_2_points.elements);
 
     // Test 1 within 2
 
@@ -4546,14 +4554,16 @@ int box_overlaps_cylinder(struct geometry_struct *geometry_box,struct geometry_s
     // Check parts of cylinder top seperatly
     for (iterate=0;iterate<number_of_points;iterate++) {
         if (geometry_box->within_function(circle_point_array[iterate],geometry_box) == 1) {
+            free(circle_point_array);
             return 1; // If part of the cylinder is inside the box, the volumes overlap
         }
     }
-    
+
     // Check parts of cylinder bottom seperatly
     points_on_circle(circle_point_array,cyl_bottom_point,cyl_direction,radius,number_of_points);
     for (iterate=0;iterate<number_of_points;iterate++) {
         if (geometry_box->within_function(circle_point_array[iterate],geometry_box) == 1) {
+            free(circle_point_array);
             return 1; // If part of the cylinder is inside the box, the volumes overlap
         }
     }
@@ -4952,20 +4962,24 @@ int cone_overlaps_cylinder(struct geometry_struct *geometry_cone,struct geometry
         
         if (r_within_cylinder(cone_1_points.elements[i],geometry_cylinder) == 1){
             //printf("\nOne point on cone 1 is inside cone 2\n");
+            free(cone_1_points.elements);
             return 1;
         }
     }
+    free(cone_1_points.elements);
 
     struct pointer_to_1d_coords_list cone_2_points = geometry_cylinder->shell_points(geometry_cylinder,resoultuion);
 
     // Test geometry 2 points inside geometry 1
     for (i = 0 ; i < cone_2_points.num_elements ; i++){
-        
+
         if (r_within_cone(cone_2_points.elements[i],geometry_cone) == 1){
             //printf("\nOne point on cone 2 is inside cone 1\n");
+            free(cone_2_points.elements);
             return 1;
         }
     }
+    free(cone_2_points.elements);
 
 
     // Test 1 within 2
@@ -5162,18 +5176,24 @@ int cone_overlaps_box(struct geometry_struct *geometry_cone,struct geometry_stru
         
         if (r_within_box_advanced(cone_points.elements[i],geometry_box) == 1){
             //printf("\nOne point on cone is inside box\n");
+            free(cone_points.elements);
+            free(box_points.elements);
             return 1;
         }
     }
 
     // Test box points inside cone
     for (i = 0 ; i < box_points.num_elements ; i++){
-        
+
         if (r_within_cone(box_points.elements[i],geometry_cone) == 1){
             //printf("\nOne point on box is inside cone\n");
+            free(cone_points.elements);
+            free(box_points.elements);
             return 1;
         }
     }
+    free(cone_points.elements);
+    free(box_points.elements);
 
 
     // Test 1 within 2
@@ -6212,10 +6232,10 @@ void generate_children_lists(struct Volume_struct **Volumes, struct pointer_to_1
 
   // Hardcoding that every volume is a child of the surrounding vacuum
   Volumes[0]->geometry.children.num_elements = number_of_volumes-1;
-  Volumes[0]->geometry.children.elements = malloc((number_of_volumes-1)*sizeof(int));
-  if (!Volumes[0]->geometry.children.elements) {
+  Volumes[0]->geometry.children.elements = number_of_volumes > 1 ? malloc((number_of_volumes-1)*sizeof(int)) : NULL;
+  if (number_of_volumes > 1 && !Volumes[0]->geometry.children.elements) {
     fprintf(stderr,"Failure allocating list in Union function generate_children_lists 2 - Exit!\n");
-    exit(EXIT_FAILURE);
+    exit(-1);
   }
   true_children_lists[0] = malloc(sizeof(struct pointer_to_1d_int_list));
   if (!true_children_lists[0]) {
@@ -6223,10 +6243,10 @@ void generate_children_lists(struct Volume_struct **Volumes, struct pointer_to_1
     exit(EXIT_FAILURE);
   }
   true_children_lists[0]->num_elements = number_of_volumes - 1;
-  true_children_lists[0]->elements = malloc((number_of_volumes-1)*sizeof(int));
-  if (!true_children_lists[0]->elements) {
+  true_children_lists[0]->elements = number_of_volumes > 1 ? malloc((number_of_volumes-1)*sizeof(int)) : NULL;
+  if (number_of_volumes > 1 && !true_children_lists[0]->elements) {
     fprintf(stderr,"Failure allocating list in Union function generate_children_lists 4 - Exit!\n");
-    exit(EXIT_FAILURE);
+    exit(-1);
   }
   
   for (parent=1;parent<number_of_volumes;parent++) {
@@ -6449,10 +6469,10 @@ void generate_overlap_lists(struct pointer_to_1d_int_list **true_overlap_lists, 
     exit(EXIT_FAILURE);
   }
   true_overlap_lists[0]->num_elements = number_of_volumes-1;
-  true_overlap_lists[0]->elements = malloc((number_of_volumes-1)*sizeof(int));
-  if (!true_overlap_lists[0]->elements) {
+  true_overlap_lists[0]->elements = number_of_volumes > 1 ? malloc((number_of_volumes-1)*sizeof(int)) : NULL;
+  if (number_of_volumes > 1 && !true_overlap_lists[0]->elements) {
     fprintf(stderr,"Failure allocating list in Union function generate_overlap_lists 3 - Exit!\n");
-    exit(EXIT_FAILURE);
+    exit(-1);
   }
   raw_overlap_lists[0] =  malloc(sizeof(struct pointer_to_1d_int_list));
   if (!raw_overlap_lists[0]) {
@@ -7602,10 +7622,10 @@ void generate_reduced_destinations_lists(struct pointer_to_1d_int_list **parents
       }
 
       Volumes[volume_index]->geometry.reduced_destinations_list.num_elements = sum_int_list(logic_list);
-      Volumes[volume_index]->geometry.reduced_destinations_list.elements = malloc((int)Volumes[volume_index]->geometry.reduced_destinations_list.num_elements * sizeof(int));
-      if (!Volumes[volume_index]->geometry.reduced_destinations_list.elements) {
+      Volumes[volume_index]->geometry.reduced_destinations_list.elements = Volumes[volume_index]->geometry.reduced_destinations_list.num_elements > 0 ? malloc((int)Volumes[volume_index]->geometry.reduced_destinations_list.num_elements * sizeof(int)) : NULL;
+      if (Volumes[volume_index]->geometry.reduced_destinations_list.num_elements > 0 && !Volumes[volume_index]->geometry.reduced_destinations_list.elements) {
 	fprintf(stderr,"Failure allocating list in Union function generate_reduced_destinations_lists 2 - Exit!\n");
-	exit(EXIT_FAILURE);
+	exit(-1);
       }
       
       iterate = 0;
@@ -7659,10 +7679,10 @@ void generate_direct_children_lists(struct pointer_to_1d_int_list **parents_list
         }
 
       Volumes[volume_index]->geometry.direct_children.num_elements = sum_int_list(logic_list);
-      Volumes[volume_index]->geometry.direct_children.elements = malloc(Volumes[volume_index]->geometry.direct_children.num_elements*sizeof(int));
-      if (!Volumes[volume_index]->geometry.direct_children.elements) {
+      Volumes[volume_index]->geometry.direct_children.elements = Volumes[volume_index]->geometry.direct_children.num_elements > 0 ? malloc(Volumes[volume_index]->geometry.direct_children.num_elements*sizeof(int)) : NULL;
+      if (Volumes[volume_index]->geometry.direct_children.num_elements > 0 && !Volumes[volume_index]->geometry.direct_children.elements) {
 	fprintf(stderr,"Failure allocating list in Union function generate_direct_children_lists 2 - Exit!\n");
-	exit(EXIT_FAILURE);
+	exit(-1);
       }
       
       iterate = 0;
