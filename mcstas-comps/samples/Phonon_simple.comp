@@ -10,6 +10,7 @@
 * Date: 04.02.04
 * Origin: Risoe
 * Modified by: MB,    15.01.24   (removed extra K2V factor in weight, reduced scattered intensity significantly)
+* Modified by: HJ,    12.26      (final speeds from dispersion-roots-lib: close pairs no longer lost, e_steps_low/high unused)
 *
 * A sample for phonon scattering based on cross section expressions from Squires, Ch.3.
 * Possibility for adding an (unphysical) bandgap.
@@ -53,8 +54,8 @@
 * target_z: [m]       position of target to focus at. Straight ahead.
 * target_index: [1]   relative index of component to focus at, e.g. next is +1 
 * gap: [meV]          Bandgap energy (unphysical)
-* e_steps_low: [1]    Amount of possible intersections beneath the elastic line
-* e_steps_high: [1]   Amount of possible intersections above the elastic line
+* e_steps_low: [1]    Unused: every final speed is found without a step count. Kept so that instruments setting it still compile.
+* e_steps_high: [1]   Unused, as e_steps_low.
 *
 * CALCULATED PARAMETERS:
 * V_rho: [AA^-3]      Atomic density
@@ -77,6 +78,7 @@ SETTING PARAMETERS (radius,yheight,sigma_abs,sigma_inc,a,b,M,c,DW,T,
 /* Neutron parameters: (x,y,z,vx,vy,vz,t,sx,sy,sz,p) */
 SHARE
 %{
+  %include "dispersion-roots-lib"
   #ifndef PHONON_SIMPLE
   #define PHONON_SIMPLE $Revision$
   #define T2E (1/11.605)   /* Kelvin to meV */
@@ -86,8 +88,6 @@ SHARE
     double c_;   // Speed of sound in the material
     double gap_; // optional spin gap
     double ah;   // Half of a
-    int e_steps_high_;
-    int e_steps_low_;
   };
   struct neutron_params {
     // Statically allocate vectors that are always 3
@@ -111,232 +111,27 @@ SHARE
     return nb;
   }
   #undef T2E
-  /* Routine types from Numerical Recipies book */
-  #define UNUSED (-1.11e30)
-  #define MAXRIDD 60
-
-  void
-  fatalerror_cpu (char* s) {
-    fprintf (stderr, "%s \n", s);
-    exit (1);
-  }
 
   #pragma acc routine
-  void
-  fatalerror (char* s) {
-    #ifndef OPENACC
-    fatalerror_cpu (s);
-    #endif
+  double
+  phonon_w2 (const double* Q, struct phonon_params* phonon) {
+    /* squared phonon energy [meV^2] at Q [1/AA] */
+    double ah = phonon->ah, a = phonon->a_, c = phonon->c_, gap = phonon->gap_;
+    double qx = Q[0], qy = Q[1], qz = Q[2];
+    double Jq = 2 * (cos (ah * (qx + qy)) + cos (ah * (qx - qy)) + cos (ah * (qx + qz)) + cos (ah * (qx - qz)) + cos (ah * (qy + qz)) + cos (ah * (qy - qz)));
+    return (gap > 0 ? gap * gap : 0) + (12 - Jq) * (c * c) / (a * a);
   }
 
   #pragma acc routine
   double
   omega_q (struct neutron_params* neutron, struct phonon_params* phonon) {
-    /* dispersion in units of meV  */
-    double vi, vf, vv_x, vv_y, vv_z, vi_x, vi_y, vi_z;
-    double q, qx, qy, qz, Jq, res_phonon, res_neutron;
-    double ah, a, c;
-    double gap;
+    /* phonon energy minus neutron energy transfer [meV] at final speed neutron->vf */
+    double vi = neutron->vi, vf = neutron->vf;
+    double Q[3] = { V2K * (neutron->vi_x - vf * neutron->vv_x), V2K * (neutron->vi_y - vf * neutron->vv_y), V2K * (neutron->vi_z - vf * neutron->vv_z) };
 
-    vf = neutron->vf;
-    vi = neutron->vi;
-    vv_x = neutron->vv_x;
-    vv_y = neutron->vv_y;
-    vv_z = neutron->vv_z;
-    vi_x = neutron->vi_x;
-    vi_y = neutron->vi_y;
-    vi_z = neutron->vi_z;
-    a = phonon->a_;
-    c = phonon->c_;
-    gap = phonon->gap_;
-    ah = phonon->ah;
-
-    qx = V2K * (vi_x - vf * vv_x);
-    qy = V2K * (vi_y - vf * vv_y);
-    qz = V2K * (vi_z - vf * vv_z);
-    q = sqrt (qx * qx + qy * qy + qz * qz);
-    Jq = 2 * (cos (ah * (qx + qy)) + cos (ah * (qx - qy)) + cos (ah * (qx + qz)) + cos (ah * (qx - qz)) + cos (ah * (qy + qz)) + cos (ah * (qy - qz)));
-    if (gap > 0) {
-      res_phonon = sqrt (gap * gap + (12 - Jq) * (c * c) / (a * a));
-    } else {
-      res_phonon = c / a * sqrt (12 - Jq);
-    }
-    res_neutron = fabs (VS2E * (vi * vi - vf * vf));
-
-    return (res_phonon - res_neutron);
+    return sqrt (phonon_w2 (Q, phonon)) - fabs (VS2E * (vi * vi - vf * vf));
   }
 
-  double
-  zridd (double (*func) (struct neutron_params*, struct phonon_params*), double x1, double x2, struct neutron_params* neutron, struct phonon_params* phonon,
-         double xacc) {
-    int j;
-    double ans, fh, fl, fm, fnew, s, xh, xl, xm, xnew;
-
-    neutron->vf = x1;
-    fl = func (neutron, phonon);
-    neutron->vf = x2;
-    fh = func (neutron, phonon);
-    if (fl * fh >= 0) {
-      if (fl == 0)
-        return x1;
-      if (fh == 0)
-        return x2;
-      return UNUSED;
-    } else {
-      xl = x1;
-      xh = x2;
-      ans = UNUSED;
-      for (j = 1; j < MAXRIDD; j++) {
-        xm = 0.5 * (xl + xh);
-        neutron->vf = xm;
-        fm = func (neutron, phonon);
-        s = sqrt (fm * fm - fl * fh);
-        if (s == 0.0)
-          return ans;
-        xnew = xm + (xm - xl) * ((fl >= fh ? 1.0 : -1.0) * fm / s);
-        if (fabs (xnew - ans) <= xacc)
-          return ans;
-        ans = xnew;
-        neutron->vf = ans;
-        fnew = func (neutron, phonon);
-        if (fnew == 0.0)
-          return ans;
-        if (fabs (fm) * SIGN (fnew) != fm) {
-          xl = xm;
-          fl = fm;
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fl) * SIGN (fnew) != fl) {
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fh) * SIGN (fnew) != fh) {
-          xl = ans;
-          fl = fnew;
-        } else
-          fatalerror ("never get here in zridd");
-        if (fabs (xh - xl) <= xacc)
-          return ans;
-      }
-      fatalerror ("zridd exceeded maximum iterations");
-    }
-    return 0.0; /* Never get here */
-  }
-
-  #pragma acc routine
-  double
-  zridd_gpu (double x1, double x2, struct neutron_params* neutron, struct phonon_params* phonon, double xacc) {
-    int j;
-    double ans, fh, fl, fm, fnew, s, xh, xl, xm, xnew;
-
-    neutron->vf = x1;
-    fl = omega_q (neutron, phonon);
-    neutron->vf = x2;
-    fh = omega_q (neutron, phonon);
-    if (fl * fh >= 0) {
-      if (fl == 0)
-        return x1;
-      if (fh == 0)
-        return x2;
-      return UNUSED;
-    } else {
-      xl = x1;
-      xh = x2;
-      ans = UNUSED;
-      for (j = 1; j < MAXRIDD; j++) {
-        xm = 0.5 * (xl + xh);
-        neutron->vf = xm;
-        fm = omega_q (neutron, phonon);
-        s = sqrt (fm * fm - fl * fh);
-        if (s == 0.0)
-          return ans;
-        xnew = xm + (xm - xl) * ((fl >= fh ? 1.0 : -1.0) * fm / s);
-        if (fabs (xnew - ans) <= xacc)
-          return ans;
-        ans = xnew;
-        neutron->vf = ans;
-        fnew = omega_q (neutron, phonon);
-        if (fnew == 0.0)
-          return ans;
-        if (fabs (fm) * SIGN (fnew) != fm) {
-          xl = xm;
-          fl = fm;
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fl) * SIGN (fnew) != fl) {
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fh) * SIGN (fnew) != fh) {
-          xl = ans;
-          fl = fnew;
-        } else
-          fatalerror ("never get here in zridd");
-        if (fabs (xh - xl) <= xacc)
-          return ans;
-      }
-      fatalerror ("zridd exceeded maximum iterations");
-    }
-    return 0.0; /* Never get here */
-  }
-
-  #define ROOTACC 1e-8
-  #define PHONON_SIMPLE_MAX_ROOTS 64 /* size of vf_list in TRACE */
-
-  void
-  findroots (double brack_low, double brack_mid, double brack_high, double* list, int* index, double (*f) (struct neutron_params*, struct phonon_params*),
-             struct neutron_params* neutron, struct phonon_params* phonon) {
-    double root;
-    // Energy gain and energy loss spaces are not equally big. We check uniformly
-    // So we use two different ranges
-    double range_low = brack_mid - brack_low;
-    double range_high = brack_high - brack_mid;
-    // First in energy loss for the neutron
-    for (int i = 0; i < phonon->e_steps_low_; i++) {
-      root = zridd (f, brack_low + range_low * i / phonon->e_steps_low_, brack_low + range_low * (i + 1) / phonon->e_steps_low_, neutron, phonon, ROOTACC);
-      if (root != UNUSED) {
-        if (*index < PHONON_SIMPLE_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-
-    // Then in energy gain for the neutron
-    for (int i = 0; i < phonon->e_steps_high_; i++) {
-      root = zridd (f, brack_mid + range_high * i / phonon->e_steps_high_, brack_mid + range_high * (i + 1) / phonon->e_steps_high_, neutron, phonon, ROOTACC);
-      if (root != UNUSED) {
-        if (*index < PHONON_SIMPLE_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-  }
-
-  #pragma acc routine
-  void
-  findroots_gpu (double brack_low, double brack_mid, double brack_high, double* list, int* index, struct neutron_params* neutron, struct phonon_params* phonon) {
-    double root;
-    // Energy gain and energy loss spaces are not equally big. We check uniformly
-    // So we use two different ranges
-    double range_low = brack_mid - brack_low;
-    double range_high = brack_high - brack_mid;
-    // First in energy loss for the neutron
-    for (int i = 0; i < phonon->e_steps_low_; i++) {
-      root = zridd_gpu (brack_low + range_low * i / phonon->e_steps_low_, brack_low + range_low * (i + 1) / phonon->e_steps_low_, neutron, phonon, ROOTACC);
-      if (root != UNUSED) {
-        if (*index < PHONON_SIMPLE_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-
-    // Then in energy gain for the neutron
-    for (int i = 0; i < phonon->e_steps_high_; i++) {
-      root = zridd_gpu (brack_mid + range_high * i / phonon->e_steps_high_, brack_mid + range_high * (i + 1) / phonon->e_steps_high_, neutron, phonon, ROOTACC);
-      if (root != UNUSED) {
-        if (*index < PHONON_SIMPLE_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-  }
-
-  #undef UNUSED
-  #undef MAXRIDD
   #endif
 %}
 
@@ -347,6 +142,7 @@ DECLARE
   double V_my_a_v;
   double DV;
   struct phonon_params phonon;
+  dr_bounds roots_bounds;
 %}
 INITIALIZE
 %{
@@ -365,8 +161,11 @@ INITIALIZE
   phonon.c_ = c;
   phonon.gap_ = gap;
   phonon.ah = a / 2.0;
-  phonon.e_steps_high_ = e_steps_high;
-  phonon.e_steps_low_ = e_steps_low;
+
+  /* Exact bounds for the root search: 12 - Jq <= 16, and the second derivative of
+     omega^2 along any unit direction in Q is at most 2 c^2 */
+  roots_bounds.wmax = sqrt ((gap > 0 ? gap * gap : 0) + 16 * c * c / (a * a));
+  roots_bounds.Hd = 2 * c * c;
 
   /* now compute target coords if a component index is supplied */
   if (!target_index && !target_x && !target_y && !target_z)
@@ -384,9 +183,8 @@ INITIALIZE
 %}
 TRACE
 %{
-  double vf_list[PHONON_SIMPLE_MAX_ROOTS]; /* List of allowed final velocities */
-
   struct neutron_params neutron;
+  dr_search roots;                        /* Search for the allowed final velocities */
   double t0, t1;                          /* Entry/exit time for cylinder */
   double v_i, v_f;                        /* Neutron velocities: initial, final */
   double vx_i, vy_i, vz_i;                /* Neutron initial velocity vector */
@@ -433,7 +231,6 @@ TRACE
       randvec_target_sphere (&vx, &vy, &vz, &solid_angle, aim_x, aim_y, aim_z, focus_r);
     }
     NORM (vx, vy, vz);
-    nf = 0;
     neutron.vf = -1;
     neutron.vi = v_i;
     neutron.vv_x = vx;
@@ -443,18 +240,21 @@ TRACE
     neutron.vi_y = vy_i;
     neutron.vi_z = vz_i;
 
-    #ifndef OPENACC
-    findroots (0, v_i, v_i + 2 * c * V2K / VS2E, vf_list, &nf, omega_q, &neutron, &phonon);
-    #else
-    findroots_gpu (0, v_i, v_i + 2 * c * V2K / VS2E, vf_list, &nf, &neutron, &phonon);
-    #endif
+    double v_in[3] = { vx_i, vy_i, vz_i }, u_out[3] = { vx, vy, vz };
+    dr_start (&roots, &roots_bounds, v_in, u_out);
+    while (dr_isolate (&roots))
+      roots.w2 = phonon_w2 (roots.Q, &phonon);
+    nf = roots.n;
     if (!nf)
       ABSORB; /* no allowed final velocity, the weight would be zero */
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
 
-    v_f = vf_list[index];
+    dr_select (&roots, index);
+    while (dr_polish (&roots))
+      roots.w2 = phonon_w2 (roots.Q, &phonon);
+    v_f = roots.v;
     neutron.vf = v_f - DV;
     f1 = omega_q (&neutron, &phonon);
     neutron.vf = v_f + DV;

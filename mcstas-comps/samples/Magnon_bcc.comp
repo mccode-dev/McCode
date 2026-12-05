@@ -9,6 +9,7 @@
 * Written by: Kim Lefmann
 * Date: 23.10.08 - 24.07.18
 * Origin: KU
+* Modified by: HJ, 12.26 (final speeds from dispersion-roots-lib: close pairs no longer lost)
 *
 * A sample for AFM or FM magnon scattering
 * based on cross section expressions from Squires, Ch.8.2
@@ -29,7 +30,6 @@
 * No external field
 *
 * KNOWN BUGS:
-* Gives zero scattering for too large J values (for AFM J=0.362, h approx 1). Probably this is a malfunction of zridd or call thereof
 * The value of the absolute scattered intensity is clearly too high. This is probably due to unit confusion. The relative intensity scaling seems about right.
 * 
 * Algorithm:
@@ -86,6 +86,7 @@ target_x=0, target_y=0, target_z=0, int target_index=0,F2=1,focus_r=0,focus_xw=0
 /* Neutron parameters: (x,y,z,vx,vy,vz,t,sx,sy,sz,p) */
 SHARE
 %{
+  %include "dispersion-roots-lib"
   #ifndef MAGNON_BCC
   #define MAGNON_BCC $Revision$
   #define T2E (1/11.605)   /* Kelvin to meV */
@@ -100,26 +101,6 @@ SHARE
     return nb;
   }
   #undef T2E
-  /* Routine types inspired from similar ones in Numerical Recipies */
-  #define UNUSED (-1.11e30)
-  #define MAXRIDD 60
-
-  void
-  magnon_fatalerror_cpu (char* s) {
-    fprintf (stderr, "%s \n", s);
-    exit (1);
-  }
-
-  #pragma acc routine
-  void
-  magnon_fatalerror (char* s, _class_particle* _particle) {
-    #ifndef OPENACC
-    magnon_fatalerror_cpu (s);
-    #else
-    _particle->_absorbed = 1;
-    #endif
-  }
-
   #pragma acc routine
   double
   magnon_omega_q (double* parms) {
@@ -187,88 +168,20 @@ SHARE
 
   #pragma acc routine
   double
-  magnon_zridd (double x1, double x2, double* parms, double xacc, _class_particle* _particle) {
-    int j;
-    double ans, fh, fl, fm, fnew, s, xh, xl, xm, xnew;
-
-    parms[0] = x1;
-    fl = magnon_omega_q (parms);
-    parms[0] = x2;
-    fh = magnon_omega_q (parms);
-    if (fl * fh >= 0) {
-      if (fl == 0)
-        return x1;
-      if (fh == 0)
-        return x2;
-      return UNUSED;
-    } else {
-      xl = x1;
-      xh = x2;
-      ans = UNUSED;
-      for (j = 1; j < MAXRIDD; j++) {
-        xm = 0.5 * (xl + xh);
-        parms[0] = xm;
-        fm = magnon_omega_q (parms);
-        s = sqrt (fm * fm - fl * fh);
-        if (s == 0.0)
-          return ans;
-        xnew = xm + (xm - xl) * ((fl >= fh ? 1.0 : -1.0) * fm / s);
-        if (fabs (xnew - ans) <= xacc)
-          return ans;
-        ans = xnew;
-        parms[0] = ans;
-        fnew = magnon_omega_q (parms);
-        if (fnew == 0.0)
-          return ans;
-        if (fabs (fm) * SIGN (fnew) != fm) {
-          xl = xm;
-          fl = fm;
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fl) * SIGN (fnew) != fl) {
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fh) * SIGN (fnew) != fh) {
-          xl = ans;
-          fl = fnew;
-        } else
-          magnon_fatalerror ("never get here in zridd", _particle);
-        if (fabs (xh - xl) <= xacc)
-          return ans;
-      }
-      magnon_fatalerror ("zridd exceeded maximum iterations", _particle);
+  magnon_w2 (const double* Q, double a, double J1, double J2, double s, double D, double FM) {
+    /* squared magnon energy [meV^2] at Q [1/AA], the dispersion of magnon_omega_q */
+    double qx = Q[0], qy = Q[1], qz = Q[2], ah = a / 2.0;
+    double J10 = 8 * J1, J20 = 6 * J2;
+    double J1q = 2 * J1 * (cos (ah * (qx + qy + qz)) + cos (ah * (qx + qy - qz)) + cos (ah * (qx - qy + qz)) + cos (ah * (qx - qy - qz)));
+    double J2q = 2 * J2 * (cos (a * qx) + cos (a * qy) + cos (a * qz));
+    if (FM == 1) {
+      double omega = s * ((J10 + J20) - (J1q + J2q)) + D * (2 * s + 1);
+      return omega * omega;
     }
-    return 0.0; /* Never get here */
+    double t = s * J10 - s * J20 + s * J2q + D * (2 * s - 1);
+    return t * t - s * s * J1q * J1q;
   }
 
-  #define ROOTACC 1e-8
-  #define MAGNON_BCC_MAX_ROOTS 7 /* size of vf_list in TRACE */
-  #pragma acc routine
-  int
-  magnon_findroots (double brack_low, double brack_mid, double brack_high, double* list, int* index, double* parms, _class_particle* _particle) {
-    double root, range_low = brack_mid - brack_low, range_high = brack_high - brack_mid;
-    int i, steps = 100;
-
-    for (i = 0; i < steps; i++) {
-      root = magnon_zridd (brack_mid + range_high * i / (int)steps, brack_mid + range_high * (i + 1) / (int)steps, (double*)parms, ROOTACC, _particle);
-      if (root != UNUSED) {
-        if (*index < MAGNON_BCC_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-
-    for (i = 0; i < steps; i++) {
-      root = magnon_zridd (brack_low + range_low * i / (int)steps, brack_low + range_low * (i + 1) / (int)steps, (double*)parms, ROOTACC, _particle);
-      if (root != UNUSED) {
-        if (*index < MAGNON_BCC_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-    return (0);
-  }
-
-  #undef UNUSED
-  #undef MAXRIDD
   #endif
 %}
 
@@ -280,6 +193,7 @@ DECLARE
   double DV;
   double r0;
   double gamma_n;
+  dr_bounds roots_bounds;
 %}
 INITIALIZE
 %{
@@ -289,6 +203,13 @@ INITIALIZE
   V_my_s = (V_rho * 100 * sigma_inc);
   V_my_a_v = (V_rho * 100 * sigma_abs * 2200);
   DV = 0.0001; /* Velocity change used for numerical derivative */
+
+  /* Bounds for the root search, estimated from the dispersion; it is periodic,
+     so a ball holding a period samples all of it */
+  dr_scan_state scan;
+  dr_scan_start (&scan, 20.0, 20000);
+  while (dr_scan (&scan, &roots_bounds))
+    scan.w2 = magnon_w2 (scan.Q, a, J1, J2, s, D, FM);
 
   /* now compute target coords if a component index is supplied */
   if (!target_index && !target_x && !target_y && !target_z)
@@ -321,7 +242,7 @@ TRACE
   double bose_factor;                     /* Calculated value of the Bose factor */
   double omega;                           /* energy transfer */
   int nf, index;                          /* Number of allowed final velocities */
-  double vf_list[MAGNON_BCC_MAX_ROOTS];   /* List of allowed final velocities */
+  dr_search roots;                        /* Search for the allowed final velocities */
   double J_factor, coherence_factor;      /* Jacobian from delta fnc.s in cross section  + AFM coherence factor */
   double f1, f2;                          /* probed values of omega_q minus omega */
   double p1, p2, p3, p4, p5;              /* temporary multipliers */
@@ -355,7 +276,6 @@ TRACE
     }
     NORM (vx, vy, vz);
     /*    printf("focussed direction (vx,vy,vz=(%g %g %g) \n",vx,vy,vz); */
-    nf = 0;
     parms[0] = -1;
     parms[1] = v_i;
     parms[2] = vx;
@@ -372,25 +292,21 @@ TRACE
     parms[13] = verbose;
     parms[14] = 0;
     parms[15] = FM;
-    magnon_findroots (0, v_i, v_i + SE2V * sqrt (8 * s * fabs (J1) + 6 * s * fabs (J2) + s * fabs (D)), vf_list, &nf, parms, _particle);
+    double v_in[3] = { vx_i, vy_i, vz_i }, u_out[3] = { vx, vy, vz };
+    dr_start (&roots, &roots_bounds, v_in, u_out);
+    while (dr_isolate (&roots))
+      roots.w2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
+    nf = roots.n;
 
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
-    // magnon_fatalerror("1 line after after call of findroots");
-    /*    printf("Root index: %i %g \n", index, vf_list[index]); */
 
-    if (nf > 0 && index < 7) {
-      v_f = vf_list[index];
-      int recast = 0;
-      /* Recast if v_f is 0 */
-      while (recast < 7 && v_f < 10 * FLT_EPSILON) {
-        index = (int)floor (rand01 () * nf);
-        if (index >= nf)
-          index = nf - 1; /* rand01() may return 1.0 */
-        v_f = vf_list[index];
-        recast++;
-      }
+    if (nf > 0) {
+      dr_select (&roots, index);
+      while (dr_polish (&roots))
+        roots.w2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
+      v_f = roots.v;
       parms[0] = v_f;
       parms[14] = 1; // return coherence factor
       coherence_factor = magnon_omega_q (parms);
@@ -414,7 +330,7 @@ TRACE
       kappa2 = kappa_z * kappa_z + kappa_y * kappa_y + kappa_x * kappa_x;
       kappa2_norm_z = kappa_z * kappa_z / kappa2;
 
-      // printf("State before cyl interscect: \n xyz  %g %g %g \n vxyz %g %g %g and vf %g\n nf %i recast: %i \n",x,y,z,vx,vy,vz,v_f,nf,recast);
+      // printf("State before cyl interscect: \n xyz  %g %g %g \n vxyz %g %g %g and vf %g\n nf %i \n",x,y,z,vx,vy,vz,v_f,nf);
       if (cylinder_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, yheight)) {
         dt = t1;
         l_o = v_f * dt;
