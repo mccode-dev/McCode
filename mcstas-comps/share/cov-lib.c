@@ -591,10 +591,14 @@ void tl2_mat_trafo(const double* M, const double* T,
 	if(!M || !T || !RES)
 		return;
 
-	double *Tinv = (double*)malloc((size_t)N*N * sizeof(double));
+	double *Tinv = (double*)calloc((size_t)N*N, sizeof(double)); /* zeros if T is singular */
 	double *TMP = (double*)malloc((size_t)N*N * sizeof(double));
 	if(!Tinv || !TMP)
+	{
+		free(Tinv);
+		free(TMP);
 		return;
+	}
 
 	if(ortho)
 		tl2_transpose(T, Tinv, N, N);
@@ -626,7 +630,12 @@ int tl2_covariance(const double* vecs, const double* probs,
 	double *dev = (double*)malloc(N * sizeof(double));
 	double *outer = (double*)malloc((size_t)N*N * sizeof(double));
 	if(!vec || !dev || !outer)
+	{
+		free(vec);
+		free(dev);
+		free(outer);
 		return 0;
+	}
 
 	for(unsigned int idx = 0; idx < EVTS; ++idx)
 	{

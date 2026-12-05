@@ -47,8 +47,7 @@
 *   The face index returned by off_intersect_idx/off_x_intersect_idx is the
 *   0-based order of the face in the file.
 *
-* This library replaces the former r-interoff-lib (which is now a thin
-* compatibility wrapper around this one).
+* This library replaces the former r-interoff-lib.
 *
 *******************************************************************************/
 

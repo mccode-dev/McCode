@@ -106,13 +106,18 @@ SHARE
   %include "adapt_tree-lib"
   struct source_adapt {
     struct adapt_tree* atree; /* Adaptive search tree */
-    int idx;                  /* Index of current bin */
     double *psi, *n;          /* Arrays of weight sums, neutron counts */
     double psi_tot;           /* Total weight sum */
-    double pi, num;           /* Initial p, number of bins in tree */
-    double factor;            /* Adaption quality factor */
+    double num;               /* Number of bins in tree */
     double a_beta;            /* Adaption agression factor */
   } source_adapt;
+%}
+
+USERVARS
+%{
+  double adapt_idx;    /* Index of the ray's bin */
+  double adapt_pi;     /* Initial ray weight */
+  double adapt_factor; /* Adaption quality factor */
 %}
 
 DECLARE
@@ -123,6 +128,10 @@ DECLARE
   double C;
   double r_0;
   double p_in;
+  int compindex;
+  char idx_var[32];
+  char pi_var[32];
+  char factor_var[32];
 %}
 
 INITIALIZE
@@ -147,6 +156,11 @@ INITIALIZE
     ymin = -yheight / 2;
     ymax = -ymin;
   }
+
+  compindex = _comp->_index;
+  sprintf (idx_var, "adapt_idx_%i", compindex);
+  sprintf (pi_var, "adapt_pi_%i", compindex);
+  sprintf (factor_var, "adapt_factor_%i", compindex);
 
   adpt.num = N_E * N_xpos * N_xdiv;
   adpt.a_beta = beta;
@@ -196,20 +210,19 @@ INITIALIZE
 TRACE
 %{
   double thmin, thmax, phmin, phmax, theta, phi, v, r, E, lambda;
-  double new_v;
-  int i_E, i_xpos, i_xdiv;
+  double new_v, factor, cnt, n_old, idx_d;
+  int idx, i_E, i_xpos, i_xdiv;
+  double* n_arr = adpt.n;
 
   /* Randomly select a bin in the current distribution */
   r = rand01 ();
-  adpt.idx = adapt_tree_search (adpt.atree, adpt.atree->total* r);
-  if (adpt.idx >= adpt.num) {
-    fprintf (stderr, "Hm, idx is %d, num is %d, r is %g, atree->total is %g\n", adpt.idx, (int)adpt.num, r, adpt.atree->total);
-    adpt.idx = adpt.num - 1;
-  }
+  idx = adapt_tree_search (adpt.atree, adpt.atree->total* r);
+  if (idx >= adpt.num) /* rand01() == 1, or a concurrent tree update on GPU */
+    idx = adpt.num - 1;
   /* Now find the bin coordinates. */
-  i_xdiv = adpt.idx % (int)N_xdiv;
-  i_xpos = (adpt.idx / (int)N_xdiv) % (int)N_xpos;
-  i_E = (adpt.idx / (int)N_xdiv) / (int)N_xpos;
+  i_xdiv = idx % (int)N_xdiv;
+  i_xpos = (idx / (int)N_xdiv) % (int)N_xpos;
+  i_E = (idx / (int)N_xdiv) / (int)N_xpos;
   /* Compute the initial neutron parameters, selecting uniformly randomly
      within each bin dimension. */
   x = xmin + (i_xpos + rand01 ()) * ((xmax - xmin) / (double)N_xpos);
@@ -240,21 +253,34 @@ TRACE
   t = 0;
   /* Adjust neutron weight. */
   p = p_in;
-  adpt.factor = y_0 / (y_0 + (1 - y_0) * exp (-r_0 * count));
-  count++;
-  p /= adpt.atree->v[adpt.idx] / (adpt.atree->total / adpt.num);
-  p *= C * adpt.factor * (thmax - thmin) * (sin (phmax) - sin (phmin));
+  #pragma acc atomic capture
+  {
+    cnt = count;
+    count++;
+  }
+  factor = y_0 / (y_0 + (1 - y_0) * exp (-r_0 * cnt));
+  p /= adpt.atree->v[idx] / (adpt.atree->total / adpt.num);
+  p *= C * factor * (thmax - thmin) * (sin (phmax) - sin (phmin));
   SCATTER;
   /* Update distribution, assuming absorbtion. */
-  if (adpt.n[adpt.idx] > 0)
-    adpt.psi_tot -= adpt.psi[adpt.idx] / (adpt.n[adpt.idx] * (adpt.n[adpt.idx] + 1));
-  adpt.n[adpt.idx]++;
-  if (adpt.psi_tot != 0) {
-    new_v = (1 - adpt.a_beta) * adpt.factor * adpt.psi[adpt.idx] / (adpt.n[adpt.idx] * adpt.psi_tot) + adpt.a_beta / adpt.num;
-    adapt_tree_add (adpt.atree, adpt.idx, new_v - adpt.atree->v[adpt.idx]);
+  #pragma acc atomic capture
+  {
+    n_old = n_arr[idx];
+    n_arr[idx]++;
   }
-  /* Remember initial neutron weight. */
-  adpt.pi = p;
+  if (n_old > 0) {
+    #pragma acc atomic update
+    adpt.psi_tot -= adpt.psi[idx] / (n_old * (n_old + 1));
+  }
+  if (adpt.psi_tot != 0) {
+    new_v = (1 - adpt.a_beta) * factor * adpt.psi[idx] / ((n_old + 1) * adpt.psi_tot) + adpt.a_beta / adpt.num;
+    adapt_tree_set (adpt.atree, idx, new_v);
+  }
+  /* Remember bin, initial weight and factor for Adapt_check. */
+  idx_d = idx;
+  particle_setvar_void (_particle, idx_var, &idx_d);
+  particle_setvar_void (_particle, pi_var, &p);
+  particle_setvar_void (_particle, factor_var, &factor);
 %}
 
 FINALLY

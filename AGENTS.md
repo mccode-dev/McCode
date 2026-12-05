@@ -87,6 +87,8 @@ Standard section layout: `DEFINE COMPONENT`, `SETTING PARAMETERS`, `SHARE`,
 `DECLARE`, `INITIALIZE`, `TRACE`, `SAVE`, `FINALLY`, `MCDISPLAY`, with a doc
 header (`%I`, `%D`, `%P`, `%L`, …).
 
+- **Run the clangformatter** on every `.comp` and `.instr` you add or change:
+  `devel/bin/mccode-clangformat --file <file>` (remove the `.orig` backup it leaves).
 - **One code path for CPU and GPU.** Helper functions used in `TRACE` should be made
   GPU-callable with `#pragma acc routine` (follow existing examples) rather than
   duplicated behind `#ifndef OPENACC` branches.
@@ -244,7 +246,13 @@ MSVC does not implement C99 `_Complex` arithmetic. Use the McCode complex wrappe
   `-fsanitize=address,undefined` (Linux/Docker is more reliable than macOS for
   ASan). For Fortran: `-fcheck=all -ffpe-trap=invalid`.
 - Run the relevant test/example instruments (e.g. `Test_<Component>.instr`) on CPU,
-  and on GPU when the component is OpenACC-relevant.
+  and on GPU when the component is OpenACC-relevant. Tip: `mcrun -y` / `mxrun -y`
+  runs an instrument with its default parameters, without prompting.
+- A new instrument gets a `README.md` in its folder, generated with
+  `mcdoc --md --in-repo --dir <instrument folder>` (not hand-written).
+- A new or changed library/runtime file in a `share/` folder (`.c`, `.h`, `.h.in`) gets a
+  `Test_lib_<name>` instrument in `examples/libtest/` (McStas and/or McXtrace), with a
+  `%Test:` line where the result can be checked.
 - Validate numerical refactors with a standalone comparison test before
   integrating.
 - Isolate one variable at a time: MPI rank count → platform → compiler → flags.

@@ -232,6 +232,7 @@ void *Table_File_List_store(t_Table *tab){
     if(!hfile)
     {
       char dir[1024];
+      char *env = getenv(FLAVOR_UPPER);
 
       if (!hfile && instrument_source[0] != '\0' && strlen(instrument_source)) /* search in instrument source location */
       {
@@ -265,14 +266,12 @@ void *Table_File_List_store(t_Table *tab){
       }
       if (!hfile) /* search in MCSTAS/data */
       {
-        strcpy(dir, getenv(FLAVOR_UPPER) ? getenv(FLAVOR_UPPER) : MCSTAS);
-        snprintf(path, 1024, "%s%c%s%c%s", dir, MC_PATHSEP_C, "data", MC_PATHSEP_C, File);
+        snprintf(path, 1024, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "data", MC_PATHSEP_C, File);
         hfile = fopen(path, Mode);
       }
       if (!hfile) /* search in MVCSTAS/contrib */
       {
-        strcpy(dir, getenv(FLAVOR_UPPER) ? getenv(FLAVOR_UPPER) : MCSTAS);
-        snprintf(path, 1024, "%s%c%s%c%s", dir, MC_PATHSEP_C, "contrib", MC_PATHSEP_C, File);
+        snprintf(path, 1024, "%s%c%s%c%s", env ? env : MCSTAS, MC_PATHSEP_C, "contrib", MC_PATHSEP_C, File);
         hfile = fopen(path, Mode);
       }
       if(!hfile)
@@ -539,6 +538,7 @@ void *Table_File_List_store(t_Table *tab){
     Data   = (double*)calloc(malloc_size,   sizeof(double));
     if ((Header == NULL) || (Data == NULL)) {
        fprintf(stderr, "Error: Could not allocate Table and Header (Table_Read_Handle).\n");
+       free(Header); free(Data);
        return (-1);
     }
 
@@ -567,6 +567,7 @@ void *Table_File_List_store(t_Table *tab){
 	    if(!Headertmp) {
 	      fprintf(stderr, "Error: Could not reallocate Header (Table_Read_Handle).\n");
 		     free(Header);
+		     free(Data);
 		     free(line);
 		     return (-1);
 	    } else {
@@ -644,6 +645,7 @@ void *Table_File_List_store(t_Table *tab){
                       fprintf(stderr, "Error: Can not re-allocate memory %zi (Table_Read_Handle).\n",
                               malloc_size*sizeof(double));
 		      free(Data);
+		      free(Header);
 		      free(line);
                       return (-1);
                     } else {
@@ -692,6 +694,7 @@ void *Table_File_List_store(t_Table *tab){
       if(!Headertmp) {
 	fprintf(stderr, "Error: Could not shrink Header (Table_Read_Handle).\n");
 	free(Header);
+	free(Data);
 	return (-1);
       } else {
         Header = Headertmp;

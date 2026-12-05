@@ -377,6 +377,7 @@ struct interpolator_struct *interpolator_load(char *filename,
     // Give up!
     fprintf(stderr, "interpolator_load: ERROR: Could not open file: '%s'.\n", filename);
     Table_Free(&table);
+    free(interpolator);
     return NULL;
   }
 
@@ -409,6 +410,8 @@ struct interpolator_struct *interpolator_load(char *filename,
     fprintf(stderr, "interpolator_load: ERROR: Invalid space dimensionality "
                     "(0 < dim=%li < %i) from file '%s'.\n",
       interpolator->space_dimensionality, INTERPOLATOR_DIMENSIONS, filename);
+    Table_Free(&table);
+    free(interpolator);
     return NULL;
   }
   
@@ -418,6 +421,8 @@ struct interpolator_struct *interpolator_load(char *filename,
     fprintf(stderr, "interpolator_load: ERROR: Invalid field dimensionality "
                     "(0 < dim=%li < %i) from file '%s'.\n",
       interpolator->field_dimensionality, INTERPOLATOR_DIMENSIONS, filename);
+    Table_Free(&table);
+    free(interpolator);
     return NULL;
   }
   
@@ -477,7 +482,9 @@ struct interpolator_struct *interpolator_load(char *filename,
     if (interpolator->step[dim]<=0 || interpolator->bin[dim]<=1) {
       fprintf(stderr, "interpolator_load: ERROR: Invalid axis %d: step=%g, unique values=%li, from file '%s'.\n",
         dim, interpolator->step[dim], interpolator->bin[dim], filename);
-      strcpy(interpolator->method,"NULL");
+      free(vector);
+      Table_Free(&table);
+      free(interpolator);
       return NULL;
     }
     free(vector);
@@ -552,8 +559,7 @@ struct interpolator_struct *interpolator_load(char *filename,
     if (!vertices) {
       fprintf(stderr, "interpolator_load: ERROR: Not enough memory when allocating field with %li vertices from file '%s'\n",
         interpolator->bin[dim], filename);
-      strcpy(interpolator->method,"NULL");
-      return NULL;
+      exit(-1);
     }
 
     // Convert from table to array layout
@@ -673,7 +679,7 @@ double *interpolator_interpolate3_3(struct interpolator_struct *interpolator,
    || interpolator->field_dimensionality != 3) return 0;
   ret = interpolator_interpolate(interpolator, coord, field);
   *bx = field[0]; *by = field[1]; *bz = field[2];
-  return(ret);
+  return(ret ? bx : NULL); /* non-NULL on success; 'ret' points to local 'field' */
 } /* interpolator_interpolate3_3 */
 
 

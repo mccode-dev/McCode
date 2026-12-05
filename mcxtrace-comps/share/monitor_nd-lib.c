@@ -895,8 +895,8 @@ int Monitor_nD_Trace(MonitornD_Defines_type *DEFS, MonitornD_Variables_type *Var
 
   double  XY=0, pp=0;
   long    i =0, j =0;
-  double  Coord[MONnD_COORD_NMAX];
-  long    Coord_Index[MONnD_COORD_NMAX];
+  double  Coord[MONnD_COORD_NMAX] = {0};
+  long    Coord_Index[MONnD_COORD_NMAX] = {0};
   char    While_End   =0;
   long    While_Buffer=0;
   char    Set_Vars_Coord_Type = DEFS->COORD_NONE;
@@ -1338,8 +1338,8 @@ MCDETECTOR Monitor_nD_Save(MonitornD_Defines_type *DEFS, MonitornD_Variables_typ
     long    While_Buffer = 0;
     double  XY=0, pp=0;
     int     ismean = (Vars->Flag_signal != DEFS->COORD_P && !Vars->Flag_log); /* mean of the signal variable */
-    double  Coord[MONnD_COORD_NMAX];
-    long    Coord_Index[MONnD_COORD_NMAX];
+    double  Coord[MONnD_COORD_NMAX] = {0};
+    long    Coord_Index[MONnD_COORD_NMAX] = {0};
     char    label[CHAR_BUF_LENGTH];
     double  ratio;
 
@@ -1581,6 +1581,7 @@ MCDETECTOR Monitor_nD_Save(MonitornD_Defines_type *DEFS, MonitornD_Variables_typ
             {
               if (Vars->Flag_Verbose) printf("Monitor_nD: %s cannot allocate memory for output. Using raw data.\n", Vars->compcurname);
               if (p1m != NULL) free(p1m);
+              if (p2m != NULL) free(p2m);
               detector = mcdetector_out_1D(
               label,
               Vars->Coord_Label[i+1],
@@ -1660,6 +1661,7 @@ MCDETECTOR Monitor_nD_Save(MonitornD_Defines_type *DEFS, MonitornD_Variables_typ
           if (Vars->Flag_Verbose) printf("Monitor_nD: %s cannot allocate memory for 2D array (%li). Skipping.\n", Vars->compcurname, 3*Vars->Coord_Bin[1]*Vars->Coord_Bin[2]*sizeof(double));
           if (p0m != NULL) free(p0m);
           if (p1m != NULL) free(p1m);
+          if (p2m != NULL) free(p2m);
         }
         else
         {

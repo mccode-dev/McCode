@@ -126,15 +126,17 @@ INITIALIZE
   elength_h = focus_e_h - focus_s_h;
   elength_w = focus_e_w - focus_s_w;
 
-  h[0] = small_axis_w * sqrt (1 - (((0 - focus_s_h) - elength_h / 2) / (elength_h / 2)) * (((0 - focus_s_h) - elength_h / 2) / (elength_h / 2)));
-
-  h[1] = small_axis_w
-         * sqrt (1 - (((1 * guide_length - focus_s_h) - elength_h / 2) / (elength_h / 2)) * (((1 * guide_length - focus_s_h) - elength_h / 2) / (elength_h / 2)));
-
-  w[0] = small_axis_h * sqrt (1 - (((0 - focus_s_w) - elength_w / 2) / (elength_w / 2)) * (((0 - focus_s_w) - elength_w / 2) / (elength_w / 2)));
-
-  w[1] = small_axis_h
-         * sqrt (1 - (((1 * guide_length - focus_s_w) - elength_w / 2) / (elength_w / 2)) * (((1 * guide_length - focus_s_w) - elength_w / 2) / (elength_w / 2)));
+  {
+    /* guide size at entrance and exit: semi-minor axis b, foci from focus_* */
+    double bh = small_axis_w / 2, bv = small_axis_h / 2;
+    double ch = elength_w / 2, cv = elength_h / 2;
+    double ah = sqrt (ch * ch + bh * bh), av = sqrt (cv * cv + bv * bv);
+    double zh = ch + focus_s_w, zv = cv + focus_s_h; /* ellipse centres */
+    w[0] = 2 * bh * sqrt (1 - zh * zh / (ah * ah));
+    w[1] = 2 * bh * sqrt (1 - (guide_length - zh) * (guide_length - zh) / (ah * ah));
+    h[0] = 2 * bv * sqrt (1 - zv * zv / (av * av));
+    h[1] = 2 * bv * sqrt (1 - (guide_length - zv) * (guide_length - zv) / (av * av));
+  }
 
   printf ("-------------------------- h0, h1 = %g, %g m \n", h[0], h[1]);
   printf ("-------------------------- w0, w1 = %g, %g m \n", w[0], w[1]);
@@ -273,8 +275,8 @@ COMPONENT guide1 = Elliptic_guide_gravity(
     loutxw = focus_outh+guide_length*0.5,
     linyh = focus_inv,
     loutyh= focus_outv+guide_length*0.5,
-    minorAxisxw=small_axis_h*0.5,
-    minorAxisyh=small_axis_w*0.5,
+    xwidth=w[0],
+    yheight=h[0],
     R0=R0_par,
     Qc=Qcrit,
     alpha=alpha_par,
@@ -296,8 +298,9 @@ COMPONENT guide2 = Elliptic_guide_gravity(
     loutxw= focus_outh+cutoffguide,
     linyh = focus_inv+guide_length*0.5,
     loutyh= focus_outv+cutoffguide,
-    minorAxisxw=small_axis_h*0.5,
-    minorAxisyh=small_axis_w*0.5,
+    xwidth=w[1],
+    yheight=h[1],
+    dimensionsAt="exit",
     R0=R0_par,
     Qc=Qcrit,
     alpha=alpha_par,
