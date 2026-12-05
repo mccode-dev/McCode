@@ -1254,6 +1254,21 @@ static void mcinfo_out(char *pre, FILE *f)
 #else
   fprintf(f, "%sEmbedded_runtime: %s\n", pre, "no");
 #endif
+#ifdef USE_MPI
+  fprintf(f, "%sMPI_enabled: %s\n", pre, "yes");
+#else
+  fprintf(f, "%sMPI_enabled: %s\n", pre, "no");
+#endif
+#ifdef OPENACC
+  fprintf(f, "%sOpenACC_enabled: %s\n", pre, "yes");
+#else
+  fprintf(f, "%sOpenACC_enabled: %s\n", pre, "no");
+#endif
+#ifdef USE_NEXUS
+  fprintf(f, "%sNeXus_enabled: %s\n", pre, "yes");
+#else
+  fprintf(f, "%sNeXus_enabled: %s\n", pre, "no");
+#endif
 
   fflush(f);
 } /* mcinfo_out */
