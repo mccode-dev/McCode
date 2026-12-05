@@ -442,7 +442,7 @@ void ESS_2012_Lieutenant_cold(double *t, double *p, double lambda, double tfocus
   /* Correction factors to converts 'predicted' spectrum from cold moderator to the one observed in MCNPX */
   if (lambda<=2.5) cor=log(1.402+0.898*lambda)*(2.0776-4.1093*lambda+4.8836*pow(lambda,2)-2.4715*pow(lambda,3)+0.4521*pow(lambda,4));
   else if (lambda <= 3.5) cor = log(1.402 + 0.898*lambda)*(4.3369 - 1.8367*lambda + 0.2524*pow(lambda,2) );
-  else if (lambda  > 3.5) cor = log(1.402 + 0.898*lambda);
+  else cor = log(1.402 + 0.898*lambda);
   
   *p *=cor;
 

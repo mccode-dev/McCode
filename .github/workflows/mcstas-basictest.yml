@@ -32,6 +32,12 @@ env:
   NOPLOTS: ${{ inputs.plots && '' || '--noplots' }}
   NVHPC_VERSION: '26.9'
 
+# A new push to a pull request cancels its older run; push, schedule and
+# manual runs each get their own group and are never cancelled
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -132,7 +138,7 @@ jobs:
            # code can touch needs testing, not just the users of a changed
            # .comp/.instr (see the instr-test step). Shared library sources
            # are covered by the libtest instruments instead.
-           CODE=$(echo "$RELEVANT" | grep -E '^(mccode/src/|common/)' || true)
+           CODE=$(echo "$RELEVANT" | grep -E '^(mccode/src/|common/|mccode/nlib/share/mcstas-r\.[ch]$)' || true)
            if [ -n "$CODE" ]; then echo "full=true" >> "$GITHUB_OUTPUT"; else echo "full=false" >> "$GITHUB_OUTPUT"; fi
 
   build:
@@ -759,6 +765,7 @@ jobs:
            if [ -n "$SCOPE" ]; then
              mkdir -p run_mctest && cd run_mctest
              ${MCTEST_EXECUTABLE} --verbose ${NOPLOTS} --mpi=${{ matrix.nmpi }} ${MCTEST_OACC} ${MCTEST_JOBS} --testdir $PWD $SCOPE --suffix=CHANGES_${{ matrix.cogen }}_${{ matrix.method }}_${{ matrix.CC || 'default' }}_${{ matrix.mpi }} $PERMISSIVE --uid=${MYWORKERID} || { echo "${MCTEST_EXECUTABLE} failed with exit code $?"; exit 1; }
+             if [ "${{ matrix.CC }}" == "clang" ] && [ "$RUNNER_OS" == "Linux" ]; then ${MCTEST_EXECUTABLE} --verbose --lint ${MCTEST_JOBS} --testdir $PWD $SCOPE --suffix=CHANGES_${{ matrix.cogen }}_${{ matrix.method }}_${{ matrix.CC }}_${{ matrix.mpi }} --uid=${MYWORKERID}; fi
              if [ -z "${NOPLOTS}" ] && [ -z "${MCTEST_OACC}" ]; then ${MCVIEWTEST_EXECUTABLE} --nobrowse $PWD; fi
            else
              echo "No component or instrument code changes - nothing to test"

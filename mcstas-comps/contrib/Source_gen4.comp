@@ -76,6 +76,7 @@
 * %P
 * radius: [m]                 Radius of circle in (x,y,0) plane where neutrons are generated. You may also use 'h' and 'w' for a square source
 * dist: [m]                   Distance to target along z axis.
+* target_index: [1]           Relative index of component to focus at, e.g. next is +1. Used to compute 'dist' when dist=0.
 * xw: [m]                     Width(x) of target. If dist=0.0, xw = full horz. div  in deg
 * yh: [m]                     Height(y) of target. If dist=0.0, yh = full vert. div in deg
 * Emin: [meV]                 Minimum energy of neutrons
@@ -123,7 +124,7 @@ SETTING PARAMETERS (
   h=0, w=0, gaussian=0, verbose=0, T1=0,
   flux_file_perAA=0, flux_file_log=0,
   Lmin=0,Lmax=0,Emin=0,Emax=0,T2=0,I2=0,T3=0,I3=0,length=0,phi_init=0,
-  theta_init=0,HEtailA=0,HEtailL0=0)
+  theta_init=0,HEtailA=0,HEtailL0=0, int target_index=0)
 
 
 SHARE
@@ -380,6 +381,15 @@ INITIALIZE
   xw = fabs (xw);
   yh = fabs (yh);
   dist = fabs (dist);
+
+  if (target_index && !dist) {
+    Coords ToTarget;
+    double tx, ty, tz;
+    ToTarget = coords_sub (POS_A_COMP_INDEX (INDEX_CURRENT_COMP + target_index), POS_A_CURRENT_COMP);
+    ToTarget = rot_apply (ROT_A_CURRENT_COMP, ToTarget);
+    coords_get (ToTarget, &tx, &ty, &tz);
+    dist = sqrt (tx * tx + ty * ty + tz * tz);
+  }
 
   if (dist == 0) {
     fprintf (stderr,
