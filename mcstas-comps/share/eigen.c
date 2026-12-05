@@ -270,6 +270,11 @@ void T_QTQ(const int n, const real_t *Din, const real_t *Lin, real_t *Dout, real
   //  for(int i=0;i<n;i++) max_norm = max(max_norm, fabs(Din[i]) + 2*fabs(Lin[i]));
   //  numerical_zero = 10*max_norm*machine_precision;//TODO: max_norm for symmetric tridiagonal
   numerical_zero = 100*machine_precision;
+
+  if(n < 2){ // 1x1: the QR step is the identity
+    if(n == 1) Dout[0] = Din[0];
+    return;
+  }
   
   real_t a[2], v[2];
   real_t D[EIGEN_MAXN+1];
@@ -278,7 +283,7 @@ void T_QTQ(const int n, const real_t *Din, const real_t *Lin, real_t *Dout, real
   EIGEN_CHECK_N(n);
 
   for(int i=0;i<n+1;i++){
-    D[i] = Din[i]-shift;		// Diagonal
+    D[i] = i<n ? Din[i]-shift : 0;	// Diagonal (Din has n elements)
     L[i] = 0;			// Zero padding to avoid branching in inner loop
     U[i] = 0;                   // Zero padding to avoid branching in inner loop
     U[(n+1)+i] = 0;		// Second upper diagonal for fill-in. U[n+k] = T(k,k+2) is the element two rows above (k+2)st diagonal element.

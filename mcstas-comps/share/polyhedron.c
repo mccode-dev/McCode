@@ -299,7 +299,11 @@ int form_polyhedron(int nf_in, Coords *fn_in, Coords *fp_in, Polyhedron *polyhed
 	Coords *fn,*fp, nn;
 	fn = calloc(nf_in, sizeof(Coords));
 	fp = calloc(nf_in, sizeof(Coords));
-	if(fn && fp) {
+	if(!fn || !fp) {
+	  fprintf(stderr, "polyhedron.c / form_polyhedron - calloc error. Exit!\n");
+	  exit(-1);
+	}
+	{
 	  //loop through nf_in
 	  for (i = 0; i < nf_in; i++) {
 		//fn_in[i] must have non-zero length
@@ -338,6 +342,8 @@ int form_polyhedron(int nf_in, Coords *fn_in, Coords *fp_in, Polyhedron *polyhed
 	  }
 	
 	  if (nf < 4) {
+		free(fn);
+		free(fp);
 		return 0;
 	  }
 	
