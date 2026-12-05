@@ -2428,7 +2428,19 @@ mcvine_S_Phonon_CoherentInelastic_SingleXtal (void* kk, const double* r, double*
     if (i >= ngood)
       i = ngood - 1;
     c.branch = good[i];
-    nf = mcvine_find_roots (MCVINE_F1_OMQ, &c, 0, 2 * vil, k->m_nsteps, k->m_xacc, roots, 256);
+    { /* every root, exactly: omega is trilinear in the table cells, a cubic along the line in each */
+      double gmin[3] = { 0, 0, 0 }, gstep[3];
+      dr_walk_state W;
+      for (i = 0; i < 3; i++)
+        gstep[i] = 1.0 / (D->n[i] - 1);
+      dr_walk_start (&W, fmax (fabs (D->Emin[c.branch]), fabs (D->Emax[c.branch])), c.vi, c.dir, D->a, gmin, gstep);
+      while (dr_walk (&W))
+        W.w = mcvine_dispersion_energy (D, c.branch, W.Q);
+      nf = 0;
+      for (i = 0; i < W.n; i++)
+        if (W.v[i] < 2 * vil) /* MCViNE's window for the final speed, [0, 2 v_i] */
+          roots[nf++] = W.v[i];
+    }
     if (nf > 0)
       break;
   }

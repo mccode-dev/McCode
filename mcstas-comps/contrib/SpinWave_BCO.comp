@@ -51,8 +51,8 @@
 * DW: [1]                   Debye-Waller factor
 * T: [K]                    Temperature
 * mode_input: [1]           Index of mode(s) to simulate
-* e_steps_low [1]           Number of low-energy steps in zrid
-* e_steps_high [1]          Number of high-energy steps in zrid
+* e_steps_low [1]           Unused: every final speed is found without a step count. Kept so that instruments setting it still compile.
+* e_steps_high [1]          Unused, as e_steps_low.
 * focus_r: [m]              Radius of sphere containing target.
 * focus_xw: [m]             Horiz. dimension of a rectangular area
 * focus_yh: [m]             Vert. dimension of a rectangular area
@@ -74,11 +74,12 @@
 
 DEFINE COMPONENT SpinWave_BCO
 
-SETTING PARAMETERS (radius, yheight, sigma_abs=1, sigma_inc=0, a1, a2, a3, j, ja, jb, jc, j_110=0, j_110_prime=0, S, D, B, FM=0, Fq=1, mode_input=2, DW=1, T, e_steps_low, e_steps_high, target_x=0, target_y=0, target_z=0, int target_index=0, focus_r=0, focus_xw=0, focus_yh=0, focus_aw=0, focus_ah=0, verbose=0)
+SETTING PARAMETERS (radius, yheight, sigma_abs=1, sigma_inc=0, a1, a2, a3, j, ja, jb, jc, j_110=0, j_110_prime=0, S, D, B, FM=0, Fq=1, mode_input=2, DW=1, T, e_steps_low=0, e_steps_high=0, target_x=0, target_y=0, target_z=0, int target_index=0, focus_r=0, focus_xw=0, focus_yh=0, focus_aw=0, focus_ah=0, verbose=0)
 
 /* Neutron parameters: (x,y,z,vx,vy,vz,t,sx,sy,sz,p) */
 SHARE
 %{
+  %include "dispersion-roots-lib"
   #ifndef MAGNON_oI
   #define MAGNON_oI $Revision$
   #define T2E (1/11.605)   /* Kelvin to meV */
@@ -94,9 +95,6 @@ SHARE
     return nb;
   }
   #undef T2E
-  /* Routine types from Numerical Recipies book */
-  #define UNUSED (-1.11e30)
-  #define MAXRIDD 60
 
   void
   disp_SBCO_fatalerror_cpu (char* s) {
@@ -198,177 +196,28 @@ SHARE
     }
   }
 
-  double
-  disp_SBCO_zridd (double (*func) (double*), double x1, double x2, double* parms, double xacc) {
-    int j;
-    double ans, fh, fl, fm, fnew, s, xh, xl, xm, xnew;
-
-    parms[0] = x1;
-    fl = (*func) (parms);
-    parms[0] = x2;
-    fh = (*func) (parms);
-    if (fl * fh >= 0) {
-      if (fl == 0)
-        return x1;
-      if (fh == 0)
-        return x2;
-      return UNUSED;
-    } else {
-      xl = x1;
-      xh = x2;
-      ans = UNUSED;
-      for (j = 1; j < MAXRIDD; j++) {
-        xm = 0.5 * (xl + xh);
-        parms[0] = xm;
-        fm = (*func) (parms);
-        s = sqrt (fm * fm - fl * fh);
-        if (s == 0.0)
-          return ans;
-        xnew = xm + (xm - xl) * ((fl >= fh ? 1.0 : -1.0) * fm / s);
-        if (fabs (xnew - ans) <= xacc)
-          return ans;
-        ans = xnew;
-        parms[0] = ans;
-        fnew = (*func) (parms);
-        if (fnew == 0.0)
-          return ans;
-        if (fabs (fm) * SIGN (fnew) != fm) {
-          xl = xm;
-          fl = fm;
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fl) * SIGN (fnew) != fl) {
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fh) * SIGN (fnew) != fh) {
-          xl = ans;
-          fl = fnew;
-        } else
-          disp_SBCO_fatalerror ("never get here in zridd");
-        if (fabs (xh - xl) <= xacc)
-          return ans;
-      }
-      disp_SBCO_fatalerror ("zridd exceeded maximum iterations");
-    }
-    return 0.0; /* Never get here */
-  }
-
   #pragma acc routine
   double
-  disp_SBCO_zridd_gpu (double x1, double x2, double* parms, double xacc) {
-    int j;
-    double ans, fh, fl, fm, fnew, s, xh, xl, xm, xnew;
+  disp_SBCO_w2 (const double* Q, const double* parms) {
+    /* squared magnon energy [meV^2] at Q [1/AA], the dispersion of disp_SBCO_omega_q, with the
+       parameters in parms[8..22] as there. omega^2 has a bounded second derivative also where
+       the square root reaches zero, as it may only where the field term vanishes too. */
+    double a1 = parms[8], a2 = parms[9], a3 = parms[10], j = parms[11], ja = parms[12], jb = parms[13], jc = parms[14];
+    double S = parms[15], B = parms[16], D = parms[17], j_110 = parms[21], j_110_prime = parms[22];
+    int branch = parms[18], FM_TAG = parms[20];
+    double qx = Q[0], qy = Q[1], qz = Q[2], omega_magnon;
 
-    parms[0] = x1;
-    fl = disp_SBCO_omega_q (parms);
-    parms[0] = x2;
-    fh = disp_SBCO_omega_q (parms);
-    if (fl * fh >= 0) {
-      if (fl == 0)
-        return x1;
-      if (fh == 0)
-        return x2;
-      return UNUSED;
-    } else {
-      xl = x1;
-      xh = x2;
-      ans = UNUSED;
-      for (j = 1; j < MAXRIDD; j++) {
-        xm = 0.5 * (xl + xh);
-        parms[0] = xm;
-        fm = disp_SBCO_omega_q (parms);
-        s = sqrt (fm * fm - fl * fh);
-        if (s == 0.0)
-          return ans;
-        xnew = xm + (xm - xl) * ((fl >= fh ? 1.0 : -1.0) * fm / s);
-        if (fabs (xnew - ans) <= xacc)
-          return ans;
-        ans = xnew;
-        parms[0] = ans;
-        fnew = disp_SBCO_omega_q (parms);
-        if (fnew == 0.0)
-          return ans;
-        if (fabs (fm) * SIGN (fnew) != fm) {
-          xl = xm;
-          fl = fm;
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fl) * SIGN (fnew) != fl) {
-          xh = ans;
-          fh = fnew;
-        } else if (fabs (fh) * SIGN (fnew) != fh) {
-          xl = ans;
-          fl = fnew;
-        } else
-          disp_SBCO_fatalerror ("never get here in zridd");
-        if (fabs (xh - xl) <= xacc)
-          return ans;
-      }
-      disp_SBCO_fatalerror ("zridd exceeded maximum iterations");
-    }
-    return 0.0; /* Never get here */
+    double Jq = 8 * j * cos (a1 * qx / 2) * cos (a2 * qy / 2) * cos (a3 * qz / 2);
+    double J0 = 8 * j;
+    double J1q = 2 * (ja * cos (qx * a1) + jb * cos (qy * a2) + jc * cos (qz * a3)) + 2 * (j_110 + j_110_prime) * cos (qx * a1) * cos (qy * a2);
+    double J10 = 2 * (ja + jb + jc) + 2 * (j_110 + j_110_prime);
+    if (FM_TAG == 0) {
+      double A = S * (J0 - J10 + J1q) - 2 * D * (S - 0.5);
+      omega_magnon = sqrt (fmax (0, A * A - S * S * Jq * Jq)) - (2 * branch - 1) * (B * B2E + 2 * S * (j_110 - j_110_prime) * sin (qx * a1) * sin (qy * a2));
+    } else
+      omega_magnon = S * (J1q + Jq - (J10 + J0)) - D * (S - 0.5) + B2E * fabs (B);
+    return omega_magnon * omega_magnon;
   }
-
-  #define ROOTACC 1e-8
-  #define SBCO_MAX_ROOTS 20 /* size of vf_list in TRACE */
-
-  int
-  disp_SBCO_findroots (double brack_low, double brack_mid, double brack_high, double* list, int* index, double (*f) (double*), double* parms, int steps_low,
-                       int steps_high) {
-    double root, range;
-    int i;
-    range = brack_mid - brack_low;
-    for (i = 0; i <= (steps_low - 1); i++) {
-
-      root = disp_SBCO_zridd (f, brack_low + range * i / (int)steps_low, brack_low + range * (i + 1) / (int)steps_low, (double*)parms, ROOTACC);
-      if (root != UNUSED) {
-        if (*index < SBCO_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-
-    range = brack_high - brack_mid;
-
-    for (i = 0; i <= (steps_high - 1); i++) {
-      root = disp_SBCO_zridd (f, brack_mid + range * i / (int)steps_high, brack_mid + range * (i + 1) / (int)steps_high, (double*)parms, ROOTACC);
-      if (root != UNUSED) {
-        if (*index < SBCO_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-    return *index;
-  }
-
-  #pragma acc routine
-  int
-  disp_SBCO_findroots_gpu (double brack_low, double brack_mid, double brack_high, double* list, int* index, double* parms, int steps_low, int steps_high) {
-    double root, range;
-    int i;
-
-    range = brack_mid - brack_low;
-
-    for (i = 0; i <= (steps_low - 1); i++) {
-      root = disp_SBCO_zridd_gpu (brack_low + range * i / (int)steps_low, brack_low + range * (i + 1) / (int)steps_low, (double*)parms, ROOTACC);
-      if (root != UNUSED) {
-        if (*index < SBCO_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-
-    range = brack_high - brack_mid;
-
-    for (i = 0; i <= (steps_high - 1); i++) {
-      root = disp_SBCO_zridd_gpu (brack_mid + range * i / (int)steps_high, brack_mid + range * (i + 1) / (int)steps_high, (double*)parms, ROOTACC);
-      if (root != UNUSED) {
-        if (*index < SBCO_MAX_ROOTS)
-          list[(*index)++] = root;
-      }
-    }
-    return *index;
-  }
-
-  #undef UNUSED
-  #undef MAXRIDD
   #endif
 %}
 
@@ -381,6 +230,7 @@ DECLARE
   double gamma_n;
   double r_0;
   double g;
+  dr_bounds roots_bounds[2]; /* root search bounds of each branch */
 %}
 INITIALIZE
 %{
@@ -422,6 +272,38 @@ INITIALIZE
       exit (-1);
     }
   }
+
+  /* Bounds for the root search of each branch: the largest magnon energy, and the curvature
+     of omega^2 estimated from the dispersion, which is periodic */
+  double E_max;
+  if (FM == 0) {
+    E_max = fabs (S * (8 * fabs (j) + 4 * (fabs (ja) + fabs (jb) + fabs (jc)) + 2 * (fabs (j_110) + fabs (j_110_prime))) - 2 * D * (S - 0.5)) + fabs (B2E * B)
+            + 2 * S * fabs (j_110 - j_110_prime);
+  } else {
+    E_max = fabs (S * (2 * (8 * fabs (j) + 2 * (fabs (ja) + fabs (jb) + fabs (jc)))) - D * (S - 0.5)) + fabs (B2E * B);
+  }
+  for (int branch = 0; branch < 2; branch++) {
+    double model[24] = { 0 };
+    model[8] = a1;
+    model[9] = a2;
+    model[10] = a3;
+    model[11] = j;
+    model[12] = ja;
+    model[13] = jb;
+    model[14] = jc;
+    model[15] = S;
+    model[16] = B;
+    model[17] = D;
+    model[18] = branch;
+    model[20] = FM;
+    model[21] = j_110;
+    model[22] = j_110_prime;
+    dr_scan_state scan;
+    dr_scan_start (&scan, 20.0, 20000);
+    while (dr_scan (&scan, &roots_bounds[branch]))
+      scan.w2 = disp_SBCO_w2 (scan.Q, model);
+    roots_bounds[branch].wmax = fmax (roots_bounds[branch].wmax, E_max);
+  }
 %}
 TRACE
 %{
@@ -441,13 +323,12 @@ TRACE
   double bose_factor;                                    /* Calculated value of the Bose factor */
   double omega;                                          /* energy transfer */
   int nf, index;                                         /* Number of allowed final velocities */
-  double vf_list[SBCO_MAX_ROOTS];                        /* List of allowed final velocities */
+  dr_search roots;                                       /* Search for the allowed final velocities */
   double J_factor;                                       /* Jacobian from delta fnc.s in cross section */
   double coherence_factor;                               /* Coherence factor in cross section*/
   double f1, f2;                                         /* probed values of omega_q minus omega */
   double w_atten, w_MC, w_magnon, w_Jacobi, w_coherence; /* temporary multipliers */
   int mode;                                              /* index for mode selection */
-  double E_max;                                          /* Maximum upper bound of dispersion */
   double parms[24];
 
   if (cylinder_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, yheight)) {
@@ -516,25 +397,20 @@ TRACE
     parms[22] = j_110_prime;
     parms[23] = verbose;
 
-    if (FM == 0) {
-      E_max = fabs (S * (8 * fabs (j) + 4 * (fabs (ja) + fabs (jb) + fabs (jc)) + 2 * (fabs (j_110) + fabs (j_110_prime))) - 2 * D * (S - 0.5)) + fabs (B2E * B)
-              + 2 * S * fabs (j_110 - j_110_prime);
-    } else {
-      E_max = fabs (S * (2 * (8 * fabs (j) + 2 * (fabs (ja) + fabs (jb) + fabs (jc)))) - D * (S - 0.5)) + fabs (B2E * B);
-    }
-
-    #ifndef OPENACC
-    disp_SBCO_findroots (0, v_i, sqrt (v_i * v_i + 1 / VS2E * E_max) + 20, vf_list, &nf, disp_SBCO_omega_q, parms, e_steps_low, e_steps_high);
-    #else
-    disp_SBCO_findroots_gpu (0, v_i, sqrt (v_i * v_i + 1 / VS2E * E_max) + 20, vf_list, &nf, parms, e_steps_low,
-                             e_steps_high); /*+10 to make sure final point is included*/
-    #endif
+    double v_in[3] = { vx_i, vy_i, vz_i }, u_out[3] = { vx, vy, vz };
+    dr_start (&roots, &roots_bounds[mode], v_in, u_out);
+    while (dr_isolate (&roots))
+      roots.w2 = disp_SBCO_w2 (roots.Q, parms);
+    nf = roots.n;
 
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
     if (nf > 0) {
-      v_f = vf_list[index];
+      dr_select (&roots, index);
+      while (dr_polish (&roots))
+        roots.w2 = disp_SBCO_w2 (roots.Q, parms);
+      v_f = roots.v;
       parms[0] = v_f;
 
       parms[19] = 1; /*coherence flag*/
