@@ -266,6 +266,56 @@ jobs:
       with:
         limit-access-to-actor: true
 
+  lint:
+    name: mcstas-conda-testsuite-lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        path: src
+
+    - name: Get conda dependency list
+      run: ./src/devel/bin/mccode-create-conda-yml -m mcstas -n mcstas -o dependencies.yml
+
+    - uses: mamba-org/setup-micromamba@v3
+      with:
+        environment-name: mcstas
+        environment-file: dependencies.yml
+
+    - name: Configure build and install mcstas
+      run: ./src/devel/bin/mccode-build-conda -m mcstas -s $PWD/src -b $PWD/build_mcstas
+
+    - name: Lint all instruments
+      run: |
+           set -o pipefail
+           mkdir run_lint && cd run_lint
+           mctest --verbose --lint -j auto --testdir $PWD 2>&1 | tee lint.log
+
+    - name: Lint summary
+      if: always()
+      run: |
+           cd run_lint
+           # one line per instrument: warnings, lines of linter output, name
+           sed -nE 's/^([^ ]+) +: +Linter only, ([0-9]+) warnings, ([0-9]+) lines.*/\2 \3 \1/p' lint.log | sort -k1,1nr -k3 > lint_summary.txt
+           awk '{n++; w+=$1; if (!$1) z++} END {printf "## mcstas linter state\n%d instruments, %d warnings, %d without warnings\n\n| Warnings | Lines | Instrument |\n|---:|---:|---|\n", n, w, z}' lint_summary.txt >> $GITHUB_STEP_SUMMARY
+           head -25 lint_summary.txt | awk '{printf "| %s | %s | %s |\n", $1, $2, $3}' >> $GITHUB_STEP_SUMMARY
+
+    - name: 'Tar output files'
+      if: always()
+      run: tar cvfz mcstas-lint.conda-testsuite_output.tgz run_lint
+
+    - name: 'Upload Artifact'
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: mcstas-lint.conda-testsuite
+        path: mcstas-lint.conda-testsuite_output.tgz
+
   compare:
     name: mcstas-conda-testsuite-comparison
     needs: build

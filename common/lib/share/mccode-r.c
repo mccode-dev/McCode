@@ -226,7 +226,7 @@ void destroy_iarr1d(IArray1d a){
 
 IArray2d create_iarr2d(int nx, int ny){
   IArray2d arr2d;
-  arr2d = calloc(nx, sizeof(int *));
+  arr2d = nx>0 ? calloc(nx, sizeof(int *)) : NULL;
   if (!arr2d) {
     fprintf(stderr, "Error allocating IArray2d of dimension %i x %i\n",nx,ny);
     exit(-1);
@@ -257,7 +257,7 @@ IArray3d create_iarr3d(int nx, int ny, int nz){
   int i, j;
 
   // 1d
-  arr3d = calloc(nx, sizeof(int **));
+  arr3d = nx>0 && ny>0 ? calloc(nx, sizeof(int **)) : NULL;
   if (!arr3d) {
     fprintf(stderr, "Error allocating IArray3d of dimension %i x %i x %i\n",nx,ny,nz);
     exit(-1);
@@ -313,7 +313,7 @@ void destroy_darr1d(DArray1d a){
 
 DArray2d create_darr2d(int nx, int ny){
   DArray2d arr2d;
-  arr2d = calloc(nx, sizeof(double *));
+  arr2d = nx>0 ? calloc(nx, sizeof(double *)) : NULL;
   if (!arr2d) {
     fprintf(stderr, "Error allocating DArray2d of dimension %i x %i\n",nx,ny);
     exit(-1);
@@ -342,7 +342,7 @@ DArray3d create_darr3d(int nx, int ny, int nz){
   int i, j;
 
   // 1d
-  arr3d = calloc(nx, sizeof(double **));
+  arr3d = nx>0 && ny>0 ? calloc(nx, sizeof(double **)) : NULL;
   if (!arr3d) {
     fprintf(stderr, "Error allocating DArray3d of dimension %i x %i x %i\n",nx,ny,nz);
     exit(-1);
@@ -852,9 +852,11 @@ MCDETECTOR mcdetector_statistics(
   /* if McCode/PGPLOT and rank==1 we create a new m*4 data block=[x I E N] */
   if (detector.rank == 1 && strcasestr(detector.format,"McCode")) {
     this_p1 = (double *)calloc(detector.m*detector.n*detector.p*4, sizeof(double));
-    if (!this_p1)
-      exit(-fprintf(stderr, "Error: Out of memory creating %zi 1D " MCCODE_STRING " data set for file '%s' (detector_import)\n",
-        detector.m*detector.n*detector.p*4*sizeof(double*), detector.filename));
+    if (!this_p1) {
+      fprintf(stderr, "Error: Out of memory creating %zi 1D " MCCODE_STRING " data set for file '%s' (detector_import)\n",
+        detector.m*detector.n*detector.p*4*sizeof(double*), detector.filename);
+      exit(-1);
+    }
   }
 
   max_z = min_z = detector.p1[0];
@@ -880,9 +882,9 @@ MCDETECTOR mcdetector_statistics(
       N = detector.p0 ? detector.p0[index] : 1;
       E = detector.p2 ? detector.p2[index] : 0;
       if (detector.p2 && !israw)
-        detector.p2[index] = (*mcestimate_error_p)(detector.p0[index],detector.p1[index],detector.p2[index]); /* set sigma */
+        detector.p2[index] = (*mcestimate_error_p)(N, z, E); /* set sigma */
 
-      if (detector.rank == 1 && this_p1 && strcasestr(detector.format,"McCode")) {
+      if (this_p1) {
         /* fill-in 1D McCode array [x I E N] */
         this_p1[index*4]   = x;
         this_p1[index*4+1] = z;
@@ -939,8 +941,7 @@ MCDETECTOR mcdetector_statistics(
   detector.halfwidthY= smon_y;
 
   /* if McCode/PGPLOT and rank==1 replace p1 with new m*4 1D McCode and clear others */
-  if (detector.rank == 1 && this_p1 && strcasestr(detector.format,"McCode")) {
-
+  if (this_p1) {
     detector.p1 = this_p1;
     detector.n  = detector.m; detector.m  = 4;
     detector.p0 = detector.p2 = NULL;
@@ -3975,19 +3976,25 @@ static MCDETECTOR mcdetector_out_list_mpi(char *t, char *xl, char *yl,
   long long *blocks  = NULL;
   char      *spool   = NULL;
   FILE      *sp      = NULL;
+  int        master  = (mpi_node_rank == mpi_node_root);
 
-  if (mpi_node_rank != mpi_node_root) {
+  if (!master) {
     spool = mclist_spool_name(f, c, index, mpi_node_rank);
     if (spool) sp = fopen(spool, "rb");
     spooled = mclist_spool_blocks(sp);
     nblocks = spooled + (rows && cols ? 1 : 0);
-  } else
+  } else {
     blocks = (long long *)calloc(mpi_node_count, sizeof(long long));
+    if (!blocks) {
+      fprintf(stderr, "Error: Out of memory gathering list sizes (mcdetector_out_list_mpi)\n");
+      exit(-1);
+    }
+  }
 
   MPI_Gather(&nblocks, 1, MPI_LONG_LONG, blocks, 1, MPI_LONG_LONG,
     mpi_node_root, MPI_COMM_WORLD);
 
-  if (mpi_node_rank != mpi_node_root) {
+  if (!master) {
     /* send spooled blocks, then the current one */
     long long hdr[2], sent = 0;
     while (sent < nblocks) {
@@ -4653,6 +4660,7 @@ void mcdis_polygon(int count, ...){
 
   double x0=0,y0=0,z0=0; /* Used for centre-of-mass in trace==2 */
 
+  if (count < 1) return;
   x=malloc(count*sizeof(double));
   y=malloc(count*sizeof(double));
   z=malloc(count*sizeof(double));
@@ -4704,7 +4712,7 @@ void mcdis_polygon(int count, ...){
     char *json_string = malloc(estimated_size);
     if (json_string == NULL) {
         fprintf(stderr, "Memory allocation failed.\n");
-        return;
+        exit(-1);
     }
 
     char *ptr = json_string;

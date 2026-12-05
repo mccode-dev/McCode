@@ -575,7 +575,11 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             logging.info(formatstr % test.instrname)
             continue
         elif test.linted:
-            formatstr = "%-" + "%ds:  Linter only" % (maxnamelen+1)
+            with open(join(testdir, test.instrname, "compile_stdout.txt"), errors="replace") as f:
+                out = f.read().partition("INFO: Linting generated code")[2].partition("\n")[2]
+            nwarn = re.search(r"(\d+) warnings? generated", out)
+            formatstr = "%-" + "%ds:  Linter only, %d warnings, %d lines of linter output" % (
+                maxnamelen+1, int(nwarn.group(1)) if nwarn else 0, out.count("\n"))
             logging.info(formatstr % test.instrname)
             continue
         elif not test.compiled:
@@ -681,7 +685,7 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             if test.scan and isdir(join(simdir, "0")):  # NeXus scans: one file, first point in its first entry
                 simdir = join(simdir, "0")
             display = join(testdir, test.instrname, "display")
-            if isdir(display) and (os.path.exists(join(simdir, "mccode.sim")) or os.path.exists(join(simdir, "mccode.h5"))):
+            if test.displayed and isdir(display) and (os.path.exists(join(simdir, "mccode.sim")) or os.path.exists(join(simdir, "mccode.h5"))):
                 try:
                     with contextlib.redirect_stdout(sys.stdout if args.verbose else io.StringIO()):  # loader messages
                         add_simdir(display, read_simdir(simdir))
