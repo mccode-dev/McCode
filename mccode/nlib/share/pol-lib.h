@@ -117,7 +117,7 @@ void SetMonoPolRefOut(double, double, double, double*, double*, double*);
 void SetMonoPolTransOut(double, double, double, double*, double*, double*);
 
 // Routines for spin precession in magnetic fields
-void SimpleNumMagnetPrecession(Coords, Rotation, _class_particle *, double);
+void SimpleNumMagnetPrecession(Coords, Rotation, _class_particle *, double, Coords);
 
 // Routines to help calculate the required magnetic field
 double GetConstantField(double, double, double);

@@ -76,7 +76,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     allow_backprop = 0; \
   } while(0)
 
-#define PROP_MAGNET(dt) \
+#define PROP_MAGNET(dt, ax, ay, az) \
   do { \
   } while (0)
     /* change coordinates from local system to magnet system */
@@ -91,7 +91,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
 
 #define mcPROP_DT(dt) \
   do { \
-    if (mcMagnet && dt > 0) PROP_MAGNET(dt);\
+    if (mcMagnet && dt > 0) PROP_MAGNET(dt, 0, 0, 0);\
     x += vx*(dt); \
     y += vy*(dt); \
     z += vz*(dt); \
@@ -103,7 +103,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
 #define PROP_GRAV_DT(dt, Ax, Ay, Az) \
   do { \
     if(dt < 0 && allow_backprop == 0) { ABSORB; }\
-    if (mcMagnet) /*printf("Spin precession gravity\n")*/; \
+    if (mcMagnet && dt > 0) PROP_MAGNET(dt, Ax, Ay, Az); \
     x  += vx*(dt) + (Ax)*(dt)*(dt)/2; \
     y  += vy*(dt) + (Ay)*(dt)*(dt)/2; \
     z  += vz*(dt) + (Az)*(dt)*(dt)/2; \
