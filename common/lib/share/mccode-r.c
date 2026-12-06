@@ -3930,7 +3930,6 @@ static long long mclist_spool_blocks(FILE *sp)
   long long blocks = 0, hdr[2];
   double    scratch[4096];
   if (!sp) return(0);
-  rewind(sp);
   while (fread(hdr, sizeof(hdr), 1, sp) == 1) {
     long long count = llabs(hdr[0])*llabs(hdr[1]);
     while (count > 0) {
@@ -4018,7 +4017,7 @@ static MCDETECTOR mcdetector_out_list_mpi(char *t, char *xl, char *yl,
       if (sent < spooled) {
         count = 0;
         buf   = NULL;
-        if (fread(hdr, sizeof(hdr), 1, sp) == 1) {
+        if (sp && fread(hdr, sizeof(hdr), 1, sp) == 1) {
           count = llabs(hdr[0])*llabs(hdr[1]);
           buf   = (double *)malloc(count*sizeof(double));
         }
@@ -4676,9 +4675,9 @@ void mcdis_polygon(int count, ...){
   double x0=0,y0=0,z0=0; /* Used for centre-of-mass in trace==2 */
 
   if (count < 1) return;
-  x=malloc(count*sizeof(double));
-  y=malloc(count*sizeof(double));
-  z=malloc(count*sizeof(double));
+  x=calloc(count, sizeof(double));
+  y=calloc(count, sizeof(double));
+  z=calloc(count, sizeof(double));
   if (!x || !y || !z) {
     fprintf(stderr,"Error initializing polygon set size %i\n",count);
     exit(-1);
