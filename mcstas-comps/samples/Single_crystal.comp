@@ -315,9 +315,6 @@ SHARE
   %include "read_table-lib"
   %include "geometry-mesh-lib"
 
-  #ifndef OPENACC
-  %include "opencl-lib"
-  #endif
   /* Declare structures and functions only once in each instrument. */
   #ifndef SINGLE_CRYSTAL_DECL
   #define SINGLE_CRYSTAL_DECL
@@ -1327,12 +1324,6 @@ SHARE
     *y = newy;
   }
 
-  #ifdef USE_OPENCL
-  struct opencl_context oclContext_SX;
-  cl_mem d_T = NULL, d_tau_count = NULL, d_coh_refl = NULL, d_coh_xsect = NULL; // OpenCL device buffers
-  cl_mem d_L = NULL;
-  #endif
-
   #endif /* !SINGLE_CRYSTAL_DECL */
 %}
 
@@ -1685,16 +1676,7 @@ TRACE
           double tau_max = 2 * ki / (1 - 5 * hkl_info.m_delta_d_d);
 
           /* call hkl_search */
-          #ifdef USE_OPENCL
-          if (oclContext_SX.Kernel != NULL) { // the Kernel could be initialised
-            tau_count = hkl_search_opencl (L, T, hkl_info.count, hkl_info.V0, kix, kiy, kiz, tau_max, &coh_refl, &coh_xsect, oclContext_SX, d_L, d_T, d_tau_count,
-                                           d_coh_refl, d_coh_xsect);
-            if (tau_count != 0)
-              MPI_MASTER (printf ("\nGPU tau_count:%i\n", tau_count););
-          } else
-            #endif
-
-            tau_count = hkl_search (L, T, hkl_info.count, hkl_info.V0, kix, kiy, kiz, tau_max, &coh_refl, &coh_xsect);
+          tau_count = hkl_search (L, T, hkl_info.count, hkl_info.V0, kix, kiy, kiz, tau_max, &coh_refl, &coh_xsect);
 
           /* store ki so that we can check for further SPLIT iterations */
           #ifndef OPENACC
@@ -1937,31 +1919,6 @@ FINALLY
                 "  in the instrument description %s.\n",
                 NAME_CURRENT_COMP, (int)split_optimal, NAME_CURRENT_COMP, instrument_source);
     }
-    #ifdef USE_OPENCL
-    if (oclContext_SX.Kernel) {
-      int iDevice = 0;
-      // clear OpenCL memory
-
-      if (oclContext_SX.GPUContext)
-        clReleaseContext (oclContext_SX.GPUContext);
-      if (oclContext_SX.Kernel)
-        clReleaseKernel (oclContext_SX.Kernel);
-      if (oclContext_SX.CommandQueue[iDevice])
-        clReleaseCommandQueue (oclContext_SX.CommandQueue[iDevice]);
-
-      if (d_L)
-        clReleaseMemObject (d_L);
-      if (d_T)
-        clReleaseMemObject (d_T);
-      if (d_tau_count)
-        clReleaseMemObject (d_tau_count);
-      if (d_coh_refl)
-        clReleaseMemObject (d_coh_refl);
-      if (d_coh_xsect)
-        clReleaseMemObject (d_coh_xsect);
-    }
-    #endif
-
     #ifdef USE_MPI
   }
   #endif
