@@ -87,6 +87,8 @@ Standard section layout: `DEFINE COMPONENT`, `SETTING PARAMETERS`, `SHARE`,
 `DECLARE`, `INITIALIZE`, `TRACE`, `SAVE`, `FINALLY`, `MCDISPLAY`, with a doc
 header (`%I`, `%D`, `%P`, `%L`, …).
 
+- **Run the clangformatter** on every `.comp` and `.instr` you add or change:
+  `devel/bin/mccode-clangformat --file <file>` (remove the `.orig` backup it leaves).
 - **One code path for CPU and GPU.** Helper functions used in `TRACE` should be made
   GPU-callable with `#pragma acc routine` (follow existing examples) rather than
   duplicated behind `#ifndef OPENACC` branches.
