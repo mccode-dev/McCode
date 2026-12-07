@@ -582,6 +582,10 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
                 maxnamelen+1, int(nwarn.group(1)) if nwarn else 0, out.count("\n"))
             logging.info(formatstr % test.instrname)
             continue
+        elif args.skipnontest and test.testnb <= 0:
+            formatstr = "%-" + "%ds:   SKIPPED - NO %%%%Test" % (maxnamelen+1)
+            logging.info(formatstr % test.instrname)
+            continue
         elif not test.compiled:
             formatstr = "%-" + "%ds:   NO COMPILE" % (maxnamelen+1)
             logging.info(formatstr % test.instrname)
