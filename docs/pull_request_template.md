@@ -17,7 +17,7 @@ _Please describe what OS you developed and tested your additions on, and if any 
 --------------
 # PR Checklist for contributing to McStas/McXtrace
 ## For a coherent and useful contribution to McStas/McXtrace, please fill in _relevant parts_ of the checklist:
-* **Linter results:** CI lints every changed instrument. See the "linter state" table on the summary page of the `mcstas-basictest` / `mcxtrace-basictest` run. The full output (`lint.log`, `lint_summary.txt`) is in `run_mctest/` (McXtrace: `run_mxtest/`) inside the `*-artefacts-*ubuntu-24.04.clang*` artifact of that run.
+* **Linter results:** CI lints every changed instrument. See the "linter state" table on the summary page of the `mcstas-basictest` / `mcxtrace-basictest` run. The full output (`lint.log`, `lint_summary.txt`) is in `run_mctest/` (McXtrace: `run_mxtest/`) inside the `*-artefacts-with-lint-*` artifact of that run.
 * ### My contribution includes patches to an **existing component** file
   * [ ] I have reviewed the `mcdoc` page of the component in the `mcdoc-pages` artifact of the `check-doc-params` CI run
   * [ ] I have ensured that basic use of the component is OK (e.g. an instrument using it compiles?)
