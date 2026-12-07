@@ -539,14 +539,13 @@ int any_set(int n, ...);
 void* _getvar_parameters(char* compname);
 
 int _getcomp_index(char* compname);
-int particle_uservar_id(char *name, char *compname, size_t size);
+long particle_uservar_offset(char *name, char *compname);
 
-/* Uservar access by id: resolve once with PARTICLE_USERVAR_ID (host, e.g. in
-   INITIALIZE; compname NULL for an instrument USERVAR, else the instance that
-   declares it; -1 if unknown or of another size), then per ray, also on GPU,
-   PARTICLE_USERVAR(_particle, id, type) is the uservar as an lvalue. */
-#define PARTICLE_USERVAR_ID(name, compname, type) particle_uservar_id(name, compname, sizeof(type))
-#define PARTICLE_USERVAR(p, id, type) (*(type*)particle_uservar_ptr(p, id))
+/* Uservar access by offset: get it once in INITIALIZE with particle_uservar_offset
+   (compname NULL for an instrument USERVAR, else the instance that declares it;
+   exits if there is no such uservar), then per ray, also on GPU,
+   PARTICLE_USERVAR(_particle, offset, type) is the uservar as an lvalue. */
+#define PARTICLE_USERVAR(p, offset, type) (*(type*)((char*)(p) + (offset)))
 
 /* Note: The two-stage approach to COMP_GETPAR is NOT redundant; without it,
 * after #define C sample, COMP_GETPAR(C,x) would refer to component C, not to

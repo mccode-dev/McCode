@@ -5231,6 +5231,24 @@ long sort_absorb_last(_class_particle* particles, _class_particle* pbuffer, long
 /*
 *  Fallback serial version of the one above.
 */
+/* particle_uservar_offset: byte offset of a USERVAR in _class_particle, see
+   PARTICLE_USERVAR. Host only, uses the cogen'd particle_getvar_void. */
+long particle_uservar_offset(char *name, char *compname) {
+  char fullname[256];
+  int s = 1;
+  _class_particle tmp;
+  if (compname)
+    snprintf(fullname, sizeof(fullname), "%s_%i", name, _getcomp_index(compname));
+  else
+    snprintf(fullname, sizeof(fullname), "%s", name);
+  char *ptr = (char*)particle_getvar_void(&tmp, fullname, &s);
+  if (s) {
+    fprintf(stderr, "Error: no USERVAR %s (component %s)\n", fullname, compname ? compname : "none");
+    exit(-1);
+  }
+  return ptr - (char*)&tmp;
+}
+
 long sort_absorb_last_serial(_class_particle* particles, long len) {
   long i = 0;
   long j = len - 1;

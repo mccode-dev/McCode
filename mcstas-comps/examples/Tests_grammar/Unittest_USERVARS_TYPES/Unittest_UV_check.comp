@@ -52,24 +52,20 @@ DECLARE
 %{
   double uvc_value;
   char uvc_name[64];
-  int id_flag;
-  int id_wsum;
-  int id_uva;
-  int id_rot;
+  long off_flag;
+  long off_wsum;
+  long off_uva;
+  long off_rot;
 %}
 
 INITIALIZE
 %{
   uvc_value = UNITTEST_UV_VALUE;
   sprintf (uvc_name, "uv_b_%li", _comp->_index);
-  id_flag = PARTICLE_USERVAR_ID ("flag", NULL, int);
-  id_wsum = PARTICLE_USERVAR_ID ("wsum", NULL, double);
-  id_uva = PARTICLE_USERVAR_ID ("uv_a", NAME_CURRENT_COMP, double);
-  id_rot = PARTICLE_USERVAR_ID ("rot", NULL, Rotation);
-  if (id_flag < 0 || id_wsum < 0 || id_uva < 0 || id_rot < 0 || PARTICLE_USERVAR_ID ("wsum", NULL, int) != -1) {
-    fprintf (stderr, "Unittest_UV_check: %s: uservar id lookup failed\n", NAME_CURRENT_COMP);
-    exit (-1);
-  }
+  off_flag = particle_uservar_offset ("flag", NULL);
+  off_wsum = particle_uservar_offset ("wsum", NULL);
+  off_uva = particle_uservar_offset ("uv_a", NAME_CURRENT_COMP);
+  off_rot = particle_uservar_offset ("rot", NULL);
 %}
 
 TRACE
@@ -81,11 +77,11 @@ TRACE
   uvc_back = particle_getvar (_particle, uvc_name, &uvc_fail);
   if (uvc_fail || uvc_back != uvc_value)
     ABSORB;
-  /* access by id */
-  PARTICLE_USERVAR (_particle, id_uva, double) = PARTICLE_USERVAR (_particle, id_wsum, double);
-  PARTICLE_USERVAR (_particle, id_rot, Rotation)[1][2] = uvc_value;
-  if (PARTICLE_USERVAR (_particle, id_flag, int) != (x > 0) || PARTICLE_USERVAR (_particle, id_uva, double) != p
-      || PARTICLE_USERVAR (_particle, id_rot, Rotation)[1][2] != uvc_value)
+  /* access by offset */
+  PARTICLE_USERVAR (_particle, off_uva, double) = PARTICLE_USERVAR (_particle, off_wsum, double);
+  PARTICLE_USERVAR (_particle, off_rot, Rotation)[1][2] = uvc_value;
+  if (PARTICLE_USERVAR (_particle, off_flag, int) != (x > 0) || PARTICLE_USERVAR (_particle, off_uva, double) != p
+      || PARTICLE_USERVAR (_particle, off_rot, Rotation)[1][2] != uvc_value)
     ABSORB;
 %}
 
