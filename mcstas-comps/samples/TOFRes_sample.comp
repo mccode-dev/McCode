@@ -110,17 +110,16 @@ USERVARS %{
 DECLARE
 %{
   struct Res_sample_struct res_struct;
-  char res_pi_var[20];
-  char res_ki_x_var[20];
-  char res_ki_y_var[20];
-  char res_ki_z_var[20];
-  char res_kf_x_var[20];
-  char res_kf_y_var[20];
-  char res_kf_z_var[20];
-  char res_rx_var[20];
-  char res_ry_var[20];
-  char res_rz_var[20];
-  int compindex;
+  long res_pi_off;
+  long res_ki_x_off;
+  long res_ki_y_off;
+  long res_ki_z_off;
+  long res_kf_x_off;
+  long res_kf_y_off;
+  long res_kf_z_off;
+  long res_rx_off;
+  long res_ry_off;
+  long res_rz_off;
 %}
 
 INITIALIZE
@@ -168,17 +167,16 @@ INITIALIZE
   }
 
   /* Initialize uservar strings */
-  sprintf (res_pi_var, "res_pi_%li", _comp->_index);
-  sprintf (res_ki_x_var, "res_ki_x_%li", _comp->_index);
-  sprintf (res_ki_y_var, "res_ki_y_%li", _comp->_index);
-  sprintf (res_ki_z_var, "res_ki_z_%li", _comp->_index);
-  sprintf (res_kf_x_var, "res_kf_x_%li", _comp->_index);
-  sprintf (res_kf_y_var, "res_kf_y_%li", _comp->_index);
-  sprintf (res_kf_z_var, "res_kf_z_%li", _comp->_index);
-  sprintf (res_rx_var, "res_rx_%li", _comp->_index);
-  sprintf (res_ry_var, "res_ry_%li", _comp->_index);
-  sprintf (res_rz_var, "res_rz_%li", _comp->_index);
-  compindex = _comp->_index;
+  res_pi_off = particle_uservar_offset ("res_pi", NAME_CURRENT_COMP);
+  res_ki_x_off = particle_uservar_offset ("res_ki_x", NAME_CURRENT_COMP);
+  res_ki_y_off = particle_uservar_offset ("res_ki_y", NAME_CURRENT_COMP);
+  res_ki_z_off = particle_uservar_offset ("res_ki_z", NAME_CURRENT_COMP);
+  res_kf_x_off = particle_uservar_offset ("res_kf_x", NAME_CURRENT_COMP);
+  res_kf_y_off = particle_uservar_offset ("res_kf_y", NAME_CURRENT_COMP);
+  res_kf_z_off = particle_uservar_offset ("res_kf_z", NAME_CURRENT_COMP);
+  res_rx_off = particle_uservar_offset ("res_rx", NAME_CURRENT_COMP);
+  res_ry_off = particle_uservar_offset ("res_ry", NAME_CURRENT_COMP);
+  res_rz_off = particle_uservar_offset ("res_rz", NAME_CURRENT_COMP);
 %}
 
 TRACE
@@ -239,13 +237,13 @@ TRACE
     kix = V2K * vx;
     kiy = V2K * vy;
     kiz = V2K * vz;
-    particle_setvar_void (_particle, res_pi_var, &p);
-    particle_setvar_void (_particle, res_ki_x_var, &(kix));
-    particle_setvar_void (_particle, res_ki_y_var, &(kiy));
-    particle_setvar_void (_particle, res_ki_z_var, &(kiz));
-    particle_setvar_void (_particle, res_rx_var, &x);
-    particle_setvar_void (_particle, res_ry_var, &y);
-    particle_setvar_void (_particle, res_rz_var, &z);
+    PARTICLE_USERVAR (_particle, res_pi_off, double) = p;
+    PARTICLE_USERVAR (_particle, res_ki_x_off, double) = kix;
+    PARTICLE_USERVAR (_particle, res_ki_y_off, double) = kiy;
+    PARTICLE_USERVAR (_particle, res_ki_z_off, double) = kiz;
+    PARTICLE_USERVAR (_particle, res_rx_off, double) = x;
+    PARTICLE_USERVAR (_particle, res_ry_off, double) = y;
+    PARTICLE_USERVAR (_particle, res_rz_off, double) = z;
 
     aim_x = res_struct.tx - x; /* Vector pointing at target (anal./det.) */
     aim_y = res_struct.ty - y;
@@ -277,9 +275,9 @@ TRACE
     kfx = V2K * vx;
     kfy = V2K * vy;
     kfz = V2K * vz;
-    particle_setvar_void (_particle, res_kf_x_var, &(kfx));
-    particle_setvar_void (_particle, res_kf_y_var, &(kfy));
-    particle_setvar_void (_particle, res_kf_z_var, &(kfz));
+    PARTICLE_USERVAR (_particle, res_kf_x_off, double) = kfx;
+    PARTICLE_USERVAR (_particle, res_kf_y_off, double) = kfy;
+    PARTICLE_USERVAR (_particle, res_kf_z_off, double) = kfz;
   }
 %}
 
