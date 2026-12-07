@@ -115,7 +115,7 @@ SHARE
 
 USERVARS
 %{
-  double adapt_idx;    /* Index of the ray's bin */
+  int adapt_idx;       /* Index of the ray's bin */
   double adapt_pi;     /* Initial ray weight */
   double adapt_factor; /* Adaption quality factor */
 %}
@@ -128,10 +128,9 @@ DECLARE
   double C;
   double r_0;
   double p_in;
-  int compindex;
-  char idx_var[32];
-  char pi_var[32];
-  char factor_var[32];
+  long off_idx;
+  long off_pi;
+  long off_factor;
 %}
 
 INITIALIZE
@@ -157,10 +156,9 @@ INITIALIZE
     ymax = -ymin;
   }
 
-  compindex = _comp->_index;
-  sprintf (idx_var, "adapt_idx_%i", compindex);
-  sprintf (pi_var, "adapt_pi_%i", compindex);
-  sprintf (factor_var, "adapt_factor_%i", compindex);
+  off_idx = particle_uservar_offset ("adapt_idx", NAME_CURRENT_COMP);
+  off_pi = particle_uservar_offset ("adapt_pi", NAME_CURRENT_COMP);
+  off_factor = particle_uservar_offset ("adapt_factor", NAME_CURRENT_COMP);
 
   adpt.num = N_E * N_xpos * N_xdiv;
   adpt.a_beta = beta;
@@ -210,7 +208,7 @@ INITIALIZE
 TRACE
 %{
   double thmin, thmax, phmin, phmax, theta, phi, v, r, E, lambda;
-  double new_v, factor, cnt, n_old, idx_d;
+  double new_v, factor, cnt, n_old;
   int idx, i_E, i_xpos, i_xdiv;
   double* n_arr = adpt.n;
 
@@ -277,10 +275,9 @@ TRACE
     adapt_tree_set (adpt.atree, idx, new_v);
   }
   /* Remember bin, initial weight and factor for Adapt_check. */
-  idx_d = idx;
-  particle_setvar_void (_particle, idx_var, &idx_d);
-  particle_setvar_void (_particle, pi_var, &p);
-  particle_setvar_void (_particle, factor_var, &factor);
+  PARTICLE_USERVAR (_particle, off_idx, int) = idx;
+  PARTICLE_USERVAR (_particle, off_pi, double) = p;
+  PARTICLE_USERVAR (_particle, off_factor, double) = factor;
 %}
 
 FINALLY

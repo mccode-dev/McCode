@@ -40,15 +40,22 @@ DEFINE COMPONENT Derotator
 SETTING PARAMETERS (string rotator)
 /* Neutron parameters: (x,y,z,vx,vy,vz,t,sx,sy,sz,p) */
 
+DECLARE
+%{
+  long rot_off;
+%}
+
+INITIALIZE
+%{
+  rot_off = particle_uservar_offset ("Rot", rotator);
+%}
+
 TRACE
 %{
   Rotation R;
 
-  /* Name of Rotation uservar */
-  char* Rot_varptr = *COMP_GETPAR3 (Rotator, rotator, rot_var);
-
   /* Invert rotation matrix for use in derotation */
-  rot_transpose (*(Rotation*)particle_getvar_void (_particle, Rot_varptr, NULL), R);
+  rot_transpose (PARTICLE_USERVAR (_particle, rot_off, Rotation), R);
 
   /* apply rotation to centered coordinates */
   Coords tmp = coords_set (x, y, z);
