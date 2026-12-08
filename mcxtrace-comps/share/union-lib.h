@@ -22,7 +22,7 @@
 #ifndef UNION_LIB_H
 #define UNION_LIB_H
 
-%include "geometry-mesh-lib"
+%include "mccode-mesh-lib"
 
 // McXtrace Union structures hold t_Table
 %include "read_table-lib"
@@ -866,10 +866,7 @@ struct list_of_tagging_tree_node_pointers {
 struct tagging_tree_node_struct *make_tagging_tree_node(void);
 
 
-struct tagging_tree_node_struct  *simple_initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node);
-
-
-struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node, struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume);
+struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume);
 
 struct tagging_tree_node_struct *goto_process_node(struct tagging_tree_node_struct *current_node, int process_index, struct Volume_struct *this_volume, int *stop_tagging_ray, int stop_creating_nodes);
 
@@ -993,7 +990,7 @@ Coords direction_vector;
 };
 
 struct mesh_storage{
-gmesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
+mccode_mesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
 int display_layer; // BVH layer whose boxes mcdisplay draws, 0 to draw the triangle edges
 };
 

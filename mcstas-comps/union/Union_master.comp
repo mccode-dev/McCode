@@ -901,7 +901,9 @@ INITIALIZE
   for (volume_index = 0; volume_index < number_of_volumes; volume_index++) {
     Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements = Volumes[volume_index]->geometry.masked_by_list.num_elements;
     Volumes[volume_index]->geometry.masked_by_mask_index_list.elements
-        = malloc (Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements * sizeof (int));
+        = Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements > 0
+              ? malloc (Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements * sizeof (int))
+              : NULL;
     for (iterator = 0; iterator < Volumes[volume_index]->geometry.masked_by_list.num_elements; iterator++)
       Volumes[volume_index]->geometry.masked_by_mask_index_list.elements[iterator]
           = find_on_int_list (mask_volume_index_list, Volumes[volume_index]->geometry.masked_by_list.elements[iterator]);
@@ -1035,7 +1037,7 @@ INITIALIZE
 
   for (iterator = 0; iterator < intersection_time_table.num_volumes; iterator++) {
     if (strcmp (Volumes[iterator]->geometry.shape, "mesh") == 0) {
-      intersection_time_table.n_elements[iterator] = (int)GMESH_MAX_HITS; // Meshes report up to GMESH_MAX_HITS intersections (geometry-mesh-lib)
+      intersection_time_table.n_elements[iterator] = (int)MCCODE_MESH_MAX_HITS; // Meshes report up to MCCODE_MESH_MAX_HITS intersections (mccode-mesh-lib)
     } else {
       intersection_time_table.n_elements[iterator] = (int)2; // number of intersection for all other geometries
     }
@@ -1078,8 +1080,7 @@ INITIALIZE
     // Initialize
     for (volume_index = 0; volume_index < number_of_volumes; volume_index++) {
       // if (verbal) printf("Allocating master tagging node for volume number %d \n",volume_index);
-      master_tagging_node_list.elements[volume_index]
-          = initialize_tagging_tree_node (master_tagging_node_list.elements[volume_index], NULL, Volumes[volume_index]);
+      master_tagging_node_list.elements[volume_index] = initialize_tagging_tree_node (NULL, Volumes[volume_index]);
       // if (verbal) printf("Allocated master tagging node for volume number %d \n",volume_index);
     }
   }
@@ -2977,6 +2978,7 @@ FINALLY
 
   if (finally_verbal)
     printf ("Freeing Volumes \n");
+  free (Volumes[0]); // Volume 0, the surrounding vacuum, is allocated by this master
   free (Volumes);
 
   if (interface_stack.number_of_surfaces > 0)

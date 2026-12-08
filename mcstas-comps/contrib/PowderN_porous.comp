@@ -29,8 +29,8 @@
 * Single scattering as PowderN: each ray is transmitted, or scattered once
 * (matrix coherent/incoherent or liquid incoherent), attenuated along the full
 * in- and outgoing paths through matrix and liquid.
-* Rays crossing more than GMESH_MAX_HITS (50) pore surfaces lose the farther
-* pores; raise it with DEPENDENCY " -DGMESH_MAX_HITS=200 " in the instrument.
+* Rays crossing more than MCCODE_MESH_MAX_HITS (50) pore surfaces lose the farther
+* pores; raise it with DEPENDENCY " -DMCCODE_MESH_MAX_HITS=200 " in the instrument.
 * The limit is printed at start, and FINALLY reports how many rays reached it.
 *
 * Example: PowderN_porous(reflections="Al.laz", radius=0.005, yheight=0.02,
@@ -58,16 +58,16 @@ SHARE INHERIT PowderN EXTEND
 %{
   #ifndef POWDERN_POROUS_DECL
   #define POWDERN_POROUS_DECL
-  #define PPOR_MAX (GMESH_MAX_HITS + 3)
+  #define PPOR_MAX (MCCODE_MESH_MAX_HITS + 3)
 
   /* Path of the line (x,y,z)+t*(vx,vy,vz) through the outer shape, cut into
      segments ts[k]..ts[k+1] of material mat[k]: 0 matrix, 1 liquid, 2 void.
      Returns the number of segments, 0 when the shape is not ahead. */
   #pragma acc routine seq
   int
-  ppor_path (int shape, gmesh_struct* om, gmesh_struct* pm, double r, double xw, double yh, double zd, double yfill, double x, double y, double z, double vx,
-             double vy, double vz, double* ts, int* mat, int* nhits) {
-    gmesh_hit hits[GMESH_MAX_HITS];
+  ppor_path (int shape, mccode_mesh_struct* om, mccode_mesh_struct* pm, double r, double xw, double yh, double zd, double yfill, double x, double y, double z,
+             double vx, double vy, double vz, double* ts, int* mat, int* nhits) {
+    mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS];
     double t0 = 0, t3 = 0, tb, tf;
     int hit = 0, nh = 0, i, n = 0, depth = 0;
     if (shape == 0)
@@ -77,12 +77,12 @@ SHARE INHERIT PowderN EXTEND
     else if (shape == 2)
       hit = sphere_intersect (&t0, &t3, x, y, z, vx, vy, vz, r);
     else if (shape == 3)
-      hit = gmesh_entry_exit (om, coords_set (x, y, z), coords_set (vx, vy, vz), &t0, &t3, NULL);
+      hit = mccode_mesh_entry_exit (om, coords_set (x, y, z), coords_set (vx, vy, vz), &t0, &t3, NULL);
     *nhits = 0;
     if (!hit || t3 <= 0)
       return 0;
     if (pm->ntris) /* whole line: pores sticking out before t0 set the depth there */
-      nh = gmesh_intersect (pm, coords_set (x, y, z), coords_set (vx, vy, vz), -FLT_MAX, hits);
+      nh = mccode_mesh_intersect (pm, coords_set (x, y, z), coords_set (vx, vy, vz), -FLT_MAX, hits);
     *nhits = nh;
     for (i = 0; i < nh && hits[i].time <= t0; i++)
       depth += hits[i].in_out;
@@ -140,11 +140,11 @@ SHARE INHERIT PowderN EXTEND
 
 DECLARE INHERIT PowderN EXTEND
 %{
-  gmesh_struct pmesh;
+  mccode_mesh_struct pmesh;
   double fill_my_a;
   double fill_my_inc;
-  double ppor_nnear; /* rays with >= 80 % of GMESH_MAX_HITS pore crossings */
-  double ppor_nfull; /* rays with GMESH_MAX_HITS crossings, farther pores possibly dropped */
+  double ppor_nnear; /* rays with >= 80 % of MCCODE_MESH_MAX_HITS pore crossings */
+  double ppor_nfull; /* rays with MCCODE_MESH_MAX_HITS crossings, farther pores possibly dropped */
 %}
 
 INITIALIZE INHERIT PowderN EXTEND
@@ -168,13 +168,13 @@ INITIALIZE INHERIT PowderN EXTEND
   memset (&pmesh, 0, sizeof (pmesh));
   ppor_nnear = ppor_nfull = 0;
   if (pores && strlen (pores) && strcmp (pores, "NULL") && strcmp (pores, "0")) {
-    if (!gmesh_init (pores, 1, GMESH_PROPS_IGNORE, &pmesh) || !gmesh_check_closed (&pmesh)) {
+    if (!mccode_mesh_init (pores, 1, MCCODE_MESH_PROPS_IGNORE, &pmesh) || !mccode_mesh_check_closed (&pmesh)) {
       fprintf (stderr, "PowderN_porous: %s: can not use the pore mesh %s.\n", NAME_CURRENT_COMP, pores);
       exit (-1);
     }
-    MPI_MASTER (printf ("PowderN_porous: %s: %ld pore triangles, up to GMESH_MAX_HITS=%d pore surface crossings per ray\n"
-                        "  (raise with DEPENDENCY \" -DGMESH_MAX_HITS=... \" in the instrument).\n",
-                        NAME_CURRENT_COMP, (long)pmesh.ntris, GMESH_MAX_HITS););
+    MPI_MASTER (printf ("PowderN_porous: %s: %ld pore triangles, up to MCCODE_MESH_MAX_HITS=%d pore surface crossings per ray\n"
+                        "  (raise with DEPENDENCY \" -DMCCODE_MESH_MAX_HITS=... \" in the instrument).\n",
+                        NAME_CURRENT_COMP, (long)pmesh.ntris, MCCODE_MESH_MAX_HITS););
   } else if (fill_Vc > 0)
     printf ("PowderN_porous: %s: WARNING: no pore mesh, the liquid is not used.\n", NAME_CURRENT_COMP);
   fill_my_a = fill_Vc > 0 ? fill_sigma_abs / fill_Vc * 2200 * 100 : 0; /* barn/AA^3 -> 1/m */
@@ -188,13 +188,13 @@ TRACE
   double tmp_vx, tmp_vy, tmp_vz, vout_x, vout_y, vout_z, nx, ny, nz, v1;
   double d_phi_thread = d_phi;
   int mat[PPOR_MAX], n, ev, m, line, nh;
-  gmesh_struct om = mesh, pm = pmesh; /* per-thread copies, as PowderN on GPU */
+  mccode_mesh_struct om = mesh, pm = pmesh; /* per-thread copies, as PowderN on GPU */
 
   n = ppor_path (line_info.shape, &om, &pm, radius, xwidth, yheight, zdepth, fill_y, x, y, z, vx, vy, vz, ts, mat, &nh);
-  if (nh >= 0.8 * GMESH_MAX_HITS) { /* rare: atomics only here */
+  if (nh >= 0.8 * MCCODE_MESH_MAX_HITS) { /* rare: atomics only here */
     #pragma acc atomic
     ppor_nnear += 1;
-    if (nh >= GMESH_MAX_HITS) {
+    if (nh >= MCCODE_MESH_MAX_HITS) {
       #pragma acc atomic
       ppor_nfull += 1;
     }
@@ -308,15 +308,15 @@ FINALLY INHERIT PowderN EXTEND
     mc_MPI_Sum (&ppor_nfull, 1);
   }
   #endif
-  MPI_MASTER (if (ppor_nnear > 0) printf ("PowderN_porous: %s: WARNING: %g rays crossed >= 80 %% and %g rays 100 %% of GMESH_MAX_HITS=%d pore surfaces\n"
-                                          "  (at 100 %%, farther pores may be dropped). Raise with DEPENDENCY \" -DGMESH_MAX_HITS=... \".\n",
-                                          NAME_CURRENT_COMP, ppor_nnear, ppor_nfull, GMESH_MAX_HITS););
-  gmesh_free (&pmesh);
+  MPI_MASTER (if (ppor_nnear > 0) printf ("PowderN_porous: %s: WARNING: %g rays crossed >= 80 %% and %g rays 100 %% of MCCODE_MESH_MAX_HITS=%d pore surfaces\n"
+                                          "  (at 100 %%, farther pores may be dropped). Raise with DEPENDENCY \" -DMCCODE_MESH_MAX_HITS=... \".\n",
+                                          NAME_CURRENT_COMP, ppor_nnear, ppor_nfull, MCCODE_MESH_MAX_HITS););
+  mccode_mesh_free (&pmesh);
 %}
 
 MCDISPLAY INHERIT PowderN EXTEND
 %{
-  gmesh_display (&pmesh);
+  mccode_mesh_display (&pmesh);
 %}
 
 END

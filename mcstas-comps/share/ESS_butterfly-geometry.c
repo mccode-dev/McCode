@@ -224,14 +224,14 @@ void butterfly_solid(int n, double *px, double *pz, double ytop, double ybot, in
   free(json);
 }
 
-/* Solid (--trace=2 only) vertical prism from y=-h to y=h over the closed ring of the n (at most 64)
+/* Solid (--trace=2 only) vertical prism from y=-h to y=h over the closed ring of the n (1 to 64)
    points (px[ring[i]], pz[ring[i]]), with top / bottom faces as fans over nsub convex sub-polygons,
    each given in sub[] as (first ring index, number of vertices), wrapping around the ring */
 void butterfly_prism(int n, int *ring, double *px, double *pz, double h, int nsub, int *sub)
 {
   double rx[64], rz[64];
   int tri[3*64], cont[2], ntri=0, i, k, s;
-  if (n>64) return;
+  if (n<1 || n>64) return;
   for (i=0; i<n; i++) {
     rx[i] = px[ring[i]]; rz[i] = pz[ring[i]];
   }

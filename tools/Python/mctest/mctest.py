@@ -575,11 +575,18 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             logging.info(formatstr % test.instrname)
             continue
         elif test.linted:
+            # report once per instrument, not once per %Test line
+            if test.testnb > 1:
+                continue
             with open(join(testdir, test.instrname, "compile_stdout.txt"), errors="replace") as f:
                 out = f.read().partition("INFO: Linting generated code")[2].partition("\n")[2]
             nwarn = re.search(r"(\d+) warnings? generated", out)
             formatstr = "%-" + "%ds:  Linter only, %d warnings, %d lines of linter output" % (
                 maxnamelen+1, int(nwarn.group(1)) if nwarn else 0, out.count("\n"))
+            logging.info(formatstr % test.instrname)
+            continue
+        elif args.skipnontest and test.testnb <= 0:
+            formatstr = "%-" + "%ds:   SKIPPED - NO %%%%Test" % (maxnamelen+1)
             logging.info(formatstr % test.instrname)
             continue
         elif not test.compiled:
