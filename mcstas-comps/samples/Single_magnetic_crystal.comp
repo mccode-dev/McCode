@@ -73,9 +73,9 @@
 *                    + C*exp(-c*x^2) + D (optional trailing columns,
 *                    currently unused - the magnetic form factor is 1)
 *
-* Files with 6 data columns or fewer are treated as nuclear-only. Note that
-* a magnetic atom file should provide at least 14 columns; shorter files
-* give undefined magnetic moments for the extra columns.
+* Files with 6 data columns or fewer are treated as nuclear-only. A magnetic
+* atom file must provide all 14 columns; files with 7-13 columns are rejected
+* as an error.
 *
 * Also, always use a non-zero value of delta_d_d.
 *
@@ -278,16 +278,19 @@ SHARE
       }
 
       /* Validate the column count: 6 data columns or fewer means nuclear-only,
-         while a magnetic file needs at least 14 columns (through Lz). For 7-13
+         while a magnetic file needs all 14 columns (through Lz). For 7-13
          columns Table_Index clamps out-of-range indices to the last column,
          so the missing moment components would silently alias it. */
-      if (atoms.columns > 6 && atoms.columns < 14)
+      if (atoms.columns > 6 && atoms.columns < 14) {
         fprintf (stderr,
-                 "Single_magnetic_crystal: WARNING: atom file '%s' has only %d data columns (< 14).\n"
+                 "Single_magnetic_crystal: ERROR: atom file '%s' has only %d data columns (needs 14).\n"
                  "                The magnetic moment columns (Sx, Sy, Sz, gL, Lx, Ly, Lz) are incomplete;\n"
-                 "                missing columns will read as duplicates of the last column and give a wrong moment.\n"
-                 "                Please supply at least: index iontype xrel yrel zrel b[fm] gS Sx Sy Sz gL Lx Ly Lz\n",
+                 "                missing columns would read as duplicates of the last column and give a wrong moment.\n"
+                 "                Please supply: index iontype xrel yrel zrel b[fm] gS Sx Sy Sz gL Lx Ly Lz\n",
                  atoms_file, atoms.columns);
+        Table_Free (&atoms);
+        return (-1);
+      }
 
       if (verbose) {
         printf ("index type x y z b\n");
