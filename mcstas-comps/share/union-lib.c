@@ -5106,17 +5106,9 @@ int cone_overlaps_box(struct geometry_struct *geometry_cone,struct geometry_stru
     double sphere_1_radius = sqrt(radius_bottom_cone*radius_bottom_cone+dist_above_bottom*dist_above_bottom);
 
 
-    double dist_to_corner;
-    double sphere_2_radius = 0;
-
-    dist_to_corner = sqrt(pow(x_width1,2)+pow(x_width1,2));
-    if (dist_to_corner > sphere_2_radius) { sphere_2_radius = dist_to_corner ; }
-    dist_to_corner = sqrt(pow(x_width1,2)+pow(x_width2,2));
-    if (dist_to_corner > sphere_2_radius) { sphere_2_radius = dist_to_corner ; }
-    dist_to_corner = sqrt(pow(x_width2,2)+pow(x_width1,2));
-    if (dist_to_corner > sphere_2_radius) { sphere_2_radius = dist_to_corner ; }
-    dist_to_corner = sqrt(pow(x_width2,2)+pow(x_width2,2));
-    if (dist_to_corner > sphere_2_radius) { sphere_2_radius = dist_to_corner ; }
+    double face1_radius_squared = x_width1*x_width1 + y_height1*y_height1;
+    double face2_radius_squared = x_width2*x_width2 + y_height2*y_height2;
+    double sphere_2_radius = 0.5*sqrt(fmax(face1_radius_squared, face2_radius_squared) + z_depth*z_depth);
 
     Coords sphere_2_pos = center_box;
 

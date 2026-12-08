@@ -4,10 +4,10 @@
 * %I
 * %INSTRUMENT_SITE: libtest
 *
-* Smoke test: builds and runs with the library union-lib in the instrument.
+* Tests the union-lib build and cone-box bounding sphere.
 *
 * %D
-* Fails to compile or link if the library does not build with the runtime.
+* Checks cone-box overlaps for tall, deep, tapered and rotated boxes.
 *
 * %Test: Ncount=10 Detector: PSD_I=10
 *
@@ -20,12 +20,72 @@ DEFINE INSTRUMENT Test_lib_union_lib(Ncount=10)
 
 DECLARE
 %{
-%include "union-lib"
+  %include "union-lib"
+
+  Coords* test_points[2];
+  int test_point_count;
+
+  struct pointer_to_1d_coords_list
+  test_cone_center (struct geometry_struct* geometry, int max_points) {
+    (void)max_points;
+    struct pointer_to_1d_coords_list points;
+    points.num_elements = 1;
+    points.elements = malloc (sizeof (Coords));
+    if (!points.elements)
+      exit (-1);
+    points.elements[0] = geometry->center;
+    test_points[test_point_count++] = points.elements;
+    return points;
+  }
+
+  int
+  test_cone_box (struct geometry_struct* cone, struct geometry_struct* box) {
+    test_point_count = 0;
+    int overlap = cone_overlaps_box (cone, box);
+    for (int i = 0; i < test_point_count; i++)
+      free (test_points[i]);
+    return overlap;
+  }
 %}
 
 INITIALIZE
 %{
   mcset_ncount (Ncount);
+  struct cone_storage cone_data = { 0 };
+  struct box_storage box_data = { 0 };
+  struct geometry_struct cone = { 0 }, box = { 0 };
+  cone.geometry_parameters.p_cone_storage = &cone_data;
+  box.geometry_parameters.p_box_storage = &box_data;
+  cone.shell_points = test_cone_center;
+  box.shell_points = test_cone_center;
+  cone_data.direction_vector = coords_set (0, 1, 0);
+  cone_data.cone_radius_top = cone_data.cone_radius_bottom = 0.1;
+  cone_data.height = 0.2;
+  box_data.x_width1 = box_data.x_width2 = 1;
+  box_data.y_height1 = box_data.y_height2 = 10;
+  box_data.z_depth = 1;
+  rot_set_rotation (box.transpose_rotation_matrix, 0, 0, 0);
+  cone.center = coords_set (0, 4, 0);
+  if (!test_cone_box (&cone, &box))
+    exit (-1);
+  box_data.y_height1 = box_data.y_height2 = 1;
+  box_data.z_depth = 10;
+  cone.center = coords_set (0, 0, 4);
+  if (!test_cone_box (&cone, &box))
+    exit (-1);
+  box_data.y_height2 = 10;
+  cone.center = coords_set (0, 3, 4);
+  if (!test_cone_box (&cone, &box))
+    exit (-1);
+  box_data.y_height1 = box_data.y_height2 = 10;
+  box_data.z_depth = 1;
+  rot_set_rotation (box.transpose_rotation_matrix, 0, 0, -PI / 2);
+  cone.center = coords_set (-4, 0, 0);
+  if (!test_cone_box (&cone, &box))
+    exit (-1);
+  cone.center = coords_set (100, 0, 0);
+  if (test_cone_box (&cone, &box))
+    exit (-1);
 %}
 
 TRACE
