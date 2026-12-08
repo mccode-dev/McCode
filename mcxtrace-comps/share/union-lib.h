@@ -22,7 +22,7 @@
 #ifndef UNION_LIB_H
 #define UNION_LIB_H
 
-%include "geometry-mesh-lib"
+%include "mccode-mesh-lib"
 
 // McXtrace Union structures hold t_Table
 %include "read_table-lib"
@@ -990,7 +990,7 @@ Coords direction_vector;
 };
 
 struct mesh_storage{
-gmesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
+mccode_mesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
 int display_layer; // BVH layer whose boxes mcdisplay draws, 0 to draw the triangle edges
 };
 

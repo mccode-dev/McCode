@@ -313,7 +313,7 @@ SHARE
 %{
   /* used for reading data table from file */
   %include "read_table-lib"
-  %include "geometry-mesh-lib"
+  %include "mccode-mesh-lib"
 
   /* Declare structures and functions only once in each instrument. */
   #ifndef SINGLE_CRYSTAL_DECL
@@ -1331,7 +1331,7 @@ SHARE
 DECLARE
 %{
   struct hkl_info_struct hkl_info;
-  gmesh_struct mesh;
+  mccode_mesh_struct mesh;
   struct hkl_data* hkl_list;
   #ifndef OPENACC
   struct tau_data tau_list[MCSX_REFL_SLIST_SIZE];
@@ -1401,13 +1401,13 @@ INITIALIZE
     fprintf (stderr, "Error: You are attempting to use an OFF geometry without -DUSE_OFF. You will need to recompile with that define set!\n");
     exit (-1);
     #else
-    if (gmesh_init_fit (geometry, xwidth, yheight, zdepth, 1, GMESH_PROPS_IGNORE, &mesh))
+    if (mccode_mesh_init_fit (geometry, xwidth, yheight, zdepth, 1, MCCODE_MESH_PROPS_IGNORE, &mesh))
       hkl_info.shape = 3;
     else {
       fprintf (stderr, "Single_crystal: %s: can not use the geometry file %s. Aborting.\n", NAME_CURRENT_COMP, geometry);
       exit (-1);
     }
-    if (!gmesh_check_closed (&mesh)) {
+    if (!mccode_mesh_check_closed (&mesh)) {
       fprintf (stderr, "Single_crystal: %s: the mesh %s is not closed or folds back onto itself (see the error above). Aborting.\n", NAME_CURRENT_COMP, geometry);
       exit (-1);
     }
@@ -1516,7 +1516,7 @@ TRACE
 
   #ifdef OPENACC
   #ifdef USE_OFF
-  gmesh_struct thread_mesh = mesh;
+  mccode_mesh_struct thread_mesh = mesh;
   #endif
   #else
   #define thread_mesh mesh
@@ -1531,7 +1531,7 @@ TRACE
     intersect = sphere_intersect (&t1, &t2, x, y, z, vx, vy, vz, radius);
   #ifdef USE_OFF
   else if (hkl_info.shape == 3)
-    intersect = gmesh_entry_exit (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t1, &t2, NULL);
+    intersect = mccode_mesh_entry_exit (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t1, &t2, NULL);
   #endif
   if (t2 < 0)
     intersect = 0; /* we passed sample volume already */
@@ -1579,7 +1579,7 @@ TRACE
         intersect = sphere_intersect (&t1, &t2, x, y, z, vx, vy, vz, radius);
       #ifdef USE_OFF
       else if (hkl_info.shape == 3)
-        intersect = gmesh_entry_exit (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t1, &t2, NULL) == 1;
+        intersect = mccode_mesh_entry_exit (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t1, &t2, NULL) == 1;
       #endif
       if (!intersect || t2 * v < -1e-9 || t1 * v > 1e-9) {
         /* neutron is leaving the sample */
@@ -1933,7 +1933,7 @@ MCDISPLAY
   } else if (hkl_info.shape == 2) { /* sphere */
     sphere (0, 0, 0, radius);
   } else if (hkl_info.shape == 3) { /* OFF file */
-    gmesh_display (&mesh);
+    mccode_mesh_display (&mesh);
   }
 %}
 END
