@@ -1,10 +1,10 @@
 /*******************************************************************************
-* Instrument: Test_lib_geometry_mesh_lib
+* Instrument: Test_lib_mccode_mesh_lib
 *
 * %I
 * %INSTRUMENT_SITE: libtest
 *
-* Smoke test: builds and runs with the library geometry-mesh-lib in the instrument.
+* Smoke test: builds and runs with the library mccode-mesh-lib in the instrument.
 *
 * %D
 * Fails to compile or link if the library does not build with the runtime.
@@ -30,17 +30,17 @@
 *
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT Test_lib_geometry_mesh_lib(Ncount=10)
+DEFINE INSTRUMENT Test_lib_mccode_mesh_lib(Ncount=10)
 
 DECLARE
 %{
-  %include "geometry-mesh-lib"
+  %include "mccode-mesh-lib"
 
   // counts a failed check and prints what failed
   void
   mesh_check (int ok, const char* what, int* failures) {
     if (!ok) {
-      fprintf (stderr, "Test_lib_geometry_mesh_lib: FAILED: %s\n", what);
+      fprintf (stderr, "Test_lib_mccode_mesh_lib: FAILED: %s\n", what);
       (*failures)++;
     }
   }
@@ -69,7 +69,7 @@ DECLARE
     int differ = 0;
     int i_point;
     if (!mccode_mesh_init ("cube.off", 1, MCCODE_MESH_PROPS_IGNORE, &cube) || !mccode_mesh_init_fit ("socket.off", 0.1, 0, 0, 1, MCCODE_MESH_PROPS_IGNORE, &socket)) {
-      fprintf (stderr, "Test_lib_geometry_mesh_lib: FAILED: can not read cube.off or socket.off\n");
+      fprintf (stderr, "Test_lib_mccode_mesh_lib: FAILED: can not read cube.off or socket.off\n");
       return 1;
     }
     mesh_check (mccode_mesh_inside (&cube, coords_set (0.5, 0.5, 0.5)) == 1, "inside the cube", &failures);
@@ -91,10 +91,10 @@ DECLARE
     {
       mccode_mesh_struct folded;
       // one file per MPI process, as all processes run these checks
-      char folded_file[64] = "Test_lib_geometry_mesh_lib_folded.off";
+      char folded_file[64] = "Test_lib_mccode_mesh_lib_folded.off";
       FILE* file;
       #ifdef USE_MPI
-      snprintf (folded_file, sizeof (folded_file), "Test_lib_geometry_mesh_lib_folded_%d.off", mpi_node_rank);
+      snprintf (folded_file, sizeof (folded_file), "Test_lib_mccode_mesh_lib_folded_%d.off", mpi_node_rank);
       #endif
       file = fopen (folded_file, "w");
       if (file) {
@@ -134,7 +134,7 @@ DECLARE
       if (side && (side == 1) != mccode_mesh_inside (&socket, point))
         differ++;
     }
-    printf ("Test_lib_geometry_mesh_lib: socket.off: mccode_mesh_entry_exit and mccode_mesh_inside differ for %d of 2000 points\n", differ);
+    printf ("Test_lib_mccode_mesh_lib: socket.off: mccode_mesh_entry_exit and mccode_mesh_inside differ for %d of 2000 points\n", differ);
     mesh_check (socket.closed && socket.oriented && differ == 0, "mccode_mesh_entry_exit against mccode_mesh_inside on socket.off", &failures);
     mesh_check (mccode_mesh_check_closed (&cube) && mccode_mesh_check_closed (&socket), "mccode_mesh_check_closed on cube.off and socket.off", &failures);
     {
@@ -163,7 +163,7 @@ DECLARE
     double worst = 0;
 
     if (!mccode_mesh_init ("cube.off", 1, MCCODE_MESH_PROPS_IGNORE, &cube) || !mccode_mesh_init_fit ("socket.off", 0.1, 0, 0, 1, MCCODE_MESH_PROPS_IGNORE, &socket)) {
-      fprintf (stderr, "Test_lib_geometry_mesh_lib: FAILED: can not read cube.off or socket.off\n");
+      fprintf (stderr, "Test_lib_mccode_mesh_lib: FAILED: can not read cube.off or socket.off\n");
       return 1;
     }
 
@@ -239,7 +239,7 @@ DECLARE
           worst = fabs (hits[i_hit].time - line_times[i_hit]);
       }
     }
-    printf ("Test_lib_geometry_mesh_lib: socket.off: %d of 2000 random rays differ from the line or polyline, worst time difference %g s\n", mismatches, worst);
+    printf ("Test_lib_mccode_mesh_lib: socket.off: %d of 2000 random rays differ from the line or polyline, worst time difference %g s\n", mismatches, worst);
     mesh_check (mismatches == 0 && worst < 1e-6, "random parabolas through socket.off", &failures);
 
     mccode_mesh_free (&cube);
@@ -252,7 +252,7 @@ INITIALIZE
 %{
   mcset_ncount (Ncount);
   if (inside_tests () + gravity_tests ()) {
-    fprintf (stderr, "Test_lib_geometry_mesh_lib: geometry-mesh-lib checks failed\n");
+    fprintf (stderr, "Test_lib_mccode_mesh_lib: mccode-mesh-lib checks failed\n");
     exit (-1);
   }
 %}
@@ -268,7 +268,7 @@ EXTEND %{
   vz = 1000;
 %}
 
-COMPONENT PSD = PSD_monitor(xwidth=2.0, yheight=2.0, filename="geometry-mesh-lib", nx=10, ny=10)
+COMPONENT PSD = PSD_monitor(xwidth=2.0, yheight=2.0, filename="mccode-mesh-lib", nx=10, ny=10)
   AT (0,0,0) ABSOLUTE
 
 END

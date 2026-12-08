@@ -1,6 +1,6 @@
-# The `Test_lib_geometry_mesh_lib` Instrument
+# The `Test_lib_mccode_mesh_lib` Instrument
 
-*McStas: Smoke test: builds and runs with the library geometry-mesh-lib in the instrument.*
+*McStas: Smoke test: builds and runs with the library mccode-mesh-lib in the instrument.*
 
 ## Identification
 
@@ -43,6 +43,6 @@ Parameters in **boldface** are required; the others are optional.
 
 ## Links
 
-- [Source code](Test_lib_geometry_mesh_lib.instr) for `Test_lib_geometry_mesh_lib.instr`.
+- [Source code](Test_lib_mccode_mesh_lib.instr) for `Test_lib_mccode_mesh_lib.instr`.
 
 ---

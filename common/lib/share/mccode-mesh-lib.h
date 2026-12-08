@@ -4,7 +4,7 @@
  *         Copyright (C) 1997-2026, All rights reserved
  *         DTU Physics, Kongens Lyngby, Denmark
  *
- * Runtime: share/geometry-mesh-lib.h
+ * Runtime: share/mccode-mesh-lib.h
  *
  * %Identification
  * Written by: Peter Willendrup, based on the Union_mesh component (Martin Olsen,
@@ -57,8 +57,8 @@
 
 %include "read_table-lib"
 
-#ifndef GEOMETRY_MESH_LIB_H
-  #define GEOMETRY_MESH_LIB_H "$Revision$"
+#ifndef MCCODE_MESH_LIB_H
+  #define MCCODE_MESH_LIB_H "$Revision$"
 
   // barycentric tolerance for hits on edges (relative)
   #ifndef MCCODE_MESH_EPSILON
@@ -228,4 +228,4 @@ void mccode_mesh_free (mccode_mesh_struct* mesh);
 
 #endif
 
-// end of geometry-mesh-lib.h
+// end of mccode-mesh-lib.h

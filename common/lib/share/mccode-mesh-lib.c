@@ -4,7 +4,7 @@
  *         Copyright (C) 1997-2026, All rights reserved
  *         DTU Physics, Kongens Lyngby, Denmark
  *
- * Runtime: share/geometry-mesh-lib.c
+ * Runtime: share/mccode-mesh-lib.c
  *
  * %Identification
  * Written by: Peter Willendrup, based on the Union_mesh component (Martin Olsen,
@@ -13,16 +13,16 @@
  * Date: Sep 2026
  * Origin: DTU
  *
- * Triangle-mesh geometry library (STL, OFF, PLY). See geometry-mesh-lib.h
+ * Triangle-mesh geometry library (STL, OFF, PLY). See mccode-mesh-lib.h
  *
  *******************************************************************************/
 
-#ifndef GEOMETRY_MESH_LIB_H
-  #include "geometry-mesh-lib.h"
+#ifndef MCCODE_MESH_LIB_H
+  #include "mccode-mesh-lib.h"
 #endif
 
-#ifndef GEOMETRY_MESH_LIB_C
-  #define GEOMETRY_MESH_LIB_C "$Revision$"
+#ifndef MCCODE_MESH_LIB_C
+  #define MCCODE_MESH_LIB_C "$Revision$"
 
   #include <ctype.h>
   #include <limits.h>
@@ -50,7 +50,7 @@ mccode_mesh_xrealloc (void* pointer, size_t size) {
   }
   result = realloc (pointer, size);
   if (!result) {
-    fprintf (stderr, "Error: memory allocation of %lu bytes failed (geometry-mesh-lib)\n", (unsigned long)size);
+    fprintf (stderr, "Error: memory allocation of %lu bytes failed (mccode-mesh-lib)\n", (unsigned long)size);
     exit (-1);
   }
   return result;
@@ -65,7 +65,7 @@ mccode_mesh_xcalloc (size_t count, size_t size) {
   }
   result = calloc (count, size);
   if (!result) {
-    fprintf (stderr, "Error: memory allocation of %lu elements failed (geometry-mesh-lib)\n", (unsigned long)count);
+    fprintf (stderr, "Error: memory allocation of %lu elements failed (mccode-mesh-lib)\n", (unsigned long)count);
     exit (-1);
   }
   return result;
@@ -273,7 +273,7 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
     length = mccode_mesh_readline (file, raw);
   }
   if (length < 0) {
-    fprintf (stderr, "Error: empty file %s (geometry-mesh-lib)\n", filename);
+    fprintf (stderr, "Error: empty file %s (mccode-mesh-lib)\n", filename);
     return 0;
   }
   header = raw->line + strspn (raw->line, " \t");
@@ -287,7 +287,7 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
     is_off = isspace ((unsigned char)keyword[3]);
   }
   if (!is_off) {
-    fprintf (stderr, "Error: %s: header '%s' is not a supported OFF header (geometry-mesh-lib)\n", filename, header);
+    fprintf (stderr, "Error: %s: header '%s' is not a supported OFF header (mccode-mesh-lib)\n", filename, header);
     return 0;
   }
   // prefixed headers (COFF, NOFF, ...) have extra numbers after each vertex
@@ -300,12 +300,12 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
         break;
     }
     if (length < 0 || sscanf (text, "%ld %ld", &nvertices, &nfaces) != 2) {
-      fprintf (stderr, "Error: %s: can not read the numbers of vertices and faces (geometry-mesh-lib)\n", filename);
+      fprintf (stderr, "Error: %s: can not read the numbers of vertices and faces (mccode-mesh-lib)\n", filename);
       return 0;
     }
   }
   if (nvertices <= 0 || nfaces <= 0) {
-    fprintf (stderr, "Error: %s defines %ld vertices and %ld faces (geometry-mesh-lib)\n", filename, nvertices, nfaces);
+    fprintf (stderr, "Error: %s defines %ld vertices and %ld faces (mccode-mesh-lib)\n", filename, nvertices, nfaces);
     return 0;
   }
   for (i = 0; i < nvertices; i++) {
@@ -317,7 +317,7 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
       result = fscanf (file, "%lg %lg %lg", &x, &y, &z);
     }
     if (result != 3) {
-      fprintf (stderr, "Error: %s: can not read vertex %ld (geometry-mesh-lib)\n", filename, i);
+      fprintf (stderr, "Error: %s: can not read vertex %ld (mccode-mesh-lib)\n", filename, i);
       return 0;
     }
     if (extra) {
@@ -335,7 +335,7 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
       result = fscanf (file, "%d", &count);
     }
     if (result != 1 || count < 1) {
-      fprintf (stderr, "Error: %s: can not read face %ld (geometry-mesh-lib)\n", filename, i);
+      fprintf (stderr, "Error: %s: can not read face %ld (mccode-mesh-lib)\n", filename, i);
       return 0;
     }
     corners = mccode_mesh_raw_face (raw, count);
@@ -345,7 +345,7 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
         valid = mccode_mesh_valid_index (index, nvertices);
       }
       if (!valid) {
-        fprintf (stderr, "Error: %s: invalid vertex index #%d of face %ld (geometry-mesh-lib)\n", filename, j, i);
+        fprintf (stderr, "Error: %s: invalid vertex index #%d of face %ld (mccode-mesh-lib)\n", filename, j, i);
         return 0;
       }
       if (corners) {
@@ -404,7 +404,7 @@ mccode_mesh_read_stl (char* filename, mccode_mesh_raw* raw) {
       if (strncmp ((char*)head + k, "solid", 5)) {
         fprintf (stderr,
                  "Error: %s is neither an ASCII STL nor a binary STL of consistent size "
-                 "(%ld bytes for %ld triangles) (geometry-mesh-lib)\n",
+                 "(%ld bytes for %ld triangles) (mccode-mesh-lib)\n",
                  filename, size, ntriangles);
         fclose (file);
         return 0;
@@ -418,7 +418,7 @@ mccode_mesh_read_stl (char* filename, mccode_mesh_raw* raw) {
       float xyz[9];
       Coords** corners;
       if (fread (record, 1, 50, file) != 50) {
-        fprintf (stderr, "Error: %s: truncated binary STL at triangle %ld (geometry-mesh-lib)\n", filename, i);
+        fprintf (stderr, "Error: %s: truncated binary STL at triangle %ld (mccode-mesh-lib)\n", filename, i);
         fclose (file);
         return 0;
       }
@@ -447,7 +447,7 @@ mccode_mesh_read_stl (char* filename, mccode_mesh_raw* raw) {
       } else if (!strncmp (text, "vertex", 6)) {
         double x, y, z;
         if (sscanf (text + 6, "%lg %lg %lg", &x, &y, &z) != 3) {
-          fprintf (stderr, "Error: %s: bad vertex line '%s' (geometry-mesh-lib)\n", filename, text);
+          fprintf (stderr, "Error: %s: bad vertex line '%s' (mccode-mesh-lib)\n", filename, text);
           fclose (file);
           return 0;
         }
@@ -467,7 +467,7 @@ mccode_mesh_read_stl (char* filename, mccode_mesh_raw* raw) {
       }
     }
     if (!raw->nfaces) {
-      fprintf (stderr, "Error: %s: no facets found in ASCII STL (geometry-mesh-lib)\n", filename);
+      fprintf (stderr, "Error: %s: no facets found in ASCII STL (mccode-mesh-lib)\n", filename);
       fclose (file);
       return 0;
     }
@@ -637,13 +637,13 @@ mccode_mesh_read_ply (FILE* file, char* filename, mccode_mesh_raw* raw) {
     if (!strcmp (a, "format")) {
       format = mccode_mesh_ply_format (b);
       if (format < 0) {
-        fprintf (stderr, "Error: %s: unknown PLY format '%s' (geometry-mesh-lib)\n", filename, b);
+        fprintf (stderr, "Error: %s: unknown PLY format '%s' (mccode-mesh-lib)\n", filename, b);
         return 0;
       }
     } else if (!strcmp (a, "element")) {
       mccode_mesh_ply_elem* element;
       if (nelements >= 16) {
-        fprintf (stderr, "Error: %s: too many PLY elements (geometry-mesh-lib)\n", filename);
+        fprintf (stderr, "Error: %s: too many PLY elements (mccode-mesh-lib)\n", filename);
         return 0;
       }
       element = &elements[nelements];
@@ -656,7 +656,7 @@ mccode_mesh_read_ply (FILE* file, char* filename, mccode_mesh_raw* raw) {
       mccode_mesh_ply_prop* property;
       int unknown_type;
       if (element->nprop >= 32) {
-        fprintf (stderr, "Error: %s: too many PLY properties (geometry-mesh-lib)\n", filename);
+        fprintf (stderr, "Error: %s: too many PLY properties (mccode-mesh-lib)\n", filename);
         return 0;
       }
       property = &element->prop[element->nprop];
@@ -679,13 +679,13 @@ mccode_mesh_read_ply (FILE* file, char* filename, mccode_mesh_raw* raw) {
         unknown_type = 1;
       }
       if (unknown_type) {
-        fprintf (stderr, "Error: %s: unknown PLY property type in '%s' (geometry-mesh-lib)\n", filename, raw->line);
+        fprintf (stderr, "Error: %s: unknown PLY property type in '%s' (mccode-mesh-lib)\n", filename, raw->line);
         return 0;
       }
     }
   }
   if (format < 0) {
-    fprintf (stderr, "Error: %s: PLY format line missing (geometry-mesh-lib)\n", filename);
+    fprintf (stderr, "Error: %s: PLY format line missing (mccode-mesh-lib)\n", filename);
     return 0;
   }
 
@@ -710,7 +710,7 @@ mccode_mesh_read_ply (FILE* file, char* filename, mccode_mesh_raw* raw) {
         has_xyz = 0;
       }
       if (!has_xyz) {
-        fprintf (stderr, "Error: %s: PLY vertex without x y z (geometry-mesh-lib)\n", filename);
+        fprintf (stderr, "Error: %s: PLY vertex without x y z (mccode-mesh-lib)\n", filename);
         return 0;
       }
       nvertices = element->count;
@@ -726,11 +726,11 @@ mccode_mesh_read_ply (FILE* file, char* filename, mccode_mesh_raw* raw) {
           list_index = k;
       }
       if (list_index < 0) {
-        fprintf (stderr, "Error: %s: PLY face without vertex list (geometry-mesh-lib)\n", filename);
+        fprintf (stderr, "Error: %s: PLY face without vertex list (mccode-mesh-lib)\n", filename);
         return 0;
       }
       if (nvertices < 0) {
-        fprintf (stderr, "Error: %s: PLY faces before vertices (geometry-mesh-lib)\n", filename);
+        fprintf (stderr, "Error: %s: PLY faces before vertices (mccode-mesh-lib)\n", filename);
         return 0;
       }
     }
@@ -752,7 +752,7 @@ mccode_mesh_read_ply (FILE* file, char* filename, mccode_mesh_raw* raw) {
               if (!mccode_mesh_ply_value (file, format, property->type, &value))
                 goto truncated;
               if (value < 0 || value >= nvertices) {
-                fprintf (stderr, "Error: %s: invalid vertex index %g in face %ld (geometry-mesh-lib)\n", filename, value, i);
+                fprintf (stderr, "Error: %s: invalid vertex index %g in face %ld (mccode-mesh-lib)\n", filename, value, i);
                 return 0;
               }
               if (corners) {
@@ -796,7 +796,7 @@ mccode_mesh_read_ply (FILE* file, char* filename, mccode_mesh_raw* raw) {
   }
   return 1;
 truncated:
-  fprintf (stderr, "Error: %s: PLY data truncated or unreadable (geometry-mesh-lib)\n", filename);
+  fprintf (stderr, "Error: %s: PLY data truncated or unreadable (mccode-mesh-lib)\n", filename);
   return 0;
 }
 
@@ -1353,7 +1353,7 @@ mccode_mesh_read_file (char* filename, const char* extension, mccode_mesh_raw* r
     return 0;
   if (fread (head, 1, 3, file) != 3) {
     fclose (file);
-    fprintf (stderr, "Error: %s is empty (geometry-mesh-lib)\n", filename);
+    fprintf (stderr, "Error: %s is empty (mccode-mesh-lib)\n", filename);
     return 0;
   }
   fseek (file, 0, SEEK_SET);
@@ -1423,7 +1423,7 @@ mccode_mesh_load (char* filename, double scale, double xwidth, double yheight, d
 
   extension = strrchr (filename, '.');
   if (mccode_mesh_is_extension (extension, ".step", ".STEP") || mccode_mesh_is_extension (extension, ".stp", ".STP")) {
-    fprintf (stderr, "Error: %s: STEP files are not supported, please export the geometry as STL, OFF or PLY (geometry-mesh-lib)\n", filename);
+    fprintf (stderr, "Error: %s: STEP files are not supported, please export the geometry as STL, OFF or PLY (mccode-mesh-lib)\n", filename);
     return 0;
   }
   // counting pass, then allocate and read again to fill the arrays
@@ -1441,7 +1441,7 @@ mccode_mesh_load (char* filename, double scale, double xwidth, double yheight, d
   if (ok && face_props == MCCODE_MESH_PROPS_REQUIRED) {
     for (i = 0; i < raw.nfaces; i++) {
       if (raw.faces[i].nprops == 0) {
-        fprintf (stderr, "Error: %s: face %d has no per-face properties, which this component requires (geometry-mesh-lib)\n", filename, i);
+        fprintf (stderr, "Error: %s: face %d has no per-face properties, which this component requires (mccode-mesh-lib)\n", filename, i);
         ok = 0;
         break;
       }
@@ -1658,7 +1658,7 @@ mccode_mesh_load (char* filename, double scale, double xwidth, double yheight, d
     mesh->ntris = kept;
   }
   if (!mesh->ntris) {
-    fprintf (stderr, "Error: %s contains no valid triangles (geometry-mesh-lib)\n", filename);
+    fprintf (stderr, "Error: %s contains no valid triangles (mccode-mesh-lib)\n", filename);
     mccode_mesh_free (mesh);
     return 0;
   }
@@ -1802,13 +1802,13 @@ mccode_mesh_load (char* filename, double scale, double xwidth, double yheight, d
   return mesh->ntris;
 } // mccode_mesh_load
 
-// read an STL/OFF/PLY file into mesh, see geometry-mesh-lib.h
+// read an STL/OFF/PLY file into mesh, see mccode-mesh-lib.h
 int
 mccode_mesh_init (char* filename, double scale, int face_props, mccode_mesh_struct* mesh) {
   return mccode_mesh_load (filename, scale, 0, 0, 0, 0, face_props, mesh);
 }
 
-// read a file and resize it to a bounding box, see geometry-mesh-lib.h
+// read a file and resize it to a bounding box, see mccode-mesh-lib.h
 int
 mccode_mesh_init_fit (char* filename, double xwidth, double yheight, double zdepth, int center, int face_props, mccode_mesh_struct* mesh) {
   return mccode_mesh_load (filename, 1, xwidth, yheight, zdepth, center, face_props, mesh);
@@ -2000,7 +2000,7 @@ mccode_mesh_trace (mccode_mesh_struct* mesh, Coords origin, Coords direction, do
 int mccode_mesh_overflow_warned = 0;
   #pragma acc declare create(mccode_mesh_overflow_warned)
 
-  // intersections of a line with mesh, see geometry-mesh-lib.h
+  // intersections of a line with mesh, see mccode-mesh-lib.h
   #pragma acc routine seq
 int
 mccode_mesh_intersect (mccode_mesh_struct* mesh, Coords position, Coords direction, double t_min, mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS]) {
@@ -2011,7 +2011,7 @@ mccode_mesh_intersect (mccode_mesh_struct* mesh, Coords position, Coords directi
     mccode_mesh_overflow_warned = 1;
     fprintf (stderr,
              "Warning: %s: a ray crossed the mesh %d times, but only the %d nearest hits are kept "
-             "(geometry-mesh-lib).\n"
+             "(mccode-mesh-lib).\n"
              "  To keep more, add this line after the DEFINE INSTRUMENT line of your .instr file:\n"
              "    DEPENDENCY \" -DMCCODE_MESH_MAX_HITS=%d \"\n"
              "  This warning is shown once.\n",
@@ -2269,7 +2269,7 @@ mccode_mesh_trace_gravity (mccode_mesh_struct* mesh, Coords origin, Coords veloc
   return total;
 }
 
-  // intersections of a parabola with mesh, see geometry-mesh-lib.h
+  // intersections of a parabola with mesh, see mccode-mesh-lib.h
   #pragma acc routine seq
 int
 mccode_mesh_intersect_gravity (mccode_mesh_struct* mesh, Coords position, Coords velocity, Coords acceleration, double t_min, mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS]) {
@@ -2283,7 +2283,7 @@ mccode_mesh_intersect_gravity (mccode_mesh_struct* mesh, Coords position, Coords
     mccode_mesh_overflow_warned = 1;
     fprintf (stderr,
              "Warning: %s: a parabola crossed the mesh %d times, but only the %d nearest hits are kept "
-             "(geometry-mesh-lib).\n"
+             "(mccode-mesh-lib).\n"
              "  To keep more, add this line after the DEFINE INSTRUMENT line of your .instr file:\n"
              "    DEPENDENCY \" -DMCCODE_MESH_MAX_HITS=%d \"\n"
              "  This warning is shown once.\n",
@@ -2305,7 +2305,7 @@ mccode_mesh_in_box (Coords point, Coords lower, Coords upper) {
   return 1;
 }
 
-  // point in (closed) mesh test, see geometry-mesh-lib.h
+  // point in (closed) mesh test, see mccode-mesh-lib.h
   #pragma acc routine seq
 int
 mccode_mesh_inside (mccode_mesh_struct* mesh, Coords position) {
@@ -2327,7 +2327,7 @@ mccode_mesh_inside (mccode_mesh_struct* mesh, Coords position) {
   return votes >= 2;
 }
 
-  // first entry and exit of a line through mesh, see geometry-mesh-lib.h
+  // first entry and exit of a line through mesh, see mccode-mesh-lib.h
   #pragma acc routine seq
 int
 mccode_mesh_entry_exit (mccode_mesh_struct* mesh, Coords position, Coords velocity, double* t_in, double* t_out, mccode_mesh_hit* first) {
@@ -2353,25 +2353,25 @@ mccode_mesh_entry_exit (mccode_mesh_struct* mesh, Coords position, Coords veloci
   return 2;
 }
 
-  // closed check, see geometry-mesh-lib.h
+  // closed check, see mccode-mesh-lib.h
 int
 mccode_mesh_check_closed (mccode_mesh_struct* mesh) {
   if (mesh->nboundary || mesh->nnonmanifold) {
-    fprintf (stderr, "Error: %s: %d boundary and %d non-manifold edges: the mesh is not closed (geometry-mesh-lib)\n", mesh->filename, mesh->nboundary,
+    fprintf (stderr, "Error: %s: %d boundary and %d non-manifold edges: the mesh is not closed (mccode-mesh-lib)\n", mesh->filename, mesh->nboundary,
              mesh->nnonmanifold);
     return 0;
   }
   if (mesh->nfolded) {
     fprintf (stderr,
              "Error: %s: %d edges where the surface folds back onto itself, e.g. between faces %d and %d (0-based): "
-             "the mesh overlaps itself, so inside and outside are not defined (geometry-mesh-lib)\n",
+             "the mesh overlaps itself, so inside and outside are not defined (mccode-mesh-lib)\n",
              mesh->filename, mesh->nfolded, mesh->folded_face[0], mesh->folded_face[1]);
     return 0;
   }
   return 1;
 }
 
-  // per-face property, see geometry-mesh-lib.h
+  // per-face property, see mccode-mesh-lib.h
   #pragma acc routine seq
 double
 mccode_mesh_face_prop (mccode_mesh_struct* mesh, int face, int property, double fallback) {
@@ -2526,6 +2526,6 @@ mccode_mesh_free (mccode_mesh_struct* mesh) {
     #undef fprintf
   #endif
 
-#endif // GEOMETRY_MESH_LIB_C
+#endif // MCCODE_MESH_LIB_C
 
-// end of geometry-mesh-lib.c
+// end of mccode-mesh-lib.c

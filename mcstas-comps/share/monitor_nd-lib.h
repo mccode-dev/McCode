@@ -23,7 +23,7 @@
 *
 *******************************************************************************/
 
-%include "geometry-mesh-lib"
+%include "mccode-mesh-lib"
 
 #ifndef MONITOR_ND_LIB_H
 

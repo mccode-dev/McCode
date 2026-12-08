@@ -19,7 +19,7 @@
 // which each McCode code generator emits once per instrument: this header
 // ahead of all component SHARE sections, and union-lib.c either straight
 // after it or after the SHARE sections.
-%include "geometry-mesh-lib"
+%include "mccode-mesh-lib"
 
 #ifndef UNION_LIB_H
 #define UNION_LIB_H

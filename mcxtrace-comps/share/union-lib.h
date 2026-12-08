@@ -22,7 +22,7 @@
 #ifndef UNION_LIB_H
 #define UNION_LIB_H
 
-%include "geometry-mesh-lib"
+%include "mccode-mesh-lib"
 
 // McXtrace Union structures hold t_Table
 %include "read_table-lib"
