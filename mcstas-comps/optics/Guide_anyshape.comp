@@ -107,7 +107,7 @@ SHARE
 
 DECLARE
 %{
-  gmesh_struct mesh;
+  mccode_mesh_struct mesh;
   t_Table pTable;
   int use_table;
 %}
@@ -115,7 +115,7 @@ DECLARE
 INITIALIZE
 %{
   // initialize the mesh from the file, with the per-face coatings when used
-  if (!gmesh_init_fit (geometry, xwidth, yheight, zdepth, center, file_coatings ? GMESH_PROPS_OPTIONAL : GMESH_PROPS_IGNORE, &mesh))
+  if (!mccode_mesh_init_fit (geometry, xwidth, yheight, zdepth, center, file_coatings ? MCCODE_MESH_PROPS_OPTIONAL : MCCODE_MESH_PROPS_IGNORE, &mesh))
     exit (-1);
 
   /* optionally initialize reflectivity curves */
@@ -149,7 +149,7 @@ TRACE
   int counter = 0;
   /* main loop for multiple reflections */
   #ifdef OPENACC
-  gmesh_struct thread_mesh = mesh;
+  mccode_mesh_struct thread_mesh = mesh;
   #else
   #define thread_mesh mesh
   #endif
@@ -157,13 +157,13 @@ TRACE
     double dt = 0;
     int fi = 0;
     Coords n = { 0, 0, 0 };
-    gmesh_hit hits[GMESH_MAX_HITS];
+    mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS];
     Coords acceleration = coords_set (0, 0, 0);
     if (mcgravitation)
       acceleration = rot_apply (_comp->_rotation_absolute, coords_set (0, -GRAVITY, 0));
 
     // next intersection with the object, along the parabola under gravity
-    intersect = gmesh_intersect_gravity (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), acceleration, 0, hits);
+    intersect = mccode_mesh_intersect_gravity (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), acceleration, 0, hits);
 
     /* exit loop when no intersection forward */
     if (!intersect)
@@ -191,11 +191,11 @@ TRACE
     else {
       double par[] = { R0, Qc, alpha, m, W };
       if (file_coatings) { /* per-face values, parameters as defaults */
-        par[0] = gmesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_R0, R0);
-        par[1] = gmesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_QC, Qc);
-        par[2] = gmesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_ALPHA, alpha);
-        par[3] = gmesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_M, m);
-        par[4] = gmesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_W, W);
+        par[0] = mccode_mesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_R0, R0);
+        par[1] = mccode_mesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_QC, Qc);
+        par[2] = mccode_mesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_ALPHA, alpha);
+        par[3] = mccode_mesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_M, m);
+        par[4] = mccode_mesh_face_prop (&thread_mesh, fi, GUIDE_ANYSHAPE_W, W);
       }
       StdReflecFunc (q, par, &R);
     }
@@ -237,7 +237,7 @@ TRACE
 MCDISPLAY
 %{
   /* display the object */
-  gmesh_display (&mesh);
+  mccode_mesh_display (&mesh);
 %}
 
 END

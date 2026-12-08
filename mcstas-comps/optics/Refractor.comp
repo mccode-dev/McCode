@@ -328,7 +328,7 @@ DECLARE
 %{
   double rho;
   double bc;
-  gmesh_struct mesh;
+  mccode_mesh_struct mesh;
   double mean_n;
   double events;
   double theta1;
@@ -357,11 +357,11 @@ INITIALIZE
     exit (-1);
     #else
     /* off/ply case */
-    if (!gmesh_init_fit (geometry, xwidth, yheight, zdepth, 1, GMESH_PROPS_IGNORE, &mesh)) {
+    if (!mccode_mesh_init_fit (geometry, xwidth, yheight, zdepth, 1, MCCODE_MESH_PROPS_IGNORE, &mesh)) {
       printf ("Refractor: %s: FATAL: invalid OFF/PLY geometry specification for file '%s'.\n", NAME_CURRENT_COMP, geometry);
       exit (-1);
     }
-    if (!gmesh_check_closed (&mesh)) {
+    if (!mccode_mesh_check_closed (&mesh)) {
       fprintf (stderr, "Refractor: %s: the mesh %s is not closed or folds back onto itself (see the error above). Aborting.\n", NAME_CURRENT_COMP, geometry);
       exit (-1);
     }
@@ -397,7 +397,7 @@ TRACE
 
   #ifdef OPENACC
   #ifdef USE_OFF
-  gmesh_struct thread_mesh = mesh;
+  mccode_mesh_struct thread_mesh = mesh;
   #endif
   #else
   #define thread_mesh mesh
@@ -425,8 +425,8 @@ TRACE
     }
     #ifdef USE_OFF
     else if (geometry && strcmp (geometry, "NULL") && strcmp (geometry, "0")) {
-      gmesh_hit first;
-      intersect = gmesh_entry_exit (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t0, &t1, &first);
+      mccode_mesh_hit first;
+      intersect = mccode_mesh_entry_exit (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t0, &t1, &first);
       mesh_inside = intersect == 1;
       // normal of the next hit, oriented as in interoff-lib: opposite to the
       // right-hand rule of the vertex order in the file, unless the mesh was flipped
@@ -740,7 +740,7 @@ MCDISPLAY
     }
     box (0, 0, 0, 4 * radius, 4 * radius, 2 * radius + zdepth, 0, 0, 1, 0);
   } else if (geometry && strcmp (geometry, "NULL") && strcmp (geometry, "0")) {
-    gmesh_display (&mesh);
+    mccode_mesh_display (&mesh);
   }
 %}
 END

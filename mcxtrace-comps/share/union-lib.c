@@ -1447,7 +1447,7 @@ struct lines_to_draw draw_line_with_highest_priority(Coords position1,Coords pos
 
     int volume_index,iterate,permanent_list_length = 0;
     int number_of_solutions;
-    if (max_number_of_solutions < GMESH_MAX_HITS) max_number_of_solutions = GMESH_MAX_HITS; // room for every crossing of a mesh
+    if (max_number_of_solutions < MCCODE_MESH_MAX_HITS) max_number_of_solutions = MCCODE_MESH_MAX_HITS; // room for every crossing of a mesh
     double *temp_intersection=malloc(max_number_of_solutions*sizeof(double));
     if (!temp_intersection) {
       fprintf(stderr,"Failure allocating list in Union function lines_to_draw 1 - Exit!\n");
@@ -1955,7 +1955,7 @@ void union_mcdisplay_polyhedron(int N, struct geometry_struct **Geometries, int 
     for (i=0;i<17;i++) { z[i] = -R*cos(PI*i/16); r[i] = (i==0 || i==16) ? 0 : R*sin(PI*i/16); }
     union_tri_lathe(&t,g->center,coords_set(0,1,0),z,r,17);
   } else if (g->eShape == mesh) {
-    gmesh_struct *m = &g->geometry_parameters.p_mesh_storage->mesh;
+    mccode_mesh_struct *m = &g->geometry_parameters.p_mesh_storage->mesh;
     struct pointer_to_1d_coords_list pts = g->shell_points(g,1); // all vertices, master frame
     for (i=0;i<m->faceSize;i+=m->faceArray[i]+1)
       for (j=1;j<m->faceArray[i]-1;j++) // fan over each polygon
@@ -2623,21 +2623,21 @@ This function was created by Martin Olsen at NBI on september 20, 2018.
 int r_within_mesh(Coords pos,struct geometry_struct *geometry) {
   // Point in mesh test (parity of ray crossings) in the frame of the mesh component
   Coords local_position = rot_apply(geometry->transpose_rotation_matrix, coords_sub(pos, geometry->center));
-  return gmesh_inside(&geometry->geometry_parameters.p_mesh_storage->mesh, local_position);
+  return mccode_mesh_inside(&geometry->geometry_parameters.p_mesh_storage->mesh, local_position);
 }
 
 int sample_mesh_intersect(double *t,int *num_solutions,double *r,double *v,struct geometry_struct *geometry) {
   // Lengths to the intersections with a mesh component, nearest first.
   // Hits slightly before r are kept, so that the surface the ray leaves is found.
-  gmesh_struct *triangle_mesh = &geometry->geometry_parameters.p_mesh_storage->mesh;
-  gmesh_hit hits[GMESH_MAX_HITS];
+  mccode_mesh_struct *triangle_mesh = &geometry->geometry_parameters.p_mesh_storage->mesh;
+  mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS];
   Coords position = rot_apply(geometry->transpose_rotation_matrix, coords_sub(coords_set(r[0], r[1], r[2]), geometry->center));
   Coords direction = rot_apply(geometry->transpose_rotation_matrix, coords_set(v[0], v[1], v[2]));
   int i;
 
   // McXtrace intersect functions return lengths, so trace along the unit direction
   direction = coords_scale(direction, 1.0/coords_len(direction));
-  *num_solutions = gmesh_intersect(triangle_mesh, position, direction, -1e-9*triangle_mesh->length_scale, hits);
+  *num_solutions = mccode_mesh_intersect(triangle_mesh, position, direction, -1e-9*triangle_mesh->length_scale, hits);
   for (i = 0; i < *num_solutions; i++) t[i] = hits[i].time;
   return *num_solutions > 0;
 }
@@ -2692,7 +2692,7 @@ int existence_of_intersection(Coords point1, Coords point2, struct geometry_stru
     Coords vector_between = coords_sub(point2,point1);
     double length_between = coords_len(vector_between);
     double start_point[3],vector_between_v[3];
-    double temp_solution[GMESH_MAX_HITS]; // room for every crossing of a mesh
+    double temp_solution[MCCODE_MESH_MAX_HITS]; // room for every crossing of a mesh
     int number_of_solutions = 0;
 
     start_point[0] = point1.x;start_point[1] = point1.y;start_point[2] = point1.z;
@@ -3858,7 +3858,7 @@ int mesh_overlaps_mesh(struct geometry_struct *geometry1,struct geometry_struct 
     }
     // Secondary check with edges intersecting on faces
     if (geometry1->eShape==mesh){
-      gmesh_struct *mesh1 = &geometry1->geometry_parameters.p_mesh_storage->mesh;
+      mccode_mesh_struct *mesh1 = &geometry1->geometry_parameters.p_mesh_storage->mesh;
       Coords vert1, vert2, vert3;
       for (i = 0; i < mesh1->ntris; i++){
         vert1 = shell_points1.elements[mesh1->tri[3*i]];
@@ -3882,7 +3882,7 @@ int mesh_overlaps_mesh(struct geometry_struct *geometry1,struct geometry_struct 
       }
     }
     if (geometry2->eShape==mesh){
-      gmesh_struct *mesh2 = &geometry2->geometry_parameters.p_mesh_storage->mesh;
+      mccode_mesh_struct *mesh2 = &geometry2->geometry_parameters.p_mesh_storage->mesh;
       Coords vert1, vert2, vert3;
       for (i = 0; i < mesh2->ntris; i++){
         vert1 = shell_points2.elements[mesh2->tri[3*i]];

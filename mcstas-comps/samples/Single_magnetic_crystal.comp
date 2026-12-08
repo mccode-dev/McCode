@@ -504,7 +504,7 @@ SHARE
 DECLARE
 %{
   struct hkl_info_struct hkl_info;
-  gmesh_struct mesh;
+  mccode_mesh_struct mesh;
 %}
 
 INITIALIZE
@@ -546,13 +546,13 @@ INITIALIZE
 
   hkl_info.shape = -1; /* -1:no shape, 0:cyl, 1:box, 2:sphere, 3:any-shape  */
   if (geometry && strlen (geometry) && strcmp (geometry, "NULL") && strcmp (geometry, "0")) {
-    if (gmesh_init_fit (geometry, xwidth, yheight, zdepth, 1, GMESH_PROPS_IGNORE, &mesh))
+    if (mccode_mesh_init_fit (geometry, xwidth, yheight, zdepth, 1, MCCODE_MESH_PROPS_IGNORE, &mesh))
       hkl_info.shape = 3;
     else {
       fprintf (stderr, "Single_magnetic_crystal: %s: can not use the geometry file %s. Aborting.\n", NAME_CURRENT_COMP, geometry);
       exit (-1);
     }
-    if (!gmesh_check_closed (&mesh)) {
+    if (!mccode_mesh_check_closed (&mesh)) {
       fprintf (stderr, "Single_magnetic_crystal: %s: the mesh %s is not closed or folds back onto itself (see the error above). Aborting.\n", NAME_CURRENT_COMP,
                geometry);
       exit (-1);
@@ -626,7 +626,7 @@ TRACE
   else if (hkl_info.shape == 2)
     intersect = sphere_intersect (&t1, &t2, x, y, z, vx, vy, vz, radius);
   else if (hkl_info.shape == 3)
-    intersect = gmesh_entry_exit (&mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t1, &t2, NULL);
+    intersect = mccode_mesh_entry_exit (&mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t1, &t2, NULL);
 
   if (t2 < 0)
     intersect = 0; /* we passed sample volume already */
@@ -654,7 +654,7 @@ TRACE
       else if (hkl_info.shape == 2)
         intersect = sphere_intersect (&t1, &t2, x, y, z, vx, vy, vz, radius);
       else if (hkl_info.shape == 3)
-        intersect = gmesh_entry_exit (&mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t1, &t2, NULL) == 1;
+        intersect = mccode_mesh_entry_exit (&mesh, coords_set (x, y, z), coords_set (vx, vy, vz), &t1, &t2, NULL) == 1;
       if (!intersect || t2 * v < -1e-9 || t1 * v > 1e-9) {
         /* neutron is leaving the sample */
         if (hkl_info.flag_warning < 100)
@@ -923,7 +923,7 @@ MCDISPLAY
   } else if (hkl_info.shape == 2) { /* sphere */
     sphere (0, 0, 0, radius);
   } else if (hkl_info.shape == 3) { /* OFF file */
-    gmesh_display (&mesh);
+    mccode_mesh_display (&mesh);
   }
 %}
 END

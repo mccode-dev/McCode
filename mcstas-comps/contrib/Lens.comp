@@ -225,7 +225,7 @@ DECLARE
   double my_a_v;
   double mean_n;
   double events;
-  gmesh_struct mesh;
+  mccode_mesh_struct mesh;
 %}
 
 INITIALIZE
@@ -245,11 +245,11 @@ INITIALIZE
     exit (-1);
     #else
     /* init the OFF/PLY without centering and scaling */
-    if (!gmesh_init_fit (geometry, 0, 0, 0, 0, GMESH_PROPS_IGNORE, &mesh)) {
+    if (!mccode_mesh_init_fit (geometry, 0, 0, 0, 0, MCCODE_MESH_PROPS_IGNORE, &mesh)) {
       printf ("Lens: %s: FATAL: could not initialize geometry file %s [OFF/PLY]\n", NAME_CURRENT_COMP, geometry);
       exit (-1);
     }
-    if (!gmesh_check_closed (&mesh)) {
+    if (!mccode_mesh_check_closed (&mesh)) {
       fprintf (stderr, "Lens: %s: the mesh %s is not closed or folds back onto itself (see the error above). Aborting.\n", NAME_CURRENT_COMP, geometry);
       exit (-1);
     }
@@ -278,7 +278,7 @@ TRACE
 
   #ifdef OPENACC
   #ifdef USE_OFF
-  gmesh_struct thread_mesh = mesh;
+  mccode_mesh_struct thread_mesh = mesh;
   #endif
   #else
   #define thread_mesh mesh
@@ -291,9 +291,9 @@ TRACE
     nx = ny = nz = 0;
     #ifdef USE_OFF
     if (geometry && strlen (geometry) && strcmp (geometry, "NULL") && strcmp (geometry, "0")) {
-      gmesh_hit hits[GMESH_MAX_HITS];
+      mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS];
       // t_min = 1e-13 s skips the surface the neutron sits on after a refraction or reflection
-      if (gmesh_intersect (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), 1e-13, hits)) {
+      if (mccode_mesh_intersect (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), 1e-13, hits)) {
         dt = hits[0].time;
         // normal oriented as in interoff-lib: opposite to the right-hand rule of
         // the vertex order in the file, unless the mesh was flipped
@@ -389,9 +389,9 @@ TRACE
     nx = ny = nz = 0;
     #ifdef USE_OFF
     if (geometry && strlen (geometry) && strcmp (geometry, "NULL") && strcmp (geometry, "0")) {
-      gmesh_hit hits[GMESH_MAX_HITS];
+      mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS];
       // t_min = 1e-13 s skips the surface the neutron sits on after a refraction or reflection
-      if (gmesh_intersect (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), 1e-13, hits)) {
+      if (mccode_mesh_intersect (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), 1e-13, hits)) {
         dt = hits[0].time;
         // normal oriented as in interoff-lib: opposite to the right-hand rule of
         // the vertex order in the file, unless the mesh was flipped
@@ -500,9 +500,9 @@ TRACE
       nx = ny = nz = 0;
       #ifdef USE_OFF
       if (geometry && strlen (geometry) && strcmp (geometry, "NULL") && strcmp (geometry, "0")) {
-        gmesh_hit hits[GMESH_MAX_HITS];
+        mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS];
         // t_min = 1e-13 s skips the surface the neutron sits on after a refraction or reflection
-        if (gmesh_intersect (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), 1e-13, hits)) {
+        if (mccode_mesh_intersect (&thread_mesh, coords_set (x, y, z), coords_set (vx, vy, vz), 1e-13, hits)) {
           dt = hits[0].time;
           // normal oriented as in interoff-lib: opposite to the right-hand rule of
           // the vertex order in the file, unless the mesh was flipped
@@ -613,7 +613,7 @@ MCDISPLAY
 
   /* draw circles to describe the 2 surfaces */
   if (geometry && strlen (geometry) && strcmp (geometry, "NULL") && strcmp (geometry, "0")) { /* OFF file */
-    gmesh_display (&mesh);
+    mccode_mesh_display (&mesh);
   } else {
     if (r1 && !focus1) { /* sphere1 */
       theta00 = asin (fabs ((radius / 2) / r1));

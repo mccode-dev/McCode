@@ -43,7 +43,7 @@
 // realloc(pointer, 0) may free pointer and return NULL, which would look like
 // a failure.
 static void*
-gmesh_xrealloc (void* pointer, size_t size) {
+mccode_mesh_xrealloc (void* pointer, size_t size) {
   void* result;
   if (size == 0) {
     size = 1;
@@ -58,7 +58,7 @@ gmesh_xrealloc (void* pointer, size_t size) {
 
 // calloc of count elements of size bytes (all zero) that exits on failure
 static void*
-gmesh_xcalloc (size_t count, size_t size) {
+mccode_mesh_xcalloc (size_t count, size_t size) {
   void* result;
   if (count == 0) {
     count = 1;
@@ -73,7 +73,7 @@ gmesh_xcalloc (size_t count, size_t size) {
 
 // 1 when extension (may be NULL) equals lower or upper, e.g. ".stl" or ".STL"
 static int
-gmesh_is_extension (const char* extension, const char* lower, const char* upper) {
+mccode_mesh_is_extension (const char* extension, const char* lower, const char* upper) {
   if (!extension)
     return 0;
   if (!strcmp (extension, lower))
@@ -83,7 +83,7 @@ gmesh_is_extension (const char* extension, const char* lower, const char* upper)
 
 // the unsigned 32 bit integer stored little endian in bytes[0..3]
 static uint32_t
-gmesh_uint32_le (const unsigned char* bytes) {
+mccode_mesh_uint32_le (const unsigned char* bytes) {
   uint32_t value = (uint32_t)bytes[0];
   value |= (uint32_t)bytes[1] << 8;
   value |= (uint32_t)bytes[2] << 16;
@@ -91,27 +91,27 @@ gmesh_uint32_le (const unsigned char* bytes) {
   return value;
 }
 
-// One polygon of a gmesh_raw: nverts pointers into gmesh_raw.verts, and the
+// One polygon of a mccode_mesh_raw: nverts pointers into mccode_mesh_raw.verts, and the
 // nprops optional numbers given for it in the file (OFF: numbers after the
 // vertex indices, PLY: scalar face properties), e.g. m, alpha, W of a guide
 // wall as in interoff-lib.
-typedef struct gmesh_polygon {
+typedef struct mccode_mesh_polygon {
   int nverts;
   Coords** verts;
   int nprops;
   double* props;
-} gmesh_polygon;
+} mccode_mesh_polygon;
 
 // Raw geometry as read from a file, before welding and triangulation.
 // A file is read twice: the counting pass (counting = 1) only counts the
 // vertices, polygons, polygon corners and properties. The arrays are then
 // allocated with exactly these sizes and the second pass fills them.
-typedef struct gmesh_raw {
+typedef struct mccode_mesh_raw {
   int counting;
   int keep_props; // 0: per-face properties in the file are skipped
   Coords* verts;
   int nverts;
-  gmesh_polygon* faces;
+  mccode_mesh_polygon* faces;
   int nfaces;
   Coords** corners; // storage for the vertex pointers of all polygons
   int ncorners;
@@ -119,13 +119,13 @@ typedef struct gmesh_raw {
   int nprops;
   char* line; // line buffer, holds the longest line of the file
   int line_cap;
-} gmesh_raw;
+} mccode_mesh_raw;
 
 // allocate raw->line to hold the longest line of file, from the current
 // position to the end of the file. Lines of binary data longer than
 // INT_MAX-1 are allowed, but only their first INT_MAX-1 characters are kept.
 static void
-gmesh_alloc_line (FILE* file, gmesh_raw* raw) {
+mccode_mesh_alloc_line (FILE* file, mccode_mesh_raw* raw) {
   long start = ftell (file);
   long length = 0;
   long longest = 0;
@@ -146,17 +146,17 @@ gmesh_alloc_line (FILE* file, gmesh_raw* raw) {
     longest = INT_MAX - 1;
   fseek (file, start, SEEK_SET);
   raw->line_cap = (int)longest + 1;
-  raw->line = gmesh_xrealloc (NULL, raw->line_cap);
+  raw->line = mccode_mesh_xrealloc (NULL, raw->line_cap);
 }
 
 // read the rest of the current line of file into raw->line (without '\n').
 // Returns the line length, -1 at EOF with nothing read.
 static int
-gmesh_readline (FILE* file, gmesh_raw* raw) {
+mccode_mesh_readline (FILE* file, mccode_mesh_raw* raw) {
   int length = 0;
   int character;
   if (!raw->line) {
-    gmesh_alloc_line (file, raw);
+    mccode_mesh_alloc_line (file, raw);
   }
   character = fgetc (file);
   while (character != EOF && character != '\n') {
@@ -174,7 +174,7 @@ gmesh_readline (FILE* file, gmesh_raw* raw) {
 
 // append the vertex (x, y, z) to raw (only counted in the counting pass)
 static void
-gmesh_raw_vertex (gmesh_raw* raw, double x, double y, double z) {
+mccode_mesh_raw_vertex (mccode_mesh_raw* raw, double x, double y, double z) {
   if (!raw->counting) {
     raw->verts[raw->nverts] = coords_set (x, y, z);
   }
@@ -184,10 +184,10 @@ gmesh_raw_vertex (gmesh_raw* raw, double x, double y, double z) {
 // start a new polygon with vertex_count corners. Returns the array where the
 // reader stores its vertex_count vertex pointers, NULL in the counting pass.
 static Coords**
-gmesh_raw_face (gmesh_raw* raw, int vertex_count) {
+mccode_mesh_raw_face (mccode_mesh_raw* raw, int vertex_count) {
   Coords** corners = NULL;
   if (!raw->counting) {
-    gmesh_polygon* face = &raw->faces[raw->nfaces];
+    mccode_mesh_polygon* face = &raw->faces[raw->nfaces];
     face->nverts = vertex_count;
     face->verts = &raw->corners[raw->ncorners];
     face->nprops = 0;
@@ -202,7 +202,7 @@ gmesh_raw_face (gmesh_raw* raw, int vertex_count) {
 // append one property value to the most recently started polygon
 // (ignored when raw->keep_props is 0)
 static void
-gmesh_raw_prop (gmesh_raw* raw, double value) {
+mccode_mesh_raw_prop (mccode_mesh_raw* raw, double value) {
   if (!raw->keep_props)
     return;
   if (!raw->counting) {
@@ -215,11 +215,11 @@ gmesh_raw_prop (gmesh_raw* raw, double value) {
 // after the counting pass: allocate the arrays with the counted sizes and
 // reset the counts for the filling pass
 static void
-gmesh_raw_alloc (gmesh_raw* raw) {
-  raw->verts = gmesh_xrealloc (NULL, raw->nverts * sizeof (Coords));
-  raw->faces = gmesh_xrealloc (NULL, raw->nfaces * sizeof (gmesh_polygon));
-  raw->corners = gmesh_xrealloc (NULL, raw->ncorners * sizeof (Coords*));
-  raw->props = gmesh_xrealloc (NULL, raw->nprops * sizeof (double));
+mccode_mesh_raw_alloc (mccode_mesh_raw* raw) {
+  raw->verts = mccode_mesh_xrealloc (NULL, raw->nverts * sizeof (Coords));
+  raw->faces = mccode_mesh_xrealloc (NULL, raw->nfaces * sizeof (mccode_mesh_polygon));
+  raw->corners = mccode_mesh_xrealloc (NULL, raw->ncorners * sizeof (Coords*));
+  raw->props = mccode_mesh_xrealloc (NULL, raw->nprops * sizeof (double));
   raw->nverts = 0;
   raw->nfaces = 0;
   raw->ncorners = 0;
@@ -227,16 +227,16 @@ gmesh_raw_alloc (gmesh_raw* raw) {
   raw->counting = 0;
 }
 
-// free the arrays held by raw and reset it to an empty gmesh_raw
+// free the arrays held by raw and reset it to an empty mccode_mesh_raw
 // (raw itself is not freed, it lives on the caller's stack)
 static void
-gmesh_raw_free (gmesh_raw* raw) {
+mccode_mesh_raw_free (mccode_mesh_raw* raw) {
   free (raw->verts);
   free (raw->faces);
   free (raw->corners);
   free (raw->props);
   free (raw->line);
-  memset (raw, 0, sizeof (gmesh_raw));
+  memset (raw, 0, sizeof (mccode_mesh_raw));
 }
 
 // ==========================================================================
@@ -245,7 +245,7 @@ gmesh_raw_free (gmesh_raw* raw) {
 
 // 1 when index is a whole number in [0, count), else 0
 static int
-gmesh_valid_index (double index, long count) {
+mccode_mesh_valid_index (double index, long count) {
   if (index < 0)
     return 0;
   if (index >= count)
@@ -256,7 +256,7 @@ gmesh_valid_index (double index, long count) {
 // read an OFF file (also COFF, NOFF, STOFF, ...) into raw.
 // Returns 1 on success, 0 on error (with a message).
 static int
-gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
+mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
   int length;
   long nvertices = 0;
   long nfaces = 0;
@@ -268,9 +268,9 @@ gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
   char* text = NULL; // a line without leading blanks
 
   // skip blank lines before the header
-  length = gmesh_readline (file, raw);
+  length = mccode_mesh_readline (file, raw);
   while (length >= 0 && strspn (raw->line, " \t\r") == (size_t)length) {
-    length = gmesh_readline (file, raw);
+    length = mccode_mesh_readline (file, raw);
   }
   if (length < 0) {
     fprintf (stderr, "Error: empty file %s (geometry-mesh-lib)\n", filename);
@@ -294,7 +294,7 @@ gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
   extra = (keyword != header);
   // the counts are either on the header line or on the next non-comment line
   if (sscanf (keyword + 3, "%ld %ld", &nvertices, &nfaces) != 2) {
-    for (length = gmesh_readline (file, raw); length >= 0; length = gmesh_readline (file, raw)) {
+    for (length = mccode_mesh_readline (file, raw); length >= 0; length = mccode_mesh_readline (file, raw)) {
       text = raw->line + strspn (raw->line, " \t\r");
       if (text[0] != '#' && text[0] != '\0')
         break;
@@ -313,7 +313,7 @@ gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
     int result = fscanf (file, "%lg %lg %lg", &x, &y, &z);
     // fscanf returns 0 on a non-number, i.e. a comment line: skip it
     while (result == 0) {
-      gmesh_readline (file, raw);
+      mccode_mesh_readline (file, raw);
       result = fscanf (file, "%lg %lg %lg", &x, &y, &z);
     }
     if (result != 3) {
@@ -321,9 +321,9 @@ gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
       return 0;
     }
     if (extra) {
-      gmesh_readline (file, raw);
+      mccode_mesh_readline (file, raw);
     }
-    gmesh_raw_vertex (raw, x, y, z);
+    mccode_mesh_raw_vertex (raw, x, y, z);
   }
   for (i = 0; i < nfaces; i++) {
     int count, j;
@@ -331,18 +331,18 @@ gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
     Coords** corners;
     int result = fscanf (file, "%d", &count);
     while (result == 0) {
-      gmesh_readline (file, raw);
+      mccode_mesh_readline (file, raw);
       result = fscanf (file, "%d", &count);
     }
     if (result != 1 || count < 1) {
       fprintf (stderr, "Error: %s: can not read face %ld (geometry-mesh-lib)\n", filename, i);
       return 0;
     }
-    corners = gmesh_raw_face (raw, count);
+    corners = mccode_mesh_raw_face (raw, count);
     for (j = 0; j < count; j++) {
       int valid = (fscanf (file, "%lg", &index) == 1);
       if (valid) {
-        valid = gmesh_valid_index (index, nvertices);
+        valid = mccode_mesh_valid_index (index, nvertices);
       }
       if (!valid) {
         fprintf (stderr, "Error: %s: invalid vertex index #%d of face %ld (geometry-mesh-lib)\n", filename, j, i);
@@ -353,7 +353,7 @@ gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
       }
     }
     // optional per-face numbers until the end of the line or a '#' comment
-    if (gmesh_readline (file, raw) > 0) {
+    if (mccode_mesh_readline (file, raw) > 0) {
       char* position = raw->line;
       char* end;
       char* hash = strchr (raw->line, '#');
@@ -363,7 +363,7 @@ gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
       }
       value = strtod (position, &end);
       while (end != position) {
-        gmesh_raw_prop (raw, value);
+        mccode_mesh_raw_prop (raw, value);
         position = end;
         value = strtod (position, &end);
       }
@@ -379,7 +379,7 @@ gmesh_read_off (FILE* file, char* filename, gmesh_raw* raw) {
 // read an ASCII or binary STL file into raw.
 // Returns 1 on success, 0 on error (with a message).
 static int
-gmesh_read_stl (char* filename, gmesh_raw* raw) {
+mccode_mesh_read_stl (char* filename, mccode_mesh_raw* raw) {
   FILE* file = Open_File (filename, "rb", NULL);
   unsigned char head[84];
   long size;
@@ -392,7 +392,7 @@ gmesh_read_stl (char* filename, gmesh_raw* raw) {
   size = ftell (file);
   fseek (file, 0, SEEK_SET);
   if (size >= 84 && fread (head, 1, 84, file) == 84) {
-    ntriangles = (long)gmesh_uint32_le (head + 80);
+    ntriangles = (long)mccode_mesh_uint32_le (head + 80);
     // binary when the size matches exactly, whatever the header says
     if (size == 84 + 50 * ntriangles) {
       binary = 1;
@@ -424,12 +424,12 @@ gmesh_read_stl (char* filename, gmesh_raw* raw) {
       }
       // little endian float32 coordinates, after the normal
       for (k = 0; k < 9; k++) {
-        uint32_t bits = gmesh_uint32_le (record + 12 + 4 * k);
+        uint32_t bits = mccode_mesh_uint32_le (record + 12 + 4 * k);
         memcpy (&xyz[k], &bits, 4);
       }
-      corners = gmesh_raw_face (raw, 3);
+      corners = mccode_mesh_raw_face (raw, 3);
       for (k = 0; k < 3; k++) {
-        gmesh_raw_vertex (raw, xyz[3 * k], xyz[3 * k + 1], xyz[3 * k + 2]);
+        mccode_mesh_raw_vertex (raw, xyz[3 * k], xyz[3 * k + 1], xyz[3 * k + 2]);
         if (corners) {
           corners[k] = &raw->verts[raw->nverts - 1];
         }
@@ -439,7 +439,7 @@ gmesh_read_stl (char* filename, gmesh_raw* raw) {
     int nloop = 0;
     int first = 0;
     fseek (file, 0, SEEK_SET);
-    while (gmesh_readline (file, raw) >= 0) {
+    while (mccode_mesh_readline (file, raw) >= 0) {
       char* text = raw->line + strspn (raw->line, " \t");
       if (!strncmp (text, "outer", 5)) {
         first = raw->nverts;
@@ -451,12 +451,12 @@ gmesh_read_stl (char* filename, gmesh_raw* raw) {
           fclose (file);
           return 0;
         }
-        gmesh_raw_vertex (raw, x, y, z);
+        mccode_mesh_raw_vertex (raw, x, y, z);
         nloop++;
       } else if (!strncmp (text, "endloop", 7)) {
         if (nloop >= 1) {
           int k;
-          Coords** corners = gmesh_raw_face (raw, nloop);
+          Coords** corners = mccode_mesh_raw_face (raw, nloop);
           if (corners) {
             for (k = 0; k < nloop; k++) {
               corners[k] = &raw->verts[first + k];
@@ -480,26 +480,26 @@ gmesh_read_stl (char* filename, gmesh_raw* raw) {
 // PLY reader (ascii and binary)
 // ==========================================================================
 
-typedef struct gmesh_ply_prop {
+typedef struct mccode_mesh_ply_prop {
   char name[64];
   int type; // scalar type, or item type for lists
   int list; // 1 for list properties
   int count_type; // count type for lists
-} gmesh_ply_prop;
+} mccode_mesh_ply_prop;
 
-typedef struct gmesh_ply_elem {
+typedef struct mccode_mesh_ply_elem {
   char name[64];
   long count;
   int nprop;
-  gmesh_ply_prop prop[32];
-} gmesh_ply_elem;
+  mccode_mesh_ply_prop prop[32];
+} mccode_mesh_ply_elem;
 
 // type codes: size in bytes, sign/float encoded
 enum { GMP_I8 = 1, GMP_U8, GMP_I16, GMP_U16, GMP_I32, GMP_U32, GMP_F32, GMP_F64 };
 
 // type code of a PLY type name, 0 when unknown
 static int
-gmesh_ply_type (const char* name) {
+mccode_mesh_ply_type (const char* name) {
   if (!strcmp (name, "char") || !strcmp (name, "int8"))
     return GMP_I8;
   if (!strcmp (name, "uchar") || !strcmp (name, "uint8"))
@@ -521,7 +521,7 @@ gmesh_ply_type (const char* name) {
 
 // size in bytes of a value of the given type code
 static int
-gmesh_ply_size (int type) {
+mccode_mesh_ply_size (int type) {
   if (type <= GMP_U8)
     return 1;
   if (type <= GMP_U16)
@@ -534,7 +534,7 @@ gmesh_ply_size (int type) {
 // format code of a PLY format name: 0 ascii, 1 binary little endian,
 // 2 binary big endian, -1 when unknown
 static int
-gmesh_ply_format (const char* name) {
+mccode_mesh_ply_format (const char* name) {
   if (!strcmp (name, "ascii"))
     return 0;
   if (!strcmp (name, "binary_little_endian"))
@@ -545,11 +545,11 @@ gmesh_ply_format (const char* name) {
 }
 
 // read one value of the given type code from file into *value, in the given
-// format code (see gmesh_ply_format). Returns 1 on success, 0 on error.
+// format code (see mccode_mesh_ply_format). Returns 1 on success, 0 on error.
 static int
-gmesh_ply_value (FILE* file, int format, int type, double* value) {
+mccode_mesh_ply_value (FILE* file, int format, int type, double* value) {
   unsigned char bytes[8];
-  int size = gmesh_ply_size (type);
+  int size = mccode_mesh_ply_size (type);
   int k;
   uint16_t one = 1;
   unsigned char first_byte;
@@ -621,13 +621,13 @@ gmesh_ply_value (FILE* file, int format, int type, double* value) {
 // read an ASCII or binary PLY file into raw.
 // Returns 1 on success, 0 on error (with a message).
 static int
-gmesh_read_ply (FILE* file, char* filename, gmesh_raw* raw) {
-  gmesh_ply_elem elements[16];
+mccode_mesh_read_ply (FILE* file, char* filename, mccode_mesh_raw* raw) {
+  mccode_mesh_ply_elem elements[16];
   int nelements = 0;
   int format = -1;
   int e;
   long nvertices = -1;
-  while (gmesh_readline (file, raw) >= 0) {
+  while (mccode_mesh_readline (file, raw) >= 0) {
     char a[64] = "", b[64] = "", c[64] = "", d[64] = "";
     int nwords = sscanf (raw->line, "%63s %63s %63s %63s", a, b, c, d);
     if (nwords < 1)
@@ -635,13 +635,13 @@ gmesh_read_ply (FILE* file, char* filename, gmesh_raw* raw) {
     if (!strcmp (a, "end_header"))
       break;
     if (!strcmp (a, "format")) {
-      format = gmesh_ply_format (b);
+      format = mccode_mesh_ply_format (b);
       if (format < 0) {
         fprintf (stderr, "Error: %s: unknown PLY format '%s' (geometry-mesh-lib)\n", filename, b);
         return 0;
       }
     } else if (!strcmp (a, "element")) {
-      gmesh_ply_elem* element;
+      mccode_mesh_ply_elem* element;
       if (nelements >= 16) {
         fprintf (stderr, "Error: %s: too many PLY elements (geometry-mesh-lib)\n", filename);
         return 0;
@@ -652,8 +652,8 @@ gmesh_read_ply (FILE* file, char* filename, gmesh_raw* raw) {
       element->nprop = 0;
       nelements++;
     } else if (!strcmp (a, "property") && nelements) {
-      gmesh_ply_elem* element = &elements[nelements - 1];
-      gmesh_ply_prop* property;
+      mccode_mesh_ply_elem* element = &elements[nelements - 1];
+      mccode_mesh_ply_prop* property;
       int unknown_type;
       if (element->nprop >= 32) {
         fprintf (stderr, "Error: %s: too many PLY properties (geometry-mesh-lib)\n", filename);
@@ -664,14 +664,14 @@ gmesh_read_ply (FILE* file, char* filename, gmesh_raw* raw) {
       if (!strcmp (b, "list")) {
         char name[64] = "";
         property->list = 1;
-        property->count_type = gmesh_ply_type (c);
-        property->type = gmesh_ply_type (d);
+        property->count_type = mccode_mesh_ply_type (c);
+        property->type = mccode_mesh_ply_type (d);
         sscanf (raw->line, "%*s %*s %*s %*s %63s", name);
         strcpy (property->name, name);
       } else {
         property->list = 0;
         property->count_type = 0;
-        property->type = gmesh_ply_type (b);
+        property->type = mccode_mesh_ply_type (b);
         snprintf (property->name, sizeof (property->name), "%s", c);
       }
       unknown_type = !property->type;
@@ -690,7 +690,7 @@ gmesh_read_ply (FILE* file, char* filename, gmesh_raw* raw) {
   }
 
   for (e = 0; e < nelements; e++) {
-    gmesh_ply_elem* element = &elements[e];
+    mccode_mesh_ply_elem* element = &elements[e];
     int is_vertex = !strcmp (element->name, "vertex");
     int is_face = !strcmp (element->name, "face");
     int x_index = -1, y_index = -1, z_index = -1, list_index = -1, k;
@@ -739,17 +739,17 @@ gmesh_read_ply (FILE* file, char* filename, gmesh_raw* raw) {
       double scalars[32];
       int nscalars = 0;
       for (k = 0; k < element->nprop; k++) {
-        gmesh_ply_prop* property = &element->prop[k];
+        mccode_mesh_ply_prop* property = &element->prop[k];
         double value;
         if (property->list) {
           long nitems, j;
-          if (!gmesh_ply_value (file, format, property->count_type, &value))
+          if (!mccode_mesh_ply_value (file, format, property->count_type, &value))
             goto truncated;
           nitems = (long)value;
           if (is_face && k == list_index) {
-            Coords** corners = gmesh_raw_face (raw, (int)nitems);
+            Coords** corners = mccode_mesh_raw_face (raw, (int)nitems);
             for (j = 0; j < nitems; j++) {
-              if (!gmesh_ply_value (file, format, property->type, &value))
+              if (!mccode_mesh_ply_value (file, format, property->type, &value))
                 goto truncated;
               if (value < 0 || value >= nvertices) {
                 fprintf (stderr, "Error: %s: invalid vertex index %g in face %ld (geometry-mesh-lib)\n", filename, value, i);
@@ -761,12 +761,12 @@ gmesh_read_ply (FILE* file, char* filename, gmesh_raw* raw) {
             }
           } else {
             for (j = 0; j < nitems; j++) {
-              if (!gmesh_ply_value (file, format, property->type, &value))
+              if (!mccode_mesh_ply_value (file, format, property->type, &value))
                 goto truncated;
             }
           }
         } else {
-          if (!gmesh_ply_value (file, format, property->type, &value))
+          if (!mccode_mesh_ply_value (file, format, property->type, &value))
             goto truncated;
           if (is_vertex) {
             if (k == x_index) {
@@ -785,11 +785,11 @@ gmesh_read_ply (FILE* file, char* filename, gmesh_raw* raw) {
         }
       }
       if (is_vertex) {
-        gmesh_raw_vertex (raw, xyz[0], xyz[1], xyz[2]);
+        mccode_mesh_raw_vertex (raw, xyz[0], xyz[1], xyz[2]);
       }
       if (is_face) {
         for (k = 0; k < nscalars; k++) {
-          gmesh_raw_prop (raw, scalars[k]);
+          mccode_mesh_raw_prop (raw, scalars[k]);
         }
       }
     }
@@ -806,7 +806,7 @@ truncated:
 
 // 64 bit hash finaliser (MurmurHash3 fmix64)
 static uint64_t
-gmesh_mix (uint64_t hash) {
+mccode_mesh_mix (uint64_t hash) {
   hash ^= hash >> 33;
   hash *= 0xff51afd7ed558ccdULL;
   hash ^= hash >> 33;
@@ -817,45 +817,45 @@ gmesh_mix (uint64_t hash) {
 
 // edge table entry: undirected edge (a < b), number of uses n, direction sum
 // dir (+1 per use as a->b, -1 per use as b->a) and the first two triangles
-typedef struct gmesh_edge {
+typedef struct mccode_mesh_edge {
   int a, b;
   int n;
   int dir;
   int t0, t1;
-} gmesh_edge;
+} mccode_mesh_edge;
 
 // open addressing hash table of edges: cap entries (a power of 2), n used
-typedef struct gmesh_etab {
-  gmesh_edge* e;
+typedef struct mccode_mesh_etab {
+  mccode_mesh_edge* e;
   int cap, n;
-} gmesh_etab;
+} mccode_mesh_etab;
 
 // allocate an empty edge table for up to nedges edges, at most about half
 // full so that the probe sequences stay short
 static void
-gmesh_etab_alloc (gmesh_etab* table, int nedges) {
+mccode_mesh_etab_alloc (mccode_mesh_etab* table, int nedges) {
   table->cap = 16;
   while (table->cap < 2 * nedges + 16) {
     table->cap *= 2;
   }
-  table->e = gmesh_xcalloc (table->cap, sizeof (gmesh_edge));
+  table->e = mccode_mesh_xcalloc (table->cap, sizeof (mccode_mesh_edge));
   table->n = 0;
 }
 
 // the entry of the undirected edge (vertex_a, vertex_b) in table, added
 // with n = 0 when the edge is not in the table yet
-static gmesh_edge*
-gmesh_edge_get (gmesh_etab* table, int vertex_a, int vertex_b) {
+static mccode_mesh_edge*
+mccode_mesh_edge_get (mccode_mesh_etab* table, int vertex_a, int vertex_b) {
   int low = vertex_a;
   int high = vertex_b;
   uint64_t hash;
   int i;
-  gmesh_edge* edge;
+  mccode_mesh_edge* edge;
   if (vertex_b < vertex_a) {
     low = vertex_b;
     high = vertex_a;
   }
-  hash = gmesh_mix ((uint64_t)low * 0x9E3779B97F4A7C15ULL ^ (uint64_t)high);
+  hash = mccode_mesh_mix ((uint64_t)low * 0x9E3779B97F4A7C15ULL ^ (uint64_t)high);
   i = (int)(hash & (uint64_t)(table->cap - 1));
   while (table->e[i].n) {
     if (table->e[i].a == low && table->e[i].b == high)
@@ -874,14 +874,14 @@ gmesh_edge_get (gmesh_etab* table, int vertex_a, int vertex_b) {
 
 // build the edge table of the ntriangles triangles in triangles[3*ntriangles]
 static void
-gmesh_etab_build (gmesh_etab* table, int* triangles, int ntriangles) {
+mccode_mesh_etab_build (mccode_mesh_etab* table, int* triangles, int ntriangles) {
   int i, k;
-  gmesh_etab_alloc (table, 3 * ntriangles);
+  mccode_mesh_etab_alloc (table, 3 * ntriangles);
   for (i = 0; i < ntriangles; i++) {
     for (k = 0; k < 3; k++) {
       int a = triangles[3 * i + k];
       int b = triangles[3 * i + (k + 1) % 3];
-      gmesh_edge* edge = gmesh_edge_get (table, a, b);
+      mccode_mesh_edge* edge = mccode_mesh_edge_get (table, a, b);
       if (edge->n == 0) {
         edge->t0 = i;
       } else if (edge->n == 1) {
@@ -904,7 +904,7 @@ gmesh_etab_build (gmesh_etab* table, int* triangles, int ntriangles) {
 // normal of the polygon vertices[indices[0..count-1]] by Newell's method,
 // right-handed with respect to the vertex order; its length is twice the area
 static Coords
-gmesh_newell (Coords* vertices, int* indices, int count) {
+mccode_mesh_newell (Coords* vertices, int* indices, int count) {
   Coords normal = coords_set (0, 0, 0);
   int i;
   int previous = count - 1;
@@ -921,7 +921,7 @@ gmesh_newell (Coords* vertices, int* indices, int count) {
 
 // append the triangle (a, b, c) to triangles, which has room for it
 static void
-gmesh_add_triangle (int* triangles, int* triangle_count, int a, int b, int c) {
+mccode_mesh_add_triangle (int* triangles, int* triangle_count, int a, int b, int c) {
   int n = *triangle_count;
   triangles[3 * n] = a;
   triangles[3 * n + 1] = b;
@@ -932,7 +932,7 @@ gmesh_add_triangle (int* triangles, int* triangle_count, int a, int b, int c) {
 // twice the signed area of the 2D triangle (a, b, point) with coordinates
 // x[], y[]: positive when point lies to the left of the edge a->b
 static double
-gmesh_turn (double* x, double* y, int a, int b, int point) {
+mccode_mesh_turn (double* x, double* y, int a, int b, int point) {
   return (x[b] - x[a]) * (y[point] - y[a]) - (y[b] - y[a]) * (x[point] - x[a]);
 }
 
@@ -940,7 +940,7 @@ gmesh_turn (double* x, double* y, int a, int b, int point) {
 // (welded, no repeats). Appends the triangles to *triangles, of *capacity
 // triangles, grown as needed. Returns the number of triangles added.
 static int
-gmesh_triangulate (Coords* vertices, int* indices, int count, int** triangles, int* triangle_count, int* capacity) {
+mccode_mesh_triangulate (Coords* vertices, int* indices, int count, int** triangles, int* triangle_count, int* capacity) {
   int added = 0;
   int i;
   if (count < 3)
@@ -952,14 +952,14 @@ gmesh_triangulate (Coords* vertices, int* indices, int count, int** triangles, i
     while (*triangle_count + count > *capacity) {
       *capacity *= 2;
     }
-    *triangles = gmesh_xrealloc (*triangles, 3 * (*capacity) * sizeof (int));
+    *triangles = mccode_mesh_xrealloc (*triangles, 3 * (*capacity) * sizeof (int));
   }
   if (count == 3) {
-    gmesh_add_triangle (*triangles, triangle_count, indices[0], indices[1], indices[2]);
+    mccode_mesh_add_triangle (*triangles, triangle_count, indices[0], indices[1], indices[2]);
     return 1;
   }
   {
-    Coords normal = gmesh_newell (vertices, indices, count);
+    Coords normal = mccode_mesh_newell (vertices, indices, count);
     double ax = fabs (normal.x);
     double ay = fabs (normal.y);
     double az = fabs (normal.z);
@@ -967,9 +967,9 @@ gmesh_triangulate (Coords* vertices, int* indices, int count, int** triangles, i
     int px, py; // the two coordinates of the projection plane
     int remaining = count;
     int guard = 0;
-    int* corner = gmesh_xrealloc (NULL, count * sizeof (int)); // corners not clipped yet
-    double* X = gmesh_xrealloc (NULL, count * sizeof (double));
-    double* Y = gmesh_xrealloc (NULL, count * sizeof (double));
+    int* corner = mccode_mesh_xrealloc (NULL, count * sizeof (int)); // corners not clipped yet
+    double* X = mccode_mesh_xrealloc (NULL, count * sizeof (double));
+    double* Y = mccode_mesh_xrealloc (NULL, count * sizeof (double));
     // project on the plane most perpendicular to the normal
     if (az >= ax && az >= ay) {
       px = 0;
@@ -1004,7 +1004,7 @@ gmesh_triangulate (Coords* vertices, int* indices, int count, int** triangles, i
         int ic = corner[(i + 1) % remaining];
         int j;
         // reflex or flat corner
-        if (gmesh_turn (X, Y, ia, ib, ic) * sign <= 0)
+        if (mccode_mesh_turn (X, Y, ia, ib, ic) * sign <= 0)
           continue;
         // no other vertex inside the ear
         for (j = 0; j < remaining; j++) {
@@ -1014,13 +1014,13 @@ gmesh_triangulate (Coords* vertices, int* indices, int count, int** triangles, i
             continue;
           if (ip == ic)
             continue;
-          inside = (gmesh_turn (X, Y, ia, ib, ip) * sign >= 0 && gmesh_turn (X, Y, ib, ic, ip) * sign >= 0);
-          if (inside && gmesh_turn (X, Y, ic, ia, ip) * sign >= 0)
+          inside = (mccode_mesh_turn (X, Y, ia, ib, ip) * sign >= 0 && mccode_mesh_turn (X, Y, ib, ic, ip) * sign >= 0);
+          if (inside && mccode_mesh_turn (X, Y, ic, ia, ip) * sign >= 0)
             break;
         }
         if (j < remaining)
           continue;
-        gmesh_add_triangle (*triangles, triangle_count, indices[ia], indices[ib], indices[ic]);
+        mccode_mesh_add_triangle (*triangles, triangle_count, indices[ia], indices[ib], indices[ic]);
         added++;
         for (j = i; j < remaining - 1; j++) {
           corner[j] = corner[j + 1];
@@ -1034,7 +1034,7 @@ gmesh_triangulate (Coords* vertices, int* indices, int count, int** triangles, i
       guard++;
     }
     for (i = 1; i + 1 < remaining; i++) {
-      gmesh_add_triangle (*triangles, triangle_count, indices[corner[0]], indices[corner[i]], indices[corner[i + 1]]);
+      mccode_mesh_add_triangle (*triangles, triangle_count, indices[corner[0]], indices[corner[i]], indices[corner[i + 1]]);
       added++;
     }
     free (corner);
@@ -1047,7 +1047,7 @@ gmesh_triangulate (Coords* vertices, int* indices, int count, int** triangles, i
 // integer key of point for welding: the coordinates rounded to multiples of
 // tolerance, or the bits of the coordinates when tolerance is 0
 static void
-gmesh_quantize (Coords point, double tolerance, int64_t key[3]) {
+mccode_mesh_quantize (Coords point, double tolerance, int64_t key[3]) {
   if (tolerance > 0) {
     key[0] = (int64_t)llround (point.x / tolerance);
     key[1] = (int64_t)llround (point.y / tolerance);
@@ -1061,7 +1061,7 @@ gmesh_quantize (Coords point, double tolerance, int64_t key[3]) {
 
 // reverse the vertex order (and the normal) of a triangle of mesh
 static void
-gmesh_flip_triangle (gmesh_struct* mesh, int triangle) {
+mccode_mesh_flip_triangle (mccode_mesh_struct* mesh, int triangle) {
   int swap = mesh->tri[3 * triangle + 1];
   mesh->tri[3 * triangle + 1] = mesh->tri[3 * triangle + 2];
   mesh->tri[3 * triangle + 2] = swap;
@@ -1070,7 +1070,7 @@ gmesh_flip_triangle (gmesh_struct* mesh, int triangle) {
 
 // 1 when a triangle of mesh runs along the edge from -> to in this direction
 static int
-gmesh_tri_has_edge (gmesh_struct* mesh, int triangle, int from, int to) {
+mccode_mesh_tri_has_edge (mccode_mesh_struct* mesh, int triangle, int from, int to) {
   int k;
   for (k = 0; k < 3; k++) {
     if (mesh->tri[3 * triangle + k] == from && mesh->tri[3 * triangle + (k + 1) % 3] == to)
@@ -1081,7 +1081,7 @@ gmesh_tri_has_edge (gmesh_struct* mesh, int triangle, int from, int to) {
 
 // the vertex of mesh farthest from point, and its distance in *distance
 static Coords
-gmesh_farthest_vertex (gmesh_struct* mesh, Coords point, double* distance) {
+mccode_mesh_farthest_vertex (mccode_mesh_struct* mesh, Coords point, double* distance) {
   Coords farthest = point;
   int i;
   *distance = -1;
@@ -1095,17 +1095,17 @@ gmesh_farthest_vertex (gmesh_struct* mesh, Coords point, double* distance) {
   return farthest;
 }
 
-// polygons as sorted vertex lists ([n i1 .. in] at gmesh_sort_key_start[face]),
-// used by gmesh_cmp_faces while sorting with qsort
-static int* gmesh_sort_keys;
-static int* gmesh_sort_key_start;
+// polygons as sorted vertex lists ([n i1 .. in] at mccode_mesh_sort_key_start[face]),
+// used by mccode_mesh_cmp_faces while sorting with qsort
+static int* mccode_mesh_sort_keys;
+static int* mccode_mesh_sort_key_start;
 
 // qsort comparison of two polygon numbers by their sorted vertex lists:
 // the number of vertices first, then the vertices in order
 static int
-gmesh_cmp_faces (const void* first, const void* second) {
-  const int* first_key = &gmesh_sort_keys[gmesh_sort_key_start[*(const int*)first]];
-  const int* second_key = &gmesh_sort_keys[gmesh_sort_key_start[*(const int*)second]];
+mccode_mesh_cmp_faces (const void* first, const void* second) {
+  const int* first_key = &mccode_mesh_sort_keys[mccode_mesh_sort_key_start[*(const int*)first]];
+  const int* second_key = &mccode_mesh_sort_keys[mccode_mesh_sort_key_start[*(const int*)second]];
   int k;
   if (first_key[0] < second_key[0])
     return -1;
@@ -1122,7 +1122,7 @@ gmesh_cmp_faces (const void* first, const void* second) {
 
 // qsort comparison of two vertex indices
 static int
-gmesh_cmp_indices (const void* first, const void* second) {
+mccode_mesh_cmp_indices (const void* first, const void* second) {
   int first_index = *(const int*)first;
   int second_index = *(const int*)second;
   if (first_index < second_index)
@@ -1137,24 +1137,24 @@ gmesh_cmp_indices (const void* first, const void* second) {
 // faces of a volumetric mesh, each shared by two cells.
 // Returns the number of marked polygons.
 static int
-gmesh_find_duplicates (int* faces, int size, int* face_start, int nfaces, char* duplicate) {
-  int* keys = gmesh_xrealloc (NULL, size * sizeof (int));
-  int* order = gmesh_xrealloc (NULL, nfaces * sizeof (int));
+mccode_mesh_find_duplicates (int* faces, int size, int* face_start, int nfaces, char* duplicate) {
+  int* keys = mccode_mesh_xrealloc (NULL, size * sizeof (int));
+  int* order = mccode_mesh_xrealloc (NULL, nfaces * sizeof (int));
   int nduplicate = 0;
   int i, j, k;
   memcpy (keys, faces, size * sizeof (int));
   for (i = 0; i < nfaces; i++) {
     int* key = &keys[face_start[i]];
-    qsort (key + 1, key[0], sizeof (int), gmesh_cmp_indices);
+    qsort (key + 1, key[0], sizeof (int), mccode_mesh_cmp_indices);
     order[i] = i;
   }
-  gmesh_sort_keys = keys;
-  gmesh_sort_key_start = face_start;
-  qsort (order, nfaces, sizeof (int), gmesh_cmp_faces);
+  mccode_mesh_sort_keys = keys;
+  mccode_mesh_sort_key_start = face_start;
+  qsort (order, nfaces, sizeof (int), mccode_mesh_cmp_faces);
   i = 0;
   while (i < nfaces) {
     j = i + 1;
-    while (j < nfaces && gmesh_cmp_faces (&order[i], &order[j]) == 0) {
+    while (j < nfaces && mccode_mesh_cmp_faces (&order[i], &order[j]) == 0) {
       j++;
     }
     // polygons of less than 3 vertices give no triangles anyway
@@ -1175,20 +1175,20 @@ gmesh_find_duplicates (int* faces, int size, int* face_start, int nfaces, char* 
 // BVH build
 // ==========================================================================
 
-// centroids and axis used by gmesh_cmp_cent while sorting with qsort
-static Coords* gmesh_sort_cent;
-static int gmesh_sort_axis;
+// centroids and axis used by mccode_mesh_cmp_cent while sorting with qsort
+static Coords* mccode_mesh_sort_cent;
+static int mccode_mesh_sort_axis;
 
 // qsort comparison of two triangle numbers by the coordinate of their
-// centroids along gmesh_sort_axis
+// centroids along mccode_mesh_sort_axis
 static int
-gmesh_cmp_cent (const void* first, const void* second) {
-  Coords first_centroid = gmesh_sort_cent[*(const int*)first];
-  Coords second_centroid = gmesh_sort_cent[*(const int*)second];
+mccode_mesh_cmp_cent (const void* first, const void* second) {
+  Coords first_centroid = mccode_mesh_sort_cent[*(const int*)first];
+  Coords second_centroid = mccode_mesh_sort_cent[*(const int*)second];
   double first_xyz[3] = { first_centroid.x, first_centroid.y, first_centroid.z };
   double second_xyz[3] = { second_centroid.x, second_centroid.y, second_centroid.z };
-  double first_value = first_xyz[gmesh_sort_axis];
-  double second_value = second_xyz[gmesh_sort_axis];
+  double first_value = first_xyz[mccode_mesh_sort_axis];
+  double second_value = second_xyz[mccode_mesh_sort_axis];
   if (first_value < second_value)
     return -1;
   if (first_value > second_value)
@@ -1198,7 +1198,7 @@ gmesh_cmp_cent (const void* first, const void* second) {
 
 // grow the box [lower, upper] to contain a triangle of triangles[]
 static void
-gmesh_box_tri (gmesh_struct* mesh, int* triangles, int triangle, Coords* lower, Coords* upper) {
+mccode_mesh_box_tri (mccode_mesh_struct* mesh, int* triangles, int triangle, Coords* lower, Coords* upper) {
   int k;
   for (k = 0; k < 3; k++) {
     Coords p = mesh->vtx[triangles[3 * triangle + k]];
@@ -1218,16 +1218,16 @@ gmesh_box_tri (gmesh_struct* mesh, int* triangles, int triangle, Coords* lower, 
 }
 
 // a BVH node still to be built from the triangles order[start..end-1]
-typedef struct gmesh_bvh_task {
+typedef struct mccode_mesh_bvh_task {
   int node;
   int start;
   int end;
   int depth;
-} gmesh_bvh_task;
+} mccode_mesh_bvh_task;
 
 // push a node to build on the stack of *top tasks
 static void
-gmesh_bvh_push (gmesh_bvh_task* stack, int* top, int node, int start, int end, int depth) {
+mccode_mesh_bvh_push (mccode_mesh_bvh_task* stack, int* top, int node, int start, int end, int depth) {
   stack[*top].node = node;
   stack[*top].start = start;
   stack[*top].end = end;
@@ -1238,17 +1238,17 @@ gmesh_bvh_push (gmesh_bvh_task* stack, int* top, int node, int start, int end, i
 // build the bounding volume hierarchy of mesh (median split along the
 // longest axis of the centroids) and put the triangles in BVH order
 static void
-gmesh_build_bvh (gmesh_struct* mesh) {
+mccode_mesh_build_bvh (mccode_mesh_struct* mesh) {
   int n = mesh->ntris;
   int i;
   int top = 0;
-  int* order = gmesh_xrealloc (NULL, n * sizeof (int));
-  Coords* cent = gmesh_xrealloc (NULL, n * sizeof (Coords));
+  int* order = mccode_mesh_xrealloc (NULL, n * sizeof (int));
+  Coords* cent = mccode_mesh_xrealloc (NULL, n * sizeof (Coords));
   int* sorted_tri;
   int* sorted_face;
   Coords* sorted_normal;
-  gmesh_bvh_task stack[2 * GMESH_BVH_STACK + 2];
-  mesh->node = gmesh_xrealloc (NULL, (2 * n + 1) * sizeof (gmesh_node));
+  mccode_mesh_bvh_task stack[2 * MCCODE_MESH_BVH_STACK + 2];
+  mesh->node = mccode_mesh_xrealloc (NULL, (2 * n + 1) * sizeof (mccode_mesh_node));
   for (i = 0; i < n; i++) {
     Coords a = mesh->vtx[mesh->tri[3 * i]];
     Coords b = mesh->vtx[mesh->tri[3 * i + 1]];
@@ -1257,10 +1257,10 @@ gmesh_build_bvh (gmesh_struct* mesh) {
     order[i] = i;
   }
   mesh->nnodes = 1;
-  gmesh_bvh_push (stack, &top, 0, 0, n, 0);
+  mccode_mesh_bvh_push (stack, &top, 0, 0, n, 0);
   while (top > 0) {
-    gmesh_bvh_task task;
-    gmesh_node* node;
+    mccode_mesh_bvh_task task;
+    mccode_mesh_node* node;
     Coords lo = coords_set (FLT_MAX, FLT_MAX, FLT_MAX);
     Coords hi = coords_set (-FLT_MAX, -FLT_MAX, -FLT_MAX);
     Coords clo = lo; // box of the centroids
@@ -1270,7 +1270,7 @@ gmesh_build_bvh (gmesh_struct* mesh) {
     node = &mesh->node[task.node];
     for (i = task.start; i < task.end; i++) {
       Coords c = cent[order[i]];
-      gmesh_box_tri (mesh, mesh->tri, order[i], &lo, &hi);
+      mccode_mesh_box_tri (mesh, mesh->tri, order[i], &lo, &hi);
       if (c.x < clo.x)
         clo.x = c.x;
       if (c.y < clo.y)
@@ -1286,7 +1286,7 @@ gmesh_build_bvh (gmesh_struct* mesh) {
     }
     node->lo = lo;
     node->hi = hi;
-    if (task.end - task.start <= GMESH_BVH_LEAF || task.depth >= GMESH_BVH_STACK - 2) {
+    if (task.end - task.start <= MCCODE_MESH_BVH_LEAF || task.depth >= MCCODE_MESH_BVH_STACK - 2) {
       node->first = task.start;
       node->count = (int)(task.end - task.start);
     } else {
@@ -1296,25 +1296,25 @@ gmesh_build_bvh (gmesh_struct* mesh) {
       int mid = (task.start + task.end) / 2;
       int left = mesh->nnodes;
       if (dx >= dy && dx >= dz) {
-        gmesh_sort_axis = 0;
+        mccode_mesh_sort_axis = 0;
       } else if (dy >= dz) {
-        gmesh_sort_axis = 1;
+        mccode_mesh_sort_axis = 1;
       } else {
-        gmesh_sort_axis = 2;
+        mccode_mesh_sort_axis = 2;
       }
-      gmesh_sort_cent = cent;
-      qsort (order + task.start, task.end - task.start, sizeof (int), gmesh_cmp_cent);
+      mccode_mesh_sort_cent = cent;
+      qsort (order + task.start, task.end - task.start, sizeof (int), mccode_mesh_cmp_cent);
       node->first = left;
       node->count = 0;
       mesh->nnodes += 2;
-      gmesh_bvh_push (stack, &top, left, task.start, mid, task.depth + 1);
-      gmesh_bvh_push (stack, &top, left + 1, mid, task.end, task.depth + 1);
+      mccode_mesh_bvh_push (stack, &top, left, task.start, mid, task.depth + 1);
+      mccode_mesh_bvh_push (stack, &top, left + 1, mid, task.end, task.depth + 1);
     }
   }
   // permute the triangles into BVH order
-  sorted_tri = gmesh_xrealloc (NULL, 3 * n * sizeof (int));
-  sorted_face = gmesh_xrealloc (NULL, n * sizeof (int));
-  sorted_normal = gmesh_xrealloc (NULL, n * sizeof (Coords));
+  sorted_tri = mccode_mesh_xrealloc (NULL, 3 * n * sizeof (int));
+  sorted_face = mccode_mesh_xrealloc (NULL, n * sizeof (int));
+  sorted_normal = mccode_mesh_xrealloc (NULL, n * sizeof (Coords));
   for (i = 0; i < n; i++) {
     int o = order[i];
     sorted_tri[3 * i] = mesh->tri[3 * o];
@@ -1329,7 +1329,7 @@ gmesh_build_bvh (gmesh_struct* mesh) {
   mesh->tri = sorted_tri;
   mesh->tri_face = sorted_face;
   mesh->tri_normal = sorted_normal;
-  mesh->node = gmesh_xrealloc (mesh->node, mesh->nnodes * sizeof (gmesh_node));
+  mesh->node = mccode_mesh_xrealloc (mesh->node, mesh->nnodes * sizeof (mccode_mesh_node));
   free (order);
   free (cent);
 }
@@ -1341,12 +1341,12 @@ gmesh_build_bvh (gmesh_struct* mesh) {
 // read filename (STL, PLY or OFF) into raw, choosing the reader from the
 // extension or the first bytes. Returns 1 on success, 0 on error.
 static int
-gmesh_read_file (char* filename, const char* extension, gmesh_raw* raw) {
+mccode_mesh_read_file (char* filename, const char* extension, mccode_mesh_raw* raw) {
   FILE* file;
   char head[8] = "";
   int ok;
-  if (gmesh_is_extension (extension, ".stl", ".STL")) {
-    return gmesh_read_stl (filename, raw);
+  if (mccode_mesh_is_extension (extension, ".stl", ".STL")) {
+    return mccode_mesh_read_stl (filename, raw);
   }
   file = Open_File (filename, "rb", NULL);
   if (!file)
@@ -1360,12 +1360,12 @@ gmesh_read_file (char* filename, const char* extension, gmesh_raw* raw) {
   if (!strncmp (head, "sol", 3)) {
     // STL without .stl extension
     fclose (file);
-    return gmesh_read_stl (filename, raw);
+    return mccode_mesh_read_stl (filename, raw);
   }
   if (!strncmp (head, "ply", 3)) {
-    ok = gmesh_read_ply (file, filename, raw);
+    ok = mccode_mesh_read_ply (file, filename, raw);
   } else {
-    ok = gmesh_read_off (file, filename, raw);
+    ok = mccode_mesh_read_off (file, filename, raw);
   }
   fclose (file);
   return ok;
@@ -1376,7 +1376,7 @@ gmesh_read_file (char* filename, const char* extension, gmesh_raw* raw) {
 // A zero size, or an axis where the box is flat, takes the factor of the
 // other given sizes; a single given size scales all axes by the same factor.
 static Coords
-gmesh_fit_scale (Coords range, double xwidth, double yheight, double zdepth) {
+mccode_mesh_fit_scale (Coords range, double xwidth, double yheight, double zdepth) {
   Coords scale = coords_set (1, 1, 1);
   if (xwidth && range.x) {
     scale.x = xwidth / range.x;
@@ -1404,8 +1404,8 @@ gmesh_fit_scale (Coords range, double xwidth, double yheight, double zdepth) {
 // is moved to the origin and the box resized about it, otherwise the
 // coordinates are scaled about the origin (as off_init of interoff-lib)
 static int
-gmesh_load (char* filename, double scale, double xwidth, double yheight, double zdepth, int center, int face_props, gmesh_struct* mesh) {
-  gmesh_raw raw;
+mccode_mesh_load (char* filename, double scale, double xwidth, double yheight, double zdepth, int center, int face_props, mccode_mesh_struct* mesh) {
+  mccode_mesh_raw raw;
   const char* extension;
   int ok = 0;
   int i, k;
@@ -1415,30 +1415,30 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
     return 0;
   if (!strlen (filename))
     return 0;
-  memset (mesh, 0, sizeof (gmesh_struct));
-  memset (&raw, 0, sizeof (gmesh_raw));
+  memset (mesh, 0, sizeof (mccode_mesh_struct));
+  memset (&raw, 0, sizeof (mccode_mesh_raw));
   mesh->filename = filename;
 
   MPI_MASTER (printf ("Loading geometry file (STL/OFF/PLY): %s\n", filename););
 
   extension = strrchr (filename, '.');
-  if (gmesh_is_extension (extension, ".step", ".STEP") || gmesh_is_extension (extension, ".stp", ".STP")) {
+  if (mccode_mesh_is_extension (extension, ".step", ".STEP") || mccode_mesh_is_extension (extension, ".stp", ".STP")) {
     fprintf (stderr, "Error: %s: STEP files are not supported, please export the geometry as STL, OFF or PLY (geometry-mesh-lib)\n", filename);
     return 0;
   }
   // counting pass, then allocate and read again to fill the arrays
   raw.counting = 1;
-  raw.keep_props = (face_props != GMESH_PROPS_IGNORE);
-  ok = gmesh_read_file (filename, extension, &raw);
+  raw.keep_props = (face_props != MCCODE_MESH_PROPS_IGNORE);
+  ok = mccode_mesh_read_file (filename, extension, &raw);
   if (!raw.nverts || !raw.nfaces) {
     ok = 0;
   }
   if (ok) {
-    gmesh_raw_alloc (&raw);
-    ok = gmesh_read_file (filename, extension, &raw);
+    mccode_mesh_raw_alloc (&raw);
+    ok = mccode_mesh_read_file (filename, extension, &raw);
   }
   // a component that needs the properties gets them for every face
-  if (ok && face_props == GMESH_PROPS_REQUIRED) {
+  if (ok && face_props == MCCODE_MESH_PROPS_REQUIRED) {
     for (i = 0; i < raw.nfaces; i++) {
       if (raw.faces[i].nprops == 0) {
         fprintf (stderr, "Error: %s: face %d has no per-face properties, which this component requires (geometry-mesh-lib)\n", filename, i);
@@ -1448,7 +1448,7 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
     }
   }
   if (!ok) {
-    gmesh_raw_free (&raw);
+    mccode_mesh_raw_free (&raw);
     return 0;
   }
 
@@ -1478,7 +1478,7 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
   if (xwidth || yheight || zdepth || center) {
     Coords range = coords_sub (mesh->bbmax, mesh->bbmin);
     Coords origin = center ? coords_scale (coords_add (mesh->bbmin, mesh->bbmax), 0.5) : coords_set (0, 0, 0);
-    Coords scale = gmesh_fit_scale (range, xwidth, yheight, zdepth);
+    Coords scale = mccode_mesh_fit_scale (range, xwidth, yheight, zdepth);
     for (i = 0; i < raw.nverts; i++) {
       Coords* p = &raw.verts[i];
       p->x = (p->x - origin.x) * scale.x;
@@ -1500,17 +1500,17 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
   if (mesh->length_scale <= 0)
     mesh->length_scale = 1;
 
-  // weld vertices: identical within GMESH_WELD_TOL*diagonal (grid rounding)
-  map = gmesh_xrealloc (NULL, raw.nverts * sizeof (int));
-  mesh->vtx = gmesh_xrealloc (NULL, raw.nverts * sizeof (Coords));
+  // weld vertices: identical within MCCODE_MESH_WELD_TOL*diagonal (grid rounding)
+  map = mccode_mesh_xrealloc (NULL, raw.nverts * sizeof (int));
+  mesh->vtx = mccode_mesh_xrealloc (NULL, raw.nverts * sizeof (Coords));
   {
-    double tolerance = GMESH_WELD_TOL * mesh->length_scale;
+    double tolerance = MCCODE_MESH_WELD_TOL * mesh->length_scale;
     int hash_cap = 16;
     int* hash_table;
     while (hash_cap < 2 * raw.nverts) {
       hash_cap *= 2;
     }
-    hash_table = gmesh_xrealloc (NULL, hash_cap * sizeof (int));
+    hash_table = mccode_mesh_xrealloc (NULL, hash_cap * sizeof (int));
     for (i = 0; i < hash_cap; i++) {
       hash_table[i] = -1;
     }
@@ -1521,12 +1521,12 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
       int64_t other_key[3];
       uint64_t hash;
       int slot;
-      gmesh_quantize (p, tolerance, key);
-      hash = gmesh_mix ((uint64_t)key[0] ^ gmesh_mix ((uint64_t)key[1] ^ gmesh_mix ((uint64_t)key[2])));
+      mccode_mesh_quantize (p, tolerance, key);
+      hash = mccode_mesh_mix ((uint64_t)key[0] ^ mccode_mesh_mix ((uint64_t)key[1] ^ mccode_mesh_mix ((uint64_t)key[2])));
       slot = (int)(hash & (uint64_t)(hash_cap - 1));
       // probe until an empty slot or a welded vertex with the same key
       while (hash_table[slot] >= 0) {
-        gmesh_quantize (mesh->vtx[hash_table[slot]], tolerance, other_key);
+        mccode_mesh_quantize (mesh->vtx[hash_table[slot]], tolerance, other_key);
         if (!memcmp (other_key, key, sizeof (key)))
           break;
         slot = (slot + 1) & (hash_cap - 1);
@@ -1542,15 +1542,15 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
     }
     free (hash_table);
     mesh->nwelded = raw.nverts - mesh->nverts;
-    mesh->vtx = gmesh_xrealloc (mesh->vtx, mesh->nverts * sizeof (Coords));
+    mesh->vtx = mccode_mesh_xrealloc (mesh->vtx, mesh->nverts * sizeof (Coords));
   }
 
   // faces with welded indices (consecutive repeats removed)
   mesh->nfaces = raw.nfaces;
-  mesh->faceArray = gmesh_xrealloc (NULL, (raw.nfaces + raw.ncorners) * sizeof (int));
+  mesh->faceArray = mccode_mesh_xrealloc (NULL, (raw.nfaces + raw.ncorners) * sizeof (int));
   {
-    int* face_start = gmesh_xrealloc (NULL, raw.nfaces * sizeof (int));
-    char* duplicate = gmesh_xcalloc (raw.nfaces, 1);
+    int* face_start = mccode_mesh_xrealloc (NULL, raw.nfaces * sizeof (int));
+    char* duplicate = mccode_mesh_xcalloc (raw.nfaces, 1);
     int face_index;
     int write;
     int ntri = 0;
@@ -1559,7 +1559,7 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
     int tri_cap = 0;
     mesh->faceSize = 0;
     for (face_index = 0; face_index < raw.nfaces; face_index++) {
-      gmesh_polygon* face = &raw.faces[face_index];
+      mccode_mesh_polygon* face = &raw.faces[face_index];
       int nn = 0;
       int start = mesh->faceSize;
       int j;
@@ -1582,7 +1582,7 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
       mesh->faceSize += nn;
     }
     // polygons given more than once (inner faces of a volumetric mesh) are removed
-    mesh->nduplicate = gmesh_find_duplicates (mesh->faceArray, mesh->faceSize, face_start, raw.nfaces, duplicate);
+    mesh->nduplicate = mccode_mesh_find_duplicates (mesh->faceArray, mesh->faceSize, face_start, raw.nfaces, duplicate);
     // triangulation; removed polygons stay as empty polygons, so that the face
     // numbers still match the file
     write = 0;
@@ -1599,10 +1599,10 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
       out = &mesh->faceArray[write + 1];
       write += nn + 1;
       if (nn >= 3) {
-        gmesh_triangulate (mesh->vtx, out, nn, &tri, &ntri, &tri_cap);
+        mccode_mesh_triangulate (mesh->vtx, out, nn, &tri, &ntri, &tri_cap);
       }
       if (ntri > before) {
-        tri_face = gmesh_xrealloc (tri_face, tri_cap * sizeof (int));
+        tri_face = mccode_mesh_xrealloc (tri_face, tri_cap * sizeof (int));
         for (j = before; j < ntri; j++) {
           tri_face[j] = face_index;
         }
@@ -1624,17 +1624,17 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
   }
   if (mesh->nfaceprops) {
     mesh->facePropSize = (int)mesh->nfaceprops * raw.nfaces;
-    mesh->facePropArray = gmesh_xcalloc (mesh->facePropSize, sizeof (double));
+    mesh->facePropArray = mccode_mesh_xcalloc (mesh->facePropSize, sizeof (double));
     for (i = 0; i < raw.nfaces; i++) {
       for (k = 0; k < raw.faces[i].nprops; k++) {
         mesh->facePropArray[k * raw.nfaces + i] = raw.faces[i].props[k];
       }
     }
   }
-  gmesh_raw_free (&raw);
+  mccode_mesh_raw_free (&raw);
 
   // normals; drop zero-area triangles
-  mesh->tri_normal = gmesh_xrealloc (NULL, mesh->ntris * sizeof (Coords));
+  mesh->tri_normal = mccode_mesh_xrealloc (NULL, mesh->ntris * sizeof (Coords));
   {
     int kept = 0;
     for (i = 0; i < mesh->ntris; i++) {
@@ -1659,18 +1659,18 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
   }
   if (!mesh->ntris) {
     fprintf (stderr, "Error: %s contains no valid triangles (geometry-mesh-lib)\n", filename);
-    gmesh_free (mesh);
+    mccode_mesh_free (mesh);
     return 0;
   }
 
   // topology, and consistent orientation by propagation over shared edges
   {
-    gmesh_etab edges;
+    mccode_mesh_etab edges;
     int nused = 0;
-    int* queue = gmesh_xrealloc (NULL, mesh->ntris * sizeof (int));
-    int* visited = gmesh_xcalloc (mesh->ntris, sizeof (int));
-    char* used = gmesh_xcalloc (mesh->nverts, 1);
-    gmesh_etab_build (&edges, mesh->tri, mesh->ntris);
+    int* queue = mccode_mesh_xrealloc (NULL, mesh->ntris * sizeof (int));
+    int* visited = mccode_mesh_xcalloc (mesh->ntris, sizeof (int));
+    char* used = mccode_mesh_xcalloc (mesh->nverts, 1);
+    mccode_mesh_etab_build (&edges, mesh->tri, mesh->ntris);
     // BFS: flip triangles so that shared (manifold) edges run in opposite directions
     for (i = 0; i < mesh->ntris; i++) {
       int head = 0;
@@ -1687,7 +1687,7 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
           int a = mesh->tri[3 * t + k];
           int b = mesh->tri[3 * t + (k + 1) % 3];
           int other;
-          gmesh_edge* edge = gmesh_edge_get (&edges, a, b);
+          mccode_mesh_edge* edge = mccode_mesh_edge_get (&edges, a, b);
           if (edge->n != 2)
             continue;
           if (edge->t0 == t) {
@@ -1698,8 +1698,8 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
           if (visited[other])
             continue;
           // other uses the edge a->b in the same direction: flip it
-          if (gmesh_tri_has_edge (mesh, other, a, b)) {
-            gmesh_flip_triangle (mesh, other);
+          if (mccode_mesh_tri_has_edge (mesh, other, a, b)) {
+            mccode_mesh_flip_triangle (mesh, other);
           }
           visited[other] = 1;
           queue[tail] = other;
@@ -1708,11 +1708,11 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
       }
     }
     free (edges.e);
-    gmesh_etab_build (&edges, mesh->tri, mesh->ntris);
+    mccode_mesh_etab_build (&edges, mesh->tri, mesh->ntris);
     mesh->nedges = edges.n;
     mesh->oriented = 1;
     for (i = 0; i < edges.cap; i++) {
-      gmesh_edge* edge = &edges.e[i];
+      mccode_mesh_edge* edge = &edges.e[i];
       if (!edge->n)
         continue;
       if (edge->n == 1) {
@@ -1728,7 +1728,7 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
         double turn = coords_sp (mesh->tri_normal[edge->t0], mesh->tri_normal[edge->t1]);
         if (edge->dir != 0)
           turn = -turn;
-        if (turn < -1 + GMESH_EPSILON) {
+        if (turn < -1 + MCCODE_MESH_EPSILON) {
           if (!mesh->nfolded) {
             mesh->folded_face[0] = mesh->tri_face[edge->t0];
             mesh->folded_face[1] = mesh->tri_face[edge->t1];
@@ -1765,7 +1765,7 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
     }
     if (has_inside && volume < 0) {
       for (i = 0; i < mesh->ntris; i++) {
-        gmesh_flip_triangle (mesh, i);
+        mccode_mesh_flip_triangle (mesh, i);
       }
       volume = -volume;
       mesh->flipped = 1;
@@ -1779,8 +1779,8 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
   {
     double distance;
     double radius;
-    Coords b = gmesh_farthest_vertex (mesh, mesh->vtx[0], &distance);
-    Coords c = gmesh_farthest_vertex (mesh, b, &distance);
+    Coords b = mccode_mesh_farthest_vertex (mesh, mesh->vtx[0], &distance);
+    Coords c = mccode_mesh_farthest_vertex (mesh, b, &distance);
     mesh->bscenter = coords_scale (coords_add (b, c), 0.5);
     radius = distance / 2;
     for (i = 0; i < mesh->nverts; i++) {
@@ -1795,23 +1795,23 @@ gmesh_load (char* filename, double scale, double xwidth, double yheight, double 
     mesh->bsradius = radius;
   }
 
-  gmesh_build_bvh (mesh);
+  mccode_mesh_build_bvh (mesh);
   mesh->ntris3 = 3 * mesh->ntris;
 
-  MPI_MASTER (gmesh_print_info (mesh););
+  MPI_MASTER (mccode_mesh_print_info (mesh););
   return mesh->ntris;
-} // gmesh_load
+} // mccode_mesh_load
 
 // read an STL/OFF/PLY file into mesh, see geometry-mesh-lib.h
 int
-gmesh_init (char* filename, double scale, int face_props, gmesh_struct* mesh) {
-  return gmesh_load (filename, scale, 0, 0, 0, 0, face_props, mesh);
+mccode_mesh_init (char* filename, double scale, int face_props, mccode_mesh_struct* mesh) {
+  return mccode_mesh_load (filename, scale, 0, 0, 0, 0, face_props, mesh);
 }
 
 // read a file and resize it to a bounding box, see geometry-mesh-lib.h
 int
-gmesh_init_fit (char* filename, double xwidth, double yheight, double zdepth, int center, int face_props, gmesh_struct* mesh) {
-  return gmesh_load (filename, 1, xwidth, yheight, zdepth, center, face_props, mesh);
+mccode_mesh_init_fit (char* filename, double xwidth, double yheight, double zdepth, int center, int face_props, mccode_mesh_struct* mesh) {
+  return mccode_mesh_load (filename, 1, xwidth, yheight, zdepth, center, face_props, mesh);
 }
 
   // ==========================================================================
@@ -1823,7 +1823,7 @@ gmesh_init_fit (char* filename, double xwidth, double yheight, double zdepth, in
   // The BVH traversal uses it to skip every node whose box the line misses.
   #pragma acc routine seq
 static int
-gmesh_slab (Coords lower, Coords upper, Coords origin, Coords direction, double t_start, double t_end) {
+mccode_mesh_slab (Coords lower, Coords upper, Coords origin, Coords direction, double t_start, double t_end) {
   double origin_xyz[3] = { origin.x, origin.y, origin.z };
   double direction_xyz[3] = { direction.x, direction.y, direction.z };
   double lower_xyz[3] = { lower.x, lower.y, lower.z };
@@ -1864,7 +1864,7 @@ gmesh_slab (Coords lower, Coords upper, Coords origin, Coords direction, double 
   // hit, with its t in *hit_t and *on_edge = 1 when it is close to an edge.
   #pragma acc routine seq
 static int
-gmesh_tri_hit (gmesh_struct* mesh, int triangle, Coords origin, Coords direction, double* hit_t, int* on_edge) {
+mccode_mesh_tri_hit (mccode_mesh_struct* mesh, int triangle, Coords origin, Coords direction, double* hit_t, int* on_edge) {
   Coords v0 = mesh->vtx[mesh->tri[3 * triangle]];
   Coords v1 = mesh->vtx[mesh->tri[3 * triangle + 1]];
   Coords v2 = mesh->vtx[mesh->tri[3 * triangle + 2]];
@@ -1877,7 +1877,7 @@ gmesh_tri_hit (gmesh_struct* mesh, int triangle, Coords origin, Coords direction
   double inv;
   double u;
   double v;
-  double eps = GMESH_EPSILON;
+  double eps = MCCODE_MESH_EPSILON;
   // parallel
   if (fabs (det) <= 1e-12 * coords_len (e1) * coords_len (e2) * coords_len (direction))
     return 0;
@@ -1906,9 +1906,9 @@ gmesh_tri_hit (gmesh_struct* mesh, int triangle, Coords origin, Coords direction
   // origin. Returns the number of hits found.
   #pragma acc routine seq
 static int
-gmesh_trace (gmesh_struct* mesh, Coords origin, Coords direction, double t_min, gmesh_hit* hits, int max_hits, int* stored_count, int* ambiguous) {
+mccode_mesh_trace (mccode_mesh_struct* mesh, Coords origin, Coords direction, double t_min, mccode_mesh_hit* hits, int max_hits, int* stored_count, int* ambiguous) {
   int count_only = (hits == NULL);
-  int stack[GMESH_BVH_STACK + 2];
+  int stack[MCCODE_MESH_BVH_STACK + 2];
   int top = 0;
   int total = 0;
   double direction_length = coords_len (direction);
@@ -1921,15 +1921,15 @@ gmesh_trace (gmesh_struct* mesh, Coords origin, Coords direction, double t_min, 
   stack[top] = 0;
   top++;
   while (top > 0) {
-    gmesh_node* node;
+    mccode_mesh_node* node;
     int t;
     top--;
     node = &mesh->node[stack[top]];
-    if (!gmesh_slab (node->lo, node->hi, origin, direction, t_min, FLT_MAX))
+    if (!mccode_mesh_slab (node->lo, node->hi, origin, direction, t_min, FLT_MAX))
       continue;
     if (node->count == 0) {
       // cannot happen: depth limited at build
-      if (top + 2 > GMESH_BVH_STACK)
+      if (top + 2 > MCCODE_MESH_BVH_STACK)
         continue;
       stack[top] = node->first;
       top++;
@@ -1944,8 +1944,8 @@ gmesh_trace (gmesh_struct* mesh, Coords origin, Coords direction, double t_min, 
       int k;
       int position;
       int duplicate = 0;
-      gmesh_hit hit;
-      if (!gmesh_tri_hit (mesh, t, origin, direction, &hit_t, &on_edge))
+      mccode_mesh_hit hit;
+      if (!mccode_mesh_tri_hit (mesh, t, origin, direction, &hit_t, &on_edge))
         continue;
       if (hit_t <= t_min)
         continue;
@@ -1997,25 +1997,25 @@ gmesh_trace (gmesh_struct* mesh, Coords origin, Coords direction, double t_min, 
 }
 
 // set once a hit buffer overflow has been reported
-int gmesh_overflow_warned = 0;
-  #pragma acc declare create(gmesh_overflow_warned)
+int mccode_mesh_overflow_warned = 0;
+  #pragma acc declare create(mccode_mesh_overflow_warned)
 
   // intersections of a line with mesh, see geometry-mesh-lib.h
   #pragma acc routine seq
 int
-gmesh_intersect (gmesh_struct* mesh, Coords position, Coords direction, double t_min, gmesh_hit hits[GMESH_MAX_HITS]) {
+mccode_mesh_intersect (mccode_mesh_struct* mesh, Coords position, Coords direction, double t_min, mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS]) {
   int stored = 0;
   int ambiguous = 0;
-  int total = gmesh_trace (mesh, position, direction, t_min, hits, GMESH_MAX_HITS, &stored, &ambiguous);
-  if (total > stored && !gmesh_overflow_warned) {
-    gmesh_overflow_warned = 1;
+  int total = mccode_mesh_trace (mesh, position, direction, t_min, hits, MCCODE_MESH_MAX_HITS, &stored, &ambiguous);
+  if (total > stored && !mccode_mesh_overflow_warned) {
+    mccode_mesh_overflow_warned = 1;
     fprintf (stderr,
              "Warning: %s: a ray crossed the mesh %d times, but only the %d nearest hits are kept "
              "(geometry-mesh-lib).\n"
              "  To keep more, add this line after the DEFINE INSTRUMENT line of your .instr file:\n"
-             "    DEPENDENCY \" -DGMESH_MAX_HITS=%d \"\n"
+             "    DEPENDENCY \" -DMCCODE_MESH_MAX_HITS=%d \"\n"
              "  This warning is shown once.\n",
-             mesh->filename, total, GMESH_MAX_HITS, total);
+             mesh->filename, total, MCCODE_MESH_MAX_HITS, total);
   }
   return stored;
 }
@@ -2028,7 +2028,7 @@ gmesh_intersect (gmesh_struct* mesh, Coords position, Coords direction, double t
   // sorted, solving the linear equation when quadratic is 0. Returns their number.
   #pragma acc routine seq
 static int
-gmesh_quadratic_roots (double quadratic, double linear, double constant_term, double roots[2]) {
+mccode_mesh_quadratic_roots (double quadratic, double linear, double constant_term, double roots[2]) {
   double discriminant;
   double q;
   if (quadratic == 0) {
@@ -2063,7 +2063,7 @@ gmesh_quadratic_roots (double quadratic, double linear, double constant_term, do
   // may return 1 for a box it misses, which only costs extra triangle tests.
   #pragma acc routine seq
 static int
-gmesh_slab_gravity (Coords lower, Coords upper, Coords origin, Coords velocity, Coords acceleration, double t_start, double t_end) {
+mccode_mesh_slab_gravity (Coords lower, Coords upper, Coords origin, Coords velocity, Coords acceleration, double t_start, double t_end) {
   double origin_xyz[3] = { origin.x, origin.y, origin.z };
   double velocity_xyz[3] = { velocity.x, velocity.y, velocity.z };
   double acceleration_xyz[3] = { acceleration.x, acceleration.y, acceleration.z };
@@ -2090,7 +2090,7 @@ gmesh_slab_gravity (Coords lower, Coords upper, Coords origin, Coords velocity, 
     cuts[ncuts] = t_start;
     ncuts++;
     for (i_border = 0; i_border < 2; i_border++) {
-      int nroots = gmesh_quadratic_roots (half_a, v, o - borders[i_border], roots);
+      int nroots = mccode_mesh_quadratic_roots (half_a, v, o - borders[i_border], roots);
       int i_root;
       for (i_root = 0; i_root < nroots; i_root++) {
         if (roots[i_root] > t_start && roots[i_root] < t_end) {
@@ -2137,11 +2137,11 @@ gmesh_slab_gravity (Coords lower, Coords upper, Coords origin, Coords velocity, 
   // intersections of the parabola origin + t*velocity + t^2/2*acceleration with
   // a triangle of mesh: the times it crosses the plane of the triangle, kept
   // when the crossing point is within the triangle (same tolerance as
-  // gmesh_tri_hit). Returns their number (0 to 2), with the times in hit_t and
+  // mccode_mesh_tri_hit). Returns their number (0 to 2), with the times in hit_t and
   // on_edge = 1 for a crossing close to an edge.
   #pragma acc routine seq
 static int
-gmesh_tri_hit_gravity (gmesh_struct* mesh, int triangle, Coords origin, Coords velocity, Coords acceleration, double hit_t[2], int on_edge[2]) {
+mccode_mesh_tri_hit_gravity (mccode_mesh_struct* mesh, int triangle, Coords origin, Coords velocity, Coords acceleration, double hit_t[2], int on_edge[2]) {
   Coords v0 = mesh->vtx[mesh->tri[3 * triangle]];
   Coords e1 = coords_sub (mesh->vtx[mesh->tri[3 * triangle + 1]], v0);
   Coords e2 = coords_sub (mesh->vtx[mesh->tri[3 * triangle + 2]], v0);
@@ -2150,21 +2150,21 @@ gmesh_tri_hit_gravity (gmesh_struct* mesh, int triangle, Coords origin, Coords v
   double e1_e2 = coords_sp (e1, e2);
   double e2_e2 = coords_sp (e2, e2);
   double denominator = e1_e1 * e2_e2 - e1_e2 * e1_e2;
-  double eps = GMESH_EPSILON;
+  double eps = MCCODE_MESH_EPSILON;
   double roots[2];
   int nroots;
   int i_root;
   int nhits = 0;
   if (denominator <= 0)
     return 0;
-  nroots = gmesh_quadratic_roots (0.5 * coords_sp (normal, acceleration), coords_sp (normal, velocity), coords_sp (normal, coords_sub (origin, v0)), roots);
+  nroots = mccode_mesh_quadratic_roots (0.5 * coords_sp (normal, acceleration), coords_sp (normal, velocity), coords_sp (normal, coords_sub (origin, v0)), roots);
   for (i_root = 0; i_root < nroots; i_root++) {
     double time = roots[i_root];
     Coords point = coords_add (origin, coords_add (coords_scale (velocity, time), coords_scale (acceleration, 0.5 * time * time)));
     Coords relative = coords_sub (point, v0);
     double r_e1 = coords_sp (relative, e1);
     double r_e2 = coords_sp (relative, e2);
-    // barycentric coordinates along e1 (u) and e2 (v), as in gmesh_tri_hit
+    // barycentric coordinates along e1 (u) and e2 (v), as in mccode_mesh_tri_hit
     double u = (e2_e2 * r_e1 - e1_e2 * r_e2) / denominator;
     double v = (e1_e1 * r_e2 - e1_e2 * r_e1) / denominator;
     if (u < -eps || u > 1 + eps || v < -eps || u + v > 1 + eps)
@@ -2178,12 +2178,12 @@ gmesh_tri_hit_gravity (gmesh_struct* mesh, int triangle, Coords origin, Coords v
 
   // BVH traversal for the parabola origin + t*velocity + t^2/2*acceleration,
   // t > t_min. Stores the max_hits nearest hits in hits, sorted by t, with hits
-  // on shared edges and vertices kept once, as gmesh_trace does for a line.
+  // on shared edges and vertices kept once, as mccode_mesh_trace does for a line.
   // Returns the number of hits found; above *stored_count, hits were dropped.
   #pragma acc routine seq
 static int
-gmesh_trace_gravity (gmesh_struct* mesh, Coords origin, Coords velocity, Coords acceleration, double t_min, gmesh_hit* hits, int max_hits, int* stored_count) {
-  int stack[GMESH_BVH_STACK + 2];
+mccode_mesh_trace_gravity (mccode_mesh_struct* mesh, Coords origin, Coords velocity, Coords acceleration, double t_min, mccode_mesh_hit* hits, int max_hits, int* stored_count) {
+  int stack[MCCODE_MESH_BVH_STACK + 2];
   int top = 0;
   int total = 0;
   // a parabola may start at rest: its speed over the mesh size is then about
@@ -2198,15 +2198,15 @@ gmesh_trace_gravity (gmesh_struct* mesh, Coords origin, Coords velocity, Coords 
   stack[top] = 0;
   top++;
   while (top > 0) {
-    gmesh_node* node;
+    mccode_mesh_node* node;
     int triangle;
     top--;
     node = &mesh->node[stack[top]];
-    if (!gmesh_slab_gravity (node->lo, node->hi, origin, velocity, acceleration, t_min, FLT_MAX))
+    if (!mccode_mesh_slab_gravity (node->lo, node->hi, origin, velocity, acceleration, t_min, FLT_MAX))
       continue;
     if (node->count == 0) {
       // cannot happen: depth limited at build
-      if (top + 2 > GMESH_BVH_STACK)
+      if (top + 2 > MCCODE_MESH_BVH_STACK)
         continue;
       stack[top] = node->first;
       top++;
@@ -2217,7 +2217,7 @@ gmesh_trace_gravity (gmesh_struct* mesh, Coords origin, Coords velocity, Coords 
     for (triangle = node->first; triangle < node->first + node->count; triangle++) {
       double crossing_t[2];
       int crossing_edge[2];
-      int ncrossings = gmesh_tri_hit_gravity (mesh, triangle, origin, velocity, acceleration, crossing_t, crossing_edge);
+      int ncrossings = mccode_mesh_tri_hit_gravity (mesh, triangle, origin, velocity, acceleration, crossing_t, crossing_edge);
       int i_crossing;
       for (i_crossing = 0; i_crossing < ncrossings; i_crossing++) {
         double hit_t = crossing_t[i_crossing];
@@ -2226,7 +2226,7 @@ gmesh_trace_gravity (gmesh_struct* mesh, Coords origin, Coords velocity, Coords 
         int k;
         int position;
         int duplicate = 0;
-        gmesh_hit hit;
+        mccode_mesh_hit hit;
         if (hit_t <= t_min)
           continue;
         if (coords_sp (mesh->tri_normal[triangle], hit_velocity) < 0) {
@@ -2272,22 +2272,22 @@ gmesh_trace_gravity (gmesh_struct* mesh, Coords origin, Coords velocity, Coords 
   // intersections of a parabola with mesh, see geometry-mesh-lib.h
   #pragma acc routine seq
 int
-gmesh_intersect_gravity (gmesh_struct* mesh, Coords position, Coords velocity, Coords acceleration, double t_min, gmesh_hit hits[GMESH_MAX_HITS]) {
+mccode_mesh_intersect_gravity (mccode_mesh_struct* mesh, Coords position, Coords velocity, Coords acceleration, double t_min, mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS]) {
   int stored = 0;
   int total;
   // no acceleration: the faster straight-line tracing
   if (acceleration.x == 0 && acceleration.y == 0 && acceleration.z == 0)
-    return gmesh_intersect (mesh, position, velocity, t_min, hits);
-  total = gmesh_trace_gravity (mesh, position, velocity, acceleration, t_min, hits, GMESH_MAX_HITS, &stored);
-  if (total > stored && !gmesh_overflow_warned) {
-    gmesh_overflow_warned = 1;
+    return mccode_mesh_intersect (mesh, position, velocity, t_min, hits);
+  total = mccode_mesh_trace_gravity (mesh, position, velocity, acceleration, t_min, hits, MCCODE_MESH_MAX_HITS, &stored);
+  if (total > stored && !mccode_mesh_overflow_warned) {
+    mccode_mesh_overflow_warned = 1;
     fprintf (stderr,
              "Warning: %s: a parabola crossed the mesh %d times, but only the %d nearest hits are kept "
              "(geometry-mesh-lib).\n"
              "  To keep more, add this line after the DEFINE INSTRUMENT line of your .instr file:\n"
-             "    DEPENDENCY \" -DGMESH_MAX_HITS=%d \"\n"
+             "    DEPENDENCY \" -DMCCODE_MESH_MAX_HITS=%d \"\n"
              "  This warning is shown once.\n",
-             mesh->filename, total, GMESH_MAX_HITS, total);
+             mesh->filename, total, MCCODE_MESH_MAX_HITS, total);
   }
   return stored;
 }
@@ -2295,7 +2295,7 @@ gmesh_intersect_gravity (gmesh_struct* mesh, Coords position, Coords velocity, C
   // 1 when point is inside the box [lower, upper], borders included
   #pragma acc routine seq
 static int
-gmesh_in_box (Coords point, Coords lower, Coords upper) {
+mccode_mesh_in_box (Coords point, Coords lower, Coords upper) {
   if (point.x < lower.x || point.x > upper.x)
     return 0;
   if (point.y < lower.y || point.y > upper.y)
@@ -2308,18 +2308,18 @@ gmesh_in_box (Coords point, Coords lower, Coords upper) {
   // point in (closed) mesh test, see geometry-mesh-lib.h
   #pragma acc routine seq
 int
-gmesh_inside (gmesh_struct* mesh, Coords position) {
+mccode_mesh_inside (mccode_mesh_struct* mesh, Coords position) {
   // fixed, "irrational" directions: no random numbers are consumed
   const double D[3][3] = { { 0.4719, 0.6213, 0.6254 }, { 0.8017, -0.3259, 0.5012 }, { -0.2263, 0.9147, -0.3349 } };
   int j;
   int votes = 0;
-  if (!gmesh_in_box (position, mesh->bbmin, mesh->bbmax))
+  if (!mccode_mesh_in_box (position, mesh->bbmin, mesh->bbmax))
     return 0;
   for (j = 0; j < 3; j++) {
     int stored = 0;
     int ambiguous = 0;
     Coords direction = coords_set (D[j][0], D[j][1], D[j][2]);
-    int n = gmesh_trace (mesh, position, direction, 0, NULL, 0, &stored, &ambiguous);
+    int n = mccode_mesh_trace (mesh, position, direction, 0, NULL, 0, &stored, &ambiguous);
     if (!ambiguous)
       return (int)(n % 2);
     votes += (int)(n % 2);
@@ -2330,9 +2330,9 @@ gmesh_inside (gmesh_struct* mesh, Coords position) {
   // first entry and exit of a line through mesh, see geometry-mesh-lib.h
   #pragma acc routine seq
 int
-gmesh_entry_exit (gmesh_struct* mesh, Coords position, Coords velocity, double* t_in, double* t_out, gmesh_hit* first) {
-  gmesh_hit hits[GMESH_MAX_HITS];
-  int nhits = gmesh_intersect (mesh, position, velocity, 0, hits);
+mccode_mesh_entry_exit (mccode_mesh_struct* mesh, Coords position, Coords velocity, double* t_in, double* t_out, mccode_mesh_hit* first) {
+  mccode_mesh_hit hits[MCCODE_MESH_MAX_HITS];
+  int nhits = mccode_mesh_intersect (mesh, position, velocity, 0, hits);
   int inside = 0;
   if (!nhits)
     return 0;
@@ -2340,7 +2340,7 @@ gmesh_entry_exit (gmesh_struct* mesh, Coords position, Coords velocity, double* 
   if (mesh->closed && mesh->oriented)
     inside = hits[0].in_out < 0;
   else if (mesh->closed)
-    inside = gmesh_inside (mesh, position);
+    inside = mccode_mesh_inside (mesh, position);
   if (first)
     *first = hits[0];
   if (inside) {
@@ -2355,7 +2355,7 @@ gmesh_entry_exit (gmesh_struct* mesh, Coords position, Coords velocity, double* 
 
   // closed check, see geometry-mesh-lib.h
 int
-gmesh_check_closed (gmesh_struct* mesh) {
+mccode_mesh_check_closed (mccode_mesh_struct* mesh) {
   if (mesh->nboundary || mesh->nnonmanifold) {
     fprintf (stderr, "Error: %s: %d boundary and %d non-manifold edges: the mesh is not closed (geometry-mesh-lib)\n", mesh->filename, mesh->nboundary,
              mesh->nnonmanifold);
@@ -2374,7 +2374,7 @@ gmesh_check_closed (gmesh_struct* mesh) {
   // per-face property, see geometry-mesh-lib.h
   #pragma acc routine seq
 double
-gmesh_face_prop (gmesh_struct* mesh, int face, int property, double fallback) {
+mccode_mesh_face_prop (mccode_mesh_struct* mesh, int face, int property, double fallback) {
   if (!mesh || !mesh->facePropArray)
     return fallback;
   if (property < 0 || property >= mesh->nfaceprops)
@@ -2390,7 +2390,7 @@ gmesh_face_prop (gmesh_struct* mesh, int face, int property, double fallback) {
 
 // print a summary of mesh (sizes, topology, volume)
 void
-gmesh_print_info (gmesh_struct* mesh) {
+mccode_mesh_print_info (mccode_mesh_struct* mesh) {
   printf ("  %s: %d vertices (%d duplicates welded), %d faces, %d triangles", mesh->filename, mesh->nverts, mesh->nwelded, mesh->nfaces, mesh->ntris);
   if (mesh->nduplicate)
     printf (" (%d duplicated faces removed)", mesh->nduplicate);
@@ -2417,7 +2417,7 @@ gmesh_print_info (gmesh_struct* mesh) {
 // append printf-style text to the string *buffer of *capacity bytes that
 // holds *length characters, growing the buffer as needed
 static void
-gmesh_append (char** buffer, size_t* capacity, size_t* length, const char* format, ...) {
+mccode_mesh_append (char** buffer, size_t* capacity, size_t* length, const char* format, ...) {
   va_list arguments;
   int written;
   va_start (arguments, format);
@@ -2429,7 +2429,7 @@ gmesh_append (char** buffer, size_t* capacity, size_t* length, const char* forma
     while (*length + written + 1 > *capacity) {
       *capacity *= 2;
     }
-    *buffer = gmesh_xrealloc (*buffer, *capacity);
+    *buffer = mccode_mesh_xrealloc (*buffer, *capacity);
     va_start (arguments, format);
     vsnprintf (*buffer + *length, *capacity - *length, format, arguments);
     va_end (arguments);
@@ -2439,7 +2439,7 @@ gmesh_append (char** buffer, size_t* capacity, size_t* length, const char* forma
 
 // draw the polygon edges of mesh (each once), or a polyhedron with mcdotrace==2
 void
-gmesh_display (gmesh_struct* mesh) {
+mccode_mesh_display (mccode_mesh_struct* mesh) {
   int i, j;
   if (!mesh || !mesh->faceSize)
     return;
@@ -2447,54 +2447,54 @@ gmesh_display (gmesh_struct* mesh) {
     // polyhedron as JSON, polygons as in the file
     size_t capacity = 4096;
     size_t length = 0;
-    char* json = gmesh_xrealloc (NULL, capacity);
+    char* json = mccode_mesh_xrealloc (NULL, capacity);
     json[0] = 0;
-    gmesh_append (&json, &capacity, &length, "{ \"vertices\": [");
+    mccode_mesh_append (&json, &capacity, &length, "{ \"vertices\": [");
     for (i = 0; i < mesh->nverts; i++) {
       const char* separator = ", ";
       if (i == mesh->nverts - 1)
         separator = "";
-      gmesh_append (&json, &capacity, &length, "[%g, %g, %g]%s", mesh->vtx[i].x, mesh->vtx[i].y, mesh->vtx[i].z, separator);
+      mccode_mesh_append (&json, &capacity, &length, "[%g, %g, %g]%s", mesh->vtx[i].x, mesh->vtx[i].y, mesh->vtx[i].z, separator);
     }
-    gmesh_append (&json, &capacity, &length, "], \"faces\": [");
+    mccode_mesh_append (&json, &capacity, &length, "], \"faces\": [");
     i = 0;
     while (i < mesh->faceSize) {
       int n = mesh->faceArray[i];
-      gmesh_append (&json, &capacity, &length, "{ \"face\": [");
+      mccode_mesh_append (&json, &capacity, &length, "{ \"face\": [");
       for (j = 1; j <= n; j++) {
         const char* separator = ", ";
         if (j == n)
           separator = "";
-        gmesh_append (&json, &capacity, &length, "%d%s", mesh->faceArray[i + j], separator);
+        mccode_mesh_append (&json, &capacity, &length, "%d%s", mesh->faceArray[i + j], separator);
       }
-      gmesh_append (&json, &capacity, &length, "]}");
+      mccode_mesh_append (&json, &capacity, &length, "]}");
       i += n + 1;
       if (i < mesh->faceSize)
-        gmesh_append (&json, &capacity, &length, ", ");
+        mccode_mesh_append (&json, &capacity, &length, ", ");
     }
-    gmesh_append (&json, &capacity, &length, "]}");
+    mccode_mesh_append (&json, &capacity, &length, "]}");
     mcdis_polyhedron (json);
     free (json);
   } else {
     // each polygon edge once, a random subset when there are too many
-    gmesh_etab edges;
+    mccode_mesh_etab edges;
     int ncorners = 0;
-    double ratio = GMESH_DISPLAY_MAX;
+    double ratio = MCCODE_MESH_DISPLAY_MAX;
     for (i = 0; i < mesh->faceSize; i += mesh->faceArray[i] + 1) {
       ncorners += mesh->faceArray[i];
     }
-    gmesh_etab_alloc (&edges, ncorners);
+    mccode_mesh_etab_alloc (&edges, ncorners);
     if (ncorners > 0)
-      ratio = (double)GMESH_DISPLAY_MAX / (double)ncorners;
+      ratio = (double)MCCODE_MESH_DISPLAY_MAX / (double)ncorners;
     for (i = 0; i < mesh->faceSize; i += mesh->faceArray[i] + 1) {
       int n = mesh->faceArray[i];
       for (j = 0; j < n; j++) {
         int a = mesh->faceArray[i + 1 + j];
         int b = mesh->faceArray[i + 1 + (j + 1) % n];
-        gmesh_edge* edge;
+        mccode_mesh_edge* edge;
         if (a == b)
           continue;
-        edge = gmesh_edge_get (&edges, a, b);
+        edge = mccode_mesh_edge_get (&edges, a, b);
         edge->n++;
         if (edge->n > 1)
           continue;
@@ -2509,7 +2509,7 @@ gmesh_display (gmesh_struct* mesh) {
 
 // release the memory held by mesh
 void
-gmesh_free (gmesh_struct* mesh) {
+mccode_mesh_free (mccode_mesh_struct* mesh) {
   if (!mesh)
     return;
   free (mesh->vtx);
@@ -2519,7 +2519,7 @@ gmesh_free (gmesh_struct* mesh) {
   free (mesh->node);
   free (mesh->faceArray);
   free (mesh->facePropArray);
-  memset (mesh, 0, sizeof (gmesh_struct));
+  memset (mesh, 0, sizeof (mccode_mesh_struct));
 }
 
   #ifdef OPENACC // Restore fprintf for code following this lib

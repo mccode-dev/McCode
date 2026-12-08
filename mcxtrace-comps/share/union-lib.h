@@ -993,7 +993,7 @@ Coords direction_vector;
 };
 
 struct mesh_storage{
-gmesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
+mccode_mesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
 int display_layer; // BVH layer whose boxes mcdisplay draws, 0 to draw the triangle edges
 };
 
