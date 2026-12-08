@@ -382,15 +382,9 @@ SHARE
         return (-1);
       }
       /* Scratch array holding the 4 spin-channel structure factors of the
-         reflection currently being built. Heap-allocated once and reused for
-         every hkl (its contents are copied into list[i].f below), so it stays
-         a single allocation also for very large (~1e6) reflection lists. */
-      cdouble* f_ = malloc (4 * sizeof (cdouble));
-      if (!f_) {
-        fprintf (stderr, "Single_magnetic_crystal: Error allocating cdouble f_[4]\n");
-        free (list);
-        return (-1);
-      }
+         reflection currently being built; the contents are copied into
+         list[i].f below. Fixed size, so it lives on the stack. */
+      cdouble f_[4];
       printf ("q=[%g %g]\n", info->tau_min, info->tau_max);
       printf ("as,bs,cs=(%g %g %g)\n", as, bs, cs);
       i = 0;
@@ -523,7 +517,6 @@ SHARE
                 if (!list_new) {
                   fprintf (stderr, "Single_magnetic_crystal: Error re-allocating reflection list\n");
                   free (list);
-                  free (f_);
                   Table_Free (&atoms);
                   return (-1);
                 }
@@ -544,8 +537,7 @@ SHARE
       }
       /*set size to actual number of reflections*/
       size = i;
-      /* the scratch array and the parsed atom table are no longer needed */
-      free (f_);
+      /* the parsed atom table is no longer needed */
       Table_Free (&atoms);
     }
 
