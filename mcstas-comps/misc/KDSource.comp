@@ -43,7 +43,7 @@
 * filename: [str] Name of the XML parameters file containing KDSource definition.
 * Emin:     [meV] Lower energy bound. Particles found in the MCPL-file below the limit are skipped.
 * Emax:     [meV] Upper energy bound. Particles found in the MCPL-file above the limit are skipped.
-* nloop:    [int] Number of times to loop through the file.
+* nloop:    [int] Number of times to loop through the file. Weights are scaled by 1/nloop, and by 1/initial_ray_count when the MCPL file records it (as MCPL_input does).
 *
 * %L
 * N.S. Schmidt et. al <a href="https://doi.org/10.1016/j.anucene.2022.109309">Annals of Nuclear Energy, Volume 177, 2022, 109309</a>
@@ -120,6 +120,16 @@ INITIALIZE
 
   weight_scale = 1.0 / nloop; // preserve sum of weights in mcpl file,
                               // independent of nloop.
+
+  /* Undo the ray-count scaling of MCPL_output weight_mode=1, as in MCPL_input */
+  double mcpl_ray_count = mcpl_hdr_stat_sum (kdsource->plist->file, "initial_ray_count");
+  if (mcpl_ray_count != -2.0) { // -2: legacy file without ray count
+    if (!(mcpl_ray_count > 0.0)) {
+      fprintf (stderr, "ERROR(%s): Input MCPL file has invalid initial_ray_count (%g). Unable to determine weight scale.\n", NAME_CURRENT_COMP, mcpl_ray_count);
+      exit (-1);
+    }
+    weight_scale /= mcpl_ray_count;
+  }
 
   if (!mcdotrace) {
     mcset_ncount (ncount * nprocs);
