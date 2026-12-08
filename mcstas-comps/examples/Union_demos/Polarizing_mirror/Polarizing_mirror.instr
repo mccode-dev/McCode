@@ -1,0 +1,121 @@
+/*******************************************************************************
+ * Instrument: Polarizing_mirror
+ *
+ * %Identification
+ * Written by: McStas contributors
+ * Date: December 2026
+ * Origin: McStas
+ * %INSTRUMENT_SITE: Union_demos
+
+ A coated iron blade splits an unpolarized beam into two polarized beams.
+
+ %Description
+ A collimated beam grazes the local +x face of a thin powder iron blade in
+ air. NCrystal supplies the bulk scattering and absorption for both
+ materials. The coating preferentially reflects spin-up neutrons along the
+ blade's local +y axis; the straight-through beam is enriched in spin-down.
+
+ Both beam monitors measure the mean polarization along +y. The reflected
+ monitor follows twice the grazing angle; the transmitted monitor stays on
+ the incident axis. The absorption loggers map mean sy and absorbed intensity
+ versus x and z in the air-box frame, including absorption in both air and iron.
+
+ Set Bx to enable a uniform lab-x magnetic field across the Union system.
+ It rotates the spin about x. The absorption logger records the spin at the
+ absorption position, and the beam monitors record it after leaving the field.
+
+ Example: mcrun -y -n 100000 Polarizing_mirror.instr Bx=0.04
+
+ %Parameters
+ wavelength: [AA] Central incident wavelength
+ grazing_angle: [deg] Positive yaw of the blade relative to the incident beam
+ Bx: [mT] Signed field along lab x inside the Union system (0 turns it off)
+
+ %Test: -n100000 Bx=0.0 Detector: reflected_I=0.999394
+ %Test: -n100000 Bx=0.0 Detector: transmitted_I=-0.843346
+ %Test: -n100000 Bx=0.04 Detector: reflected_I=-0.485687
+
+ %End
+ *******************************************************************************/
+
+DEFINE INSTRUMENT Polarizing_mirror(double wavelength=4.5, double grazing_angle=0.7, double Bx=0.15)
+
+TRACE
+
+COMPONENT source = Source_div(
+    lambda0=wavelength, dlambda=0.001, xwidth=0.0007, yheight=0.003,
+    focus_aw=0.03, focus_ah=0.03)
+AT (0,0,-0.4) ABSOLUTE
+
+COMPONENT air = Union_NCrystal_material(cfg="gasmix::air")
+AT (0,0,0) ABSOLUTE
+
+COMPONENT iron = Union_NCrystal_material(cfg="stdlib::Fe_sg229_Iron-alpha.ncmat")
+AT (0,0,0) ABSOLUTE
+
+// Spin-up sees an m=2 coating; spin-down sees an m=1 coating.
+COMPONENT coating = Pol_mirror_surface(
+    rUpPar={0.99,0.0219,6.07,2.0,0.003},
+    rDownPar={0.99,0.0219,6.07,1.0,0.003})
+AT (0,0,0) ABSOLUTE
+
+COMPONENT air_box = Union_box(
+    material_string="air", priority=1, xwidth=0.16, yheight=0.12, zdepth=0.5)
+AT (0,0,0) ABSOLUTE
+
+// Put the coated face, rather than the centre of the blade, on the beam axis.
+COMPONENT mirror_face = Arm()
+AT (0,0,0) ABSOLUTE
+ROTATED (0,grazing_angle,0) ABSOLUTE
+
+COMPONENT blade = Union_box(
+    material_string="iron", priority=2, xwidth=0.0003, yheight=0.04, zdepth=0.24,
+    plus_x_surface="coating", pol_axis_y=1)
+AT (-0.00015,0,0) RELATIVE mirror_face
+ROTATED (0,0,0) RELATIVE mirror_face
+
+COMPONENT absorbed_spin = Union_abs_logger_nD(
+    xwidth=0.016, yheight=0.12, zdepth=0.5,
+    options="previous, signal=sy, z bins=600, x bins=200",
+    filename="absorbed_spin.dat")
+AT (0,0,0) RELATIVE air_box
+
+COMPONENT absorbed_intensity = Union_abs_logger_nD(
+    xwidth=0.016, yheight=0.12, zdepth=0.5,
+    options="previous, z bins=600, x bins=200",
+    filename="absorbed_intensity.dat")
+AT (0,0,0) RELATIVE air_box
+
+// Start just upstream of the air box so Union still sees an external ray.
+COMPONENT field_start = Pol_Bfield(
+    field_type=1, concentric=1, xwidth=0.16, yheight=0.12, Bx=1e-3*Bx)
+WHEN (Bx != 0)
+AT (0,0,-0.3) RELATIVE air_box
+ROTATED (0,0,0) ABSOLUTE
+
+COMPONENT master = Union_master(enable_refraction=1)
+AT (0,0,0) ABSOLUTE
+
+// Pop the field at the Union exit without moving to a fixed exit plane.
+COMPONENT field_stop = Arm()
+WHEN (Bx != 0)
+AT (0,0,0) RELATIVE master
+EXTEND
+%{
+  mcmagnet_pop (_particle);
+%}
+
+COMPONENT reflected_arm = Arm()
+AT (0,0,0) RELATIVE mirror_face
+ROTATED (0,grazing_angle,0) RELATIVE mirror_face
+
+COMPONENT reflected = Pol_monitor(
+    my=1, xwidth=0.006, yheight=0.008, restore_neutron=1)
+AT (0,0,0.75) RELATIVE reflected_arm
+ROTATED (0,0,0) RELATIVE reflected_arm
+
+COMPONENT transmitted = Pol_monitor(my=1, xwidth=0.006, yheight=0.008)
+AT (0,0,0.75) ABSOLUTE
+ROTATED (0,0,0) ABSOLUTE
+
+END

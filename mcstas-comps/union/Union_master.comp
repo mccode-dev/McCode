@@ -1113,7 +1113,6 @@ TRACE
   weight_limit = p * weight_ratio_limit;
   double* sampling_mus;
   double v_length;
-  double abs_distance;
   // Keep the ray used by cached intersections fixed until the cache is cleared.
   double reference_position[3] = { x, y, z };
   double reference_direction[3] = { vx, vy, vz };
@@ -1714,28 +1713,38 @@ TRACE
       // }
       p *= abs_weight_factor;
 
-      // Create event for absorption loggers
-      // Need to use start position and length travelled to sample that trajectory for absorption event. Could do several, here just one.
+      if (scattering_event == 1) {
+        time_to_scattering = length_to_scattering / v_length;
+        #ifdef Union_trace_verbal_setting
+        printf ("SCATTERING EVENT \n");
+        printf ("current_volume            = %d \n", current_volume);
+        printf ("r = (%f,%f,%f) v = (%f,%f,%f) \n", x, y, z, vx, vy, vz);
+        printf ("time to scattering        = %2.20f \n", time_to_scattering);
+        printf ("length to boundery = %f, length to scattering = %f \n", length_to_boundary, length_to_scattering);
+        #endif
 
-      // min length: 0, max length: length_to_scattering if scattering, else length to boundary
+        // Keep propagation straight-line even when gravity is enabled globally.
+        PROP_NO_G_DT (time_to_scattering);
+      }
 
       // Avoid logging absorption when the ray is in vacuum.
       if (current_volume != 0 && abs_weight_factor_set == 1) {    // Volume 0 is always vacuum, and if this is the current volume, an event will not occur
         if (Volumes[current_volume]->p_physics->is_vacuum == 0) { // No absorption in vacuum
 
           if (Volumes[current_volume]->abs_loggers.num_elements > 0 || global_all_volume_abs_logger_list_master->num_elements > 0) {
+            union_particle_snapshot flight_state;
+            union_particle_snapshot_capture (&flight_state, _particle);
             if (scattering_event == 1) {
-              // When scattering occurs, place the absorption event at the scattering position.
-              abs_distance = length_to_scattering;
+              // The particle already has the position and incoming spin at the scattering point.
+              p = initial_weight;
             } else {
-              // Sample the absorption position along the path to the boundary.
-              abs_distance = -log (1.0 - rand0max (1.0 - exp (-my_sum_plus_abs * length_to_boundary))) / my_sum_plus_abs;
+              // Sample and precess to the absorption point without splitting the live flight to the boundary.
+              const double abs_distance = -log (1.0 - rand0max (1.0 - exp (-my_sum_plus_abs * length_to_boundary))) / my_sum_plus_abs;
+              if (mcMagnet && abs_distance > 0) {
+                PROP_MAGNET (abs_distance / v_length);
+              }
+              union_particle_at_absorption_event (_particle, abs_distance, initial_weight);
             }
-
-            // Move the particle to the absorption event; abs loggers get it as const in the master frame.
-            union_particle_snapshot segment_state;
-            union_particle_snapshot_capture (&segment_state, _particle);
-            union_particle_at_absorption_event (_particle, abs_distance, initial_weight);
             double absorbed_weight = initial_weight * (1.0 - abs_weight_factor);
 
             // Logging for detector components associated with this volume.
@@ -1757,29 +1766,12 @@ TRACE
               abs_logger->function_pointers.active_record_function (_particle, absorbed_weight, scattered_flag[current_volume], number_of_scattering_events,
                                                                     abs_logger, &abs_loggers_with_data_array);
             }
-            union_particle_snapshot_restore (_particle, &segment_state);
+            union_particle_snapshot_restore (_particle, &flight_state);
           }
         }
       }
 
       if (scattering_event == 1) {
-        #ifdef Union_trace_verbal_setting
-        printf ("SCATTERING EVENT \n");
-        printf ("current_volume            = %d \n", current_volume);
-        printf ("r = (%f,%f,%f) v = (%f,%f,%f) \n", x, y, z, vx, vy, vz);
-        #endif
-
-        // Calculate the time to scattering
-        time_to_scattering = length_to_scattering / v_length;
-
-        #ifdef Union_trace_verbal_setting
-        printf ("time to scattering        = %2.20f \n", time_to_scattering);
-        printf ("length to boundery = %f, length to scattering = %f \n", length_to_boundary, length_to_scattering);
-        #endif
-
-        // Keep propagation straight-line even when gravity is enabled globally.
-        PROP_NO_G_DT (time_to_scattering);
-
         // Safe check that should be unecessary. Used to fine tune how close to the edge of a volume a scattering event is allowed to take place (1E-14 m away
         // currently).
         if (r_within_function (coords_set (x, y, z), &Volumes[current_volume]->geometry) == 0) {
