@@ -121,17 +121,22 @@ INITIALIZE
   weight_scale = 1.0 / nloop; // preserve sum of weights in mcpl file,
                               // independent of nloop.
 
-  char filenamefoo[320];
-
-  snprintf (filenamefoo, sizeof filenamefoo, "test%i.txt", (int)iproc);
-
   if (!mcdotrace) {
     mcset_ncount (ncount * nprocs);
   }
 
-  if (nskip && !mcpl_seek (kdsource->plist->file, nskip)) {
-    fprintf (stderr, "ERROR(%s): Could not seek ahead in MCPL file.\n", NAME_CURRENT_COMP);
-    exit (-1);
+  if (nskip) {
+    if (!mcpl_seek (kdsource->plist->file, nskip)) {
+      fprintf (stderr, "ERROR(%s): Could not seek ahead in MCPL file.\n", NAME_CURRENT_COMP);
+      exit (-1);
+    }
+    if (kdsource->geom->bwfile && fseek (kdsource->geom->bwfile, nskip * sizeof (float), SEEK_SET)) {
+      fprintf (stderr, "ERROR(%s): Could not seek ahead in bandwidth file.\n", NAME_CURRENT_COMP);
+      exit (-1);
+    }
+    /* Replace the entries KDS_open preloaded */
+    PList_next (kdsource->plist, 1);
+    Geom_next (kdsource->geom, 1);
   }
 %}
 
@@ -141,11 +146,6 @@ TRACE
   mcpl_particle_t part;
   KDS_rand_sample2 (_rand01_opague, (void*)_particle->randstate, kdsource, &part, 1, -1.0, NULL, 1);
 
-  #ifdef USE_MPI
-  const uint64_t iproc = (uint64_t)mpi_node_rank;
-  #else
-  const uint64_t iproc = 0;
-  #endif
   if (part.pdgcode != 2112) {
     /*Either no particle read, particle is not a neutron, or it has invalid energy - terminate to trigger next ray*/
     ABSORB;
@@ -172,8 +172,6 @@ TRACE
   }
 
   nrm = sqrt (part.ekin * 1e9 / VS2E);
-  double d0 = part.direction[0], d1 = part.direction[1], d2 = part.direction[2];
-
   vx = part.direction[0] * nrm;
   vy = part.direction[1] * nrm;
   vz = part.direction[2] * nrm;
