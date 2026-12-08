@@ -140,13 +140,11 @@ INITIALIZE
       fprintf (stderr, "ERROR(%s): Could not seek ahead in MCPL file.\n", NAME_CURRENT_COMP);
       exit (-1);
     }
-    if (kdsource->geom->bwfile && fseek (kdsource->geom->bwfile, nskip * sizeof (float), SEEK_SET)) {
-      fprintf (stderr, "ERROR(%s): Could not seek ahead in bandwidth file.\n", NAME_CURRENT_COMP);
-      exit (-1);
-    }
-    /* Replace the entries KDS_open preloaded */
+    /* Replace the entries KDS_open preloaded. Advance the bandwidth file via
+       KDSource itself: its FILE* belongs to the library's C runtime (Windows) */
     PList_next (kdsource->plist, 1);
-    Geom_next (kdsource->geom, 1);
+    for (uint64_t i = 0; i < nskip; i++)
+      Geom_next (kdsource->geom, 1);
   }
 %}
 
