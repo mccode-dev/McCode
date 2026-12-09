@@ -111,6 +111,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     vy += (Ay)*(dt); \
     vz += (Az)*(dt); \
     t  += (dt); \
+    if (isnan(p) || isinf(p)) { ABSORB; }\
     DISALLOW_BACKPROP;\
   } while(0)
 
@@ -135,7 +136,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     coords_get(mcLocG, &mc_gx, &mc_gy, &mc_gz); \
     mc_ret = solve_2nd_order(&mc_dt, NULL, -mc_gz/2, -vz, -z); \
     if (mc_ret) {PROP_GRAV_DT(mc_dt, mc_gx, mc_gy, mc_gz); z=0;}\
-    else if (allow_backprop == 0 && mc_dt < 0) { ABSORB; }; } \
+    else { ABSORB; }; } \
     else mcPROP_Z0; \
     DISALLOW_BACKPROP;\
   } while(0)
@@ -159,7 +160,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     coords_get(mcLocG, &mc_gx, &mc_gy, &mc_gz); \
     mc_ret = solve_2nd_order(&mc_dt, NULL, -mc_gx/2, -vx, -x); \
     if (mc_ret) {PROP_GRAV_DT(mc_dt, mc_gx, mc_gy, mc_gz); x=0;}\
-    else if (allow_backprop == 0 && mc_dt < 0) { ABSORB; }; } \
+    else { ABSORB; }; } \
     else mcPROP_X0; \
     DISALLOW_BACKPROP;\
   } while(0)
@@ -183,7 +184,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     coords_get(mcLocG, &mc_gx, &mc_gy, &mc_gz); \
     mc_ret = solve_2nd_order(&mc_dt, NULL, -mc_gy/2, -vy, -y); \
     if (mc_ret) {PROP_GRAV_DT(mc_dt, mc_gx, mc_gy, mc_gz); y=0;}\
-    else if (allow_backprop == 0 && mc_dt < 0) { ABSORB; }; } \
+    else { ABSORB; }; } \
     else mcPROP_Y0; \
     DISALLOW_BACKPROP;\
   } while(0)
