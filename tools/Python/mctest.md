@@ -83,6 +83,8 @@ Each test, and each scan, is one row. Cells are coloured pass/fail by the same
 rule `mctest` used for that result set (20 %, or the `--nsigma`/`--pvalue` and
 `--statfactor` stored with the results); a scan cell shows how many points
 passed, and hovering it lists every point's value, target and percentage.
+Each column header links (**SUCCESS**/**PERMISSIVE**/**FAILED**) to that run's result table, which
+`mctest` also writes to `summary.txt` in the result folder.
 
 | Option | Description |
 |---|---|
