@@ -40,6 +40,16 @@ DECLARE
   #ifndef ADAPT_TREE_LIB_H
   #error Adapt_check : needs Source_adapt component and %include "adapt_tree-lib"
   #endif
+  long off_idx;
+  long off_pi;
+  long off_factor;
+%}
+
+INITIALIZE
+%{
+  off_idx = particle_uservar_offset ("adapt_idx", source_comp);
+  off_pi = particle_uservar_offset ("adapt_pi", source_comp);
+  off_factor = particle_uservar_offset ("adapt_factor", source_comp);
 %}
 
 TRACE
@@ -51,9 +61,9 @@ TRACE
 
   if (p == 0)
     ABSORB;
-  idx = particle_getvar (_particle, *COMP_GETPAR3 (Source_adapt, source_comp, idx_var), NULL);
-  psi = p / particle_getvar (_particle, *COMP_GETPAR3 (Source_adapt, source_comp, pi_var), NULL);
-  factor = particle_getvar (_particle, *COMP_GETPAR3 (Source_adapt, source_comp, factor_var), NULL);
+  idx = PARTICLE_USERVAR (_particle, off_idx, int);
+  psi = p / PARTICLE_USERVAR (_particle, off_pi, double);
+  factor = PARTICLE_USERVAR (_particle, off_factor, double);
   n_idx = adpt->n[idx];
   #pragma acc atomic capture
   {

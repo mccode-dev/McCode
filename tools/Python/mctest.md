@@ -57,7 +57,7 @@ targets, and where that can mislead, is explained in
 | `--testdir DIR` | write test results directly into `DIR` (default: cwd) |
 | `--local DIR` | pick up instruments to test from `DIR` instead of the McCode installation |
 | `--limit N` | test only the first `N` instruments |
-| `--skipnontest` | skip compiling instruments that have no `%Test`/`%TestScan` test |
+| `--skipnontest` | skip compiling instruments that have no `%Test`/`%TestScan` test; reported as `SKIPPED - NO %Test` |
 | `--suffix SUFFIX` | append `SUFFIX` to the test directory name |
 | `--uid ID` | unique identifier for the suffix (default: timestamp) |
 | `--compilemax S` | max seconds allowed per compilation (default: 1800; x100 with `--lint`) |
@@ -83,6 +83,8 @@ Each test, and each scan, is one row. Cells are coloured pass/fail by the same
 rule `mctest` used for that result set (20 %, or the `--nsigma`/`--pvalue` and
 `--statfactor` stored with the results); a scan cell shows how many points
 passed, and hovering it lists every point's value, target and percentage.
+Each column header links (**SUCCESS**/**PERMISSIVE**/**FAILED**) to that run's result table, which
+`mctest` also writes to `summary.txt` in the result folder.
 
 | Option | Description |
 |---|---|
