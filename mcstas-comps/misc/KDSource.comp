@@ -43,7 +43,7 @@
 * filename: [str] Name of the XML parameters file containing KDSource definition.
 * Emin:     [meV] Lower energy bound. Particles found in the MCPL-file below the limit are skipped.
 * Emax:     [meV] Upper energy bound. Particles found in the MCPL-file above the limit are skipped.
-* nloop:    [int] Number of times to loop through the file.
+* nloop:    [int] Number of times to loop through the file. Weights are scaled by 1/nloop, and by 1/initial_ray_count when the MCPL file records it (as MCPL_input does).
 *
 * %L
 * N.S. Schmidt et. al <a href="https://doi.org/10.1016/j.anucene.2022.109309">Annals of Nuclear Energy, Volume 177, 2022, 109309</a>
@@ -121,17 +121,30 @@ INITIALIZE
   weight_scale = 1.0 / nloop; // preserve sum of weights in mcpl file,
                               // independent of nloop.
 
-  char filenamefoo[320];
-
-  snprintf (filenamefoo, sizeof filenamefoo, "test%i.txt", (int)iproc);
+  /* Undo the ray-count scaling of MCPL_output weight_mode=1, as in MCPL_input */
+  double mcpl_ray_count = mcpl_hdr_stat_sum (kdsource->plist->file, "initial_ray_count");
+  if (mcpl_ray_count != -2.0) { // -2: legacy file without ray count
+    if (!(mcpl_ray_count > 0.0)) {
+      fprintf (stderr, "ERROR(%s): Input MCPL file has invalid initial_ray_count (%g). Unable to determine weight scale.\n", NAME_CURRENT_COMP, mcpl_ray_count);
+      exit (-1);
+    }
+    weight_scale /= mcpl_ray_count;
+  }
 
   if (!mcdotrace) {
     mcset_ncount (ncount * nprocs);
   }
 
-  if (nskip && !mcpl_seek (kdsource->plist->file, nskip)) {
-    fprintf (stderr, "ERROR(%s): Could not seek ahead in MCPL file.\n", NAME_CURRENT_COMP);
-    exit (-1);
+  if (nskip) {
+    if (!mcpl_seek (kdsource->plist->file, nskip)) {
+      fprintf (stderr, "ERROR(%s): Could not seek ahead in MCPL file.\n", NAME_CURRENT_COMP);
+      exit (-1);
+    }
+    /* Replace the entries KDS_open preloaded. Advance the bandwidth file via
+       KDSource itself: its FILE* belongs to the library's C runtime (Windows) */
+    PList_next (kdsource->plist, 1);
+    for (uint64_t i = 0; i < nskip; i++)
+      Geom_next (kdsource->geom, 1);
   }
 %}
 
@@ -141,11 +154,6 @@ TRACE
   mcpl_particle_t part;
   KDS_rand_sample2 (_rand01_opague, (void*)_particle->randstate, kdsource, &part, 1, -1.0, NULL, 1);
 
-  #ifdef USE_MPI
-  const uint64_t iproc = (uint64_t)mpi_node_rank;
-  #else
-  const uint64_t iproc = 0;
-  #endif
   if (part.pdgcode != 2112) {
     /*Either no particle read, particle is not a neutron, or it has invalid energy - terminate to trigger next ray*/
     ABSORB;
@@ -172,8 +180,6 @@ TRACE
   }
 
   nrm = sqrt (part.ekin * 1e9 / VS2E);
-  double d0 = part.direction[0], d1 = part.direction[1], d2 = part.direction[2];
-
   vx = part.direction[0] * nrm;
   vy = part.direction[1] * nrm;
   vz = part.direction[2] * nrm;
