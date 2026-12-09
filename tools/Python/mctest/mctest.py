@@ -566,6 +566,8 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
     # run, record time
     tsim = time.time()
     logging.info("")
+    summary = logging.FileHandler(join(testdir, "summary.txt"), mode="w")  # copy of the result table
+    logging.getLogger().addHandler(summary)
     logging.info("Running tests / getting status...")
     runfailed=False
     for test in tests:
@@ -575,11 +577,18 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             logging.info(formatstr % test.instrname)
             continue
         elif test.linted:
+            # report once per instrument, not once per %Test line
+            if test.testnb > 1:
+                continue
             with open(join(testdir, test.instrname, "compile_stdout.txt"), errors="replace") as f:
                 out = f.read().partition("INFO: Linting generated code")[2].partition("\n")[2]
             nwarn = re.search(r"(\d+) warnings? generated", out)
             formatstr = "%-" + "%ds:  Linter only, %d warnings, %d lines of linter output" % (
                 maxnamelen+1, int(nwarn.group(1)) if nwarn else 0, out.count("\n"))
+            logging.info(formatstr % test.instrname)
+            continue
+        elif args.skipnontest and test.testnb <= 0:
+            formatstr = "%-" + "%ds:   SKIPPED - NO %%%%Test" % (maxnamelen+1)
             logging.info(formatstr % test.instrname)
             continue
         elif not test.compiled:
@@ -850,6 +859,15 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
     for t in tests:
         obj[t.get_display_name()] = t.get_json_repr()
     obj["_meta"] = metainfo
+    logging.getLogger().removeHandler(summary)
+    summary.close()
+    # put the config info, as in the mcviewtest column header, on top
+    header = "\n".join((os.path.basename(os.path.normpath(testdir)) + " - " + str(ncount), hostnamestr,
+                        "CPU: " + cpu_type, "GPU: " + gpu_type, metainfo["date"], "Runtime: " + metainfo["walltime"],
+                        "Compilation: " + metainfo["compiletime"], "Simulation: " + metainfo["simtime"]))
+    sfile = join(testdir, "summary.txt")
+    table = open(sfile).read()
+    open(sfile, "w").write(header + "\n\n" + table)
     return (obj, anyfailed, num_compilefail, num_runfail, num_valfail, num_noexample)
 
 #
@@ -929,23 +947,24 @@ def run_default_test(testdir, mccoderoot, limit, instrfilter, compfilter, suffix
 
     logging.debug("")
     logging.debug("Test results written to: %s" % reportfile)
-    print("======================================")
-    print("Compilation time: %s" % results["_meta"]["compiletime"])
-    print("Simulation time: %s" % results["_meta"]["simtime"])
-    print("Total runtime: %s" % format_walltime(time.time() - starttime))
-    print("Overall test result:")
-    if (failed):
-        if (not permissive):
-            if (not strict):
-                print("FAILED! One or more tests errored (%d compile errs / %d runtime errs / %d values off)" % (num_compilefail, num_runfail, num_valfail) )
-                exit(-1)
-            else:
-                print("FAILED! One or more tests errored (%d compile errs / %d runtime errs / %d values off / %d missing %%Test(s))" % (num_compilefail, num_runfail, num_valfail, num_noexample) )
-                exit(-1)
-        else:
-            print("Failures reported but tool was run in permissive mode (%d compile errs / %d runtime errs / %d values off)" % (num_compilefail, num_runfail, num_valfail) )
+    counts = "%d compile errs / %d runtime errs / %d values off" % (num_compilefail, num_runfail, num_valfail)
+    if not failed:
+        verdict = "SUCCESS"
+    elif permissive:
+        verdict = "Failures reported but tool was run in permissive mode (%s)" % counts
+    elif strict:
+        verdict = "FAILED! One or more tests errored (%s / %d missing %%Test(s))" % (counts, num_noexample)
     else:
-        print("SUCCESS")
+        verdict = "FAILED! One or more tests errored (%s)" % counts
+    footer = "\n".join(("======================================",
+                        "Compilation time: %s" % results["_meta"]["compiletime"],
+                        "Simulation time: %s" % results["_meta"]["simtime"],
+                        "Total runtime: %s" % format_walltime(time.time() - starttime),
+                        "Overall test result:", verdict))
+    print(footer)
+    open(join(labeldir, "summary.txt"), "a").write(footer + "\n")
+    if failed and not permissive:
+        exit(-1)
 
 def run_config_test(testdir, mccoderoot, limit, configfilter, instrfilter, compfilter, suffix):
     '''
@@ -1014,7 +1033,9 @@ def run_config_test(testdir, mccoderoot, limit, configfilter, instrfilter, compf
             counts = "%d compile errs / %d runtime errs / %d values off" % (num_compilefail, num_runfail, num_valfail)
             if strict:
                 counts = counts + " / %d missing %%Test(s)" % num_noexample
-            print("%s: %s (%s) [compilation %s, simulation %s]" % (label, "FAILED" if failed else "SUCCESS", counts, results["_meta"]["compiletime"], results["_meta"]["simtime"]))
+            verdict = "%s: %s (%s) [compilation %s, simulation %s]" % (label, "FAILED" if failed else "SUCCESS", counts, results["_meta"]["compiletime"], results["_meta"]["simtime"])
+            print(verdict)
+            open(join(labeldir, "summary.txt"), "a").write(verdict + "\n")
             anyfailed = anyfailed or failed
         finally:
             deactivate_mccode_version(oldpath)

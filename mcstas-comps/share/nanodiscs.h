@@ -1,4 +1,5 @@
 // Requires sans_J1.h (%include "sans_J1.h" before this file)
+double j0(double); // POSIX Bessel J0, not declared in strict C99 <math.h>
 // Functions used for compution the intensity from a given liposome
 #pragma acc routine seq
 double FormfactorCylinder(double q, double MajorSemiAxis, double MinorSemiAxis, double Height, double Alpha, double Beta)
