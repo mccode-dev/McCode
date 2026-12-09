@@ -18,6 +18,7 @@ Each ray also checks, with weight 0 on failure:
 without gravity, against the analytic Larmor rotation
 - that a negative flight time (backpropagation) reverses the precession
 - the field of a rotated, displaced Majorana field at its own origin
+- that a copy of the particle keeps its field stack after the original pops
 ```
 
 ## Examples

@@ -13,6 +13,7 @@
 *   without gravity, against the analytic Larmor rotation
 * - that a negative flight time (backpropagation) reverses the precession
 * - the field of a rotated, displaced Majorana field at its own origin
+* - that a copy of the particle keeps its field stack after the original pops
 *
 * %Test: Ncount=10 Detector: PSD_I=10
 *
@@ -25,12 +26,21 @@ DEFINE INSTRUMENT Test_lib_pol_lib(Ncount=10)
 
 DECLARE
 %{
-%include "pol-lib"
+  %include "pol-lib"
+  int id_c, id_m;
 %}
 
 INITIALIZE
 %{
+  Rotation R0, R;
+  double B = 1e-3;
+  double Bc[8] = { 0, B, 0 }, Bm[8] = { B, 0.1 * B, 1 };
   mcset_ncount (Ncount);
+  rot_set_rotation (R0, 0, 0, 0);
+  rot_set_rotation (R, 0, 90 * DEG2RAD, 0);
+  /* uniform field along y, and a Majorana field rotated and placed at z=10 m */
+  id_c = mcmagnet_register (constant, R0, coords_set (0, 0, 0), 0, Bc, NULL);
+  id_m = mcmagnet_register (majorana, R, coords_set (0, 0, 10), 0, Bm, NULL);
 %}
 
 TRACE
@@ -47,13 +57,11 @@ EXTEND %{
 COMPONENT Checks = Arm()
   AT (0,0,0) ABSOLUTE
 EXTEND %{
-  Rotation R0, R, Rt;
-  Coords P0 = coords_set(0, 0, 0), P = coords_set(0, 0, 10);
+  Rotation R, Rt;
+  Coords P = coords_set(0, 0, 10);
   double B = 1e-3, T = 1e-3, tol = 1e-6;
-  double Bc[8] = {0, B, 0}, Bm[8] = {B, 0.1 * B, 1};
   double bx, by, bz, px, py, pz, lx, ly, lz;
   int ok = 1;
-  rot_set_rotation(R0, 0, 0, 0);
   rot_set_rotation(R, 0, 90 * DEG2RAD, 0);
   rot_transpose(R, Rt);
 
@@ -61,7 +69,7 @@ EXTEND %{
      with and without gravity; a negative flight time turns it back */
   double phiL = mc_pol_omegaL * B * T;
   sx = 1; sy = 0; sz = 0;
-  mcmagnet_push(_particle, constant, &R0, &P0, 0, Bc);
+  mcmagnet_push(_particle, id_c);
   PROP_GRAV_DT(T, 0, -GRAVITY, 0);
   ok &= fabs(sx - cos(phiL)) < tol && fabs(sy) < tol && fabs(sz + sin(phiL)) < tol;
   ALLOW_BACKPROP;
@@ -75,12 +83,19 @@ EXTEND %{
   mcmagnet_pop(_particle);
 
   /* Majorana field at its own origin is (B, 0.1 B, 0) locally */
-  mcmagnet_push(_particle, majorana, &R, &P, 0, Bm);
+  mcmagnet_push(_particle, id_m);
   coords_get(P, &px, &py, &pz);
   mcmagnet_get_field(_particle, px, py, pz, 0, &bx, &by, &bz, NULL);
   coords_get(rot_apply(Rt, coords_set(B, 0.1 * B, 0)), &lx, &ly, &lz);
   ok &= fabs(bx - lx) < tol * B && fabs(by - ly) < tol * B && fabs(bz - lz) < tol * B;
   mcmagnet_pop(_particle);
+
+  /* a particle copy (SPLIT, restore) keeps its own stack */
+  mcmagnet_push(_particle, id_c);
+  _class_particle copy = *_particle;
+  mcmagnet_pop(_particle);
+  mcmagnet_get_field(&copy, 0, 0, 0, 0, &bx, &by, &bz, NULL);
+  ok &= !mcMagnet && fabs(by - B) < tol * B;
 
   if (!ok) {
     printf("Test_lib_pol_lib: check failed\n");

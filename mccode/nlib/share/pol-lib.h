@@ -35,37 +35,33 @@
 /*example field functions should have a variable set of arguments*/
 #include <stdarg.h>
 #include <stddef.h>
+#include <stdint.h>
 /*macros for some stuff*/
 #ifndef MCSTAS_R_H
 #include <mcstas-r.h>
 #endif
 
 
-/*here's where the mcstas magnet stack is declared*/
-/*the magnet stack*/
+/* The magnet stack: each field is registered once, in INITIALIZE, in a static
+   registry. A particle holds a stack of registry ids, one byte each, packed
+   into its pointer-sized mcMagnet (top in the lowest byte, 0 = empty), so a
+   particle copy (SPLIT, restore) also copies its stack. */
+#define MCMAGNET_STACKSIZE ((int)sizeof(void *))
+#define MCMAGNET_MAXFIELDS 255
 
 typedef struct mcmagnet_field_info {
   int func_id;
-  Rotation *rot;
-  Coords *pos;
-  double *field_parameters;
+  Rotation rot;
+  Coords pos;
+  double field_parameters[8];
+  void *data; /* interpolator of a tabled field */
   int stop;
 } mcmagnet_field_info;
 
-#define mcmagnet_pack(dest,id,rotation,position,stopbit,args) \
-  do { \
-    mcmagnet_field_info * mctmp_p; \
-    mctmp_p=(dest); \
-    mctmp_p->func_id=id;\
-    mctmp_p->rot=(rotation); \
-    mctmp_p->pos=(position); \
-    mctmp_p->stop=(stopbit); \
-    mctmp_p->field_parameters=(args); \
-  } while (0);
-
+int mcmagnet_register(int func_id, Rotation rot, Coords pos, int stopbit, double Bprms[8], void *data);
 int mcmagnet_get_field(_class_particle *_particle, double x, double y, double z, double t, double *bx,double *by, double *bz, double Bprms[8]);
-void *mcmagnet_push(_class_particle *_particle, int func_id, Rotation *magnet_rot, Coords *magnet_pos, int stopbit, double Bprms[8]);
-void *mcmagnet_pop(_class_particle *_particle);
+void mcmagnet_push(_class_particle *_particle, int id);
+void mcmagnet_pop(_class_particle *_particle);
 
 /*example functions for magnetic fields*/
 int const_magnetic_field(double x, double y, double z, double t, double *bx, double *by, double *bz, void *data);

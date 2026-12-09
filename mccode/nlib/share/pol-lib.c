@@ -34,11 +34,6 @@
 %include "read_table-lib"
 %include "interpolation-lib"
 
-/*definition of the magnetic stack*/
-#ifndef MCMAGNET_STACKSIZE
-#define MCMAGNET_STACKSIZE 12
-#endif
-
 /*Threshold below which two magnetic fields are considered to be
  * in the same direction.*/
 #ifndef mc_pol_angular_accuracy
@@ -73,10 +68,47 @@ enum field_functions{
   gradient=6,
 };
 
+/*registry of magnetic fields, id 0 is unused*/
+mcmagnet_field_info mcmagnet_registry[MCMAGNET_MAXFIELDS+1];
+int mcmagnet_nfields=0;
+#pragma acc declare create(mcmagnet_registry)
+
+/*register a field once (INITIALIZE) and return its id for mcmagnet_push*/
+int mcmagnet_register(int func_id, Rotation rot, Coords pos, int stopbit, double prms[8], void *data){
+  if (mcmagnet_nfields>=MCMAGNET_MAXFIELDS){
+    fprintf(stderr,"pol-lib: more than %d magnetic fields registered\n",MCMAGNET_MAXFIELDS);
+    exit(-1);
+  }
+  int id=++mcmagnet_nfields;
+  mcmagnet_field_info *f=&mcmagnet_registry[id];
+  f->func_id=func_id;
+  rot_copy(f->rot,rot);
+  f->pos=pos;
+  f->stop=stopbit;
+  /*data is a host pointer: valid on GPU with managed memory only*/
+  f->data=data;
+  for (int i=0;i<8;i++) f->field_parameters[i]=prms ? prms[i] : 0;
+  #pragma acc update device(mcmagnet_registry[id:1])
+  return id;
+}
+
 #pragma acc routine seq
-int magnetic_field_dispatcher(int func_id, double x, double y, double z, double t, double *bx,double *by, double *bz, double pars[8]){
+int table_magnetic_field(double x, double y, double z, double t,
+    double *bx, double *by, double *bz, struct interpolator_struct *interpolator){
+  if (!interpolator) return 1;
+  return interpolator_interpolate3_3(interpolator,x,y,z,bx,by,bz)==NULL;
+}
+
+#pragma acc routine seq
+int magnetic_field_dispatcher(mcmagnet_field_info *p, double x, double y, double z, double t, double *bx,double *by, double *bz){
   int retval=1;
-  switch (func_id){
+  double *pars=p->field_parameters;
+  switch (p->func_id){
+    case tabled:
+      {
+        retval=table_magnetic_field(x,y,z,t,bx,by,bz,(struct interpolator_struct *)p->data);
+        break;
+      }
     case constant: 
       {
         retval=const_magnetic_field(x,y,z,t,bx,by,bz, pars);
@@ -114,37 +146,33 @@ int magnetic_field_dispatcher(int func_id, double x, double y, double z, double 
 /*traverse the stack and return the magnetic field*/
 #pragma acc routine seq
 int mcmagnet_get_field(_class_particle *_particle, double x, double y, double z, double t, double *bx,double *by, double *bz, double dummy[8]){
-  mcmagnet_field_info *p,**stack;
+  mcmagnet_field_info *p;
   Coords in,loc,b,bsum={0,0,0};
   Rotation r;
-  /*extract the magnetic field stack experienced by this particle*/
-  stack=((mcmagnet_field_info **) _particle->mcMagnet);
+  /*the stack of field ids experienced by this particle, top in the lowest byte*/
+  uintptr_t s=(uintptr_t)_particle->mcMagnet;
 
   /*PROP_MAGNET takes care of transforming local "PROP" coordinates to lab system*/
   in.x=x;in.y=y;in.z=z;
 
-  int i=0,stat=1;
-  p=stack[i];
+  int stat=1;
   *bx=0;*by=0;*bz=0;
-  if (p==NULL || p->func_id==0){
-    *bx=0;*by=0;*bz=0;
+  if (!s || mcmagnet_registry[s & 0xff].func_id==none){
     return 0;
   }
-  
-  while(p!=NULL){
+
+  for (; s; s>>=8){
+    p=&mcmagnet_registry[s & 0xff];
     /*transform to the coordinate system of the particular magnetic function*/
-    loc=rot_apply(*(p->rot),coords_sub(in,*(p->pos)));
-    stat=magnetic_field_dispatcher((p->func_id),loc.x,loc.y,loc.z,t,&(b.x),&(b.y),&(b.z),p->field_parameters);
-    /*check if the field function should be garbage collected*/
+    loc=rot_apply(p->rot,coords_sub(in,p->pos));
+    stat=magnetic_field_dispatcher(p,loc.x,loc.y,loc.z,t,&(b.x),&(b.y),&(b.z));
     if (!stat){
       /*transform to the lab system and add up. (resusing loc variable - to now contain the field in lab coords)*/
-      rot_transpose(*(p->rot),r);
+      rot_transpose(p->rot,r);
       loc=rot_apply(r,b);
       bsum.x+=loc.x;bsum.y+=loc.y;bsum.z+=loc.z;
-      //printf("Bs=(%g %g %g), B=(%g %g %g)\n",bsum.x,bsum.y,bsum.z,loc.x,loc.y,loc.z);
     }
     if (p->stop) break;
-    p=stack[++i];
   }
   /*we now have the magnetic field in lab coords in loc., transfer it back to caller*/
   *bx=bsum.x;
@@ -153,73 +181,24 @@ int mcmagnet_get_field(_class_particle *_particle, double x, double y, double z,
   return 0;
 }
 
+/*push a registered field (id from mcmagnet_register) on the particle's stack*/
 #pragma acc routine seq
-void *mcmagnet_push(_class_particle *_particle, int func_id, Rotation *magnet_rot, Coords *magnet_pos, int stopbit, double prms[8]){
-  /*check if any field has been pushed already*/
-  if (_particle->mcMagnet==NULL){
-    /*No fields exist in the stack so allocate room for it and point _particle->mcMagnet to it*/
-    #ifdef OPENACC
-    _particle->mcMagnet=malloc(MCMAGNET_STACKSIZE*sizeof(mcmagnet_field_info *));
-    /* Lack of a calloc makes us NULLify manually since we check for NULL further down */ 
-    for (int ll=0; ll<MCMAGNET_STACKSIZE; ll++) {
-      ((mcmagnet_field_info **) _particle->mcMagnet)[ll]=NULL;
-    }
-    #else
-    _particle->mcMagnet=calloc(MCMAGNET_STACKSIZE,sizeof(mcmagnet_field_info *));
-    #endif
-    if(!_particle->mcMagnet) {
-      #ifndef OPENACC
-      fprintf(stderr,"pol-lib: malloc() error pushing field to stack\n");
-      exit(-1);
-      #endif
-    }
-  }
-  mcmagnet_field_info **stack=((mcmagnet_field_info **) _particle->mcMagnet);
-
-  /*move the stack one step down start from -2 since we have 0-indexing (i.e. last item is stacksize-1) */
-  int i;
-  for (i=MCMAGNET_STACKSIZE-2;i>=0;i--){
-    stack[i+1]=stack[i];
-  }
-  /*allocate momery for the new stack item*/
-  #ifdef OPENACC
-  stack[0]=malloc(sizeof(mcmagnet_field_info));
-  #else
-  stack[0]=calloc(1, sizeof(mcmagnet_field_info));
-  #endif
-  if(!stack[0]) {
+void mcmagnet_push(_class_particle *_particle, int id){
+  uintptr_t s=(uintptr_t)_particle->mcMagnet;
+  if (id<1 || id>MCMAGNET_MAXFIELDS || s>>(8*(MCMAGNET_STACKSIZE-1))){
     #ifndef OPENACC
-    fprintf(stderr,"pol-lib: malloc() error allocating field stack[0]\n");
+    fprintf(stderr,"pol-lib: unregistered field id %d, or more than %d nested fields\n",id,MCMAGNET_STACKSIZE);
     exit(-1);
     #endif
+    return;
   }
-  /*drop the new item in*/
-  mcmagnet_pack(stack[0],func_id,magnet_rot,magnet_pos,stopbit,prms);
-  return NULL;// (void *) stack[0];
+  _particle->mcMagnet=(void *)((s<<8) | (uintptr_t)id);
 }
 
 #pragma acc routine seq
-void *mcmagnet_pop(_class_particle *_particle) {
-  mcmagnet_field_info **stack=((mcmagnet_field_info **) _particle->mcMagnet);
-  /*free memory for upper element*/
-#ifdef OPENACC
-  free(stack[0]);
-#else
-  free(stack[0]);
-#endif
-  /*move the stack one step up*/
-  int i;
-  for (i=0;i<MCMAGNET_STACKSIZE-1;i++){
-    stack[i]=stack[i+1];
-  }
-  stack[MCMAGNET_STACKSIZE-1]=NULL;
-  /*if this makes the upper element go NULL also NULL _particle->mcMagnet
-    to flag that precession propagation is no longer needed*/
-  if(stack[0]==NULL){
-    free(_particle->mcMagnet);
-    _particle->mcMagnet=NULL;
-  }
-  return NULL;// (void*) (stack[0]);
+void mcmagnet_pop(_class_particle *_particle) {
+  /*an empty stack is NULL, which switches precession off*/
+  _particle->mcMagnet=(void *)((uintptr_t)_particle->mcMagnet>>8);
 }
 
 /*Example magnetic field functions*/
