@@ -23,7 +23,7 @@ without gravity, against the analytic Larmor rotation
 
 ## Examples
 
-- **Test: Ncount=10 Detector: PSD_I=10**
+- **Test: Ncount=1000 Detector: PSD_I=1000**
 
 ## Input parameters
 
@@ -31,7 +31,7 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| Ncount | 1 | Number of rays to simulate (overrides -n) | 10 |
+| Ncount | 1 | Number of rays to simulate (overrides -n) | 1000 |
 
 ## Links
 
