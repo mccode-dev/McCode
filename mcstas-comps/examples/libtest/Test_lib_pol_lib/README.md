@@ -18,6 +18,8 @@ Each ray also checks, with weight 0 on failure:
 without gravity, against the analytic Larmor rotation
 - that a negative flight time (backpropagation) reverses the precession
 - the field of a rotated, displaced Majorana field at its own origin
+- precession in a field along x whose strength grows along gravity: the
+spin angle tells the parabola (a 1.2 cm fall) from a straight line
 - that a copy of the particle keeps its field stack after the original pops
 ```
 

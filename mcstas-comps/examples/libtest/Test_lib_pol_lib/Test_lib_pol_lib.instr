@@ -13,6 +13,8 @@
 *   without gravity, against the analytic Larmor rotation
 * - that a negative flight time (backpropagation) reverses the precession
 * - the field of a rotated, displaced Majorana field at its own origin
+* - precession in a field along x whose strength grows along gravity: the
+*   spin angle tells the parabola (a 1.2 cm fall) from a straight line
 * - that a copy of the particle keeps its field stack after the original pops
 *
 * %Test: Ncount=1000 Detector: PSD_I=1000
@@ -29,21 +31,27 @@ DECLARE
   %include "pol-lib"
   int id_c;
   int id_m;
-  #pragma acc declare create(id_c, id_m)
+  int id_g;
+  #pragma acc declare create(id_c, id_m, id_g)
 %}
 
 INITIALIZE
 %{
-  Rotation R0, R;
+  Rotation R0, R, Rg;
   double B = 1e-3;
   double Bc[8] = { 0, B, 0 }, Bm[8] = { B, 0.1 * B, 1 };
+  /* gradient field: B along local x, 1e-4 T + 1e-3 T/m * local z */
+  double Bg[8] = { 1.5e-4, 0, 0, 0.1, 0.5e-4, 0, 0 };
   mcset_ncount (Ncount);
   rot_set_rotation (R0, 0, 0, 0);
   rot_set_rotation (R, 0, 90 * DEG2RAD, 0);
+  rot_set_rotation (Rg, 90 * DEG2RAD, 0, 0);
   /* uniform field along y, and a Majorana field rotated and placed at z=10 m */
   id_c = mcmagnet_register (constant, R0, coords_set (0, 0, 0), 0, Bc, NULL);
   id_m = mcmagnet_register (majorana, R, coords_set (0, 0, 10), 0, Bm, NULL);
-  #pragma acc update device(id_c, id_m)
+  /* the gradient field turned about x, so that its local z is along lab y */
+  id_g = mcmagnet_register (gradient, Rg, coords_set (0, 0, 0), 0, Bg, NULL);
+  #pragma acc update device(id_c, id_m, id_g)
 %}
 
 TRACE
@@ -92,6 +100,21 @@ EXTEND %{
   coords_get(rot_apply(Rt, coords_set(B, 0.1 * B, 0)), &lx, &ly, &lz);
   ok &= fabs(bx - lx) < tol * B && fabs(by - ly) < tol * B && fabs(bz - lz) < tol * B;
   mcmagnet_pop(_particle);
+
+  /* field along x with strength b0 + G*y, falling from rest for Tg:
+     the spin turns about x by omegaL*(b0*Tg - G*g*Tg^3/6) */
+  _class_particle keep = *_particle;
+  double Tg = 0.05, b0, b1;
+  mcmagnet_push(_particle, id_g);
+  mcmagnet_get_field(_particle, 0, 0, 0, 0, &b0, &by, &bz, NULL);
+  mcmagnet_get_field(_particle, 0, -1, 0, 0, &b1, &by, &bz, NULL);
+  double phiG = mc_pol_omegaL * (b0 * Tg - (b0 - b1) * GRAVITY * Tg * Tg * Tg / 6);
+  x = 0; y = 0; z = 0; vx = 0; vy = 0; vz = 0;
+  sx = 0; sy = 0; sz = 1;
+  PROP_GRAV_DT(Tg, 0, -GRAVITY, 0);
+  ok &= fabs(sx) < tol && fabs(sz - cos(phiG)) < 1e-5 && fabs(fabs(sy) - fabs(sin(phiG))) < 1e-5;
+  mcmagnet_pop(_particle);
+  *_particle = keep;
 
   /* a particle copy (SPLIT, restore) keeps its own stack */
   mcmagnet_push(_particle, id_c);
