@@ -6077,6 +6077,9 @@ int within_which_volume_debug(Coords pos, struct pointer_to_1d_int_list input_li
 
 int inside_function(struct Volume_struct *parent_volume, struct Volume_struct *child_volume) {
     // Function that calls the correct within function depending on the shapes of the two volumes
+    // A mesh may be non-convex: all shell points of a volume can lie inside the mesh while
+    // part of the volume lies in a cavity, so no volume is considered completely within a mesh
+    if (parent_volume->geometry.eShape == mesh) return 0;
     if (strcmp("sphere",parent_volume->geometry.shape) == 0 && strcmp("sphere",child_volume->geometry.shape) == 0) {
         if (sphere_within_sphere(&child_volume->geometry,&parent_volume->geometry)) return 1;
     }

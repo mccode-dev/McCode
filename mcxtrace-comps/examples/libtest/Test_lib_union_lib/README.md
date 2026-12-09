@@ -1,6 +1,9 @@
 # The `Test_lib_union_lib` Instrument
 
-*McXtrace: Smoke test: builds and runs with the library union-lib in the instrument.*
+*McXtrace: Smoke test: builds and runs with the library union-lib in the instrument.
+Also checks that inside_function never reports a volume as completely
+within a mesh parent, as a mesh may be non-convex.
+The instrument exits in INITIALIZE if the check fails.*
 
 ## Identification
 
@@ -13,6 +16,7 @@
 
 ```text
 Fails to compile or link if the library does not build with the runtime.
+Tests: mccode-dev/McCode#3216
 ```
 
 ## Examples
