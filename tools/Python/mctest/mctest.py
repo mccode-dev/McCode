@@ -861,6 +861,13 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
     obj["_meta"] = metainfo
     logging.getLogger().removeHandler(summary)
     summary.close()
+    # put the config info, as in the mcviewtest column header, on top
+    header = "\n".join((os.path.basename(os.path.normpath(testdir)) + " - " + str(ncount), hostnamestr,
+                        "CPU: " + cpu_type, "GPU: " + gpu_type, metainfo["date"], "Runtime: " + metainfo["walltime"],
+                        "Compilation: " + metainfo["compiletime"], "Simulation: " + metainfo["simtime"]))
+    sfile = join(testdir, "summary.txt")
+    table = open(sfile).read()
+    open(sfile, "w").write(header + "\n\n" + table)
     return (obj, anyfailed, num_compilefail, num_runfail, num_valfail, num_noexample)
 
 #
