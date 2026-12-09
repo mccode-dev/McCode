@@ -19,19 +19,24 @@ blade's local +y axis; the straight-through beam is enriched in spin-down.
 
 Both beam monitors measure the mean polarization along +y. The reflected
 monitor follows twice the grazing angle; the transmitted monitor stays on
-the incident axis. The absorption loggers map mean sy and absorbed intensity
-versus x and z in the air-box frame, including absorption in both air and iron.
+the incident axis. Plot absorbed_spin.dat for mean sy at the absorption
+positions and absorbed_intensity.dat for absorbed intensity. Both maps use x
+and z in the air-box frame and include absorption in both air and iron.
 
-Set Bx to enable a uniform lab-x magnetic field across the Union system.
-It rotates the spin about x. The absorption logger records the spin at the
-absorption position, and the beam monitors record it after leaving the field.
+Bx controls the uniform magnetic field along lab x across the Union system.
+It defaults to 0.15 mT; set Bx=0 for a field-free comparison. The field causes
+spin precession about x. The absorption logger records spin at the absorption
+position, and the beam monitors record it after the neutrons leave the field.
 
-Example: mcrun -y -n 100000 Polarizing_mirror.instr Bx=0.04
+For smoother maps at the default field, run:
+mcrun -y -n 3e7 Polarizing_mirror.instr
 ```
 
 ## Examples
 
-
+- **Test: -n100000 Bx=0.0 Detector: reflected_I=0.999394**
+- **Test: -n100000 Bx=0.0 Detector: transmitted_I=-0.843346**
+- **Test: -n100000 Bx=0.04 Detector: reflected_I=-0.485687**
 
 ## Input parameters
 
