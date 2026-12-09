@@ -189,6 +189,9 @@ void mcmagnet_push(_class_particle *_particle, int id){
     #ifndef OPENACC
     fprintf(stderr,"pol-lib: unregistered field id %d, or more than %d nested fields\n",id,MCMAGNET_STACKSIZE);
     exit(-1);
+    #else
+    /*no exit on GPU: drop the ray, so a later pop can not matter*/
+    _particle->_absorbed=1;
     #endif
     return;
   }
