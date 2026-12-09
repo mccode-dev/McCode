@@ -1483,9 +1483,7 @@ int cogen_decls(struct instr_def *instr)
   cout("/* ********************** component definition declarations. **************** */");
   cout("");
   liter = list_iterate(instr->complist);
-  index=0;
   while((comp = list_next(liter))) {
-    comp->index=++index;        /* comp index starts at 1, as in instrument.y */
     // NOTE: "counter_instances" no longer matters, due to class functions
     comp->def->counter_instances++;
     warnings += cogen_comp_declare(comp);
@@ -3306,6 +3304,15 @@ cogen(char *output_name, struct instr_def *instr)
   num_next_output_line = 1;
   if(output_handle == NULL)
     fatal_error("Error opening output file '%s'\n", output_name);
+
+  /* number the instances 1..N without the dropped REMOVABLE ones, before
+     cogen_header names the component USERVARS with it */
+  List_handle liter = list_iterate(instr->complist);
+  struct comp_inst *comp;
+  long index = 0;
+  while((comp = list_next(liter)))
+    comp->index = ++index;
+  list_iterate_end(liter);
 
   /* and we now call the writers, in output-file order:
      header + runtime, declarations, init/setpos, TRACE (class functions,

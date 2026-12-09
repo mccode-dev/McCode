@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import "../../../common.css";
 import "./tour.css";
@@ -202,6 +202,18 @@ const Tour = () => {
     setComp(name);
     if (on) step(false);
   };
+
+  // space bar: pause or continue the tour, except while typing in a field
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (e) => {
+      if (e.key !== " " || /^(text|number|select-one)$/.test(e.target.type)) return;
+      e.preventDefault(); // no click on a focused checkbox or button
+      togglePause(!s.current.paused);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [on]);
 
   const vec = (label, title, value, setValue, unit) => (
     <span title={title}>

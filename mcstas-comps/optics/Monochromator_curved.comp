@@ -130,8 +130,8 @@ DECLARE
   int tTableFlag;
   double* tiltH;
   double* tiltV;
-  char ncol_var[128];
-  char nrow_var[128];
+  long ncol_off;
+  long nrow_off;
 %}
 
 INITIALIZE
@@ -240,8 +240,8 @@ INITIALIZE
       tiltV[i] = -asin ((i - (NV + 1) / 2.0) * (SlabHeight + gap) / RV);
     }
   }
-  sprintf (ncol_var, "ncol_%ld", _comp->_index);
-  sprintf (nrow_var, "nrow_%ld", _comp->_index);
+  ncol_off = particle_uservar_offset ("ncol", NAME_CURRENT_COMP);
+  nrow_off = particle_uservar_offset ("nrow", NAME_CURRENT_COMP);
 %}
 
 TRACE
@@ -276,8 +276,8 @@ TRACE
       col = ceil ((zz - zmin) / (SlabWidth + gap)); /* which slab hit ? */
       row = ceil ((yy - ymin) / (SlabHeight + gap));
 
-      particle_setvar_void (_particle, ncol_var, &col);
-      particle_setvar_void (_particle, nrow_var, &row);
+      PARTICLE_USERVAR (_particle, ncol_off, int) = col;
+      PARTICLE_USERVAR (_particle, nrow_off, int) = row;
 
       if (RH != 0) {
         tilth = tiltH ? tiltH[(int)col] : asin ((col - (NH + 1) / 2.0) * (SlabWidth + gap) / RH);
