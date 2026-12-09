@@ -114,6 +114,8 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
   } while(0)
 
 
+/* PROP_X0/Y0/Z0 with gravity absorb a ray that has no root, also one that
+   moves within the plane, as mcPROP_X0/Y0/Z0 do for zero normal velocity */
 #define PROP_Z0 \
   do { \
     if (mcgravitation) { Coords mcLocG; int mc_ret; \
