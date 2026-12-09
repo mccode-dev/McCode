@@ -41,10 +41,6 @@
 #endif
 
 
-typedef int mcmagnet_field_func (double, double, double, double, double *, double *, double *, void *);
-typedef void mcmagnet_prec_func (Coords, Rotation, _class_particle *, double);
-typedef va_list mcmagnet_data;
-
 /*here's where the mcstas magnet stack is declared*/
 /*the magnet stack*/
 
@@ -55,9 +51,6 @@ typedef struct mcmagnet_field_info {
   double *field_parameters;
   int stop;
 } mcmagnet_field_info;
-
-void mc_pol_set_timestep(double);
-void mc_pol_set_angular_accuracy(double);
 
 #define mcmagnet_pack(dest,id,rotation,position,stopbit,args) \
   do { \
@@ -70,36 +63,9 @@ void mc_pol_set_angular_accuracy(double);
     mctmp_p->field_parameters=(args); \
   } while (0);
 
-#define mcmagnet_reset() \
-  do { \
-    mcMagneticField=NULL; \
-    mcMagnetData=NULL; \
-    MAGNET_OFF; \
-  } while (0);
-
-#define mcmagnet_free(mcmagnet_desc) \
-  do { \
-    mcmagnet_field_info * mctmp_p=(mcmagnet_desc); \
-    if (mctmp_p!=NULL) { \
-      if (mctmp_p->data!=NULL) free(mctmp_p->data); \
-      free(mctmp_p); \
-    } \
-  } while(0);
-
-#define MCMAGNET_STOP_ARG INT_MIN
-
-void mcmagnet_print_active();
-void mcmagnet_print_field(mcmagnet_field_info *);
-void mcmagnet_print_stack();
-
-void *mcmagnet_init_par_backend(int dummy, ...);
-
 int mcmagnet_get_field(_class_particle *_particle, double x, double y, double z, double t, double *bx,double *by, double *bz, double Bprms[8]);
 void *mcmagnet_push(_class_particle *_particle, int func_id, Rotation *magnet_rot, Coords *magnet_pos, int stopbit, double Bprms[8]);
 void *mcmagnet_pop(_class_particle *_particle);
-
-/*main magnetic field dispatcher function - every request goes through here*/
-int field_dispatcher(int field_id, double x, double y, double z, double t, double *bx, double *by, double *bz, void *data);
 
 /*example functions for magnetic fields*/
 int const_magnetic_field(double x, double y, double z, double t, double *bx, double *by, double *bz, void *data);

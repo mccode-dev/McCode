@@ -239,8 +239,8 @@ int rot_magnetic_field(double x, double y, double z, double t,
   /* Field of magnitude By that rotates to x in magnetLength m*/
   
   if (!data) return 1;
-  double Bmagnitude=((double *)data)[0];//   = mcMagnetData[1];
-  double magnetLength=((double *)data)[1];// = mcMagnetData[5];
+  double Bmagnitude=((double *)data)[0];
+  double magnetLength=((double *)data)[1];
   *bx =  Bmagnitude * sin(PI/2*z/magnetLength);
   *by =  Bmagnitude * cos(PI/2*z/magnetLength);
   *bz =  0;

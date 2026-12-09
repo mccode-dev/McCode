@@ -56,11 +56,6 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
 
 #define JUMPTOCOMP(comp) mcneutron->_index = INDEX_COMP(comp);
 
-#define MAGNET_ON \
-  do { \
-    mcMagnet = 1; \
-  } while(0)
-
 #define MAGNET_OFF \
   do { \
     mcMagnet = 0; \
@@ -79,15 +74,6 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
 #define PROP_MAGNET(dt, ax, ay, az) \
   do { \
   } while (0)
-    /* change coordinates from local system to magnet system */
-/*    Rotation rotLM, rotTemp; \
-      Coords   posLM = coords_sub(POS_A_CURRENT_COMP, mcMagnetPos); \
-      rot_transpose(ROT_A_CURRENT_COMP, rotTemp); \
-      rot_mul(rotTemp, mcMagnetRot, rotLM); \
-      mcMagnetPrecession(x, y, z, t, vx, vy, vz, \
-               &sx, &sy, &sz, dt, posLM, rotLM); \
-      } while(0)
-*/
 
 #define mcPROP_DT(dt) \
   do { \
