@@ -373,7 +373,7 @@ void *Table_File_List_store(t_Table *tab){
     /* read file content and set the Table */
     nelements = Table_Read_Handle(Table, hfile, block_number, max_rows, name);
     Table->begin = begin;
-    Table->end   = ftell(hfile);
+    Table->end   = ferror(hfile) ? begin : ftell(hfile);
     Table->filesize = (filesize>0 ? filesize : 0);
     Table_Stat(Table);
     

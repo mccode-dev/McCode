@@ -2318,7 +2318,7 @@ void Monitor_nD_McDisplay(MonitornD_Defines_type *DEFS,
 /* ========================================================================= */
 
 // Warns when mantid is combined with a closed mesh: pixel IDs are panels.
-void Monitor_nD_CheckMantidMesh(gmesh_struct* mesh, int flag_mantid, char* name)
+void Monitor_nD_CheckMantidMesh(mccode_mesh_struct* mesh, int flag_mantid, char* name)
 {
   if (flag_mantid && mesh->closed)
     printf("Monitor_nD: %s: mantid pixel IDs are panels. A closed mesh gives no meaningful pixel IDs; use an open mesh with mantid.\n", name);
@@ -2327,7 +2327,7 @@ void Monitor_nD_CheckMantidMesh(gmesh_struct* mesh, int flag_mantid, char* name)
 // Prints one "MANTID_PIXEL: id,first,last,nv,cx,cy,cz,dx1,dy1,dz1,..." line
 // per face of mesh, with id = offset + face index and the vertices relative
 // to the face centre. Faces with less than 3 vertices are skipped.
-void Monitor_nD_MeshMantid(gmesh_struct* mesh, long offset)
+void Monitor_nD_MeshMantid(mccode_mesh_struct* mesh, long offset)
 {
   int i_start = 0;
   int i_face = 0;
