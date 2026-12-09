@@ -133,7 +133,7 @@ int mcmagnet_get_field(_class_particle *_particle, double x, double y, double z,
   
   while(p!=NULL){
     /*transform to the coordinate system of the particular magnetic function*/
-    loc=coords_sub(rot_apply(*(p->rot),in),*(p->pos));
+    loc=rot_apply(*(p->rot),coords_sub(in,*(p->pos)));
     stat=magnetic_field_dispatcher((p->func_id),loc.x,loc.y,loc.z,t,&(b.x),&(b.y),&(b.z),p->field_parameters);
     /*check if the field function should be garbage collected*/
     if (!stat){
@@ -407,6 +407,9 @@ void SimpleNumMagnetPrecession(Coords posMagnet, Rotation rotMagnet, _class_part
   mccoordschange(posMagnet, rotMagnet, pp);
   /* acceleration (e.g. gravity) from local to lab system, rotation only */
   Coords g = rot_apply(rotMagnet, acc);
+  /* negative dt: step backwards along the same path, reversing the precession */
+  double sgn = dt < 0 ? -1 : 1;
+  dt = fabs(dt);
   mcmagnet_get_field(pp, pp->x, pp->y, pp->z, pp->t,&BxTemp, &ByTemp, &BzTemp,NULL);
 
   do {
@@ -423,11 +426,12 @@ void SimpleNumMagnetPrecession(Coords posMagnet, Rotation rotMagnet, _class_part
     }
     double xp,yp,zp; 
     do {
-      xp = pp->x + pp->vx*mc_pol_timeStep + 0.5*g.x*mc_pol_timeStep*mc_pol_timeStep;
-      yp = pp->y + pp->vy*mc_pol_timeStep + 0.5*g.y*mc_pol_timeStep*mc_pol_timeStep;
-      zp = pp->z + pp->vz*mc_pol_timeStep + 0.5*g.z*mc_pol_timeStep*mc_pol_timeStep;
+      double h = sgn*mc_pol_timeStep;
+      xp = pp->x + pp->vx*h + 0.5*g.x*h*h;
+      yp = pp->y + pp->vy*h + 0.5*g.y*h*h;
+      zp = pp->z + pp->vz*h + 0.5*g.z*h*h;
 
-      mcmagnet_get_field(pp,xp,yp,zp, pp->t+mc_pol_timeStep, &BxTemp, &ByTemp, &BzTemp, NULL);
+      mcmagnet_get_field(pp,xp,yp,zp, pp->t+h, &BxTemp, &ByTemp, &BzTemp, NULL);
       /* not so elegant, but this is how we make sure that the steps decrease
        when the WHILE condition is not met*/
       mc_pol_timeStep *= 0.5;
@@ -445,17 +449,17 @@ void SimpleNumMagnetPrecession(Coords posMagnet, Rotation rotMagnet, _class_part
     pp->x = xp;
     pp->y = yp;
     pp->z = zp;
-    pp->vx += g.x*mc_pol_timeStep;
-    pp->vy += g.y*mc_pol_timeStep;
-    pp->vz += g.z*mc_pol_timeStep;
-    pp->t += mc_pol_timeStep;
+    pp->vx += g.x*sgn*mc_pol_timeStep;
+    pp->vy += g.y*sgn*mc_pol_timeStep;
+    pp->vz += g.z*sgn*mc_pol_timeStep;
+    pp->t += sgn*mc_pol_timeStep;
     dt -= mc_pol_timeStep;
 
     /*precess around mean magnetic field*/
     Bx = 0.5 * (BxStart + BxTemp);
     By = 0.5 * (ByStart + ByTemp);
     Bz = 0.5 * (BzStart + BzTemp);
-    mc_pol_phiz = fmod(sqrt(Bx*Bx+ By*By+ Bz*Bz) * mc_pol_timeStep*mc_pol_omegaL, 2*PI);
+    mc_pol_phiz = fmod(sqrt(Bx*Bx+ By*By+ Bz*Bz) * sgn*mc_pol_timeStep*mc_pol_omegaL, 2*PI);
 
     /* Do the neutron spin precession for the small timestep*/
     if(!(Bx==0 && By==0 && Bz==0)) {

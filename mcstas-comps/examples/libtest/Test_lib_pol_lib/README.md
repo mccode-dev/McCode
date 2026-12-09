@@ -1,6 +1,6 @@
 # The `Test_lib_pol_lib` Instrument
 
-*McStas: Smoke test: builds and runs with the library pol-lib in the instrument.*
+*McStas: Unit test of the library pol-lib: field stack and spin precession.*
 
 ## Identification
 
@@ -13,6 +13,11 @@
 
 ```text
 Fails to compile or link if the library does not build with the runtime.
+Each ray also checks, with weight 0 on failure:
+- precession in a uniform field over a known flight time, with and
+without gravity, against the analytic Larmor rotation
+- that a negative flight time (backpropagation) reverses the precession
+- the field of a rotated, displaced Majorana field at its own origin
 ```
 
 ## Examples
