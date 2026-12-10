@@ -3930,9 +3930,8 @@ int mesh_within_box(struct geometry_struct *geometry_child,struct geometry_struc
 
 
 int box_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 
@@ -3944,16 +3943,14 @@ int mesh_within_sphere(struct geometry_struct *geometry_child,struct geometry_st
 
 
 int sphere_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 
 int cone_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 
@@ -3972,17 +3969,14 @@ int mesh_within_cylinder(struct geometry_struct *geometry_child,struct geometry_
 
 
 int cylinder_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 
 int mesh_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // WARNING: This may fail as one or both of the meshes may not be convex
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 int box_overlaps_cylinder(struct geometry_struct *geometry_box,struct geometry_struct *geometry_cyl) {
@@ -5613,7 +5607,7 @@ int inside_function(struct Volume_struct *parent_volume, struct Volume_struct *c
         if (cone_within_mesh(&child_volume->geometry,&parent_volume->geometry)) return 1;
     }
     else if (strcmp("cylinder",parent_volume->geometry.shape) == 0 && strcmp("mesh",child_volume->geometry.shape) == 0) {
-        if (cylinder_within_mesh(&child_volume->geometry,&parent_volume->geometry)) return 1;
+        if (mesh_within_cylinder(&child_volume->geometry,&parent_volume->geometry)) return 1;
     }
     else if (strcmp("sphere",parent_volume->geometry.shape) == 0 && strcmp("mesh",child_volume->geometry.shape) == 0) {
         if (mesh_within_sphere(&child_volume->geometry,&parent_volume->geometry)) return 1;
