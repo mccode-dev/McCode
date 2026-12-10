@@ -176,7 +176,8 @@ MSVC does not implement C99 `_Complex` arithmetic. Use the McCode complex wrappe
 - Do not use `isfinite()` in any component or library code, `INITIALIZE`
   included: under nvc it is not a macro but an external symbol, and the link fails
   with `undefined reference to 'isfinite'`. Test with `isnan()` and `isinf()`
-  instead, e.g. `if (isnan(x) || isinf(x))`; these build under nvc. If a reviewer or tool suggests `isfinite`, use this equivalent.
+  instead, e.g. `if (isnan(x) || isinf(x))`; these build under nvc.
+  If a reviewer or tool suggests `isfinite`, use this equivalent.
 
 ---
 
