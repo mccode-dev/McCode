@@ -36,7 +36,7 @@ void geometry_struct_init(struct geometry_struct *geometry){
 
 Coords union_geometry_pol_axis(double x, double y, double z, const char *name) {
   double norm = sqrt(x*x + y*y + z*z);
-  if (!(norm > 0) || !isfinite(norm)) {
+  if (!(norm > 0) || isinf(norm)) {
     fprintf(stderr, "%s: The polarization axis must be finite and nonzero.\n", name);
     exit(-1);
   }
