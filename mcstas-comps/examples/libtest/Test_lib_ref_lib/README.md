@@ -1,6 +1,6 @@
 # The `Test_lib_ref_lib` Instrument
 
-*McStas: Smoke test: builds and runs with the library ref-lib in the instrument.*
+*McStas: Tests analytic and tabulated reflectivity with ref-lib.*
 
 ## Identification
 
@@ -12,7 +12,7 @@
 ## Description
 
 ```text
-Fails to compile or link if the library does not build with the runtime.
+Checks the analytic fallback and interpolation of a reflectivity table.
 ```
 
 ## Examples
