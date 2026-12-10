@@ -17,6 +17,7 @@
 * As in Pol_mirror, different up and down reflectivities project the incoming
 * spin onto the polarization axis before calculating the outgoing spin. Equal
 * reflectivities leave the spin unchanged. There is no physical absorption.
+* A negative or non-finite reflection probability produces a warning and discards the ray.
 *
 * %P
 * INPUT PARAMETERS:
@@ -24,7 +25,7 @@
 * rDownPar:  [1] Parameters {R0, Qc, alpha, m, W} for spin-down reflectivity
 * rUpData:   [str] Optional spin-up reflectivity file with columns Q [AA^-1] and R [1]
 * rDownData: [str] Optional spin-down reflectivity file with columns Q [AA^-1] and R [1]
-* p_reflect: [1] Sampling probability for reflection, with statistical reweighting. Use -1 to sample from the physical reflectivity, 0 to sample only transmission, or 1 to sample only reflection
+* p_reflect: [1] Sampling probability for reflection, with statistical reweighting. Use -1 to sample from the physical reflectivity, 0 to sample only transmission, or 1 to sample only reflection. Ignored when the physical reflectivity is 0 or 1.
 *
 * %L
 * Pol_mirror
@@ -51,8 +52,6 @@ SHARE
     double down_par[5];
     t_Table up_table;
     t_Table down_table;
-    int up_table_present;
-    int down_table_present;
     double sampling_probability;
   };
 
@@ -66,15 +65,8 @@ SHARE
     struct Pol_mirror_surface_storage_struct* storage = data_transfer.pointer_to_a_Pol_mirror_surface_storage_struct;
     double velocity_normal = _particle->vx * normal.x + _particle->vy * normal.y + _particle->vz * normal.z;
     double q = fabs (2 * velocity_normal * V2K);
-    double up, down;
-    if (storage->up_table_present)
-      up = Table_Value (storage->up_table, q, 1);
-    else
-      StdReflecFunc (q, storage->up_par, &up);
-    if (storage->down_table_present)
-      down = Table_Value (storage->down_table, q, 1);
-    else
-      StdReflecFunc (q, storage->down_par, &down);
+    double up = ReflecChannelValue (q, storage->up_par, &storage->up_table);
+    double down = ReflecChannelValue (q, storage->down_par, &storage->down_table);
 
     int polarizing = up != down;
     double reflection = up;
@@ -84,32 +76,29 @@ SHARE
       GetMonoPolFNFM (up, down, &fn, &fm);
       GetMonoPolRefProb (fn, fm, spin_along_axis, &reflection);
     }
-    if (isnan (reflection) || isinf (reflection) || reflection < 0) {
-      _particle->p = 0;
-      *continues = 1;
-      return 1;
-    }
+    if (!isfinite (reflection) || reflection < 0)
+      return UNION_SURFACE_INVALID_REFLECTIVITY;
     reflection = fmin (reflection, 1);
 
     double sampling = storage->sampling_probability;
-    int reweight = sampling >= 0 && sampling <= 1;
+    int reweight = reflection > 0 && reflection < 1 && sampling >= 0 && sampling <= 1;
     if (!reweight)
       sampling = reflection;
     double draw = rand01 ();
     int reflected = sampling == 1 || draw < sampling;
     *continues = !reflected;
 
-    double branch_weight = reflected ? reflection : 1 - reflection;
-    if (reweight)
+    if (reweight) {
+      double branch_weight = reflected ? reflection : 1 - reflection;
       _particle->p *= branch_weight / (reflected ? sampling : 1 - sampling);
+    }
 
     if (reflected) {
       _particle->vx -= 2 * velocity_normal * normal.x;
       _particle->vy -= 2 * velocity_normal * normal.y;
       _particle->vz -= 2 * velocity_normal * normal.z;
     }
-    // A forced branch may have zero physical probability and zero weight.
-    if (polarizing && branch_weight > 0) {
+    if (polarizing) {
       double sx_local = 0, sz_local = 0;
       if (reflected)
         SetMonoPolRefOut (fn, fm, reflection, &sx_local, &spin_along_axis, &sz_local);
@@ -140,16 +129,8 @@ INITIALIZE
     storage.up_par[i] = rUpPar[i];
     storage.down_par[i] = rDownPar[i];
   }
-  storage.up_table_present = rUpData && *rUpData && strcmp (rUpData, "NULL");
-  storage.down_table_present = rDownData && *rDownData && strcmp (rDownData, "NULL");
-  if (storage.up_table_present && Table_Read (&storage.up_table, rUpData, 1) <= 0) {
-    fprintf (stderr, "%s: Cannot read spin-up reflectivity file %s.\n", NAME_CURRENT_COMP, rUpData);
-    exit (-1);
-  }
-  if (storage.down_table_present && Table_Read (&storage.down_table, rDownData, 1) <= 0) {
-    fprintf (stderr, "%s: Cannot read spin-down reflectivity file %s.\n", NAME_CURRENT_COMP, rDownData);
-    exit (-1);
-  }
+  ReflecTableLoad (&storage.up_table, rUpData, NAME_CURRENT_COMP);
+  ReflecTableLoad (&storage.down_table, rDownData, NAME_CURRENT_COMP);
   storage.sampling_probability = p_reflect;
 
   this_surface.eSurface = PolMirror;
@@ -163,9 +144,9 @@ INITIALIZE
 
 FINALLY
 %{
-  if (storage.up_table_present)
+  if (storage.up_table.data)
     Table_Free (&storage.up_table);
-  if (storage.down_table_present)
+  if (storage.down_table.data)
     Table_Free (&storage.down_table);
   union_release (NAME_CURRENT_COMP);
 %}

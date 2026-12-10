@@ -35,16 +35,12 @@ void geometry_struct_init(struct geometry_struct *geometry){
 }
 
 Coords union_geometry_pol_axis(double x, double y, double z, const char *name) {
-  double scale = fmax(fabs(x), fmax(fabs(y), fabs(z)));
-  if (isnan(x) || isnan(y) || isnan(z) || isinf(scale) || scale == 0) {
+  double norm = sqrt(x*x + y*y + z*z);
+  if (!(norm > 0) || !isfinite(norm)) {
     fprintf(stderr, "%s: The polarization axis must be finite and nonzero.\n", name);
     exit(-1);
   }
-  x /= scale;
-  y /= scale;
-  z /= scale;
-  NORM(x, y, z);
-  return coords_set(x, y, z);
+  return coords_set(x/norm, y/norm, z/norm);
 }
 
 double distance_between(Coords position1,Coords position2) {

@@ -34,10 +34,12 @@
 * The live particle is kept in master coordinates. Process callbacks receive it
 * in the process frame. Cross-section queries may only advance the RNG state;
 * scattering may also update velocity and weight. Surface callbacks receive the
- * master-frame particle and may update velocity, weight and spin. Loggers receive
+* master-frame particle and may update velocity, weight and spin. Loggers receive
 * const before/after particles, absorption loggers a const event particle with
 * its full pre-attenuation weight plus a separate absorbed weight, and
 * conditionals a const final particle, all in master coordinates.
+* With a magnetic field, the absorption event carries the spin precessed to
+* the logged position. Sampling an absorption event does not change the live ray.
 * With safe_mode=1, a process or surface callback that changes any other
 * standard particle field stops the simulation with an error. Instrument
 * USERVARS, JUMP state, shared process storage and pointer targets are not checked.
@@ -2296,6 +2298,10 @@ TRACE
                                      inward_or_outward);
               if (safe_mode)
                 union_particle_check (&surface_particle_before, _particle, UNION_PARTICLE_SURFACE, "surface", surface_pointer->name);
+              if (surface_output == UNION_SURFACE_INVALID_REFLECTIVITY) {
+                printf ("Warning: Union surface %s returned a negative or non-finite reflection probability; absorbing ray.\n", surface_pointer->name);
+                ABSORB;
+              }
               #ifdef Union_trace_verbal_setting
               printf (" physics_surface reported continues = %d \n", continues);
               #endif

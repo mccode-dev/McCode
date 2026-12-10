@@ -205,6 +205,8 @@ void union_particle_at_absorption_event(_class_particle *particle, double distan
   } \
 } while (0)
 
+enum { UNION_SURFACE_INVALID_REFLECTIVITY = -1 };
+
 // The particle, normal and owning geometry's polarization axis are in the master frame.
 #define UNION_PHYSICS_SURFACE(out, surface, particle, continues, normal, pol_axis, in_out) \
   switch ((surface)->eSurface) { \

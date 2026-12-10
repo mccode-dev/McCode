@@ -8,20 +8,23 @@
 *
 * %Description
 * Nested, rotated Union volumes with a test process, scattering loggers and
-* absorption loggers that record the particle they receive. Both %Test lines
-* should give the same result; safe_mode=1 stops on a callback contract violation.
+* absorption loggers that record the particle they receive. The detector
+* intensity is independent of safe_mode and the test magnetic field.
+* field_test=1 checks absorption-event and outgoing spin in a uniform field.
 *
 * %Test: -n4096 safe_mode=0 Detector: detector_I=10.9502 detector_ERR=1.14961
 * %Test: -n4096 safe_mode=1 Detector: detector_I=10.9502 detector_ERR=1.14961
+* %Test: -n4096 safe_mode=1 field_test=1 Detector: detector_I=10.9502 detector_ERR=1.14961
 *
 * %Parameters
 * safe_mode: [1] Exit on forbidden particle writes by callbacks
 * bad_process: [1] Forbidden particle writes: 0 in queries, 1 in queries and scattering, 2 none, 3 in scattering
 * abs_scope: [1] Select absorption logger scope
 * logger_scope: [1] Select scattering logger scope
+* field_test: [1] Check spin precession in a uniform field along x
 * %End
 *******************************************************************************/
-DEFINE INSTRUMENT Test_union_particle(int safe_mode=0, int bad_process=2, int abs_scope=0, int logger_scope=0)
+DEFINE INSTRUMENT Test_union_particle(int safe_mode=0, int bad_process=2, int abs_scope=0, int logger_scope=0, int field_test=0)
 
 USERVARS
 %{
@@ -31,6 +34,10 @@ USERVARS
 TRACE
 
 COMPONENT seed = Union_particle_test_support(mode=0)
+AT (0,0,0) ABSOLUTE
+
+COMPONENT field = Pol_Bfield(field_type=1, concentric=1, xwidth=1, yheight=1, Bx=0.0001)
+WHEN (field_test)
 AT (0,0,0) ABSOLUTE
 
 COMPONENT incoherent = Incoherent_process(sigma=0.2, interact_fraction=0.25)

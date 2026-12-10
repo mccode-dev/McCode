@@ -23,6 +23,21 @@ SHARE
 %{
   %include "union-lib"
 
+  static int saw_absorption_in_field;
+
+  static void
+  union_particle_test_check_spin (const _class_particle* particle, const char* event) {
+    // Spin starts at (0.1, 0.2, 0.3) at t=0 and rotates about +x.
+    double phase = -2 * PI * 29.16e6 * 0.0001 * particle->t;
+    double expected_y = 0.2 * cos (phase) - 0.3 * sin (phase);
+    double expected_z = 0.2 * sin (phase) + 0.3 * cos (phase);
+    if (!(fabs (particle->sx - 0.1) < 1e-10 && fabs (particle->sy - expected_y) < 1e-10 && fabs (particle->sz - expected_z) < 1e-10)) {
+      fprintf (stderr, "Unexpected %s spin at t=%g: (%g,%g,%g), expected (0.1,%g,%g)\n", event, particle->t, particle->sx, particle->sy, particle->sz, expected_y,
+               expected_z);
+      exit (-1);
+    }
+  }
+
   struct Template_physics_storage_struct {
     double my_scattering;
     int corrupt_particle;
@@ -278,6 +293,10 @@ SHARE
     (void)scattered_in_volume;
     (void)total_scattering_events;
     (void)logger_with_data;
+    if (event->mcMagnet) {
+      union_particle_test_check_spin (event, "absorption");
+      saw_absorption_in_field = 1;
+    }
     file = fopen (logger->name, "a");
     if (!file)
       exit (1);
@@ -306,10 +325,20 @@ INITIALIZE
 TRACE
 %{
   if (mode == 0) {
+    saw_absorption_in_field = 0;
     union_particle_test_seed (_particle);
     union_particle_test_snapshot (_particle);
-  } else
+  } else {
+    if (mcMagnet) {
+      if (!saw_absorption_in_field) {
+        fprintf (stderr, "No absorption event recorded in the magnetic field\n");
+        exit (-1);
+      }
+      union_particle_test_check_spin (_particle, "outgoing");
+      mcmagnet_pop (_particle);
+    }
     union_particle_test_dump (state_file, "final", _particle);
+  }
 %}
 
 FINALLY
