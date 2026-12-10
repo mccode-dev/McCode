@@ -4848,6 +4848,7 @@ int cylinder_within_box(struct geometry_struct *geometry_child,struct geometry_s
     int iterate;
     for (iterate=0;iterate<number_of_points;iterate++) {
         if (geometry_parent->within_function(circle_point_array[iterate],geometry_parent) == 0) {
+            free(circle_point_array);
             return 0; // If part of the cylinder is outside the box, the cylinder is not inside the box
         }
     }
@@ -4856,6 +4857,7 @@ int cylinder_within_box(struct geometry_struct *geometry_child,struct geometry_s
     points_on_circle(circle_point_array,cyl_bottom_point,cyl_direction,radius,number_of_points);
     for (iterate=0;iterate<number_of_points;iterate++) {
         if (geometry_parent->within_function(circle_point_array[iterate],geometry_parent) == 0) {
+            free(circle_point_array);
             return 0; // If part of the cylinder is outside the box, the cylinder is not inside the box
         }
     }
