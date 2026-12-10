@@ -15,7 +15,7 @@
 *
 * Documentation: CHANGES_McXtrace
 *************************************************************************/
-Changes in McStas/McXtrace 3.11.1
+Changes in McStas/McXtrace 3.11.2
 
 ## Highlights
 
@@ -27,6 +27,8 @@ Changes in McStas/McXtrace 3.11.1
 * **Compiler errors point at your source again**: the generated C carries `#line` directives once more, also across `%include`, so compiler messages and debuggers show the `.comp`, `.instr` or library line. `--info` and the `.sim` header report whether a binary was built with MPI, OpenACC and NeXus. By @willend.
 * **Faster user variables**: components access `USERVARS` by offset instead of by name, without string comparisons per ray, also on GPUs. `Source_adapt`, `Res_monitor`, `TOFRes_monitor`, `Rotator`/`Derotator` and `Monochromator_curved` use it. By @willend.
 * **Renames and removals**: `geometry-mesh-lib` is renamed `mccode-mesh-lib`, with the `gmesh` prefix now `mccode_mesh`, to avoid a clash with gmsh (#3293). The unused OpenCL support, `r-interoff-lib` and the nlib `intersection` helper are removed. By @willend.
+
+* **3.11.1 replaced by 3.11.2**: in 3.11.1, every instrument using `Union_master` failed to compile, because it still called `PROP_MAGNET` with one argument after the change to four. 3.11.2 fixes this. By @willend.
 
 ## What's Changed
 
@@ -42,7 +44,7 @@ Changes in McStas/McXtrace 3.11.1
 * New library tests `Test_lib_mcvine_lib` (#3277) and `Test_lib_eigen` (#3279), and READMEs for the `mcvine_union_lib` and `union_ncrystal` tests (#3280), by @willend
 
 #### Polarisation and gravity
-* Spin precession along the gravity parabola, reversed on backpropagation, with a fixed field transform. The field stack uses a static registry (`mcmagnet_register` in `INITIALIZE`, push by id), with up to 8 fields packed into each neutron, and errors stop the run, also on GPUs. `Pol_tabled_field` pushes onto the stack instead of its own stepper, and `Pol_Bfield` and `Foil_flipper_magnet` are updated. Dead magnet-stack code is removed, the McStas manual's field-stack section is updated, and `Test_lib_pol_lib` checks the precession. Not yet supported: the Stern-Gerlach force, which would deflect the trajectory in a field gradient depending on the spin (#3307). By @willend in #3253
+* Spin precession along the gravity parabola, reversed on backpropagation, with a fixed field transform. The field stack uses a static registry (`mcmagnet_register` in `INITIALIZE`, push by id), with up to 8 fields packed into each neutron, and errors stop the run, also on GPUs. `Pol_tabled_field` pushes onto the stack instead of its own stepper, and `Pol_Bfield` and `Foil_flipper_magnet` are updated. Dead magnet-stack code is removed, the McStas manual's field-stack section is updated, and `Test_lib_pol_lib` checks the precession. `Union_master` calls `PROP_MAGNET` with the four arguments it now takes, fixing the compile failure of all Union instruments in 3.11.1, in #3317. Not yet supported: the Stern-Gerlach force, which would deflect the trajectory in a field gradient depending on the spin (#3307). By @willend in #3253
 * `PROP_X0`/`PROP_Y0`/`PROP_Z0` with gravity absorb a neutron that never reaches the plane, and `PROP_GRAV_DT` absorbs NaN/Inf weights like `PROP_DT`, with a new `Test_lib_mcstas_r`. The interpolator's k-d tree lookup is CPU only, so pol-lib instruments run on GPUs. By @willend in #3253
 
 #### Union
@@ -57,7 +59,7 @@ Changes in McStas/McXtrace 3.11.1
 * `mctest` adds monitor data only to a finished display (#3245, fixes #3244), reports lint results once per instrument with warning counts (#3246, #3296), reports instruments skipped by `--skipnontest` as "SKIPPED - NO %Test" (#3292), and writes a `summary.txt` per result folder, linked from `mcviewtest` (#3303). `mcviewtest` has no double slash in plot links (#3289), by @willend
 
 #### Installation, platforms and packaging
-* For contributors: the clang linter runs on changed instruments in basic tests and on all instruments in a nightly job, with summary tables (#3246, #3252, #3255, #3288, #3291, #3294); older CI runs of a pull request are cancelled on a new push (#3281); a simpler PR template, with a full CI run on runtime changes (#3274); `AGENTS.md` rules for `Test_lib` instruments, the clang formatter and `isnan`/`isinf` instead of `isfinite`, which NVIDIA builds cannot link (#3274, #3282, #3311); and the v3.10.5 install docs (#3242), by @willend
+* For contributors: the clang linter runs on changed instruments in basic tests and on all instruments in a nightly job, with summary tables (#3246, #3252, #3255, #3288, #3291, #3294); older CI runs of a pull request are cancelled on a new push (#3281); a simpler PR template, with a full CI run on runtime changes (#3274); `AGENTS.md` rules for `Test_lib` instruments, the clang formatter and `isnan`/`isinf` instead of `isfinite`, which NVIDIA builds cannot link (#3274, #3282, #3311); the v3.10.5 install docs (#3242), and the release docs and install docs for v3.11.1 (#3312, #3316), by @willend
 
 ### McStas only
 
@@ -87,8 +89,7 @@ Changes in McStas/McXtrace 3.11.1
 * `focus_aw`/`focus_ah` converted from degrees to radians in `Fluorescence`, `FluoPowder`, `FluoCrystal`, `Saxs_spheres` and the `SasView_*` components, by @henrikjacobsenfys in #3267. *Results change.*
 * `SOLEIL`: DIFFABS and SIXS swapped in the beamline sequence, by @farhi in #3243
 
-**Full Changelog**: https://github.com/mccode-dev/McCode/compare/v3.10.5...v3.11.1
-
+**Full Changelog**: https://github.com/mccode-dev/McCode/compare/v3.10.5...v3.11.2
 
 
 Changes in McStas/McXtrace 3.10.5
