@@ -173,6 +173,12 @@ MSVC does not implement C99 `_Complex` arithmetic. Use the McCode complex wrappe
   synthetic reproducers** with **bisection of the real generated file** — both are
   needed. Known trouble pattern: `acc atomic` on doubly-indirected pointers
   (`double **` through a struct).
+- In code that runs on the device (`TRACE` and `#pragma acc routine` helpers), use
+  only the math functions the runtime already supports. Test for non-finite values
+  with `isnan()` and `isinf()`, e.g. `if (isnan(x) || isinf(x))`. Never use
+  `isfinite()`, `INFINITY` or other C99 math macros that the runtime does not map:
+  nvc leaves them unresolved and the OpenACC link fails. If a reviewer or tool
+  suggests one, use the `isnan`/`isinf` equivalent.
 
 ---
 
