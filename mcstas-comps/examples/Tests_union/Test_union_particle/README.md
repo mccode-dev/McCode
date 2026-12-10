@@ -1,32 +1,40 @@
-# Union Particle Regression
+# The `Test_union_particle` Instrument
 
-`Test_union_particle` runs nested, rotated Union volumes with a test process,
-scattering loggers and absorption loggers that record the particle they receive.
-Its `%Test` lines run with `safe_mode=0` and `safe_mode=1` and expect the same
-detector result; with `safe_mode=1` the run stops if a process or surface
-callback breaks its particle contract.
+*McStas: Union particle state regression instrument.*
 
-## Callback Migration
+## Identification
 
-The Union callback API is now particle-based, including CPU fallback callbacks
-and process/surface templates. External components must update their signatures
-to match `union-lib.h`; the former parallel position, wavevector, time and weight
-arguments are no longer passed. Process particles are in the process frame;
-surface and logger particles are in the master frame. Absorption event particles
-retain their full pre-attenuation weight, with absorbed weight passed separately.
+- **Site:** Tests_union
+- **Author:** 
+- **Origin:** 
+- **Date:** 
 
-`safe_mode=1` stops the simulation with an error when a process or surface
-callback changes a standard particle field it may not change: anything but the
-RNG state in a query, and anything but velocity/wavevector, weight and RNG state
-in scattering or surface callbacks. It does not check instrument USERVARS,
-writes through pointers or shared process storage. Loggers, absorption loggers
-and conditionals receive the particle as `const` in the master frame, so the
-compiler rejects writes to it; safe mode does not apply to them.
+## Description
 
-Compared with the previous implementation, explicit particle RNG forwarding in
-focus and sampling helpers changes seeded trajectories. Reduced representation
-conversions can also change rounding. McXtrace propagation now updates phase via
-`PROP_DL`, and its previously inactive absorption-event bookkeeping is connected
-to the particle-based absorption logger API.
-Absorption-distance sampling is skipped when no absorption logger can consume the
-event, so changing logger coverage can change subsequent seeded trajectories.
+```text
+Nested, rotated Union volumes with a test process, scattering loggers and
+absorption loggers that record the particle they receive. Both %Test lines
+should give the same result; safe_mode=1 stops on a callback contract violation.
+```
+
+## Examples
+
+- **Test: -n5e4 safe_mode=0 Detector: detector_I=167.263 detector_ERR=4.56879**
+- **Test: -n5e4 safe_mode=1 Detector: detector_I=167.263 detector_ERR=4.56879**
+
+## Input parameters
+
+Parameters in **boldface** are required; the others are optional.
+
+| Name | Unit | Description | Default |
+|------|------|-------------|---------|
+| safe_mode | 1 | Exit on forbidden particle writes by callbacks | 0 |
+| bad_process | 1 | Forbidden particle writes: 0 in queries, 1 in queries and scattering, 2 none, 3 in scattering | 2 |
+| abs_scope | 1 | Select absorption logger scope | 0 |
+| logger_scope | 1 | Select scattering logger scope | 0 |
+
+## Links
+
+- [Source code](Test_union_particle.instr) for `Test_union_particle.instr`.
+
+---
