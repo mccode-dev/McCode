@@ -7864,7 +7864,7 @@ void union_particle_at_absorption_event(_class_particle *particle, double distan
 
 /* Check standard particle fields only: instrument USERVARS, generated JUMP
    counters, and data behind pointers are not checked. */
-void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name) {
+void union_particle_check(const _class_particle *before, const _class_particle *after, enum union_particle_callback callback, const char *kind, const char *name) {
 #define UNION_CHECK_FIELD(field) do { \
   if (memcmp(&before->field, &after->field, sizeof(before->field)) != 0) { \
     fprintf(stderr, "Union safe_mode=1: %s %s modified particle field %s\n", kind, name, #field); \
@@ -7878,7 +7878,7 @@ void union_particle_check(const _class_particle *before, const _class_particle *
   UNION_CHECK_FIELD(_mctmp_a); UNION_CHECK_FIELD(_mctmp_b); UNION_CHECK_FIELD(_mctmp_c);
   UNION_CHECK_FIELD(_uid); UNION_CHECK_FIELD(_index); UNION_CHECK_FIELD(_absorbed);
   UNION_CHECK_FIELD(_scattered); UNION_CHECK_FIELD(_restore); UNION_CHECK_FIELD(flag_nocoordschange);
-  if (!scattering) {
+  if (callback == UNION_PARTICLE_QUERY) {
     UNION_CHECK_FIELD(kx); UNION_CHECK_FIELD(ky); UNION_CHECK_FIELD(kz);
     UNION_CHECK_FIELD(p); UNION_CHECK_FIELD(randstate);
   }
