@@ -33,18 +33,6 @@
 * The I/O format definitions and functions
 *******************************************************************************/
 
-/*the magnet stack*/
-#ifdef MC_POL_COMPAT
-void (*mcMagnetPrecession) (double, double, double, double, double, double,
-    double, double*, double*, double*, double, Coords, Rotation)=NULL;
-Coords   mcMagnetPos;
-Rotation mcMagnetRot;
-double*  mcMagnetData                = NULL;
-/* mcMagneticField(x, y, z, t, Bx, By, Bz) */
-int (*mcMagneticField) (double, double, double, double,
-    double*, double*, double*, void *) = NULL;
-#endif
-
 #ifndef MCSTAS_H
 
 /*******************************************************************************
