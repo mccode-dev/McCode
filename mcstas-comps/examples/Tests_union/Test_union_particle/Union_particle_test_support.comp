@@ -23,6 +23,9 @@ SHARE
 %{
   %include "union-lib"
 
+  // ponytail: logs cover the first 1000 rays only, raise if a failure needs more
+  #define UNION_PARTICLE_TEST_LOGGED(particle) ((particle)->_uid < 1000)
+
   static int saw_absorption_in_field;
 
   static void
@@ -103,10 +106,13 @@ SHARE
 
   void
   union_particle_test_sequence (const char* kind, const _class_particle* particle, double extra) {
-    FILE* file = fopen ("union_particle_sequence.log", "a");
+    FILE* file;
     Coords direction;
+    if (!UNION_PARTICLE_TEST_LOGGED (particle))
+      return;
+    file = fopen ("union_particle_sequence.log", "a");
     if (!file)
-      exit (1);
+      exit (-1);
     direction = union_particle_direction (particle);
     fprintf (file, "%s uid=%lld p=%a marker=%a extra=%a direction=%a,%a,%a\n", kind, particle->_uid, particle->p, particle->test_marker, extra, direction.x,
              direction.y, direction.z);
@@ -196,11 +202,13 @@ SHARE
 
   int
   union_particle_test_physics_my (double* my, _class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
-    FILE* file = fopen ("process_local.log", "a");
-    if (!file)
-      exit (1);
-    union_particle_test_dump (file, "query", _particle);
-    fclose (file);
+    if (UNION_PARTICLE_TEST_LOGGED (_particle)) {
+      FILE* file = fopen ("process_local.log", "a");
+      if (!file)
+        exit (-1);
+      union_particle_test_dump (file, "query", _particle);
+      fclose (file);
+    }
     (void)focus_data;
     if (data_transfer.pointer_to_a_Template_physics_storage_struct->corrupt_particle <= 1) {
       _class_particle before = *_particle;
@@ -214,11 +222,13 @@ SHARE
 
   int
   union_particle_test_physics_scattering (_class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
-    FILE* file = fopen ("process_local.log", "a");
-    if (!file)
-      exit (1);
-    union_particle_test_dump (file, "scattering", _particle);
-    fclose (file);
+    if (UNION_PARTICLE_TEST_LOGGED (_particle)) {
+      FILE* file = fopen ("process_local.log", "a");
+      if (!file)
+        exit (-1);
+      union_particle_test_dump (file, "scattering", _particle);
+      fclose (file);
+    }
     _class_particle before = *_particle;
     double incoming[3];
     double outgoing[3];
@@ -277,9 +287,11 @@ SHARE
     (void)scattered_in_process;
     (void)total_scattering_events;
     (void)logger_with_data;
+    if (!UNION_PARTICLE_TEST_LOGGED (after))
+      return;
     file = fopen (logger->name, "a");
     if (!file)
-      exit (1);
+      exit (-1);
     union_particle_test_dump (file, "before", before);
     union_particle_test_dump (file, "after", after);
     fclose (file);
@@ -297,9 +309,11 @@ SHARE
       union_particle_test_check_spin (event, "absorption");
       saw_absorption_in_field = 1;
     }
+    if (!UNION_PARTICLE_TEST_LOGGED (event))
+      return;
     file = fopen (logger->name, "a");
     if (!file)
-      exit (1);
+      exit (-1);
     fprintf (file, "absorbed_weight=%a\n", absorbed_weight);
     union_particle_test_dump (file, "event", event);
     fclose (file);
@@ -337,7 +351,8 @@ TRACE
       union_particle_test_check_spin (_particle, "outgoing");
       mcmagnet_pop (_particle);
     }
-    union_particle_test_dump (state_file, "final", _particle);
+    if (UNION_PARTICLE_TEST_LOGGED (_particle))
+      union_particle_test_dump (state_file, "final", _particle);
   }
 %}
 
