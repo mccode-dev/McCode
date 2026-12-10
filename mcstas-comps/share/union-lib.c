@@ -31,6 +31,16 @@ void scattering_process_struct_init(struct scattering_process_struct *sps)
 void geometry_struct_init(struct geometry_struct *geometry){
   memset(geometry, 0, sizeof(struct geometry_struct));
   geometry->skip_hierarchy_optimization = 0;
+  geometry->pol_axis = coords_set(0, 1, 0);
+}
+
+Coords union_geometry_pol_axis(double x, double y, double z, const char *name) {
+  double norm = sqrt(x*x + y*y + z*z);
+  if (!(norm > 0) || isinf(norm)) {
+    fprintf(stderr, "%s: The polarization axis must be finite and nonzero.\n", name);
+    exit(-1);
+  }
+  return coords_set(x/norm, y/norm, z/norm);
 }
 
 double distance_between(Coords position1,Coords position2) {
@@ -8695,7 +8705,7 @@ void union_particle_at_absorption_event(_class_particle *particle, double distan
 
 /* Check standard particle fields only: instrument USERVARS, generated JUMP
    counters, and data behind pointers are not checked. */
-void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name) {
+void union_particle_check(const _class_particle *before, const _class_particle *after, enum union_particle_callback callback, const char *kind, const char *name) {
 #define UNION_CHECK_FIELD(field) do { \
   if (memcmp(&before->field, &after->field, sizeof(before->field)) != 0) { \
     fprintf(stderr, "Union safe_mode=1: %s %s modified particle field %s\n", kind, name, #field); \
@@ -8704,13 +8714,15 @@ void union_particle_check(const _class_particle *before, const _class_particle *
 } while (0)
   UNION_CHECK_FIELD(x); UNION_CHECK_FIELD(y); UNION_CHECK_FIELD(z);
   UNION_CHECK_FIELD(t);
-  UNION_CHECK_FIELD(sx); UNION_CHECK_FIELD(sy); UNION_CHECK_FIELD(sz);
+  if (callback != UNION_PARTICLE_SURFACE) {
+    UNION_CHECK_FIELD(sx); UNION_CHECK_FIELD(sy); UNION_CHECK_FIELD(sz);
+  }
   UNION_CHECK_FIELD(mcgravitation); UNION_CHECK_FIELD(mcMagnet);
   UNION_CHECK_FIELD(allow_backprop);
   UNION_CHECK_FIELD(_mctmp_a); UNION_CHECK_FIELD(_mctmp_b); UNION_CHECK_FIELD(_mctmp_c);
   UNION_CHECK_FIELD(_uid); UNION_CHECK_FIELD(_index); UNION_CHECK_FIELD(_absorbed);
   UNION_CHECK_FIELD(_scattered); UNION_CHECK_FIELD(_restore); UNION_CHECK_FIELD(flag_nocoordschange);
-  if (!scattering) {
+  if (callback == UNION_PARTICLE_QUERY) {
     UNION_CHECK_FIELD(vx); UNION_CHECK_FIELD(vy); UNION_CHECK_FIELD(vz);
     UNION_CHECK_FIELD(p); UNION_CHECK_FIELD(randstate);
   }

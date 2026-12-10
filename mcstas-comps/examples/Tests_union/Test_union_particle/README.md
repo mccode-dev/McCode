@@ -2,9 +2,11 @@
 
 `Test_union_particle` runs nested, rotated Union volumes with a test process,
 scattering loggers and absorption loggers that record the particle they receive.
-Its `%Test` lines run with `safe_mode=0` and `safe_mode=1` and expect the same
-detector result; with `safe_mode=1` the run stops if a process or surface
-callback breaks its particle contract.
+Its `%Test` lines expect the same detector result with either `safe_mode`
+setting, with or without a magnetic field. With `safe_mode=1`, the run stops if
+a process or surface callback breaks its particle contract. With
+`field_test=1`, the test compares spin at the logged absorption time and at the
+Union exit against uniform-field precession.
 
 ## Callback Migration
 
@@ -18,8 +20,9 @@ retain their full pre-attenuation weight, with absorbed weight passed separately
 `safe_mode=1` stops the simulation with an error when a process or surface
 callback changes a standard particle field it may not change: anything but the
 RNG state in a query, and anything but velocity/wavevector, weight and RNG state
-in scattering or surface callbacks. It does not check instrument USERVARS,
-writes through pointers or shared process storage. Loggers, absorption loggers
+in scattering callbacks. McStas surface callbacks may also change spin. The
+check does not cover instrument USERVARS, writes through pointers or shared
+process storage. Loggers, absorption loggers
 and conditionals receive the particle as `const` in the master frame, so the
 compiler rejects writes to it; safe mode does not apply to them.
 

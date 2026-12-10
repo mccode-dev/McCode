@@ -84,21 +84,25 @@ SHARE
   };
 
   // Function for handling surface physics
-  // _particle holds the input/output state in the master frame. Only its
-  // velocity, weight and RNG state may be changed by a surface callback.
+  // The particle and both vectors are in the master frame. A callback may
+  // change the particle's velocity, weight, spin and RNG state.
+  #pragma acc routine seq
   int
   Template_surface_function (
       _class_particle* _particle,
       union surface_data_transfer_union data_transfer, // data in struct defined above, can have data stored in initialize and other calls to this function
       int* continues,                                  // pointer to continues which should be provided by function
-      const double* normal_vector,
-      enum in_or_out inward_or_outward) { // normal_vector of surface and information on whether the neutron is going into or out of this surface
+      const Coords normal, const Coords pol_axis, enum in_or_out inward_or_outward) {
+    // This example is spin-independent and works the same from either side.
+    // Silence warnings for the unused parameters in the shared callback signature.
+    (void)pol_axis;
+    (void)inward_or_outward;
 
     // Retrieve data storage struct
     struct Template_surface_storage_struct* storage;
     storage = data_transfer.pointer_to_a_Template_surface_storage_struct;
 
-    double velocity_normal = _particle->vx * normal_vector[0] + _particle->vy * normal_vector[1] + _particle->vz * normal_vector[2];
+    double velocity_normal = _particle->vx * normal.x + _particle->vy * normal.y + _particle->vz * normal.z;
 
     // Reflectivity is defined in wavevector units; keep the particle state in velocity units.
     double q_normal = 2.0 * V2K * fabs (velocity_normal);
@@ -116,9 +120,9 @@ SHARE
       *continues = 1; // Tells algorithm the ray goes through this surface
     } else {
       // mirror ray
-      _particle->vx -= 2.0 * velocity_normal * normal_vector[0];
-      _particle->vy -= 2.0 * velocity_normal * normal_vector[1];
-      _particle->vz -= 2.0 * velocity_normal * normal_vector[2];
+      _particle->vx -= 2.0 * velocity_normal * normal.x;
+      _particle->vy -= 2.0 * velocity_normal * normal.y;
+      _particle->vz -= 2.0 * velocity_normal * normal.z;
 
       *continues = 0; // Tells algorithm the ray does not go through this surface
     }
