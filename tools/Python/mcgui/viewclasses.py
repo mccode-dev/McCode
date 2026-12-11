@@ -328,7 +328,7 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
                     font = QtGui.QFont()
                     font.setItalic(False)
                     self.__edtSearch.setFont(font)
-                    edt.setStyleSheet("color: black;")
+                    edt.setStyleSheet("")
 
             # handle focus off
             elif event.type() == QtCore.QEvent.Type.FocusOut:
@@ -521,7 +521,19 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
         lexer = Qsci.QsciLexerCPP()
         lexer.setDefaultFont(font)
         lexer.setFont(font)
-        scintilla.setLexer(lexer)
+
+        # dark mode: the lexer's colours are light-theme only, flip their lightness
+        pal = scintilla.palette()
+        if pal.color(QtGui.QPalette.ColorRole.Window).lightness() < 128:
+            for style in range(128):
+                h, s, l, a = lexer.color(style).getHsl()
+                if l < 128:
+                    lexer.setColor(QtGui.QColor.fromHsl(h, s, 255 - l, a), style)
+            lexer.setPaper(pal.color(QtGui.QPalette.ColorRole.Base))
+            lexer.setDefaultPaper(pal.color(QtGui.QPalette.ColorRole.Base))
+            scintilla.setMarginsBackgroundColor(pal.color(QtGui.QPalette.ColorRole.AlternateBase))
+            scintilla.setMarginsForegroundColor(pal.color(QtGui.QPalette.ColorRole.PlaceholderText))
+            scintilla.setCaretForegroundColor(pal.color(QtGui.QPalette.ColorRole.Text))
 
         scintilla.setLexer(lexer)
         scintilla.__myLexer = lexer # save reference to retain scope
@@ -1124,7 +1136,7 @@ class McInsertComponentDialog(QtWidgets.QDialog):
                     font = QtGui.QFont()
                     font.setItalic(False)
                     edt.setFont(font)
-                    edt.setStyleSheet("color: black;")
+                    edt.setStyleSheet("")
                     edt.setCursorPosition(0)
             
             # handle focus off
@@ -1144,7 +1156,7 @@ class McInsertComponentDialog(QtWidgets.QDialog):
                 else: # Something else
                     font = QtGui.QFont()
                     edt.setFont(font)
-                    edt.setStyleSheet("color: black;")
+                    edt.setStyleSheet("")
             return False
 
         # init
