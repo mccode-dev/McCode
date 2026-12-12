@@ -328,7 +328,7 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
                     font = QtGui.QFont()
                     font.setItalic(False)
                     self.__edtSearch.setFont(font)
-                    edt.setStyleSheet("color: black;")
+                    edt.setStyleSheet("")
 
             # handle focus off
             elif event.type() == QtCore.QEvent.Type.FocusOut:
@@ -410,13 +410,12 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
             def handle(self):
                 self.cb(self.comp_parser)
         
-        all_comp_names = []
+        comps = []
         for i in range(len(args)):
             category = args[i][0]
             comp_names = args[i][1]
-            for name in comp_names:
-                all_comp_names.append(name)
             comp_parsers = args[i][2]
+            comps += zip(comp_names, comp_parsers)
 
             menu = self.ui.menuInsert.addMenu(category)
 
@@ -428,7 +427,7 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
                 action.triggered.connect(h.handle)
 
         if Qsci:
-            self.setLexerComps(self.__scintilla.__myApi, all_comp_names)
+            self.__comp_pars = self.setLexerComps(self.__scintilla.__myApi, comps)
 
     def initCodeEditor(self, instr):
         if instr != '':
@@ -521,7 +520,19 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
         lexer = Qsci.QsciLexerCPP()
         lexer.setDefaultFont(font)
         lexer.setFont(font)
-        scintilla.setLexer(lexer)
+
+        # dark mode: the lexer's colours are light-theme only, flip their lightness
+        pal = scintilla.palette()
+        if pal.color(QtGui.QPalette.ColorRole.Window).lightness() < 128:
+            for style in range(128):
+                h, s, l, a = lexer.color(style).getHsl()
+                if l < 128:
+                    lexer.setColor(QtGui.QColor.fromHsl(h, s, 255 - l, a), style)
+            lexer.setPaper(pal.color(QtGui.QPalette.ColorRole.Base))
+            lexer.setDefaultPaper(pal.color(QtGui.QPalette.ColorRole.Base))
+            scintilla.setMarginsBackgroundColor(pal.color(QtGui.QPalette.ColorRole.AlternateBase))
+            scintilla.setMarginsForegroundColor(pal.color(QtGui.QPalette.ColorRole.PlaceholderText))
+            scintilla.setCaretForegroundColor(pal.color(QtGui.QPalette.ColorRole.Text))
 
         scintilla.setLexer(lexer)
         scintilla.__myLexer = lexer # save reference to retain scope
@@ -531,6 +542,12 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
 
         scintilla.setAutoCompletionThreshold(1)
         scintilla.setAutoCompletionSource(Qsci.QsciScintilla.AutoCompletionSource.AcsAPIs)
+
+        # context lists (__showList), kept in given order
+        self.__comp_pars = {}
+        scintilla.SendScintilla(Qsci.QsciScintilla.SCI_AUTOCSETORDER, Qsci.QsciScintilla.SC_ORDER_CUSTOM)
+        scintilla.SCN_CHARADDED.connect(self.__showList)
+        scintilla.userListActivated.connect(self.__insertListItem)
 
         # remove horizontal scrollbar
         scintilla.SendScintilla(Qsci.QsciScintilla.SCI_SETHSCROLLBAR, 0)
@@ -546,49 +563,59 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
         self.__scintilla = scintilla
 
     @staticmethod
-    def setLexerComps(api, all_comp_names):
+    def setLexerComps(api, comps):
+        ''' comps - [(comp_name, comp_parser)], returns {comp_name: [par=default]} '''
+        pars = {}
         api.clear()
 
-        # add mcstas meta keywords
-        api.add("ABSOLUTE")
-        api.add("AT")
-        api.add("COMPONENT")
-        api.add("DECLARE")
-        api.add("DEFINE")
-        api.add("DEFINITION")
-        api.add("END")
-        api.add("MCDISPLAY")
-        api.add("FINALLY")
-        api.add("INITIALIZE")
-        api.add("INSTRUMENT")
-        api.add("OUTPUT")
-        api.add("PARAMETERS")
-        api.add("RELATIVE")
-        api.add("ROTATED")
-        api.add("PREVIOUS")
-        api.add("SETTING")
-        api.add("STATE")
-        api.add("POLARISATION")
-        api.add("TRACE")
-        api.add("SHARE")
-        api.add("EXTEND")
-        api.add("GROUP")
-        api.add("SAVE")
-        api.add("JUMP")
-        api.add("WHEN")
-        api.add("NEXT")
-        api.add("ITERATE")
-        api.add("MYSELF")
-        api.add("COPY")
-        api.add("SPLIT")
-        api.add("REMOVABLE")
-        api.add("DEPENDENCY")
-        api.add("SHELL")
-        # add components
-        for name in all_comp_names:
+        # McCode grammar keywords, see mccode/src/instrument.l
+        for kw in ("ABSOLUTE AT COMPONENT COPY CPU DECLARE DEFINE DEFINITION DEPENDENCY DISPLAY END EXTEND "
+                   "FINALLY GROUP INCLUDE INHERIT INITIALISE INITIALIZE INSTRUMENT ITERATE JUMP MCDISPLAY "
+                   "METADATA MYSELF NEXT NOACC OUTPUT PARAMETERS POLARISATION PREVIOUS PRIVATE RELATIVE "
+                   "REMOVABLE ROTATED SAVE SEARCH SETTING SHARE SHELL SPLIT STATE TRACE USERVARS WHEN").split():
+            api.add(kw)
+        # components, and their parameters for __showList
+        for name, p in comps:
+            try:
+                p.parse()
+                pars[name] = [q.par_name + ('=' + q.default_value if q.default_value else '') for q in p.pars]
+            except Exception:
+                pass
             api.add(name)
 
         api.prepare()
+        return pars
+
+    def __showList(self, ch):
+        ''' list component parameters after "(" or "," of an instance, earlier instances after RELATIVE '''
+        if chr(ch) not in '(, \t\r\n':
+            return
+        sci = self.__scintilla
+        pos = sci.SendScintilla(sci.SCI_GETCURRENTPOS)
+        text = bytes(sci.bytes(0, pos)).decode('utf-8', 'ignore').rstrip('\0')
+        if re.search(r'\bRELATIVE\s+$', text):
+            names = re.findall(r'\bCOMPONENT\s+(\w+)\s*=', text)
+            items = list(dict.fromkeys(reversed(names[:-1]))) + ['PREVIOUS', 'ABSOLUTE']
+            sci.showUserList(2, items)
+            return
+        if text.rstrip()[-1:] not in ('(', ','):
+            return
+        # ponytail: also counts parentheses in strings and comments, parse properly if that bites
+        depth = 0
+        for i in range(len(text) - 1, -1, -1):
+            depth += {')': 1, '(': -1}.get(text[i], 0)
+            if depth < 0:
+                m = re.search(r'(\w+)\s*$', text[:i])
+                if m and self.__comp_pars.get(m.group(1)):
+                    sci.showUserList(1, self.__comp_pars[m.group(1)])
+                return
+
+    def __insertListItem(self, id, text):
+        ''' replace the typed part of the word with the choice, "name=" for a parameter '''
+        sci = self.__scintilla
+        pos = sci.SendScintilla(sci.SCI_GETCURRENTPOS)
+        sci.SendScintilla(sci.SCI_SETSEL, sci.SendScintilla(sci.SCI_WORDSTARTPOSITION, pos, True), pos)
+        sci.replaceSelectedText(text.split('=')[0] + '=' if id == 1 else text)
 
     def __initCallbacks(self):
         # connect menu items to corresponding scintilla slots
@@ -609,7 +636,7 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
         def __keyEventFilterFct(subject, object, event):
             if event.type() == QtCore.QEvent.Type.KeyRelease:
                 # ctrl-q
-                if event.key() == 81 and int(event.modifiers()) == 67108864:
+                if event.key() == QtCore.Qt.Key.Key_Q and event.modifiers() == QtCore.Qt.KeyboardModifier.ControlModifier:
                     self.close()
             return False
         self.eventFilter = lambda o, e: __keyEventFilterFct(self.ui, o, e)
@@ -1124,7 +1151,7 @@ class McInsertComponentDialog(QtWidgets.QDialog):
                     font = QtGui.QFont()
                     font.setItalic(False)
                     edt.setFont(font)
-                    edt.setStyleSheet("color: black;")
+                    edt.setStyleSheet("")
                     edt.setCursorPosition(0)
             
             # handle focus off
@@ -1144,7 +1171,7 @@ class McInsertComponentDialog(QtWidgets.QDialog):
                 else: # Something else
                     font = QtGui.QFont()
                     edt.setFont(font)
-                    edt.setStyleSheet("color: black;")
+                    edt.setStyleSheet("")
             return False
 
         # init

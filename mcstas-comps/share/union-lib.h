@@ -19,7 +19,7 @@
 // which each McCode code generator emits once per instrument: this header
 // ahead of all component SHARE sections, and union-lib.c either straight
 // after it or after the SHARE sections.
-%include "geometry-mesh-lib"
+%include "mccode-mesh-lib"
 
 #ifndef UNION_LIB_H
 #define UNION_LIB_H
@@ -57,7 +57,8 @@ enum process {
 
 enum surface {
   Mirror,
-  SurfaceTemplate
+  SurfaceTemplate,
+  PolMirror
 };
 
 // -------------    Dispatch registry   -----------------------------------------------------------
@@ -99,6 +100,7 @@ enum surface {
 #define UNION_CASE_PHYSICS_SCATTERING_TEMPLATE(out, ...)
 
 #define UNION_CASE_PHYSICS_SURFACE_MIRROR(out, ...)
+#define UNION_CASE_PHYSICS_SURFACE_POL_MIRROR(out, ...)
 #define UNION_CASE_PHYSICS_SURFACE_TEMPLATE(out, ...)
 
 #define UNION_CASES_PHYSICS_MY(out, ...) \
@@ -131,6 +133,7 @@ enum surface {
 
 #define UNION_CASES_PHYSICS_SURFACE(out, ...) \
   UNION_CASE_PHYSICS_SURFACE_MIRROR(out, __VA_ARGS__) \
+  UNION_CASE_PHYSICS_SURFACE_POL_MIRROR(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SURFACE_TEMPLATE(out, __VA_ARGS__)
 
 // A process that defines no case (e.g. a user's own process component written
@@ -172,7 +175,12 @@ void union_particle_snapshot_capture(union_particle_snapshot *snapshot, const _c
 void union_particle_snapshot_restore(_class_particle *particle, const union_particle_snapshot *snapshot);
 #pragma acc routine
 void union_particle_snapshot_restore_except_direction_weight(_class_particle *particle, const union_particle_snapshot *snapshot);
-void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name);
+enum union_particle_callback {
+  UNION_PARTICLE_QUERY,
+  UNION_PARTICLE_SCATTERING,
+  UNION_PARTICLE_SURFACE
+};
+void union_particle_check(const _class_particle *before, const _class_particle *after, enum union_particle_callback callback, const char *kind, const char *name);
 #pragma acc routine
 void union_particle_at_absorption_event(_class_particle *particle, double distance, double full_weight);
 
@@ -197,9 +205,12 @@ void union_particle_at_absorption_event(_class_particle *particle, double distan
   } \
 } while (0)
 
-#define UNION_PHYSICS_SURFACE(out, surface, particle, continues, normal_vector, in_out) \
+enum { UNION_SURFACE_INVALID_REFLECTIVITY = -1 };
+
+// The particle, normal and owning geometry's polarization axis are in the master frame.
+#define UNION_PHYSICS_SURFACE(out, surface, particle, continues, normal, pol_axis, in_out) \
   switch ((surface)->eSurface) { \
-    UNION_CASES_PHYSICS_SURFACE(out, (particle), (surface)->data_transfer, continues, normal_vector, in_out) \
+    UNION_CASES_PHYSICS_SURFACE(out, (particle), (surface)->data_transfer, continues, normal, pol_axis, in_out) \
     default: \
       printf("physics_surface: No surface process matches input!\n"); \
       out = 0; \
@@ -545,6 +556,7 @@ char shape[64];     // name of shape used (sphere, cylinder, box, off, ...)
 enum shape eShape;  // enum with shape for flexible functions GPU
 double priority_value;    // priority of the geometry
 Coords center;      // Center position of volume, reported by components in global frame, updated to main frame in initialize
+Coords pol_axis;    // Unit polarization axis, geometry-local until Union_master initialization
 // Rotation of this volume
 Rotation rotation_matrix; // rotation matrix of volume, reported by component in global frame, updated to main frame in initialize
 Rotation transpose_rotation_matrix; // As above
@@ -702,6 +714,7 @@ void scattering_process_struct_init(struct scattering_process_struct *sps);
 union surface_data_transfer_union 
 {
 	struct Mirror_surface_storage_struct *pointer_to_a_Mirror_surface_storage_struct;
+	struct Pol_mirror_surface_storage_struct *pointer_to_a_Pol_mirror_surface_storage_struct;
 	struct Template_surface_storage_struct *pointer_to_a_Template_surface_storage_struct;	
 };
 
@@ -850,6 +863,7 @@ struct global_master_element_struct *elements;
 
 
 void geometry_struct_init(struct geometry_struct *geometry);
+Coords union_geometry_pol_axis(double x, double y, double z, const char *name);
 // -------------    Physics functions   ---------------------------------------------------------
 
 //#include "Test_physics.c"
@@ -984,10 +998,7 @@ struct list_of_tagging_tree_node_pointers {
 struct tagging_tree_node_struct *make_tagging_tree_node(void);
 
 
-struct tagging_tree_node_struct  *simple_initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node);
-
-
-struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node, struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume);
+struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume);
 
 struct tagging_tree_node_struct *goto_process_node(struct tagging_tree_node_struct *current_node, int process_index, struct Volume_struct *this_volume, int *stop_tagging_ray, int stop_creating_nodes);
 
@@ -1111,7 +1122,7 @@ Coords direction_vector;
 };
 
 struct mesh_storage{
-gmesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
+mccode_mesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
 int display_layer; // BVH layer whose boxes mcdisplay draws, 0 to draw the triangle edges
 };
 

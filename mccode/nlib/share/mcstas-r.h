@@ -56,11 +56,6 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
 
 #define JUMPTOCOMP(comp) mcneutron->_index = INDEX_COMP(comp);
 
-#define MAGNET_ON \
-  do { \
-    mcMagnet = 1; \
-  } while(0)
-
 #define MAGNET_OFF \
   do { \
     mcMagnet = 0; \
@@ -76,22 +71,13 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     allow_backprop = 0; \
   } while(0)
 
-#define PROP_MAGNET(dt) \
+#define PROP_MAGNET(dt, ax, ay, az) \
   do { \
   } while (0)
-    /* change coordinates from local system to magnet system */
-/*    Rotation rotLM, rotTemp; \
-      Coords   posLM = coords_sub(POS_A_CURRENT_COMP, mcMagnetPos); \
-      rot_transpose(ROT_A_CURRENT_COMP, rotTemp); \
-      rot_mul(rotTemp, mcMagnetRot, rotLM); \
-      mcMagnetPrecession(x, y, z, t, vx, vy, vz, \
-               &sx, &sy, &sz, dt, posLM, rotLM); \
-      } while(0)
-*/
 
 #define mcPROP_DT(dt) \
   do { \
-    if (mcMagnet && dt > 0) PROP_MAGNET(dt);\
+    if (mcMagnet && dt != 0) PROP_MAGNET(dt, 0, 0, 0);\
     x += vx*(dt); \
     y += vy*(dt); \
     z += vz*(dt); \
@@ -103,7 +89,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
 #define PROP_GRAV_DT(dt, Ax, Ay, Az) \
   do { \
     if(dt < 0 && allow_backprop == 0) { ABSORB; }\
-    if (mcMagnet) /*printf("Spin precession gravity\n")*/; \
+    if (mcMagnet && dt != 0) PROP_MAGNET(dt, Ax, Ay, Az); \
     x  += vx*(dt) + (Ax)*(dt)*(dt)/2; \
     y  += vy*(dt) + (Ay)*(dt)*(dt)/2; \
     z  += vz*(dt) + (Az)*(dt)*(dt)/2; \
@@ -111,6 +97,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     vy += (Ay)*(dt); \
     vz += (Az)*(dt); \
     t  += (dt); \
+    if (isnan(p) || isinf(p)) { ABSORB; }\
     DISALLOW_BACKPROP;\
   } while(0)
 
@@ -127,6 +114,8 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
   } while(0)
 
 
+/* PROP_X0/Y0/Z0 with gravity absorb a ray that has no root, also one that
+   moves within the plane, as mcPROP_X0/Y0/Z0 do for zero normal velocity */
 #define PROP_Z0 \
   do { \
     if (mcgravitation) { Coords mcLocG; int mc_ret; \
@@ -135,7 +124,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     coords_get(mcLocG, &mc_gx, &mc_gy, &mc_gz); \
     mc_ret = solve_2nd_order(&mc_dt, NULL, -mc_gz/2, -vz, -z); \
     if (mc_ret) {PROP_GRAV_DT(mc_dt, mc_gx, mc_gy, mc_gz); z=0;}\
-    else if (allow_backprop == 0 && mc_dt < 0) { ABSORB; }; } \
+    else { ABSORB; }; } \
     else mcPROP_Z0; \
     DISALLOW_BACKPROP;\
   } while(0)
@@ -159,7 +148,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     coords_get(mcLocG, &mc_gx, &mc_gy, &mc_gz); \
     mc_ret = solve_2nd_order(&mc_dt, NULL, -mc_gx/2, -vx, -x); \
     if (mc_ret) {PROP_GRAV_DT(mc_dt, mc_gx, mc_gy, mc_gz); x=0;}\
-    else if (allow_backprop == 0 && mc_dt < 0) { ABSORB; }; } \
+    else { ABSORB; }; } \
     else mcPROP_X0; \
     DISALLOW_BACKPROP;\
   } while(0)
@@ -183,7 +172,7 @@ void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER f
     coords_get(mcLocG, &mc_gx, &mc_gy, &mc_gz); \
     mc_ret = solve_2nd_order(&mc_dt, NULL, -mc_gy/2, -vy, -y); \
     if (mc_ret) {PROP_GRAV_DT(mc_dt, mc_gx, mc_gy, mc_gz); y=0;}\
-    else if (allow_backprop == 0 && mc_dt < 0) { ABSORB; }; } \
+    else { ABSORB; }; } \
     else mcPROP_Y0; \
     DISALLOW_BACKPROP;\
   } while(0)

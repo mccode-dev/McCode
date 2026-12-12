@@ -4,28 +4,54 @@
 * %I
 * %INSTRUMENT_SITE: libtest
 *
-* Smoke test: builds and runs with the library pol-lib in the instrument.
+* Unit test of the library pol-lib: field stack and spin precession.
 *
 * %D
 * Fails to compile or link if the library does not build with the runtime.
+* Each ray also checks, with weight 0 on failure:
+* - precession in a uniform field over a known flight time, with and
+*   without gravity, against the analytic Larmor rotation
+* - that a negative flight time (backpropagation) reverses the precession
+* - the field of a rotated, displaced Majorana field at its own origin
+* - precession in a field along x whose strength grows along gravity: the
+*   spin angle tells the parabola (a 1.2 cm fall) from a straight line
+* - that a copy of the particle keeps its field stack after the original pops
 *
-* %Test: Ncount=10 Detector: PSD_I=10
+* %Test: Ncount=1000 Detector: PSD_I=1000
 *
 * %Parameters
 * Ncount: [1] Number of rays to simulate (overrides -n)
 *
 * %E
 *******************************************************************************/
-DEFINE INSTRUMENT Test_lib_pol_lib(Ncount=10)
+DEFINE INSTRUMENT Test_lib_pol_lib(Ncount=1000)
 
 DECLARE
 %{
-%include "pol-lib"
+  %include "pol-lib"
+  int id_c;
+  int id_m;
+  int id_g;
+  #pragma acc declare create(id_c, id_m, id_g)
 %}
 
 INITIALIZE
 %{
+  Rotation R0, R, Rg;
+  double B = 1e-3;
+  double Bc[8] = { 0, B, 0 }, Bm[8] = { B, 0.1 * B, 1 };
+  /* gradient field: B along local x, 1e-4 T + 1e-3 T/m * local z */
+  double Bg[8] = { 1.5e-4, 0, 0, 0.1, 0.5e-4, 0, 0 };
   mcset_ncount (Ncount);
+  rot_set_rotation (R0, 0, 0, 0);
+  rot_set_rotation (R, 0, 90 * DEG2RAD, 0);
+  rot_set_rotation (Rg, 90 * DEG2RAD, 0, 0);
+  /* uniform field along y, and a Majorana field rotated and placed at z=10 m */
+  id_c = mcmagnet_register (constant, R0, coords_set (0, 0, 0), 0, Bc, NULL);
+  id_m = mcmagnet_register (majorana, R, coords_set (0, 0, 10), 0, Bm, NULL);
+  /* the gradient field turned about x, so that its local z is along lab y */
+  id_g = mcmagnet_register (gradient, Rg, coords_set (0, 0, 0), 0, Bg, NULL);
+  #pragma acc update device(id_c, id_m, id_g)
 %}
 
 TRACE
@@ -37,6 +63,70 @@ EXTEND %{
   y = rand01()-0.5;
   p = 1;
   vz = 1000;
+%}
+
+COMPONENT Checks = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  Rotation R, Rt;
+  Coords P = coords_set(0, 0, 10);
+  double B = 1e-3, T = 1e-3, tol = 1e-6;
+  double bx, by, bz, px, py, pz, lx, ly, lz;
+  int ok = 1;
+  rot_set_rotation(R, 0, 90 * DEG2RAD, 0);
+  rot_transpose(R, Rt);
+
+  /* uniform field along y: spin along x turns by omegaL*B*T about y,
+     with and without gravity; a negative flight time turns it back */
+  double phiL = mc_pol_omegaL * B * T;
+  sx = 1; sy = 0; sz = 0;
+  mcmagnet_push(_particle, id_c);
+  PROP_GRAV_DT(T, 0, -GRAVITY, 0);
+  ok &= fabs(sx - cos(phiL)) < tol && fabs(sy) < tol && fabs(sz + sin(phiL)) < tol;
+  ALLOW_BACKPROP;
+  PROP_GRAV_DT(-T, 0, -GRAVITY, 0);
+  ok &= fabs(sx - 1) < tol && fabs(sy) < tol && fabs(sz) < tol;
+  PROP_DT(T);
+  ok &= fabs(sx - cos(phiL)) < tol && fabs(sy) < tol && fabs(sz + sin(phiL)) < tol;
+  ALLOW_BACKPROP;
+  PROP_DT(-T);
+  ok &= fabs(sx - 1) < tol && fabs(sy) < tol && fabs(sz) < tol;
+  mcmagnet_pop(_particle);
+
+  /* Majorana field at its own origin is (B, 0.1 B, 0) locally */
+  mcmagnet_push(_particle, id_m);
+  coords_get(P, &px, &py, &pz);
+  mcmagnet_get_field(_particle, px, py, pz, 0, &bx, &by, &bz, NULL);
+  coords_get(rot_apply(Rt, coords_set(B, 0.1 * B, 0)), &lx, &ly, &lz);
+  ok &= fabs(bx - lx) < tol * B && fabs(by - ly) < tol * B && fabs(bz - lz) < tol * B;
+  mcmagnet_pop(_particle);
+
+  /* field along x with strength b0 + G*y, falling from rest for Tg:
+     the spin turns about x by omegaL*(b0*Tg - G*g*Tg^3/6) */
+  _class_particle keep = *_particle;
+  double Tg = 0.05, b0, b1;
+  mcmagnet_push(_particle, id_g);
+  mcmagnet_get_field(_particle, 0, 0, 0, 0, &b0, &by, &bz, NULL);
+  mcmagnet_get_field(_particle, 0, -1, 0, 0, &b1, &by, &bz, NULL);
+  double phiG = mc_pol_omegaL * (b0 * Tg - (b0 - b1) * GRAVITY * Tg * Tg * Tg / 6);
+  x = 0; y = 0; z = 0; vx = 0; vy = 0; vz = 0;
+  sx = 0; sy = 0; sz = 1;
+  PROP_GRAV_DT(Tg, 0, -GRAVITY, 0);
+  ok &= fabs(sx) < tol && fabs(sz - cos(phiG)) < 1e-5 && fabs(fabs(sy) - fabs(sin(phiG))) < 1e-5;
+  mcmagnet_pop(_particle);
+  *_particle = keep;
+
+  /* a particle copy (SPLIT, restore) keeps its own stack */
+  mcmagnet_push(_particle, id_c);
+  _class_particle copy = *_particle;
+  mcmagnet_pop(_particle);
+  mcmagnet_get_field(&copy, 0, 0, 0, 0, &bx, &by, &bz, NULL);
+  ok &= !mcMagnet && fabs(by - B) < tol * B;
+
+  if (!ok) {
+    printf("Test_lib_pol_lib: check failed\n");
+    p = 0;
+  }
 %}
 
 COMPONENT PSD = PSD_monitor(xwidth=2.0, yheight=2.0, filename="pol-lib", nx=10, ny=10)

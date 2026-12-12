@@ -1972,8 +1972,7 @@ char *mcinfo_readfile(char *filename)
   if (!f) return(NULL);
   fseek(f, 0, SEEK_END);
   long fsize = ftell(f);
-  rewind(f);
-  char *string = fsize >= 0 ? malloc(fsize + 1) : NULL;
+  char *string = fsize >= 0 && !fseek(f, 0, SEEK_SET) ? malloc(fsize + 1) : NULL;
   if (string) string[fread(string, 1, fsize, f)] = 0;
   fclose(f);
   return(string);
@@ -2063,10 +2062,10 @@ static void mcinfo_out_nexus(NXhandle f)
         nxprintattr(f, "MCCODE_STRING", MCCODE_STRING);
         NXclosedata(f);
         nxprintf (f,"instrument_source", "%s " MCCODE_NAME " " MCCODE_PARTICLE " Monte Carlo simulation", instrument_name);
-        free(buffer);
       } else
         nxprintf (f, "description", "File %s not found (instrument description %s is missing)",
           instrument_source, instrument_name);
+      free(buffer);
 
       if (mcnexus_embed_idf) {
         /* add Mantid/IDF.xml when available */
@@ -3830,8 +3829,10 @@ static void mclist_vds_write(void)
   }
   if (fid >= 0) {
     H5Fclose(fid);
-    printf("\nNOTE:     event lists in %s.h5 link to mccode_node*.h5. For a self-contained file run:\n\n"
-      "            h5repack -l CONTI %s.h5 flat.h5\n\n",
+    printf("\nNOTE: event lists in %s.h5 (master file) link to mccode_node*.h5.\n"
+      "      * Keep all files together; copy or transfer them as a set.\n"
+      "      * To merge into one self-contained file, run:\n\n"
+      "        h5repack -l CONTI %s.h5 flat.h5\n\n",
       siminfo_name, siminfo_name);
   }
   free(file);
@@ -3864,8 +3865,13 @@ static MCDETECTOR mcdetector_out_list_nexus_mpi(char *t, char *xl, char *yl,
   /* final save: collective, only the row counts are sent */
   mine[0] = total > 0 ? total : 0;
   mine[1] = total > 0 ? cols  : 0;
-  if (mpi_node_rank == mpi_node_root)
+  if (mpi_node_rank == mpi_node_root) {
     counts = (long long *)calloc(2*mpi_node_count, sizeof(long long));
+    if (!counts) {
+      fprintf(stderr, "Error: Out of memory gathering list sizes (mcdetector_out_list_nexus_mpi)\n");
+      exit(-1);
+    }
+  }
   MPI_Gather(mine, 2, MPI_LONG_LONG, counts, 2, MPI_LONG_LONG,
     mpi_node_root, MPI_COMM_WORLD);
 
@@ -3940,7 +3946,11 @@ static long long mclist_spool_blocks(FILE *sp)
     if (count) break; /* incomplete last block: ignored */
     blocks++;
   }
-  rewind(sp);
+  if (fseek(sp, 0, SEEK_SET)) { /* rewind() can not report failure */
+    fprintf(stderr, "Error: [MPI node %i] could not rewind spool file (mclist_spool_blocks)\n", mpi_node_rank);
+    MPI_Abort(MPI_COMM_WORLD, 1);
+    exit(-1);
+  }
   return(blocks);
 }
 
@@ -4025,6 +4035,7 @@ static MCDETECTOR mcdetector_out_list_mpi(char *t, char *xl, char *yl,
           fprintf(stderr, "Error: [MPI node %i] could not read spooled events from '%s' (mcdetector_out_list_mpi)\n",
             mpi_node_rank, spool);
           MPI_Abort(MPI_COMM_WORLD, 1);
+          exit(-1); /* not reached: tells the analyzer this path ends */
         }
       } else { /* spool exhausted: current block */
         hdr[0] = m; hdr[1] = n; count = rows*cols;
@@ -5231,6 +5242,24 @@ long sort_absorb_last(_class_particle* particles, _class_particle* pbuffer, long
 /*
 *  Fallback serial version of the one above.
 */
+/* particle_uservar_offset: byte offset of a USERVAR in _class_particle, see
+   PARTICLE_USERVAR. Host only, uses the cogen'd particle_getvar_void. */
+long particle_uservar_offset(char *name, char *compname) {
+  char fullname[256];
+  int s = 1;
+  _class_particle tmp;
+  if (compname)
+    snprintf(fullname, sizeof(fullname), "%s_%i", name, _getcomp_index(compname));
+  else
+    snprintf(fullname, sizeof(fullname), "%s", name);
+  char *ptr = (char*)particle_getvar_void(&tmp, fullname, &s);
+  if (s) {
+    fprintf(stderr, "Error: no USERVAR %s (component %s)\n", fullname, compname ? compname : "none");
+    exit(-1);
+  }
+  return ptr - (char*)&tmp;
+}
+
 long sort_absorb_last_serial(_class_particle* particles, long len) {
   long i = 0;
   long j = len - 1;
