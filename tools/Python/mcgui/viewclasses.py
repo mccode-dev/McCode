@@ -17,7 +17,7 @@ except ImportError:
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from mccodelib import mccode_config
-from mccodelib.utils import ComponentParser, ComponentParInfo
+from mccodelib.utils import ComponentParser, ComponentParInfo, MCCODE_KEYWORDS
 
 '''
 View class containing windows and dialogs as delegates.
@@ -568,11 +568,7 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
         pars = {}
         api.clear()
 
-        # McCode grammar keywords, see mccode/src/instrument.l
-        for kw in ("ABSOLUTE AT COMPONENT COPY CPU DECLARE DEFINE DEFINITION DEPENDENCY DISPLAY END EXTEND "
-                   "FINALLY GROUP INCLUDE INHERIT INITIALISE INITIALIZE INSTRUMENT ITERATE JUMP MCDISPLAY "
-                   "METADATA MYSELF NEXT NOACC OUTPUT PARAMETERS POLARISATION PREVIOUS PRIVATE RELATIVE "
-                   "REMOVABLE ROTATED SAVE SEARCH SETTING SHARE SHELL SPLIT STATE TRACE USERVARS WHEN").split():
+        for kw in MCCODE_KEYWORDS:
             api.add(kw)
         # components, and their parameters for __showList
         for name, p in comps:
