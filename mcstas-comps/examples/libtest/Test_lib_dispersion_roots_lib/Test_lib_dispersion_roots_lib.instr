@@ -1,0 +1,271 @@
+/*******************************************************************************
+* Instrument: Test_lib_dispersion_roots_lib
+*
+* %I
+* Written by: Henrik Jacobsen
+* Date: December 2026
+* Origin: ESS
+* %INSTRUMENT_SITE: libtest
+*
+* Checks the roots found by dispersion-roots-lib against a fine scan.
+*
+* %D
+* For each ray, a model dispersion omega(Q) = E0 + A (1 - cos(b (Q_x + Qc))) is
+* searched for the final speeds v with omega(Q) = |E_i - E_f|, Q = k_i - k_f,
+* k_i along z and k_f along x. E0 is set so that where the dispersion and the
+* energy transfer have the same slope, the dispersion lies just below the energy
+* transfer (a pair of roots 2 to 200 m/s apart, often closer than the intervals
+* of a uniform search) or just above it (no root there).
+* The roots are compared with those of a scan in steps of 0.005 m/s.
+* A ray scores 1 when the library finds the same roots, to 0.01 m/s, else 0.
+*
+* The second part checks dr_walk on a dispersion tabulated on a 6 x 6 x 6 grid whose
+* step (0.17 of the cell) does not divide the cell, interpolated trilinearly, along random
+* final directions: a ray scores 1 when every root of a scan in steps of 0.002 m/s is found and every root found is one.
+*
+* %Test: Ncount=100 Detector: PSD_I=100
+* %Test: Ncount=100 Detector: PSD_walk_I=100
+*
+* %Parameters
+* Ncount: [1] Number of rays to simulate (overrides -n)
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_lib_dispersion_roots_lib(Ncount=100)
+
+DECLARE
+%{
+  %include "dispersion-roots-lib"
+  #define MODEL_A 4.0   /* [meV]  */
+  #define MODEL_B 5.0   /* [AA]   */
+  #define MODEL_QC 2.5  /* [1/AA] */
+  #define MODEL_E0MAX 25.0 /* [meV] largest E0 drawn */
+
+  #pragma acc routine seq
+  double
+  model_w2 (const double* Q, double E0) {
+    double omega = E0 + MODEL_A * (1 - cos (MODEL_B * (Q[0] + MODEL_QC)));
+    return omega * omega;
+  }
+
+  /* g = omega^2 - dE^2 at final speed v, k_i = V2K (0, 0, vi), k_f = V2K (v, 0, 0) */
+  #pragma acc routine seq
+  double
+  model_g (double vi, double v, double E0) {
+    double Q[3] = { -V2K * v, 0, V2K * vi }, dE = VS2E * (vi * vi - v * v);
+    return model_w2 (Q, E0) - dE * dE;
+  }
+
+  /* Roots of g on [a, c] from a scan in steps h, each refined by bisection */
+  #pragma acc routine seq
+  int
+  scan_roots (double vi, double E0, double a, double c, double h, double* roots, int n) {
+    double x0 = a, g0 = model_g (vi, a, E0);
+    for (double x1 = a + h; x0 < c; x1 += h) {
+      if (x1 > c)
+        x1 = c;
+      double g1 = model_g (vi, x1, E0);
+      if (g0 * g1 < 0 && n < DR_MAXROOTS) {
+        double lo = x0, hi = x1, glo = g0;
+        for (int i = 0; i < 60; i++) {
+          double m = 0.5 * (lo + hi), gm = model_g (vi, m, E0);
+          if ((gm < 0) == (glo < 0)) {
+            lo = m;
+            glo = gm;
+          } else
+            hi = m;
+        }
+        roots[n++] = 0.5 * (lo + hi);
+      }
+      x0 = x1;
+      g0 = g1;
+    }
+    return n;
+  }
+
+  /* A dispersion tabulated on a 6 x 6 x 6 grid over the cell of a cubic lattice, interpolated
+     trilinearly, for dr_walk. The grid step does not divide the cell: the last interval of
+     each axis, from the last point to the edge of the cell, wraps to the first point. */
+  #define TAB_N 6       /* grid points per axis */
+  #define TAB_STEP 0.17 /* grid step, in units of the cell */
+  #define TAB_A 4.0     /* [AA] lattice constant */
+  #define TAB_EMAX 12   /* [meV] largest table value */
+
+  #pragma acc routine seq
+  double
+  tab_E (int i, int j, int k) {
+    return 7 + 5 * sin (1.3 * i + 2.1 * j + 0.7 * k + 0.37 * i * j + 0.11 * j * k);
+  }
+
+  #pragma acc routine seq
+  double
+  tab_w (const double* Q) {
+    int id[3];
+    double fr[3], w = 0;
+    for (int a = 0; a < 3; a++) {
+      double h = TAB_A * Q[a] / (2 * PI), r;
+      h -= floor (h);
+      r = h / TAB_STEP;
+      id[a] = (int)floor (r);
+      if (id[a] >= TAB_N - 1) {
+        id[a] = TAB_N - 1;
+        fr[a] = (h - (TAB_N - 1) * TAB_STEP) / (1 - (TAB_N - 1) * TAB_STEP);
+      } else
+        fr[a] = r - id[a];
+    }
+    for (int c = 0; c < 8; c++) {
+      int i = (id[0] + (c & 1)) % TAB_N, j = (id[1] + ((c >> 1) & 1)) % TAB_N, k = (id[2] + ((c >> 2) & 1)) % TAB_N;
+      w += ((c & 1) ? fr[0] : 1 - fr[0]) * (((c >> 1) & 1) ? fr[1] : 1 - fr[1]) * (((c >> 2) & 1) ? fr[2] : 1 - fr[2]) * tab_E (i, j, k);
+    }
+    return w;
+  }
+
+  /* omega - |dE| at final speed v along u, k_i = V2K (0, 0, vi) */
+  #pragma acc routine seq
+  double
+  tab_f (double vi, const double* u, double v) {
+    double Q[3] = { -V2K * v * u[0], -V2K * v * u[1], V2K * (vi - v * u[2]) };
+    return tab_w (Q) - fabs (VS2E * (vi * vi - v * v));
+  }
+
+  /* Roots of tab_f on [a, c] from a scan in steps h, each refined by bisection */
+  #pragma acc routine seq
+  int
+  tab_scan (double vi, const double* u, double a, double c, double h, double* roots, int n) {
+    double x0 = a, f0 = tab_f (vi, u, a);
+    for (double x1 = a + h; x0 < c; x1 += h) {
+      if (x1 > c)
+        x1 = c;
+      double f1 = tab_f (vi, u, x1);
+      if (f0 * f1 < 0 && n < DR_WALK_MAXROOTS) {
+        double lo = x0, hi = x1, flo = f0;
+        for (int i = 0; i < 60; i++) {
+          double m = 0.5 * (lo + hi), fm = tab_f (vi, u, m);
+          if ((fm < 0) == (flo < 0)) {
+            lo = m;
+            flo = fm;
+          } else
+            hi = m;
+        }
+        roots[n++] = 0.5 * (lo + hi);
+      }
+      x0 = x1;
+      f0 = f1;
+    }
+    return n;
+  }
+%}
+
+INITIALIZE
+%{
+  mcset_ncount (Ncount);
+%}
+
+TRACE
+
+COMPONENT Arm = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  /* Exact bounds: omega <= E0 + 2 A, |d2 omega^2 / ds2| <= 2 (E0 + 2 A) A b^2 + 2 A^2 b^2 */
+  dr_bounds bounds;
+  bounds.wmax = MODEL_E0MAX + 2 * MODEL_A;
+  bounds.Hd = 2 * (MODEL_E0MAX + 2 * MODEL_A) * MODEL_A * MODEL_B * MODEL_B + 2 * MODEL_A * MODEL_A * MODEL_B * MODEL_B;
+
+  double vi = 1700 + 800 * rand01 ();
+  /* final speed vt where the dispersion and the energy transfer have equal slopes,
+     between the minimum of the dispersion (v = Qc/V2K) and a quarter period below */
+  double va = MODEL_QC / V2K - PI / (2 * MODEL_B * V2K), vb = MODEL_QC / V2K, vt = 0;
+  for (int i = 0; i < 60; i++) {
+    vt = 0.5 * (va + vb);
+    if (MODEL_A * MODEL_B * V2K * sin (MODEL_B * (MODEL_QC - V2K * vt)) > 2 * VS2E * vt)
+      va = vt;
+    else
+      vb = vt;
+  }
+  /* there omega is delta below (a pair of roots) or above (none) the energy transfer */
+  double delta = (rand01 () < 0.5 ? -1 : 1) * pow (10, -4 + 4 * rand01 ());
+  double E0 = VS2E * (vi * vi - vt * vt) - MODEL_A * (1 - cos (MODEL_B * (MODEL_QC - V2K * vt))) - delta;
+
+  /* the library */
+  double v_in[3] = { 0, 0, vi }, u_out[3] = { 1, 0, 0 }, found[DR_MAXROOTS];
+  dr_search S;
+  dr_start (&S, &bounds, v_in, u_out);
+  while (dr_isolate (&S))
+    S.w2 = model_w2 (S.Q, E0);
+  for (int i = 0; i < S.n; i++) {
+    dr_select (&S, i);
+    while (dr_polish (&S))
+      S.w2 = model_w2 (S.Q, E0);
+    found[i] = S.v;
+  }
+
+  /* the scan */
+  double wmax = E0 + 2 * MODEL_A, expected[DR_MAXROOTS];
+  double lo = sqrt (fmax (0, vi * vi - wmax / VS2E)), hi = sqrt (vi * vi + wmax / VS2E);
+  int n = scan_roots (vi, E0, lo, vi, 0.005, expected, 0);
+  n = scan_roots (vi, E0, vi, hi, 0.005, expected, n);
+
+  int ok = S.n == n && !S.overflow;
+  for (int i = 0; ok && i < n; i++) {
+    int match = 0;
+    for (int j = 0; j < n; j++)
+      match |= fabs (found[i] - expected[j]) < 0.01;
+    ok = match;
+  }
+  x = 0;
+  y = 0;
+  vz = 1000;
+  p = ok;
+%}
+
+COMPONENT PSD = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib", nx=1, ny=1)
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT Arm_walk = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  /* dr_walk on the table, along a random final direction */
+  double vi = 800 + 2200 * rand01 (), u[3], u2;
+  do {
+    u2 = 0;
+    for (int k = 0; k < 3; k++) {
+      u[k] = 2 * rand01 () - 1;
+      u2 += u[k] * u[k];
+    }
+  } while (u2 > 1 || u2 < 1e-6);
+  for (int k = 0; k < 3; k++)
+    u[k] /= sqrt (u2);
+  double v_in[3] = { 0, 0, vi }, R[3][3] = { { 0 } }, gmin[3] = { 0, 0, 0 }, gstep[3];
+  for (int k = 0; k < 3; k++) {
+    R[k][k] = TAB_A / (2 * PI);
+    gstep[k] = TAB_STEP;
+  }
+  dr_walk_state W;
+  dr_walk_start (&W, TAB_EMAX, v_in, u, R, gmin, gstep);
+  while (dr_walk (&W))
+    W.w = tab_w (W.Q);
+
+  /* every root the scan finds is found, and every root found is a root */
+  double expected[DR_WALK_MAXROOTS];
+  double lo = sqrt (fmax (0, vi * vi - TAB_EMAX / VS2E)), hi = sqrt (vi * vi + TAB_EMAX / VS2E);
+  int n = tab_scan (vi, u, lo, vi, 0.002, expected, 0);
+  n = tab_scan (vi, u, vi, hi, 0.002, expected, n);
+  int ok = !W.overflow && W.n >= n;
+  for (int i = 0; ok && i < W.n; i++)
+    ok = fabs (tab_f (vi, u, W.v[i])) < 1e-6;
+  for (int j = 0; ok && j < n; j++) {
+    int match = 0;
+    for (int i = 0; i < W.n; i++)
+      match |= fabs (W.v[i] - expected[j]) < 0.01;
+    ok = match;
+  }
+  x = 0;
+  y = 0;
+  vz = 1000;
+  p = ok;
+%}
+
+COMPONENT PSD_walk = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib-walk", nx=1, ny=1)
+  AT (0,0,0) ABSOLUTE
+
+END

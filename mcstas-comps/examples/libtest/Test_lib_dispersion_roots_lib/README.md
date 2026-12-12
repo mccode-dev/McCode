@@ -1,0 +1,41 @@
+# The `Test_lib_dispersion_roots_lib` Instrument
+
+*McStas: Checks the roots found by dispersion-roots-lib against a fine scan.*
+
+## Identification
+
+- **Site:** libtest
+- **Author:** Henrik Jacobsen
+- **Origin:** ESS
+- **Date:** December 2026
+
+## Description
+
+```text
+For each ray, a model dispersion omega(Q) = E0 + A (1 - cos(b (Q_x + Qc))) is
+searched for the final speeds v with omega(Q) = |E_i - E_f|, Q = k_i - k_f,
+k_i along z and k_f along x. E0 is set so that where the dispersion and the
+energy transfer have the same slope, the dispersion lies just below the energy
+transfer (a pair of roots 2 to 200 m/s apart, often closer than the intervals
+of a uniform search) or just above it (no root there).
+The roots are compared with those of a scan in steps of 0.005 m/s.
+A ray scores 1 when the library finds the same roots, to 0.01 m/s, else 0.
+```
+
+## Examples
+
+- **Test: Ncount=100 Detector: PSD_I=100**
+
+## Input parameters
+
+Parameters in **boldface** are required; the others are optional.
+
+| Name | Unit | Description | Default |
+|------|------|-------------|---------|
+| Ncount | 1 | Number of rays to simulate (overrides -n) | 100 |
+
+## Links
+
+- [Source code](Test_lib_dispersion_roots_lib.instr) for `Test_lib_dispersion_roots_lib.instr`.
+
+---
