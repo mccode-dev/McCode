@@ -27,7 +27,7 @@ The editor is served on `127.0.0.1` until Ctrl+C. It needs no extra Python packa
 
 The code is the only state: an edit in one pane shows in the others. Blocks and fields rewrite only the part of the code they show, so everything else stays as written. Instrument parameters, `DECLARE`, `INITIALIZE`, `EXTEND`, `JUMP` and the other sections are edited in the code.
 
-- `SPLIT` shows as `×n` on the block and a line along the blocks it repeats.
+- `SPLIT` shows as `×n` on the block (`×10` for a plain `SPLIT`, its default) and a line along the blocks it repeats.
 - `WHEN` shows as `?` on a dashed block, with the condition on hover.
 - `GROUP` members are indented under the group name, which is shown red when they are not consecutive. A block dragged into a group joins it, one dragged out leaves it.
 

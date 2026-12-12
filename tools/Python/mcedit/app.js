@@ -176,7 +176,7 @@ if (typeof document !== 'undefined') (async () => {
       }
       split = split || b.split !== null;
       const cls = ['block', i === sel && 'sel', b.when && 'when', split && 'split-rail', g && 'ingroup'].filter(Boolean).join(' ');
-      const badges = (b.split !== null ? `<span class="badge" title="SPLIT">×${esc(b.split)}</span>` : '') +
+      const badges = (b.split !== null ? `<span class="badge" title="SPLIT">×${esc(b.split || '10')}</span>` : '') +
         (b.when ? `<span class="badge" title="WHEN ${esc(b.when.expr)}">?</span>` : '');
       html += `<div class="${cls}" draggable="true" data-i="${i}">${badges}<div class="type">${esc(b.copy ? `COPY(${b.copy})` : b.type)}</div>${esc(b.name)}</div>`;
     });
@@ -215,7 +215,7 @@ if (typeof document !== 'undefined') (async () => {
       <table>
         <tr><td>name</td><td>${field('@name', b.name)}</td></tr>
         <tr><td>SPLIT</td><td><input type="checkbox" data-k="@split"${b.split !== null ? ' checked' : ''}>
-          <input type="text" data-k="@splitn" value="${esc(b.split || '')}" placeholder="default" size="6"></td></tr>
+          <input type="text" data-k="@splitn" value="${esc(b.split || '')}" placeholder="10" size="6"></td></tr>
         <tr><td>WHEN</td><td>${field('@when', b.when ? b.when.expr : '', 'always')}</td></tr>
         <tr><td>AT</td><td>${field('@at', b.at ? b.at.vec : '', '0, 0, 0')}</td></tr>
         <tr><td>RELATIVE</td><td><input type="text" list="reflist" data-k="@atref" value="${esc(b.at ? b.at.ref : '')}"></td></tr>
