@@ -70,7 +70,8 @@ DECLARE %{
   double lambdamin, lambdamax;
   double TCollmin;
   double TCollmax;
-  #pragma acc declare create(TCollmin,TCollmax)
+  double CollSide; /* +1: cold on +x side (W, E), -1: mirrored (N, S) */
+  #pragma acc declare create(TCollmin,TCollmax,CollSide)
   double EminTh=20, EmaxTh=100, EminC=0, EmaxC=20;
   #pragma acc declare create(EminTh,EmaxTh,EminC,EmaxC)
   /* 10 beamlines in sector N and E  - plus one location added for drawing */
@@ -118,7 +119,8 @@ INITIALIZE
     TCollmin = 0.011;
     TCollmax = 0.071;
   }
-  #pragma acc update device(TCollmin,TCollmax)
+  CollSide = (strcasestr (sector, "N") || strcasestr (sector, "S")) ? -1 : 1;
+  #pragma acc update device(TCollmin,TCollmax,CollSide)
   if (strcasestr (sector, "N")) {
     iBeamlines = iBeamlinesN;
     DeltaX = -0.0585;
@@ -252,7 +254,7 @@ COMPONENT BrillmonCOLD_COLL = Brilliance_monitor(
     nlam = 101, nt = 101, filename = "brillCOLD_COLL", t_0 = 0,
     t_1 = 4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
     Freq =14, toflambda=1,tofcuts=0, srcarea=(100*0.06*100*2*Yheight/2.5), restore_neutron=1,source_dist=2,xwidth=0.1,yheight=0.1)
-  WHEN(fabs(SrcY)<Yheight/2.5 && SrcX < (0.071+delta) && SrcX > (0.011+delta))  AT (0, 0, 2) RELATIVE Source
+  WHEN(fabs(SrcY)<Yheight/2.5 && CollSide*SrcX < (0.071+delta) && CollSide*SrcX > (0.011+delta))  AT (0, 0, 2) RELATIVE Source
 
 /* Measures brilliance of the "full" thermal source */
 COMPONENT BrillmonTHRM = Brilliance_monitor(
@@ -267,7 +269,7 @@ COMPONENT BrillmonTHRM_COLL = Brilliance_monitor(
     nlam = 101, nt = 101, filename = "brillTHRM_COLL", t_0 = -1000,
     t_1 =4e4, lambda_0 = lambdamin, lambda_1 = lambdamax,
       Freq =14, toflambda=1,tofcuts=0, srcarea=(100*0.06*100*2*Yheight/2.5), restore_neutron=1,source_dist=2,xwidth=0.1,yheight=0.1)
-  WHEN (fabs(SrcY)<Yheight/2.5 && -SrcX>(TCollmin+delta) && -SrcX<(TCollmax+delta))  AT (0, 0, 2) RELATIVE Source
+  WHEN (fabs(SrcY)<Yheight/2.5 && -CollSide*SrcX>(TCollmin+delta) && -CollSide*SrcX<(TCollmax+delta))  AT (0, 0, 2) RELATIVE Source
 
 COMPONENT PSD0x= Monitor_nD(filename="flat_x",xwidth=0.1,yheight=0.1,user1="SrcX",user2="SrcY",options="user1 limits=[-0.08 0.08] bins=90, user2 limits=[-0.08 0.08] bins=90,", restore_neutron=1)
   AT (0,0,0.001) RELATIVE PREVIOUS

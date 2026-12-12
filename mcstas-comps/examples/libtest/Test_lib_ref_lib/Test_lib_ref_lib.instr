@@ -4,10 +4,10 @@
 * %I
 * %INSTRUMENT_SITE: libtest
 *
-* Smoke test: builds and runs with the library ref-lib in the instrument.
+* Tests analytic and tabulated reflectivity with ref-lib.
 *
 * %D
-* Fails to compile or link if the library does not build with the runtime.
+* Checks the analytic fallback and interpolation of a reflectivity table.
 *
 * %Test: Ncount=10 Detector: PSD_I=10
 *
@@ -26,6 +26,19 @@ DECLARE
 INITIALIZE
 %{
   mcset_ncount (Ncount);
+  double parameters[5] = { 0.8, 0.0219, 6.07, 2.0, 0.003 };
+  t_Table table;
+  ReflecTableLoad (&table, "", "Test_lib_ref_lib");
+  if (!(fabs (ReflecChannelValue (0.01, parameters, &table) - 0.8) < 1e-12)) {
+    fprintf (stderr, "ref-lib: unexpected analytic reflectivity\n");
+    exit (-1);
+  }
+  ReflecTableLoad (&table, "ref_lib_test.rfl", "Test_lib_ref_lib");
+  if (!(fabs (ReflecChannelValue (0.01, parameters, &table) - 0.5) < 1e-12)) {
+    fprintf (stderr, "ref-lib: unexpected tabulated reflectivity\n");
+    exit (-1);
+  }
+  Table_Free (&table);
 %}
 
 TRACE

@@ -97,9 +97,20 @@ def run_normal_mode(testdir, reflabel, nodiff=False, diffmax=300, diffall=True, 
     diffplotter = mcplot_prefix + "diff-html"                            # "mcplotdiff-html"
     coplotter = mcplot_prefix.replace('plot', '') + "coplot-html"        # "mccoplot-html"
 
-    def get_col_header(label, meta):
+    def get_col_header(label, meta, ref=""):
+        summary = ""
+        sfile = join(testdir, label, "summary.txt")
+        if os.path.exists(sfile):
+            last = (open(sfile).read().strip().splitlines() or [""])[-1]   # verdict line
+            if last == "SUCCESS" or ": SUCCESS (" in last:                  # default / --config mode
+                color, status = "green", "SUCCESS"
+            elif "permissive mode" in last:
+                color, status = "orange", "PERMISSIVE"
+            else:
+                color, status = "red", "FAILED"
+            summary = '<br><a href="%s/summary.txt" style="color:%s"><b>%s</b></a>' % (label, color, status)
         try:
-            return "<br>".join((label + " - " + meta.get("ncount", ""), meta.get("hostname", ""), "CPU: " + meta.get("cpu_type", ""), "GPU: " + meta.get("gpu_type", ""), meta.get("date", ""), "Runtime: " + meta.get("walltime", "n/a"), "Compilation: " + meta.get("compiletime", "n/a"), "Simulation: " + meta.get("simtime", "n/a")))
+            return "<br>".join((label + ref + " - " + meta.get("ncount", ""), meta.get("hostname", ""), "CPU: " + meta.get("cpu_type", ""), "GPU: " + meta.get("gpu_type", ""), meta.get("date", ""), "Runtime: " + meta.get("walltime", "n/a"), "Compilation: " + meta.get("compiletime", "n/a"), "Simulation: " + meta.get("simtime", "n/a"))) + summary
         except:
             return "<br>UNDEFINED"
 
@@ -423,7 +434,7 @@ def run_normal_mode(testdir, reflabel, nodiff=False, diffmax=300, diffall=True, 
 
     # create header row
     hrow = []
-    hrow.append(get_col_header("%s (ref)" % reflabel, refmeta))
+    hrow.append(get_col_header(reflabel, refmeta, " (ref)"))
     for i in range(len(testlabels)):
         hrow.append(get_col_header(testlabels[i], testmetas[i]))
 

@@ -856,7 +856,9 @@ INITIALIZE
   for (volume_index = 0; volume_index < number_of_volumes; volume_index++) {
     Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements = Volumes[volume_index]->geometry.masked_by_list.num_elements;
     Volumes[volume_index]->geometry.masked_by_mask_index_list.elements
-        = malloc (Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements * sizeof (int));
+        = Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements > 0
+              ? malloc (Volumes[volume_index]->geometry.masked_by_mask_index_list.num_elements * sizeof (int))
+              : NULL;
     for (iterator = 0; iterator < Volumes[volume_index]->geometry.masked_by_list.num_elements; iterator++)
       Volumes[volume_index]->geometry.masked_by_mask_index_list.elements[iterator]
           = find_on_int_list (mask_volume_index_list, Volumes[volume_index]->geometry.masked_by_list.elements[iterator]);
@@ -984,7 +986,7 @@ INITIALIZE
   intersection_time_table.intersection_times = (double**)malloc (intersection_time_table.num_volumes * sizeof (double));
   for (iterator = 0; iterator < intersection_time_table.num_volumes; iterator++) {
     if (strcmp (Volumes[iterator]->geometry.shape, "mesh") == 0) {
-      intersection_time_table.n_elements[iterator] = (int)GMESH_MAX_HITS; // Meshes report up to GMESH_MAX_HITS intersections (geometry-mesh-lib)
+      intersection_time_table.n_elements[iterator] = (int)MCCODE_MESH_MAX_HITS; // Meshes report up to MCCODE_MESH_MAX_HITS intersections (mccode-mesh-lib)
     } else {
       intersection_time_table.n_elements[iterator] = (int)2; // number of intersection for all other geometries
     }
@@ -1017,8 +1019,7 @@ INITIALIZE
     // Initialize
     for (volume_index = 0; volume_index < number_of_volumes; volume_index++) {
       // if (verbal) printf("Allocating master tagging node for volume number %d \n",volume_index);
-      master_tagging_node_list.elements[volume_index]
-          = initialize_tagging_tree_node (master_tagging_node_list.elements[volume_index], NULL, Volumes[volume_index]);
+      master_tagging_node_list.elements[volume_index] = initialize_tagging_tree_node (NULL, Volumes[volume_index]);
       // if (verbal) printf("Allocated master tagging node for volume number %d \n",volume_index);
     }
   }
@@ -1446,7 +1447,7 @@ TRACE
             UNION_PHYSICS_MY (physics_output, process, p_my_trace, this_focus_data, _particle);
             if (safe_mode) {
               union_particle_copy_rng (&query_before, _particle);
-              union_particle_check (&query_before, _particle, 0, "process", process->name);
+              union_particle_check (&query_before, _particle, UNION_PARTICLE_QUERY, "process", process->name);
             }
             union_particle_snapshot_restore (_particle, &query_state);
 
@@ -1716,7 +1717,7 @@ TRACE
           process_before = *_particle;
         UNION_PHYSICS_SCATTERING (scattering_output, process, this_focus_data, _particle);
         if (safe_mode)
-          union_particle_check (&process_before, _particle, 1, "process", process->name);
+          union_particle_check (&process_before, _particle, UNION_PARTICLE_SCATTERING, "process", process->name);
         if (process_rotation_index != -1)
           mccoordschange_polarisation (Volumes[current_volume]->geometry.transpose_process_rot_matrix_array[process_rotation_index], &kx, &ky, &kz);
         union_particle_snapshot_restore_except_direction_weight (_particle, &scattering_state);
@@ -2368,6 +2369,7 @@ FINALLY
 
   if (finally_verbal)
     printf ("Freeing Volumes \n");
+  free (Volumes[0]); // Volume 0, the surrounding vacuum, is allocated by this master
   free (Volumes);
 
   // The shared Union lists are freed by whichever Union component releases them last

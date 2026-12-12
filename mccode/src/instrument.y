@@ -1783,7 +1783,13 @@ metadatum:
     metadatum->name = str_quote(quoted);
     free(quoted);
   } else metadatum->name = $3;
-  metadatum->lines = list_create(); if (list_len($4->lines)) list_cat(metadatum->lines, $4->lines);
+  metadatum->lines = list_create();
+  if (list_len($4->lines)) { /* without the leading #line directive */
+    List_handle liter = list_iterate($4->lines);
+    char *line = list_next(liter);
+    while ((line = list_next(liter))) list_add(metadatum->lines, line);
+    list_iterate_end(liter);
+  }
   $$ = metadatum; // This would be very bad to omit. Don't do that!
 }
 ;
@@ -2134,13 +2140,19 @@ genatexp:   topatexp
 
 /* C code blocks ************************************************************ */
 /* %{ ... %}: the lexer sends each line verbatim (TOK_CODE_LINE); they are
-   collected unchanged, with the file name and %{ line for diagnostics. */
+   collected unchanged, with the file name and %{ line for diagnostics.
+   A non-empty block starts with a #line directive, so its origin survives
+   INHERIT/EXTEND concatenation. */
 codeblock:    TOK_CODE_START code TOK_CODE_END
       {
-        $2->filename = instr_current_filename;
-        $2->quoted_filename = str_quote(instr_current_filename);
-        $2->linenum = $1;
-        $$ = $2;
+        $$ = codeblock_new();
+        $$->filename = instr_current_filename;
+        $$->quoted_filename = str_quote(instr_current_filename);
+        $$->linenum = $1;
+        if (list_len($2->lines) > 0) {
+          list_add($$->lines, line_directive($1 + 1, instr_current_filename));
+          list_cat($$->lines, $2->lines);
+        }
       }
 ;
 
@@ -2218,6 +2230,17 @@ Symtab read_components = NULL;
 
 /* name of executable, e.g. mcstas or mcxtrace */
 char *executable_name=NULL;
+
+/* A "#line n \"file\"" directive, as a code line. */
+char *
+line_directive(int line, char *filename)
+{
+  char *quoted = str_quote(filename);
+  char *s = mem(strlen(quoted) + 32);
+  sprintf(s, "#line %d \"%s\"\n", line, quoted);
+  str_free(quoted);
+  return s;
+}
 
 /* Mark a component code section as written (present), even when empty.
    Its line number comes from the section's own %{ block when there is one,
