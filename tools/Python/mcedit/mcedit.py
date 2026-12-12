@@ -131,6 +131,12 @@ def main():
                     self.reply({'saved': str(instr)})
                 elif self.path == '/api/export':
                     self.reply(export_py(text), ctype='text/x-python')
+                elif self.path == '/api/mcdoc':
+                    # as mcgui: mcdoc/mxdoc opens its overview with the configured browser
+                    cmd = mccode_config.get_mccode_prefix() + 'doc'
+                    subprocess.Popen(f'start {cmd}.bat' if sys.platform == 'win32' else cmd, shell=True,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    self.reply({'started': cmd})
                 else:
                     self.reply({'error': 'not found'}, code=404)
             except Exception as e:

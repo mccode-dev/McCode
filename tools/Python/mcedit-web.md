@@ -20,6 +20,7 @@ The editor is served on `127.0.0.1` until Ctrl+C. It needs no extra Python packa
 
 ## The page
 
+- **Top left:** the McStas / McXtrace logo, and **mcdoc** / **mxdoc**, which opens the documentation overview in a new browser tab, as in mcgui.
 - **Left:** the components of `TRACE` as blocks, in instrument order. Click to select, drag to reorder. The menu at the end adds a component, grouped by library category, with `local` for those in the instrument's folder.
 - **Top right:** the instrument code, with syntax highlighting.
 - **Bottom right:** the selected component: name, `SPLIT`, `WHEN`, `AT`, `ROTATED`, `GROUP` and its parameters, with defaults and docs. Required parameters are marked `*`.

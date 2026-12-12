@@ -127,6 +127,7 @@ if (typeof document !== 'undefined') (async () => {
   $('logo').alt = init.flavour === 'mcxtrace' ? 'McXtrace' : 'McStas';
   $('file').textContent = init.file;
   if (init.remote) $('save').textContent = 'Export .instr';
+  $('mcdoc').textContent = init.flavour === 'mcxtrace' ? 'mxdoc' : 'mcdoc';
   // add-component menu, one group per category
   const groups = {}, order = ['local', 'sources', 'optics', 'samples', 'monitors', 'misc', 'contrib', 'union', 'sasmodels', 'astrox', 'obsolete'];
   const rank = g => { const i = order.indexOf(g); return i < 0 ? order.length : i; }; // unknown categories last
@@ -332,6 +333,7 @@ if (typeof document !== 'undefined') (async () => {
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); }
   });
+  $('mcdoc').addEventListener('click', () => post('api/mcdoc', ''));
   $('export').addEventListener('click', async () => {
     const r = await post('api/export', ta.value);
     if (!r.ok) return alert((await r.json()).error);
