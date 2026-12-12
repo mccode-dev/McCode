@@ -280,6 +280,7 @@ TRACE
     Rright = absR + sign * whalf;
   }
 
+  int last = 0; /* surface of the last reflection: 1 inner side wall, 2 top, 3 bottom */
   for (;;) {
 
     double tLeft, tRight, tTop, tBot, tIn, tOut, tMirror;
@@ -313,26 +314,38 @@ TRACE
     }
 
     /* Choose appropriate reflection time */
-    tLeft = (t11 < tThreshold) ? t12 : t11;
-    tRight = (t21 < tThreshold) ? t22 : t21;
+    /* side walls: the entry of the inner cylinder, but not right after reflecting
+       off it (convex), or the exit of the outer one; 0 is no hit */
+    if (Rleft < Rright) {
+      tLeft = (last != 1 && t11 > 0) ? t11 : 0;
+      tRight = t22;
+    } else {
+      tRight = (last != 1 && t21 > 0) ? t21 : 0;
+      tLeft = t12;
+    }
+    /* top/bottom: not the plane just reflected off */
+    if (last == 2 || tTop <= 0)
+      tTop = 0;
+    if (last == 3 || tBot <= 0)
+      tBot = 0;
 
     /* Choose appropriate reflection time */
-    if (tTop > tThreshold && (tTop < tBot || tBot <= tThreshold))
+    if (tTop > 0 && (tTop < tBot || tBot <= 0))
       tUp = tTop;
     else
       tUp = tBot;
 
-    if (tLeft > tThreshold && (tLeft < tRight || tRight <= tThreshold))
+    if (tLeft > 0 && (tLeft < tRight || tRight <= 0))
       tSide = tLeft;
     else
       tSide = tRight;
 
-    if (tUp > tThreshold && (tUp < tSide || tSide <= tThreshold))
+    if (tUp > 0 && (tUp < tSide || tSide <= 0))
       time = tUp;
     else
       time = tSide;
 
-    if (time <= tThreshold) {
+    if (time <= 0) {
       nerr++;
       if (nerr < 10) {
         fprintf (stdout,
@@ -364,6 +377,7 @@ TRACE
         R = sign * Rleft;
       else
         R = sign * Rright;
+      last = ((time == tLeft) == (Rleft < Rright)) ? 1 : 0; /* 1: inner wall */
 
       phi = atan (vx / vz);       /* angle of neutron trajectory */
       alpha = asin (z / R);       /* angle of guide wall */
@@ -377,6 +391,7 @@ TRACE
     } else { /* Top or Bottom wall */
       theta = fabs (atan (vy / vz));
       vy = -vy;
+      last = (time == tTop) ? 2 : 3;
     }
 
     /* Now compute reflectivity. */
