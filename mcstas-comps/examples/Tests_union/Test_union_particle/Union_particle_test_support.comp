@@ -26,6 +26,21 @@ SHARE
   // ponytail: logs cover the first 1000 rays only, raise if a failure needs more
   #define UNION_PARTICLE_TEST_LOGGED(particle) ((particle)->_uid < 1000)
 
+  static int saw_absorption_in_field;
+
+  static void
+  union_particle_test_check_spin (const _class_particle* particle, const char* event) {
+    // Spin starts at (0.1, 0.2, 0.3) at t=0 and rotates about +x.
+    double phase = -2 * PI * 29.16e6 * 0.0001 * particle->t;
+    double expected_y = 0.2 * cos (phase) - 0.3 * sin (phase);
+    double expected_z = 0.2 * sin (phase) + 0.3 * cos (phase);
+    if (!(fabs (particle->sx - 0.1) < 1e-10 && fabs (particle->sy - expected_y) < 1e-10 && fabs (particle->sz - expected_z) < 1e-10)) {
+      fprintf (stderr, "Unexpected %s spin at t=%g: (%g,%g,%g), expected (0.1,%g,%g)\n", event, particle->t, particle->sx, particle->sy, particle->sz, expected_y,
+               expected_z);
+      exit (-1);
+    }
+  }
+
   struct Template_physics_storage_struct {
     double my_scattering;
     int corrupt_particle;
@@ -171,14 +186,14 @@ SHARE
     union_particle_set_wavevector (&probe, outgoing);
     Coords outgoing_direction = union_particle_direction (&probe);
     union_particle_snapshot_restore_except_direction_weight (&probe, &snapshot);
-    union_particle_check (&expected, &probe, 1, "snapshot", "partial restore");
+    union_particle_check (&expected, &probe, UNION_PARTICLE_SCATTERING, "snapshot", "partial restore");
     Coords actual = union_particle_direction (&probe);
     if (actual.x != outgoing_direction.x || actual.y != outgoing_direction.y || actual.z != outgoing_direction.z || probe.p != 0.25) {
       fprintf (stderr, "Snapshot changed outgoing direction or weight\n");
       exit (-1);
     }
     union_particle_snapshot_restore (&probe, &snapshot);
-    union_particle_check (&expected, &probe, 0, "snapshot", "full restore");
+    union_particle_check (&expected, &probe, UNION_PARTICLE_QUERY, "snapshot", "full restore");
     if (probe.test_marker != expected.test_marker) {
       fprintf (stderr, "Snapshot restored a USERVAR\n");
       exit (-1);
@@ -290,6 +305,10 @@ SHARE
     (void)scattered_in_volume;
     (void)total_scattering_events;
     (void)logger_with_data;
+    if (event->mcMagnet) {
+      union_particle_test_check_spin (event, "absorption");
+      saw_absorption_in_field = 1;
+    }
     if (!UNION_PARTICLE_TEST_LOGGED (event))
       return;
     file = fopen (logger->name, "a");
@@ -320,10 +339,21 @@ INITIALIZE
 TRACE
 %{
   if (mode == 0) {
+    saw_absorption_in_field = 0;
     union_particle_test_seed (_particle);
     union_particle_test_snapshot (_particle);
-  } else if (UNION_PARTICLE_TEST_LOGGED (_particle))
-    union_particle_test_dump (state_file, "final", _particle);
+  } else {
+    if (mcMagnet) {
+      if (!saw_absorption_in_field) {
+        fprintf (stderr, "No absorption event recorded in the magnetic field\n");
+        exit (-1);
+      }
+      union_particle_test_check_spin (_particle, "outgoing");
+      mcmagnet_pop (_particle);
+    }
+    if (UNION_PARTICLE_TEST_LOGGED (_particle))
+      union_particle_test_dump (state_file, "final", _particle);
+  }
 %}
 
 FINALLY

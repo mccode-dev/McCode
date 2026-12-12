@@ -47,105 +47,7 @@ DEPENDENCY " -DUSE_OFF "
 
 SHARE
 %{
-  %include "read_table-lib"
-  %include "interpolation-lib"
-
-  // Polarisation-defines ala pol-lib
-  #define tabled_pol_omegaL (-2 * PI * 29.16e6) /* MHz*rad/Tesla */
-  #define tabled_pol_mu0 (4*M_PI*1e-7)
-  #define tabled_pol_angular_accuracy (1.0*DEG2RAD)
-  #define tabled_pol_initial_timestep 1e-5;
-
-  #pragma acc routine seq
-  int
-  table_magnetic_field (double x, double y, double z, double t, double* bx, double* by, double* bz, struct interpolator_struct* interpolator) {
-    if (!interpolator)
-      return 1;
-    if ((interpolator_interpolate3_3 (interpolator, x, y, z, bx, by, bz)) != NULL) {
-      return 0;
-    } else {
-      return 1;
-    }
-  }
-
-  double fmax (double, double);
-  double fmin (double, double);
-
-  /*most of this function is borrowed from SimpleNumMagnetPrecession in pol-lib.c*/
-  #pragma acc routine seq
-  void
-  prop_precess (_class_particle* _particle, struct interpolator_struct* interpolator, double dt) {
-
-    double Bx, By, Bz, tabled_pol_phiz;
-    double BxStart, ByStart, BzStart, Bstart;
-    double BxTemp, ByTemp, BzTemp, Btemp;
-    double Bstep, tabled_pol_timeStep, tabled_pol_sp;
-    const double tabled_pol_spThreshold = cos (tabled_pol_angular_accuracy);
-    _class_particle* pp = _particle;
-    table_magnetic_field (pp->x, pp->y, pp->z, pp->t, &BxTemp, &ByTemp, &BzTemp, interpolator);
-
-    do {
-
-      Bx = 0;
-      By = 0;
-      Bz = 0;
-      tabled_pol_phiz = 0;
-      BxStart = BxTemp;
-      ByStart = ByTemp;
-      BzStart = BzTemp;
-      Bstart = sqrt (BxStart * BxStart + ByStart * ByStart + BzStart * BzStart);
-
-      tabled_pol_timeStep = tabled_pol_initial_timestep;
-
-      /*check if we need to take multiple steps of maximum size tabled_pol_timeStep*/
-      if (dt < tabled_pol_timeStep) {
-        tabled_pol_timeStep = dt;
-      }
-      double xp, yp, zp;
-      do {
-        xp = pp->x + pp->vx * tabled_pol_timeStep;
-        yp = pp->y + pp->vy * tabled_pol_timeStep;
-        zp = pp->z + pp->vz * tabled_pol_timeStep;
-
-        table_magnetic_field (xp, yp, zp, pp->t + tabled_pol_timeStep, &BxTemp, &ByTemp, &BzTemp, interpolator);
-        /* not so elegant, but this is how we make sure that the steps decrease
-           when the WHILE condition is not met*/
-        tabled_pol_timeStep *= 0.5;
-
-        Btemp = sqrt (BxTemp * BxTemp + ByTemp * ByTemp + BzTemp * BzTemp);
-
-        tabled_pol_sp = scalar_prod (BxStart, ByStart, BzStart, BxTemp, ByTemp, BzTemp);
-        tabled_pol_sp /= Bstart * Btemp;
-
-      } while (tabled_pol_sp < tabled_pol_spThreshold && tabled_pol_timeStep > FLT_EPSILON);
-
-      tabled_pol_timeStep *= 2;
-
-      // update coordinate values
-      pp->x = xp;
-      pp->y = yp;
-      pp->z = zp;
-      pp->t += tabled_pol_timeStep;
-      dt -= tabled_pol_timeStep;
-
-      /*precess around mean magnetic field*/
-      Bx = 0.5 * (BxStart + BxTemp);
-      By = 0.5 * (ByStart + ByTemp);
-      Bz = 0.5 * (BzStart + BzTemp);
-      tabled_pol_phiz = fmod (sqrt (Bx * Bx + By * By + Bz * Bz) * tabled_pol_timeStep * tabled_pol_omegaL, 2 * PI);
-
-      /* Do the neutron spin precession for the small timestep*/
-      if (!(Bx == 0 && By == 0 && Bz == 0)) {
-
-        double sx_in = pp->sx;
-        double sy_in = pp->sy;
-        double sz_in = pp->sz;
-
-        rotate (pp->sx, pp->sy, pp->sz, sx_in, sy_in, sz_in, tabled_pol_phiz, Bx, By, Bz);
-      }
-
-    } while (dt > 0);
-  }
+  %include "pol-lib"
 %}
 
 
@@ -153,6 +55,7 @@ DECLARE
 %{
   int shape;
   struct interpolator_struct* interpolator;
+  int field_id;
 %}
 
 INITIALIZE
@@ -183,6 +86,7 @@ INITIALIZE
 
   interpolator = interpolator_load (filename, 3, 3, interpol_method);
   interpolator_info (interpolator);
+  field_id = mcmagnet_register (tabled, ROT_A_CURRENT_COMP, POS_A_CURRENT_COMP, 0, NULL, interpolator);
 
   /*initialize shape to either be window/box/cylinder*/
   /*some logic here to enter through a box or cylinder*/
@@ -241,7 +145,9 @@ TRACE
     break;
   }
   /*Do propagation including spin precession*/
-  prop_precess (_particle, interpolator, t1);
+  mcmagnet_push (_particle, field_id);
+  PROP_DT (t1);
+  mcmagnet_pop (_particle);
 %}
 
 MCDISPLAY

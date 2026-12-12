@@ -29,6 +29,9 @@ int is used here only to test the conversion.
 USERVARS followed by EXTEND, and two DECLARE variables on one line. It
 absorbs the particle if its EXTEND-declared USERVAR is missing, so
 AfterCheck_I = 1.
+It also gets uservar offsets (particle_uservar_offset) for flag (int), wsum
+(double), its own uv_a and rot (Rotation), and absorbs the particle if
+access by offset (PARTICLE_USERVAR) does not read back what was written.
 ```
 
 ## Examples
