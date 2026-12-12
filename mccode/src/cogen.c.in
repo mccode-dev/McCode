@@ -811,6 +811,7 @@ static void cogen_comp_init_position(
   coutf("  DEBUG_COMPONENT(\"%s\", _%s_var._position_absolute, _%s_var._rotation_absolute);", comp->name, comp->name, comp->name);
   coutf("  instrument->_position_absolute[%i] = _%s_var._position_absolute;", comp->index, comp->name);
   coutf("  instrument->_position_relative[%i] = _%s_var._position_relative;", comp->index, comp->name);
+  coutf("  rot_copy(instrument->_rotation_absolute[%i], _%s_var._rotation_absolute);", comp->index, comp->name);
 
   coutf("    _%s_var._position_relative_is_zero =  coords_test_zero(_%s_var._position_relative);", comp->name, comp->name);
 
@@ -1355,6 +1356,8 @@ int cogen_decls(struct instr_def *instr)
   coutf("  Coords _position_relative[%i]; /* positions of all components */",
     list_len(instr->complist)+2);
   coutf("  Coords _position_absolute[%i];",
+    list_len(instr->complist)+2);
+  coutf("  Rotation _rotation_absolute[%i];",
     list_len(instr->complist)+2);
   cout( "  _class_instrument_parameters _parameters; /* instrument parameters */");
   if (index)
@@ -1985,6 +1988,7 @@ int cogen_raytrace(struct instr_def *instr)
     }
     /* call the component when there are TRACE and/or EXTEND lines */
     if (list_len(comp->def->trace_code->lines) > 0 || list_len(comp->extend->lines) > 0) {
+      cout( "      _particle->_p0 = p;");
       // WHEN
       if (comp->when) {
         char *exp=exp_tostring(comp->when);
@@ -2346,6 +2350,7 @@ int cogen_rt_funnel(struct instr_def *instr)
     }
     // call the component with TRACE and/or EXTEND lines
     if (list_len(comp->def->trace_code->lines) > 0 || list_len(comp->extend->lines) > 0) {
+      cout( "      _particle->_p0 = p;");
       // WHEN
       if (comp->when) {
         char *exp=exp_tostring(comp->when);
@@ -2567,6 +2572,7 @@ cogen_header(struct instr_def *instr, char *output_name)
   cout("  long _absorbed;  /* flag set to TRUE when this event is to be removed/ignored */");
   cout("  long _scattered; /* flag set to TRUE when this event has interacted with the last component instance */");
   cout("  long _restore;   /* set to true if neutron event must be restored */");
+  cout("  double _p0;      /* weight on entry of the current component, for Logger_nD */");
   cout("  long flag_nocoordschange;   /* set to true if particle is jumping */");
   /* Include the struct defined earlier holding information on JUMP logic*/
   cout("  struct particle_logic_struct _logic;");

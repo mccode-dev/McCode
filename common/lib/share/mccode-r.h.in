@@ -530,6 +530,7 @@ int any_set(int n, ...);
 /* mccomp_posa and mccomp_posr are defined in McStas generated C code */
 #define POS_A_COMP_INDEX(index) (instrument->_position_absolute[index])
 #define POS_R_COMP_INDEX(index) (instrument->_position_relative[index])
+#define ROT_A_COMP_INDEX(index) (instrument->_rotation_absolute[index])
 
 /* setting parameters based COMP_GETPAR (returned as pointer)         */
 /* compname must be given as a string, type and par are symbols.      */
@@ -809,6 +810,13 @@ Coords rot_apply(Rotation t, Coords a);
 void mccoordschange(Coords a, Rotation t, _class_particle *particle);
 #pragma acc routine seq
 void mccoordschange_polarisation(Rotation t, double *sx, double *sy, double *sz);
+
+/* Scatter/absorb loggers (Logger_nD): fn(data, particle, weight, absorbed) is
+   called at each SCATTER/ABSORB in components imin..imax. CPU only. */
+typedef void (*mclog_fn)(void *data, _class_particle *_particle, double w, int absorbed);
+void mclog_register(int imin, int imax, mclog_fn fn, void *data);
+#pragma acc routine seq
+void mclog_call(_class_particle *_particle, double w, int absorbed);
 
 double mcestimate_error(double N, double p1, double p2);
 void mcreadparams(void);

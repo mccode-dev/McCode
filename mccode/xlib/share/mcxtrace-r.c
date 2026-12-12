@@ -58,6 +58,7 @@ _class_particle mcsetstate(double x, double y, double z, double kx, double ky, d
   mcphoton._absorbed  = 0;
   mcphoton._restore   = 0;
   mcphoton._scattered = 0;
+  mcphoton._p0       = mcphoton.p;
 
   // init uservars via cogen'd-function
   particle_uservar_init(&mcphoton);
@@ -93,10 +94,14 @@ _class_particle mcgetstate(_class_particle mcphoton, double *x, double *y, doubl
 * state is in local coords of the current component (_particle->_index).
 *******************************************************************************/
 void SCATTER0_func(_class_particle *_particle) {
+  if (_particle->p < _particle->_p0) mclog_call(_particle, _particle->_p0 - _particle->p, 1); /* lost since entry or last SCATTER */
+  mclog_call(_particle, _particle->p, 0);
+  _particle->_p0 = _particle->p;
   _particle->_scattered++;
 }
 void ABSORB_func(_class_particle *_particle) {
   DEBUG_ABSORB();
+  mclog_call(_particle, _particle->p < _particle->_p0 ? _particle->_p0 : _particle->p, 1);
   _particle->_absorbed++;
 }
 
@@ -112,7 +117,7 @@ void SCATTER_func(_class_particle *_particle) {
 			 _particle->Ex,_particle->Ey,_particle->Ez,
 			 _particle->p);
   }
-  if (!_particle->_absorbed) _particle->_scattered++;
+  if (!_particle->_absorbed) SCATTER0_func(_particle);
 }  /* SCATTER_func */
 
 /*******************************************************************************

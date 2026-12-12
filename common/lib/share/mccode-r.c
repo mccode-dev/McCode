@@ -5286,6 +5286,38 @@ long sort_absorb_last_serial(_class_particle* particles, long len) {
 }
 
 /*******************************************************************************
+* mclog_register / mclog_call: scatter/absorb loggers, see Logger_nD
+*******************************************************************************/
+// ponytail: host function pointers, CPU only; for GPU, cogen should generate the dispatch
+#define MCLOG_MAX 64
+static struct { int imin, imax; mclog_fn fn; void *data; } mclog_list[MCLOG_MAX];
+static int mclog_n = 0;
+
+void mclog_register(int imin, int imax, mclog_fn fn, void *data) {
+#ifdef OPENACC
+  fprintf(stderr, "Error: scatter/absorb loggers (Logger_nD) are not available with OpenACC\n");
+  exit(-1);
+#endif
+  if (mclog_n >= MCLOG_MAX) {
+    fprintf(stderr, "Error: more than %d scatter/absorb loggers (Logger_nD)\n", MCLOG_MAX);
+    exit(-1);
+  }
+  mclog_list[mclog_n].imin = imin;
+  mclog_list[mclog_n].imax = imax;
+  mclog_list[mclog_n].fn = fn;
+  mclog_list[mclog_n].data = data;
+  mclog_n++;
+}
+
+void mclog_call(_class_particle *_particle, double w, int absorbed) {
+#ifndef OPENACC
+  for (int i = 0; i < mclog_n; i++)
+    if (_particle->_index >= mclog_list[i].imin && _particle->_index <= mclog_list[i].imax)
+      mclog_list[i].fn(mclog_list[i].data, _particle, w, absorbed);
+#endif
+}
+
+/*******************************************************************************
 * mccoordschange: applies rotation to (x y z) and (vx vy vz) and Spin (sx,sy,sz)
 *******************************************************************************/
 void mccoordschange(Coords a, Rotation t, _class_particle *particle)

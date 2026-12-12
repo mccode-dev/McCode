@@ -1,0 +1,144 @@
+/*******************************************************************************
+* McStas, neutron ray-tracing package
+*         Copyright 1997-2026, All rights reserved
+*         DTU Physics, Kgs. Lyngby, Denmark
+*         Institut Laue Langevin, Grenoble, France
+*
+* Component: Logger_nD
+*
+* %I
+* Written by: Peter Willendrup
+* Date: December 2026
+* Origin: DTU
+*
+* Monitor_nD histogram of where neutrons SCATTER or are lost.
+*
+* %D
+* Logs the neutron state at every SCATTER (or every loss of weight) in the
+* components first..last, into a Monitor_nD histogram given by options.
+* The logger itself does not interact with the beam: place it anywhere.
+*
+* Coordinates are in the frame of the logger: AT (0,0,0) ABSOLUTE gives the
+* global frame, AT (0,0,0) RELATIVE Sample one centred on the sample.
+*
+* absorb=0: logs weight p at each SCATTER.
+* absorb=1: logs weight lost, at each ABSORB and as the drop in p since the
+* component was entered (or since its last SCATTER) at each SCATTER.
+*
+* A 2D position map with explicit limits, e.g.
+*   options="x bins=100 limits=[-5 5], z bins=400 limits=[0 40]"
+* is drawn as a rectangle, so mcdisplay --simdir (mcrun --autodisplay) shows
+* it on the instrument. Give the axes in x, y, z order for that; 'auto'
+* limits or 1D options log fine but are not drawn.
+*
+* WHEN, GROUP, JUMP and EXTEND on the logger have no effect.
+* Not available with OpenACC (GPU).
+*
+* Example: Logger_nD(first="Guide1", last="Sample", options="x bins=100 limits=[-5 5], z bins=400 limits=[0 40]")
+*
+* %P
+* first:   [str] First component to log, default the first of the instrument
+* last:    [str] Last component to log, default the last of the instrument
+* options: [str] Monitor_nD options, e.g. "x z" or "z auto lambda"
+* absorb:  [1]   0: log scattered weight, 1: log lost weight
+*
+* %L
+* <a href="Monitor_nD.html">Monitor_nD</a>
+*
+* %E
+*******************************************************************************/
+DEFINE COMPONENT Logger_nD
+
+SETTING PARAMETERS (string first = "", string last = "", string options = "x z", int absorb = 0)
+
+SHARE
+%{
+  %include "monitor_nd-lib"
+  struct Logger_nD_data {
+    MonitornD_Defines_type DEFS;
+    MonitornD_Variables_type Vars;
+    Coords pos; /* logger frame */
+    Rotation rot;
+    Coords* pos_a; /* absolute poses of all components, by index */
+    Rotation* rot_a;
+    int mode; /* absorb parameter */
+  };
+
+  /* mclog_fn: the event of component _particle->_index into the logger frame */
+  void
+  Logger_nD_log (void* data, _class_particle* _particle, double w, int absorbed) {
+    struct Logger_nD_data* L = data;
+    if (absorbed != L->mode)
+      return;
+    // ponytail: two rotation products per event, cache per component index if it shows in profiles
+    int k = _particle->_index;
+    Rotation tk, t;
+    rot_transpose (L->rot_a[k], tk);
+    rot_mul (L->rot, tk, t);
+    _class_particle g = *_particle;
+    mccoordschange (rot_apply (L->rot, coords_sub (L->pos_a[k], L->pos)), t, &g);
+    g.p = w;
+    Monitor_nD_EnsureCapacity (&L->DEFS, &L->Vars);
+    Monitor_nD_Trace (&L->DEFS, &L->Vars, &g);
+  }
+%}
+
+DECLARE
+%{
+  struct Logger_nD_data L;
+  MCDETECTOR detector;
+%}
+
+INITIALIZE
+%{
+  int i0 = 1, i1 = INT_MAX;
+  if (first && strlen (first))
+    i0 = _getcomp_index (first);
+  if (last && strlen (last))
+    i1 = _getcomp_index (last);
+  if (i0 < 0 || i1 < 0) {
+    fprintf (stderr, "Logger_nD: %s: unknown component in first=\"%s\" or last=\"%s\"\n", NAME_CURRENT_COMP, first, last);
+    exit (-1);
+  }
+
+  strcpy (L.Vars.compcurname, NAME_CURRENT_COMP);
+  L.Vars.compcurindex = INDEX_CURRENT_COMP;
+  L.Vars.compcurpos = POS_A_CURRENT_COMP;
+  rot_copy (L.Vars.compcurrot, ROT_A_CURRENT_COMP);
+  snprintf (L.Vars.option, CHAR_BUF_LENGTH, "%s previous", options);
+  Monitor_nD_Init (&L.DEFS, &L.Vars, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+  L.pos = POS_A_CURRENT_COMP;
+  rot_copy (L.rot, ROT_A_CURRENT_COMP);
+  L.pos_a = instrument->_position_absolute;
+  L.rot_a = instrument->_rotation_absolute;
+  L.mode = absorb;
+  mclog_register (i0, i1, Logger_nD_log, &L);
+  detector.m = 0;
+%}
+
+SAVE
+%{
+  detector = Monitor_nD_Save (&L.DEFS, &L.Vars);
+%}
+
+FINALLY
+%{
+  Monitor_nD_Finally (&L.DEFS, &L.Vars);
+%}
+
+MCDISPLAY
+%{
+  /* a 2D position map with fixed limits: its rectangle, for mcdisplay --simdir */
+  int a = L.Vars.Coord_Type[1] & (L.DEFS.COORD_LOG - 1), b = L.Vars.Coord_Type[2] & (L.DEFS.COORD_LOG - 1);
+  if (L.Vars.Coord_Number == 2 && !L.Vars.Flag_Multiple && !L.Vars.Flag_List && !L.Vars.Flag_Auto_Limits && a >= L.DEFS.COORD_X && a < b && b <= L.DEFS.COORD_Z) {
+    double c[4][3] = { { 0 } };
+    for (int i = 0; i < 4; i++) {
+      c[i][a - 1] = (i == 1 || i == 2) ? L.Vars.Coord_Max[1] : L.Vars.Coord_Min[1];
+      c[i][b - 1] = (i >= 2) ? L.Vars.Coord_Max[2] : L.Vars.Coord_Min[2];
+    }
+    mcdis_multiline (5, c[0][0], c[0][1], c[0][2], c[1][0], c[1][1], c[1][2], c[2][0], c[2][1], c[2][2], c[3][0], c[3][1], c[3][2], c[0][0], c[0][1], c[0][2]);
+  }
+%}
+
+END
