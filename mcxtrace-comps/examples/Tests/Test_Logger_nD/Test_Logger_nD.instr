@@ -15,9 +15,11 @@
 * SCATTER, 'loss' where weight is lost. The slit losses show up as a line
 * tilted by 30 degrees at z=1 m. All weight ends on the slit or the
 * beamstop, so the loss map holds the full intensity of the reference monitor.
+* 'uvlog' logs the same losses against the USERVAR energy e0 [keV], set at the source.
 *
 * %Test: Detector: ref_I=3.97009e+06
 * %Test: Detector: loss_I=3.97009e+06
+* %Test: Detector: uvlog_I=3.97009e+06
 *
 * %P
 * E0: [keV] Mean energy
@@ -29,6 +31,11 @@
 *******************************************************************************/
 DEFINE INSTRUMENT Test_Logger_nD(E0=12)
 
+USERVARS
+%{
+  double e0;
+%}
+
 TRACE
 
 COMPONENT origin = Progress_bar()
@@ -37,6 +44,9 @@ AT (0, 0, 0) ABSOLUTE
 COMPONENT source = Source_flat(xwidth=0.02, yheight=0.02, dist=1, focus_xw=0.1, focus_yh=0.05,
   E0=E0, dE=0.1*E0, flux=1e10)
 AT (0, 0, 0) RELATIVE origin
+EXTEND %{
+  e0 = K2E * sqrt (kx * kx + ky * ky + kz * kz);
+%}
 
 COMPONENT ref = Monitor_nD(options="x y", xwidth=0.2, yheight=0.2, restore_xray=1)
 AT (0, 0, 0.9) RELATIVE origin
@@ -55,6 +65,9 @@ COMPONENT scat = Logger_nD(first="slit", last="stop", options="x bins=100 limits
 AT (0, 0, 0) ABSOLUTE
 
 COMPONENT loss = Logger_nD(first="slit", last="stop", options="x bins=100 limits=[-1 1], z bins=150 limits=[0 3.5]", absorb=1)
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT uvlog = Logger_nD(first="slit", last="stop", user1="e0", options="user1 bins=20 limits=[5 20]", absorb=1)
 AT (0, 0, 0) ABSOLUTE
 
 END

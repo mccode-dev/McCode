@@ -17,12 +17,14 @@ Two Logger_nD log x-z maps in the global frame: 'scat' where photons
 SCATTER, 'loss' where weight is lost. The slit losses show up as a line
 tilted by 30 degrees at z=1 m. All weight ends on the slit or the
 beamstop, so the loss map holds the full intensity of the reference monitor.
+'uvlog' logs the same losses against the USERVAR energy e0 [keV], set at the source.
 ```
 
 ## Examples
 
 - **Test: Detector: ref_I=3.97009e+06**
 - **Test: Detector: loss_I=3.97009e+06**
+- **Test: Detector: uvlog_I=3.97009e+06**
 
 ## Input parameters
 

@@ -31,6 +31,10 @@
 * it on the instrument. Give the axes in x, y, z order for that; 'auto'
 * limits or 1D options log fine but are not drawn.
 *
+* USERVARS are logged with the user0..user9 options, as in Monitor_nD, e.g.
+* user1="lam0", options="user1 bins=20 limits=[0 10]". Their values are those
+* at the SCATTER/ABSORB, as set by EXTEND of earlier components, untransformed.
+*
 * WHEN, GROUP, JUMP and EXTEND on the logger have no effect.
 * Not available with OpenACC (GPU).
 *
@@ -41,6 +45,26 @@
 * last:    [str] Last component to log, default the last of the instrument
 * options: [str] Monitor_nD options, e.g. "x z" or "z auto energy"
 * absorb:  [1]   0: log scattered weight, 1: log lost weight
+* user0:    [str] Name of the USERVAR monitored by the option user0
+* user1:    [str] Name of the USERVAR monitored by the option user1
+* user2:    [str] Name of the USERVAR monitored by the option user2
+* user3:    [str] Name of the USERVAR monitored by the option user3
+* user4:    [str] Name of the USERVAR monitored by the option user4
+* user5:    [str] Name of the USERVAR monitored by the option user5
+* user6:    [str] Name of the USERVAR monitored by the option user6
+* user7:    [str] Name of the USERVAR monitored by the option user7
+* user8:    [str] Name of the USERVAR monitored by the option user8
+* user9:    [str] Name of the USERVAR monitored by the option user9
+* username0: [str] Axis label for user0, default the USERVAR name
+* username1: [str] Axis label for user1, default the USERVAR name
+* username2: [str] Axis label for user2, default the USERVAR name
+* username3: [str] Axis label for user3, default the USERVAR name
+* username4: [str] Axis label for user4, default the USERVAR name
+* username5: [str] Axis label for user5, default the USERVAR name
+* username6: [str] Axis label for user6, default the USERVAR name
+* username7: [str] Axis label for user7, default the USERVAR name
+* username8: [str] Axis label for user8, default the USERVAR name
+* username9: [str] Axis label for user9, default the USERVAR name
 *
 * %L
 * <a href="Monitor_nD.html">Monitor_nD</a>
@@ -49,7 +73,11 @@
 *******************************************************************************/
 DEFINE COMPONENT Logger_nD
 
-SETTING PARAMETERS (string first = "", string last = "", string options = "x z", int absorb = 0)
+SETTING PARAMETERS (string first = "", string last = "", string options = "x z", int absorb = 0,
+  string user0 = "", string user1 = "", string user2 = "", string user3 = "", string user4 = "",
+  string user5 = "", string user6 = "", string user7 = "", string user8 = "", string user9 = "",
+  string username0 = "", string username1 = "", string username2 = "", string username3 = "", string username4 = "",
+  string username5 = "", string username6 = "", string username7 = "", string username8 = "", string username9 = "")
 
 SHARE
 %{
@@ -105,6 +133,27 @@ INITIALIZE
   L.Vars.compcurpos = POS_A_CURRENT_COMP;
   rot_copy (L.Vars.compcurrot, ROT_A_CURRENT_COMP);
   snprintf (L.Vars.option, CHAR_BUF_LENGTH, "%s previous", options);
+
+  /* USERVAR names and labels, before Monitor_nD_Init reads the options */
+  char* u[10] = { user0, user1, user2, user3, user4, user5, user6, user7, user8, user9 };
+  char* un[10] = { username0, username1, username2, username3, username4, username5, username6, username7, username8, username9 };
+  char* uvar[10] = { L.Vars.UserVariable0, L.Vars.UserVariable1, L.Vars.UserVariable2, L.Vars.UserVariable3, L.Vars.UserVariable4,
+                     L.Vars.UserVariable5, L.Vars.UserVariable6, L.Vars.UserVariable7, L.Vars.UserVariable8, L.Vars.UserVariable9 };
+  char* uname[10] = { L.Vars.UserName0, L.Vars.UserName1, L.Vars.UserName2, L.Vars.UserName3, L.Vars.UserName4,
+                      L.Vars.UserName5, L.Vars.UserName6, L.Vars.UserName7, L.Vars.UserName8, L.Vars.UserName9 };
+  for (int i = 0; i < 10; i++) {
+    if (!u[i] || !strlen (u[i]))
+      continue;
+    int fail;
+    _class_particle testparticle;
+    particle_getvar (&testparticle, u[i], &fail);
+    if (fail) {
+      fprintf (stderr, "Logger_nD: %s: user%d=\"%s\" is not a known particle variable\n", NAME_CURRENT_COMP, i, u[i]);
+      exit (-1);
+    }
+    strncpy (uvar[i], u[i], 127);
+    strncpy (uname[i], un[i] && strlen (un[i]) ? un[i] : u[i], 127);
+  }
   Monitor_nD_Init (&L.DEFS, &L.Vars, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
   L.pos = POS_A_CURRENT_COMP;

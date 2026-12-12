@@ -18,12 +18,14 @@ frame: 'scat' where neutrons SCATTER, 'loss' where weight is lost.
 The slit losses show up as a line tilted by 30 degrees at z=1 m.
 Without the sample, all weight ends on the slit or the beamstop, so the
 loss map holds the full intensity of the reference monitor.
+'uvlog' logs the same losses against the USERVAR wavelength lam0 [AA], set at the source.
 ```
 
 ## Examples
 
 - **Test: sample=0 Detector: ref_I=1.99558e+08**
 - **Test: sample=0 Detector: loss_I=1.99558e+08**
+- **Test: sample=0 Detector: uvlog_I=1.99558e+08**
 
 ## Input parameters
 
