@@ -11,6 +11,7 @@ import tempfile
 import webbrowser
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
+from urllib.request import urlopen
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
@@ -20,7 +21,8 @@ from mccodelib.utils import ComponentParser, get_instr_comp_files, get_comp_cate
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('instr', help='instrument file to edit, started from a template when missing or empty')
+    ap.add_argument('instr', help='instrument file to edit, started from a template when missing or empty, '
+                    'or an http(s):// address to start from, where Save downloads the file in the browser')
     ap.add_argument('--nobrowse', action='store_true', help='do not open a browser')
     args = ap.parse_args()
 
@@ -30,7 +32,22 @@ def main():
     libdir = mccode_config.configuration['MCCODE_LIB_DIR']
 
     instr = Path(args.instr).resolve()
-    template = Path(libdir, 'examples', 'Templates', 'template_simple', 'template_simple.instr')
+    start = Path(libdir, 'examples', 'Templates', 'template_simple', 'template_simple.instr').read_text(encoding='utf-8')
+    url = urlparse(args.instr)
+    remote = url.scheme in ('http', 'https')
+    if remote:
+        # start from the remote text; nothing is written here, Save downloads in the browser
+        name = Path(url.path).name
+        if not name:
+            print(f'ERROR: {args.instr} names no file', file=sys.stderr)
+            sys.exit(-1)
+        instr = Path(name).resolve()  # for its name; the current folder gives local comps and runs pygen
+        try:
+            with urlopen(args.instr, timeout=30) as r:
+                start = r.read().decode('utf-8')
+        except Exception as e:
+            print(f'ERROR: could not read {args.instr}: {e}', file=sys.stderr)
+            sys.exit(-1)
 
     # library comps by category, overridden by comps next to the instrument
     comps, category = {}, {}
@@ -42,8 +59,10 @@ def main():
         comps[Path(f).stem], category[Path(f).stem] = f, 'local'
 
     def read_instr():
+        if remote:
+            return start
         text = instr.read_text(encoding='utf-8') if instr.exists() else ''
-        return text if text.strip() else template.read_text(encoding='utf-8')
+        return text if text.strip() else start
 
     def comp_info(name):
         p = ComponentParser(comps[name])
@@ -82,7 +101,7 @@ def main():
             url = urlparse(self.path)
             try:
                 if url.path == '/api/init':
-                    self.reply({'flavour': flavour, 'file': str(instr), 'text': read_instr(),
+                    self.reply({'flavour': flavour, 'file': args.instr if remote else str(instr), 'name': instr.name, 'remote': remote, 'text': read_instr(),
                                 'keywords': MCCODE_KEYWORDS,
                                 'comps': dict(sorted(category.items()))})
                 elif url.path == '/api/comp':
@@ -98,7 +117,7 @@ def main():
                 return self.reply({'error': 'forbidden'}, code=403)
             text = self.rfile.read(int(self.headers['Content-Length'])).decode('utf-8')
             try:
-                if self.path == '/api/save':
+                if self.path == '/api/save' and not remote:
                     instr.write_text(text, encoding='utf-8')
                     self.reply({'saved': str(instr)})
                 elif self.path == '/api/export':

@@ -122,9 +122,11 @@ if (typeof document !== 'undefined') (async () => {
   const init = await (await fetch('api/init')).json();
   const kws = new Set(init.keywords), comps = new Set(Object.keys(init.comps)), compInfo = {};
   let doc = scan(''), sel = 0, saved = init.text, timer;
+  const fileName = init.name;
 
   $('flavour').textContent = init.flavour === 'mcxtrace' ? 'McXtrace' : 'McStas';
   $('file').textContent = init.file;
+  if (init.remote) $('save').textContent = 'Export .instr';
   // add-component menu, one group per category
   const groups = {}, order = ['local', 'sources', 'optics', 'samples', 'monitors', 'misc', 'contrib', 'union', 'sasmodels', 'astrox', 'obsolete'];
   const rank = g => { const i = order.indexOf(g); return i < 0 ? order.length : i; }; // unknown categories last
@@ -139,7 +141,7 @@ if (typeof document !== 'undefined') (async () => {
   function paint() {
     hl.innerHTML = highlight(ta.value, kws, comps);
     hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft;
-    document.title = (ta.value === saved ? '' : '• ') + init.file.split(/[\\/]/).pop() + (init.flavour === 'mcxtrace' ? ' - mxedit-web' : ' - mcedit-web');
+    document.title = (ta.value === saved ? '' : '• ') + fileName + (init.flavour === 'mcxtrace' ? ' - mxedit-web' : ' - mcedit-web');
   }
 
   function refresh() {
@@ -313,8 +315,17 @@ if (typeof document !== 'undefined') (async () => {
   info.addEventListener('change', e => e.target.dataset.k && applyField(e.target.dataset.k, e.target));
 
   // save / export
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+  }
+  // a remote instrument is downloaded, a local one written in place
   async function save() {
-    const text = ta.value, r = await post('api/save', text);
+    const text = ta.value;
+    if (init.remote) { download(new Blob([text], { type: 'text/plain' }), fileName); saved = text; return paint(); }
+    const r = await post('api/save', text);
     if (r.ok) { saved = text; paint(); } else alert((await r.json()).error);
   }
   $('save').addEventListener('click', save);
@@ -324,10 +335,7 @@ if (typeof document !== 'undefined') (async () => {
   $('export').addEventListener('click', async () => {
     const r = await post('api/export', ta.value);
     if (!r.ok) return alert((await r.json()).error);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(await r.blob());
-    a.download = init.file.split(/[\\/]/).pop().replace(/\.instr$/, '') + '.py';
-    a.click();
+    download(await r.blob(), fileName.replace(/\.instr$/, '') + '.py');
   });
 
   refresh();
