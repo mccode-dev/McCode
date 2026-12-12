@@ -20,7 +20,7 @@ records the scattering against q and energy transfer.
 
 ## Examples
 
-- **Test: inelastic=1 Detector: det_I=4.98e11**
+- **Test: inelastic=1 Detector: det_I=2.64e5**
 
 ## Input parameters
 
