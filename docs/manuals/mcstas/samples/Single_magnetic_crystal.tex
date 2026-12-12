@@ -28,6 +28,39 @@ any shape:       geometry=OFF, PLY or STL file
 
 The complex geometry option handles any closed non-convex polyhedra. It computes the intersection points of the neutron ray with the object transparently, so that it can be used like a regular sample object. It supports the OFF (incl. NOFF, COFF), PLY and STL file formats. A mesh must be a single, closed object: the neutron path through it is taken from the first entry and exit only, so a second part of the mesh further along the path (disjoint parts, or a concave shape the path re-enters) is not seen. Such files may be generated from XYZ data using qhull/powercrust, and viewed with geomview The default size of the object depends of the OFF file data, but its bounding box may be resized using xwidth,yheight and zdepth.
 
+\textbf{Atom sites file format:} The atom\_sites input file is a whitespace-separated table with one row per atom in the CHEMICAL unit cell (the magnetic cell may be larger via the na/nb/nc scaling). Columns (0-indexed):
+
+index iontype xrel yrel zrel b[fm] gS Sx Sy Sz gL Lx Ly Lz [j0* j2* ...]
+
+index, iontype : ignored (any number / 0) xrel,yrel,zrel : fractional position of the atom in the chemical cell (dimensionless, along a, b, c)
+
+\begin{verbatim}
+b              : bound coherent nuclear scattering length in fm
+\end{verbatim}
+
+(divided internally by 10, so that |f|\textasciicircum{}2 comes out in barns)
+
+\begin{verbatim}
+gS, gL         : spin and orbital Lande g-factors; g = gS + gL
+Sx,Sy,Sz       : spin vector of the ion in units of hbar, given as
+\end{verbatim}
+
+components along the crystallographic a, b, c axes (e.g. 0.5 for spin-1/2; 0 for non-magnetic ions)
+
+\begin{verbatim}
+Lx,Ly,Lz       : orbital angular momentum vector, same convention
+\end{verbatim}
+
+(parsed, but not yet used by the scattering formulas)
+
+\begin{verbatim}
+j0*, j2*       : <j0>/<j2> magnetic form-factor coefficients in the Brown
+\end{verbatim}
+
+parameterization j(x) = A*exp(-a*x\textasciicircum{}2) + B*exp(-b*x\textasciicircum{}2) + C*exp(-c*x\textasciicircum{}2) + D (optional trailing columns, currently unused - the magnetic form factor is 1)
+
+Files with 6 data columns or fewer are treated as nuclear-only. A magnetic atom file must provide all 14 columns; files with 7-13 columns are rejected as an error.
+
 Also, always use a non-zero value of delta\_d\_d.
 
 \subsection*{Input parameters}
@@ -59,18 +92,19 @@ na & 1 & Multiplier for unit cell vector a (see nb) & 1 \\
 nb & 1 & Unit cell multipliers. The specified unit cell vectors are scaled by these factors. Note that the multipliers are applied directly to the raw input data. I.e. if recip. cell vectors  are given, multipliers should be \textless{}1 (= 1/n). F.i. used to specify a magnetic unit cell which is larger than the chemical unit cell. & 1 \\
 nc & 1 & Multiplier for unit cell vector c (see nb) & 1 \\
 ax & \AA{} or \AA{}$^{-1}$ & x-coordinate of first (direct/recip) unit cell vector & 0 \\
-ay & \AA{} or \AA{}$^{-1}$ & Coordinates of first (direct/recip) unit cell vector & 0 \\
+ay & \AA{} or \AA{}$^{-1}$ & y-coordinate of first (direct/recip) unit cell vector & 0 \\
 az & \AA{} or \AA{}$^{-1}$ & z-coordinate of first (direct/recip) unit cell vector & 0 \\
 bx & \AA{} or \AA{}$^{-1}$ & x-coordinate of second (direct/recip) unit cell vector & 0 \\
-by & \AA{} or \AA{}$^{-1}$ & Coordinates of second (direct/recip) unit cell vector & 0 \\
+by & \AA{} or \AA{}$^{-1}$ & y-coordinate of second (direct/recip) unit cell vector & 0 \\
 bz & \AA{} or \AA{}$^{-1}$ & z-coordinate of second (direct/recip) unit cell vector & 0 \\
 cx & \AA{} or \AA{}$^{-1}$ & x-coordinate of third (direct/recip) unit cell vector & 0 \\
-cy & \AA{} or \AA{}$^{-1}$ & Coordinates of third (direct/recip) unit cell vector & 0 \\
+cy & \AA{} or \AA{}$^{-1}$ & y-coordinate of third (direct/recip) unit cell vector & 0 \\
 cz & \AA{} or \AA{}$^{-1}$ & z-coordinate of third (direct/recip) unit cell vector & 0 \\
 p\_transmit & 1 & Monte Carlo probability for neutrons to be transmitted without any scattering. Used to improve statistics from weak reflections & -1 \\
 sigma\_abs & barns & absorption cross-section per unit cell at 2200 m/s & 0 \\
 sigma\_inc & barns & incoherent scattering cross-section per unit cell & 0 \\
 order & 1 & limit multiple scattering up to given order (0: all, 1: first, 2: second, ...) & 0 \\
+verbose & 1 & If non-zero output info on the computed reflections. & 0 \\
 \bottomrule
 \end{longtable}
 

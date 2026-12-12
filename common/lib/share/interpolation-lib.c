@@ -620,6 +620,9 @@ double *interpolator_interpolate(struct interpolator_struct *interpolator,
   #endif
   
   /* k-d tree call ************************************************************/
+  /* CPU only: refused on GPU by interpolator_load, and its recursion would
+     leave the GPU stack size undetermined */
+  #ifndef MCGPU
   if (!strcmp(interpolator->method, "kdtree") && interpolator->kdtree) {
     vertex v;
     int i;
@@ -632,8 +635,9 @@ double *interpolator_interpolate(struct interpolator_struct *interpolator,
     }
     return (w->data);
 
-  } else 
-  
+  } else
+  #endif
+
   /* nearest direct grid element call *****************************************/
   if (!strcmp(interpolator->method, "regular") && interpolator->gridx) {
     int axis;

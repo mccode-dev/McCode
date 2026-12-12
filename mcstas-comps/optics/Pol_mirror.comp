@@ -19,8 +19,6 @@
 * For an unrotated component, the mirror surface lies in the Y-Z
 * plane (ie. parallel to the beam).
 * It relies on similar physics as the Monochromator_pol.
-* The reflectivity function (see e.g. share/ref-lib for examples) and parameters
-* are passed to this component to give a bigger freedom.
 * The up direction is hardcoded to be along the y-axis (0, 1, 0)
 * IMPORTANT: At present the component only works correctly for polarization along the up/down
 * direction and for completely unpolarized beams, i.e. sx=sy=sz=0 for all rays.
@@ -37,17 +35,16 @@
 *   p_reflect=0 Only handle transmitted events (reduce weight)
 *   p_reflect=0-1 Both transmit and reflect with fixed statistics proportions
 *
-* The parameters can either be
-* double pointer initializations (e.g. {R0, Qc, alpha, m, W})
-* or table names (e.g."supermirror_m2.rfl" AND useTables=1).
-* NB! This might cause warnings by the compiler that can be ignored.
+* Each spin channel can use a Q/R lookup table or the standard analytic model
+* with parameters {R0, Qc, alpha, m, W}. An empty filename selects the analytic
+* model for that channel.
 *
 * Examples:
 * Reflection function parametrization
-* Pol_mirror(zwidth = 0.40, yheight = 0.40, rUpFunc=StdReflecFunc, rUpPar={1.0, 0.0219, 6.07, 2.0, 0.003})
+* Pol_mirror(zwidth = 0.40, yheight = 0.40, rUpPar={1.0, 0.0219, 6.07, 2.0, 0.003})
 *
 * Table function
-* Pol_mirror(zwidth = 0.40, yheight = 0.40, rUpFunc=TableReflecFunc, rUpPar="supermirror_m2.rfl", rDownFunc=TableReflecFunc, rDownPar="supermirror_m3.rfl", useTables=1)
+* Pol_mirror(zwidth = 0.40, yheight = 0.40, rUpData="supermirror_m2.rfl", rDownData="supermirror_m3.rfl")
 *
 * See also the example instrument Test_Pol_Mirror (under tests).
 *
@@ -61,8 +58,8 @@
 *
 * zwidth: [m]     Width of the mirror
 * yheight: [m]    Height of the mirror
-* rUpPar: [1]     Parameters for rUpFunc
-* rDownPar: [1]   Parameters for rDownFunc
+* rUpPar: [1]     Analytic reflectivity parameters for spin up
+* rDownPar: [1]   Analytic reflectivity parameters for spin down
 * rUpData: [str]   Mirror Reflectivity data file for spin up
 * rDownData: [str] Mirror Reflectivity data file for spin down
 * p_reflect: [1]  Proportion of reflected events. Use 0 to only get the transmitted beam, and 1 to get only the reflected beam. Use -1 to use the mirror reflectivity. This value is purely computational and is not related to the actual reflectivity
@@ -97,39 +94,21 @@ SHARE
 DECLARE
 %{
   t_Table rUpTable;
-  int rUpTableFlag;
   t_Table rDownTable;
-  int rDownTableFlag;
 %}
 
 INITIALIZE
 %{
 
-  if (strlen (rUpData) && strcmp (rUpData, "NULL")) {
-    if (Table_Read (&rUpTable, rUpData, 1) <= 0) {
-      fprintf (stderr, "Pol_mirror: %s: can not read file %s\n", NAME_CURRENT_COMP, rUpData);
-      exit (1);
-    }
-    rUpTableFlag = 1;
-  } else {
-    rUpTableFlag = 0;
-  }
-  if (strlen (rUpData) && strcmp (rUpData, "NULL")) {
-    if (Table_Read (&rDownTable, rDownData, 1) <= 0) {
-      fprintf (stderr, "Pol_mirror: %s: can not read file %s\n", NAME_CURRENT_COMP, rDownData);
-      exit (1);
-    }
-    rDownTableFlag = 1;
-  } else {
-    rDownTableFlag = 0;
-  }
+  ReflecTableLoad (&rUpTable, rUpData, NAME_CURRENT_COMP);
+  ReflecTableLoad (&rDownTable, rDownData, NAME_CURRENT_COMP);
 
   if ((zwidth <= 0) || (yheight <= 0)) {
     fprintf (stderr,
              "Pol_mirror: %s: NULL or negative length scale!\n"
              "ERROR      (zwidth=%g,yheight=%g). Exiting\n",
              NAME_CURRENT_COMP, zwidth, yheight);
-    exit (1);
+    exit (-1);
   }
 %}
 
@@ -149,20 +128,8 @@ TRACE
 
     // calculate reflection probability
 
-    // downgraded from defpars version
-    // rUpFunc(Q, rUpParPtr, &Rup);
-    if (rUpTableFlag) {
-      Rup = Table_Value (rUpTable, Q, 1);
-    } else {
-      StdReflecFunc (Q, rUpPar, &Rup);
-    }
-    // downgraded from defpars version
-    // rDownFunc(Q, rDownParPtr, &Rdown);
-    if (rDownTableFlag) {
-      Rdown = Table_Value (rDownTable, Q, 1);
-    } else {
-      StdReflecFunc (Q, rDownPar, &Rdown);
-    }
+    Rup = ReflecChannelValue (Q, rUpPar, &rUpTable);
+    Rdown = ReflecChannelValue (Q, rDownPar, &rDownTable);
 
     if (Rup != Rdown) {
       isPolarising = 1;
@@ -226,6 +193,14 @@ TRACE
     /* neutron will miss the mirror, so don't propagate i.e restore it */
     RESTORE_NEUTRON (INDEX_CURRENT_COMP, x, y, z, vx, vy, vz, t, sx, sy, sz, p);
   }
+%}
+
+FINALLY
+%{
+  if (rUpTable.data)
+    Table_Free (&rUpTable);
+  if (rDownTable.data)
+    Table_Free (&rDownTable);
 %}
 
 MCDISPLAY

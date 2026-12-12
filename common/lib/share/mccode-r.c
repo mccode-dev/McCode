@@ -3872,8 +3872,10 @@ static void mclist_vds_write(void)
   }
   if (fid >= 0) {
     H5Fclose(fid);
-    printf("\nNOTE:     event lists in %s.h5 link to mccode_node*.h5. For a self-contained file run:\n\n"
-      "            h5repack -l CONTI %s.h5 flat.h5\n\n",
+    printf("\nNOTE: event lists in %s.h5 (master file) link to mccode_node*.h5.\n"
+      "      * Keep all files together; copy or transfer them as a set.\n"
+      "      * To merge into one self-contained file, run:\n\n"
+      "        h5repack -l CONTI %s.h5 flat.h5\n\n",
       siminfo_name, siminfo_name);
   }
   free(file);

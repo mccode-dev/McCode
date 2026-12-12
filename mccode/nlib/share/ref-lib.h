@@ -38,6 +38,11 @@ void TableReflecFunc(double, t_Table*, double*);
 void StdDoubleReflecFunc(double, double*, double*);
 void ExtendedReflecFunc(double, double*, double*);
 
+/* Optional two-column Q/R table for one mirror channel; an empty filename
+   or "NULL" selects the analytic model. Free a loaded table with Table_Free. */
+void ReflecTableLoad(t_Table *table, char *filename, const char *component);
+double ReflecChannelValue(double q, double *parameters, const t_Table *table);
+
 #endif
 
 /* end of ref-lib.h */

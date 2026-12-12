@@ -594,18 +594,22 @@ section~\ref{sub:mono}) used by the polarising mirrors and guides.
 Rather than each field-producing component computing precession locally and
 independently, \texttt{pol-lib} maintains a small per-particle \emph{stack}
 of active magnetic fields, \texttt{\_particle->mcMagnet}. A component that
-defines a field region (e.g.\ \textbf{Pol\_Bfield}) \emph{pushes} a
-description of its field onto this stack when a particle enters the region,
-using
+defines a field region (e.g.\ \textbf{Pol\_Bfield}) registers its field once,
+in \texttt{INITIALIZE}, with
 \begin{quote}
-\texttt{mcmagnet\_push(\_particle, field\_type, \&rotation, \&position, stopbit, params[8])}
+\texttt{id = mcmagnet\_register(field\_type, rotation, position, stopbit, params[8], data)}
 \end{quote}
 where \texttt{field\_type} selects one of the built-in field functions
 (section~\ref{sec:fieldfuncs}), \texttt{rotation}/\texttt{position} record
 the field region's placement in the lab frame (so the field can later be
 evaluated in the region's own local coordinates regardless of where in the
-instrument it sits), and \texttt{params} holds up to 8 doubles of
-field-specific parameters (amplitude, extent, \ldots). A companion
+instrument it sits), \texttt{params} holds up to 8 doubles of
+field-specific parameters (amplitude, extent, \ldots), and \texttt{data}
+points to a field table (\texttt{NULL} otherwise). When a particle enters the
+region, the component \emph{pushes} the field with
+\texttt{mcmagnet\_push(\_particle, id)}. The stack holds up to 8 field ids
+and is stored in the particle itself, so it needs no memory allocation and
+is copied along with the particle. A companion
 \textbf{Pol\_Bfield\_stop} component calls \texttt{mcmagnet\_pop()} to
 remove the field from the stack once the particle leaves the region.
 
@@ -636,14 +640,13 @@ during that propagation step.
 
 The general-purpose precession routine, \texttt{SimpleNumMagnetPrecession()},
 integrates Eq.~\ref{eq:pol_magnetic} numerically along the particle's
-straight-line trajectory (gravity is \emph{not} accounted for inside the
-field itself) for a total propagation time $dt$, using an
+trajectory (a straight line, or a parabola with gravity) for a total
+propagation time $dt$, using an
 \emph{adaptive-step} scheme:
 
 \begin{enumerate}
 \item The field $\mathbf{B}_\mathrm{start}$ is evaluated at the particle's
-  current position (by querying the whole field stack, or -- for the
-  self-contained field components -- a single field function).
+  current position, by querying the whole field stack.
 \item A trial sub-step of length \texttt{mc\_pol\_initial\_timestep}
   (default $10^{-5}$~s, capped at the remaining $dt$) is proposed, and the
   field $\mathbf{B}_\mathrm{end}$ is evaluated at the particle's position at
@@ -680,15 +683,12 @@ are pushed to the stack together with the rotation/position needed to
 transform into and out of each field region's local frame) and the final
 spin is transformed back into the calling component's local frame before
 being returned. \textbf{Pol\_tabled\_field} (section~\ref{sec:new})
-re-implements this identical algorithm internally (rather than going
-through the shared field stack), so that it can query its own tabulated/
-interpolated field directly.
+pushes its tabulated, interpolated field onto the same stack.
 
-Two component-specific accuracy parameters, exposed via
-\texttt{mc\_pol\_set\_timestep()} and \texttt{mc\_pol\_set\_angular\_accuracy()},
-allow the initial sub-step size and the angular-accuracy threshold to be
-tuned instrument-wide if the defaults are not adequate for a particular
-field geometry.
+The initial sub-step size and the angular-accuracy threshold can be tuned
+instrument-wide by defining \texttt{mc\_pol\_initial\_timestep} and
+\texttt{mc\_pol\_angular\_accuracy} before \texttt{pol-lib} is included, if
+the defaults are not adequate for a particular field geometry.
 
 \subsection{Available field functions}
 \label{sec:fieldfuncs}
@@ -848,9 +848,9 @@ field functions used by these.
   guide field or spin-flip coil.
 \item \textbf{Pol\_tabled\_field:} A field region (box/cylinder/sphere, or
   an arbitrary OFF/PLY-geometry volume) whose field is interpolated from an
-  externally supplied point-cloud file, using the same adaptive-step
-  precession algorithm re-implemented internally
-  (section~\ref{sec:numprecession}). The interpolation backend
+  externally supplied point-cloud file. It pushes the \texttt{tabled} field
+  onto the field stack, so it adds to other active fields and uses the
+  same precession algorithm (section~\ref{sec:numprecession}). The interpolation backend
   (\texttt{kdtree} or \texttt{regular}-grid) can be chosen explicitly or
   left to an automatic CPU/GPU-appropriate default.
 \item \textbf{Pol\_constBfield:} A rectangular, closed (non-nestable) box
