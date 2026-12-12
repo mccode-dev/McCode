@@ -324,49 +324,43 @@ SHARE
   ///////////////////////////////////////////////////////////////////////////
 
   /**
-          Find the intersection between the neutron and the ellipse using newton method.
-          As there is up to 4 solution to this problem, and only the
-          smallest positive root is the physical solution. Using the tuning points
-          it is possible to look the only the potential roots to speed up calculations.
+          Find the intersection between the neutron and the ellipse, the
+          smallest time where the 4th order polynomial f(t) rises through 0.
+          f is monotonic between the roots of f', and f' between the roots
+          of f'' (the turning points), so each root is bracketed and bisected.
 
           @param coef; A pointer to the array holding the coeffecients
                           for the 4th order polynomial.
-          @param startPosition, The default starting point for newton method. [s]
-          @param limit; A point after all the roots of the polynial. [s]
-          @param solution A pointer which will hold the physical solution
-                          if this function return true.
-          @return; return 1 if the physical solution is found. [boolean]
+          @param startPosition, The start of the time interval. [s]
+          @param limit; The end of the time interval. [s]
+          @param solution A pointer which will hold the physical solution,
+                          100 if none is found.
+          @return; return 1. [boolean]
   */
   #pragma acc routine seq
   double
-  guide_elliptical_foverdf (double* coefficients, double currentPoint) {
-    double numerator = coefficients[0] * currentPoint * currentPoint * currentPoint * currentPoint + coefficients[1] * currentPoint * currentPoint * currentPoint
-                       + coefficients[2] * currentPoint * currentPoint + coefficients[3] * currentPoint + coefficients[4];
-    double denominator = 4 * coefficients[0] * currentPoint * currentPoint * currentPoint + 3 * coefficients[1] * currentPoint * currentPoint
-                         + 2 * coefficients[2] * currentPoint + coefficients[3];
-    return numerator / denominator;
+  guide_elliptical_quartic (double* c, double t, int deriv) {
+    if (deriv)
+      return ((4 * c[0] * t + 3 * c[1]) * t + 2 * c[2]) * t + c[3];
+    return (((c[0] * t + c[1]) * t + c[2]) * t + c[3]) * t + c[4];
   }
+
+  /* Bisect the sign change of f (deriv=0) or f' (deriv=1) in [a,b], return the end on the side of a */
   #pragma acc routine seq
-  int
-  guide_elliptical_newtonRapsonsMethod4thOrder (double* coefficients, double* solution, double startingPoint, double tolerance, double max_iterations) {
-
-    double numerator;
-    double denominator;
-    double t_previous;
-    double t = startingPoint;
-    int iteration = 0;
-
-    do {
-      t_previous = t;
-      t = t_previous - guide_elliptical_foverdf (coefficients, t);
-      iteration++;
-    } while (fabs (t - t_previous) > tolerance && iteration < max_iterations);
-    if (iteration == max_iterations) {
-      return 0;
-    } else {
-      *solution = t;
-      return 1;
+  double
+  guide_elliptical_bisect (double* c, double a, double b, int deriv) {
+    int pos = guide_elliptical_quartic (c, a, deriv) > 0;
+    int i;
+    for (i = 0; i < 200; i++) {
+      double mid = 0.5 * (a + b);
+      if (mid <= a || mid >= b)
+        break;
+      if ((guide_elliptical_quartic (c, mid, deriv) > 0) == pos)
+        a = mid;
+      else
+        b = mid;
     }
+    return a;
   }
 
   #pragma acc routine seq
@@ -388,38 +382,41 @@ SHARE
       return boolean;
     }
 
-    double tol = 1e-15;
-    double max_iter = 1e3;
-    double turningP1, turningP2;
-
-    double sp = startPosition;
-    int inside;
-    if (coef[0] * sp * sp * sp * sp + coef[1] * sp * sp * sp + coef[2] * sp * sp + coef[3] * sp + coef[4] < 0)
-      inside = 1;
-    else
-      inside = 0;
-
-    int boolean = solve_2nd_order (&turningP1, &turningP2, 12 * coef[0], 6 * coef[1], 2 * coef[2]);
-
-    double t1 = 0, t2 = 0;
-    double ss = 100;
-
-    if (inside) {
-      if (boolean)
-        guide_elliptical_newtonRapsonsMethod4thOrder (coef, &t1, turningP1, tol, max_iter);
-      guide_elliptical_newtonRapsonsMethod4thOrder (coef, &t2, limit, tol, max_iter);
-    } else {
-      if (boolean)
-        guide_elliptical_newtonRapsonsMethod4thOrder (coef, &t1, turningP2, tol, max_iter);
-      guide_elliptical_newtonRapsonsMethod4thOrder (coef, &t2, startPosition, tol, max_iter);
+    double lo = startPosition, hi = limit > startPosition ? limit : 100;
+    *solution = 100;
+    // Already on the wall and moving out
+    if (guide_elliptical_quartic (coef, lo, 0) >= 0 && guide_elliptical_quartic (coef, lo, 1) > 0) {
+      *solution = lo;
+      return 1;
     }
-
-    if (ss > t1 && t1 > 1e-15)
-      ss = t1;
-    if (ss > t2 && t2 > 1e-15)
-      ss = t2;
-    *solution = ss;
-
+    // Split [lo,hi] at the turning points, then at the roots of f'
+    double tp[2], p[4], q[7];
+    int np = 0, nq = 0, i;
+    p[np++] = lo;
+    if (solve_2nd_order (&tp[0], &tp[1], 12 * coef[0], 6 * coef[1], 2 * coef[2])) {
+      if (tp[0] > tp[1]) {
+        double tmp = tp[0];
+        tp[0] = tp[1];
+        tp[1] = tmp;
+      }
+      for (i = 0; i < 2; i++)
+        if (tp[i] > p[np - 1] && tp[i] < hi)
+          p[np++] = tp[i];
+    }
+    p[np++] = hi;
+    q[nq++] = lo;
+    for (i = 0; i + 1 < np; i++) {
+      if ((guide_elliptical_quartic (coef, p[i], 1) > 0) != (guide_elliptical_quartic (coef, p[i + 1], 1) > 0))
+        q[nq++] = guide_elliptical_bisect (coef, p[i], p[i + 1], 1);
+      q[nq++] = p[i + 1];
+    }
+    // First monotonic piece where f rises through 0
+    for (i = 0; i + 1 < nq; i++) {
+      if (guide_elliptical_quartic (coef, q[i], 0) <= 0 && guide_elliptical_quartic (coef, q[i + 1], 0) > 0) {
+        *solution = guide_elliptical_bisect (coef, q[i], q[i + 1], 0);
+        return 1;
+      }
+    }
     return 1;
   }
 
@@ -501,12 +498,12 @@ SHARE
     xside = xside / xfactor;
     yside = yside / yfactor;
     if (fabs (yside) >= fabs (xside)) {
-      if (y > 0)
+      if (yside > 0)
         currentCollision->side = TopSide;
       else
         currentCollision->side = BottomSide;
     } else {
-      if (x < 0)
+      if (xside < 0)
         currentCollision->side = RightSide;
       else
         currentCollision->side = LeftSide;
