@@ -18,6 +18,7 @@ a dash, e.g. `mcplot-html` / `mxplot-html`.
 |---|---|
 | [Code generators](codegen.md) | `mcstas`/`mcxtrace`, `mcstas-pygen`/`mcxtrace-pygen`, `mcstas-jupylab`/`mcxtrace-jupylab` |
 | [mcgui](mcgui.md) | `mcgui` / `mxgui` |
+| [mcedit-web](mcedit-web.md) | `mcedit-web` / `mxedit-web` |
 | [mcrun](mcrun.md) | `mcrun` / `mxrun` |
 | [mcplot family](mcplot.md) | `mcplot` / `mxplot`, `mcplotdiff` / `mxplotdiff`, `mccoplot` / `mxcoplot` — html / matplotlib / pyqtgraph / plopp / matlab variants |
 | [mcmerge](mcmerge.md) | `mcmerge` / `mxmerge` |
@@ -33,6 +34,7 @@ a dash, e.g. `mcplot-html` / `mxplot-html`.
 | Convert an `.instr` model to Python for use with McStasScript | [`mcstas-pygen` / `mcxtrace-pygen`](codegen.md#mcstas-pygen-mcxtrace-pygen-convert-an-instrument-to-python) |
 | Explore an instrument interactively in Jupyter via McStasScript | [`mcstas-jupylab` / `mcxtrace-jupylab`](codegen.md#mcstas-jupylab-mcxtrace-jupylab-explore-an-instrument-in-jupyter) |
 | Edit/compile/run instruments interactively | [`mcgui` / `mxgui`](mcgui.md) |
+| Edit an instrument in the web browser, as component blocks and code | [`mcedit-web` / `mxedit-web`](mcedit-web.md) |
 | Run a simulation from the command line, or a parameter scan/optimisation | [`mcrun` / `mxrun`](mcrun.md) |
 | Plot one simulation's results | [`mcplot-{html,matplotlib,pyqtgraph,plopp}` <br> `mxplot-{html,matplotlib,pyqtgraph,plopp}`](mcplot.md#mcplot-mxplot) |
 | Compare exactly two simulations (`a - b`) | [`mcplotdiff-{html,matplotlib,pyqtgraph}` <br> `mxplotdiff-{html,matplotlib,pyqtgraph}`](mcplot.md#mcplotdiff-mxplotdiff) |
