@@ -749,11 +749,21 @@ jobs:
            if [ -n "$SCOPE" ]; then
              mkdir -p run_mxtest && cd run_mxtest
              ${MXTEST_EXECUTABLE} --verbose ${NOPLOTS} --mpi=${{ matrix.nmpi }} ${MCTEST_OACC} ${MCTEST_JOBS} --testdir $PWD $SCOPE --suffix=CHANGES_${{ matrix.cogen }}_${{ matrix.method }}_${{ matrix.CC || 'default' }}_${{ matrix.mpi }} $PERMISSIVE --uid=${MYWORKERID} || { echo "${MXTEST_EXECUTABLE} failed with exit code $?"; exit 1; }
-             if [ "${{ matrix.CC }}" == "clang" ] && [ "$RUNNER_OS" == "Linux" ]; then ${MXTEST_EXECUTABLE} --verbose --lint ${MCTEST_JOBS} --testdir $PWD $SCOPE --suffix=CHANGES_${{ matrix.cogen }}_${{ matrix.method }}_${{ matrix.CC }}_${{ matrix.mpi }} --uid=${MYWORKERID}; fi
+             if [ "${{ matrix.CC }}" == "clang" ] && [ "$RUNNER_OS" == "Linux" ]; then ( export CPATH=$(mpicc --showme:incdirs | tr " " ":"); set -o pipefail; ${MXTEST_EXECUTABLE} --verbose --lint ${MCTEST_JOBS} --testdir $PWD $SCOPE --suffix=CHANGES_${{ matrix.cogen }}_${{ matrix.method }}_${{ matrix.CC }}_${{ matrix.mpi }} --uid=${MYWORKERID} 2>&1 | tee lint.log ); fi
              if [ -z "${NOPLOTS}" ] && [ -z "${MCTEST_OACC}" ]; then ${MXVIEWTEST_EXECUTABLE} --nobrowse $PWD; fi
            else
              echo "No component or instrument code changes - nothing to test"
            fi
+
+    - name: 'Lint summary'
+      if: always() && hashFiles('run_mxtest/lint.log') != ''
+      shell: bash
+      run: |
+           cd run_mxtest
+           # one line per instrument: warnings, lines of linter output, name
+           sed -nE 's/^([^ ]+) +: +Linter only, ([0-9]+) warnings, ([0-9]+) lines.*/\2 \3 \1/p' lint.log | sort -k1,1nr -k3 > lint_summary.txt
+           awk '{n++; w+=$1; if (!$1) z++} END {printf "## mcxtrace linter state, changed instruments (${{ matrix.cogen }}, ${{ matrix.method }})\n%d instruments, %d warnings, %d without warnings\n\n| Warnings | Lines | Instrument |\n|---:|---:|---|\n", n, w, z}' lint_summary.txt >> $GITHUB_STEP_SUMMARY
+           awk '{printf "| %s | %s | %s |\n", $1, $2, $3}' lint_summary.txt >> $GITHUB_STEP_SUMMARY
 
     - name: 'Tar output files'
       id: tar-package
@@ -771,7 +781,7 @@ jobs:
       uses: actions/upload-artifact@v7
       if: always() && needs.changes.outputs.run == 'true' && !matrix.openacc
       with:
-        name: mcxtrace-artefacts-${{ matrix.cogen }}.${{ matrix.method }}.${{ matrix.os }}.${{ matrix.CC }}.${{ matrix.mpi }}.python-${{ matrix.python }}
+        name: mcxtrace-artefacts-${{ (matrix.CC == 'clang' && runner.os == 'Linux') && 'with-lint-' || '' }}${{ matrix.cogen }}.${{ matrix.method }}.${{ matrix.os }}.${{ matrix.CC }}.${{ matrix.mpi }}.python-${{ matrix.python }}
         path: "mcxtrace-${{ matrix.cogen }}.${{ matrix.method }}.${{ matrix.os }}.${{ matrix.CC }}.${{ matrix.mpi }}.python-${{ matrix.python }}_output.tgz"
 
     - name: 'Tar logs of failed tests'

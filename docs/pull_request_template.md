@@ -17,13 +17,14 @@ _Please describe what OS you developed and tested your additions on, and if any 
 --------------
 # PR Checklist for contributing to McStas/McXtrace
 ## For a coherent and useful contribution to McStas/McXtrace, please fill in _relevant parts_ of the checklist:
+* **Linter results:** CI lints every changed instrument. See the "linter state" table on the summary page of the `mcstas-basictest` / `mcxtrace-basictest` run. The full output (`lint.log`, `lint_summary.txt`) is in `run_mctest/` (McXtrace: `run_mxtest/`) inside the `*-artefacts-with-lint-*` artifact of that run.
 * ### My contribution includes patches to an **existing component** file
   * [ ] I have reviewed the `mcdoc` page of the component in the `mcdoc-pages` artifact of the `check-doc-params` CI run
   * [ ] I have ensured that basic use of the component is OK (e.g. an instrument using it compiles?)
   * [ ] I have used the `mcrun --c-lint` "linter" and followed advice to remove most / all warnings that are raised
 * ### My contribution includes patches to an **existing** instrument file
   * [ ] I have reviewed the `mcdoc` page of the instrument in the `mcdoc-pages` artifact of the `check-doc-params` CI run
-  * [ ] I have used the `mcrun --c-lint` "linter" and followed advice to remove most / all warnings that are raised
+  * [ ] I have used `mcrun --c-lint` "linter" (or inspected linting output - see above note) and followed advice to remove most / all warnings that are raised
 * ### My contribution includes a **new component** file
   * [ ] I have ensured that naming of parameters are in the style of existing components. (Please check the [McStas](https://github.com/mccode-dev/McCode/blob/main/mcstas-comps/NOMENCLATURE.md) or [McXtrace](https://github.com/mccode-dev/McCode/blob/main/mcxtrace-comps/NOMENCLATURE) NOMENCLATURE docs.)
   * [ ] I have ensured that component parameters are in the usually units of McStas or McXtrace (SI + neutron/x-ray 'usual' units)
@@ -36,7 +37,7 @@ _Please describe what OS you developed and tested your additions on, and if any 
   * [ ] I have ensured that basic use of the instrument is OK (e.g. it compiles?)
   * [ ] ... and provided reasonable default parameters in that instrument that produce reasonable output
   * [ ] ... and maybe even added a `%Test:` line (or a `%TestScan:` line for a parameter scan) to describe expected behaviour
-  * [ ] I have used the `mcrun --c-lint` "linter" and followed advice to remove most / all warnings that are raised
+  * [ ] I have used `mcrun --c-lint` "linter" (or inspected linting output - see above note) and followed advice to remove most / all warnings that are raised
   * [ ] My new instrument is added within the `examples` hierarchy in a folder in the style of `examples/ESS/New_stuff/New_stuff.instr`
   * [ ] My new instrument has a new, unique filename, not clashing with existing example instruments
   * [ ] My new instrument folder has a `README.md` generated with `mcdoc --md --in-repo --dir <instrument folder>`

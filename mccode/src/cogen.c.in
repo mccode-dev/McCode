@@ -191,14 +191,11 @@ coutf(char *format, ...)
 * Output #line directive to handle code coming from a different file.
 * The filename is assumed to be already properly quoted for special chars.
 *******************************************************************************/
-/* Note: #line output is disabled, so this and code_reset_source() are no-ops
-   and compiler errors point into the generated .c file. */
 static void
 code_set_source(char *filename, int linenum)
 {
-  // jg-20190307: We have disabled line pragmas for now
-  //if(linenum > 0)
-  //  coutf("#line %d \"%s\"", linenum, filename);
+  if(linenum > 0)
+    coutf("#line %d \"%s\"", linenum, filename);
 }
 
 /*******************************************************************************
@@ -207,13 +204,13 @@ code_set_source(char *filename, int linenum)
 static void
 code_reset_source(void)
 {
-  // jg-20190307: We have disabled line pragmas for now
   /* Note: the number after #line refers to the line AFTER the directive. */
-  //coutf("//#line %d \"%s\"", num_next_output_line + 1, quoted_output_file_name);
+  coutf("#line %d \"%s\"", num_next_output_line + 1, quoted_output_file_name);
 }
 
 /*******************************************************************************
-* Output a list of lines of code
+* Output a list of lines of code. The lines carry their own #line directives
+* (see codeblock in instrument.y).
 *******************************************************************************/
 static void
 codeblock_out(struct code_block *code)
@@ -223,7 +220,6 @@ codeblock_out(struct code_block *code)
 
   if(list_len(code->lines) <= 0)
     return;
-  code_set_source(code->quoted_filename, code->linenum + 1);
   liter = list_iterate(code->lines);
   while((line = list_next(liter)))
   {
@@ -245,7 +241,6 @@ codeblock_out_brace(struct code_block *code)
 
   if(list_len(code->lines) <= 0)
     return;
-  code_set_source(code->quoted_filename, code->linenum);
   cout("{");
   liter = list_iterate(code->lines);
   while((line = list_next(liter)))
@@ -342,9 +337,9 @@ embed_file(char *name)
       cout(buf);
     }
     fclose(f);
+    code_reset_source();
     coutf("/* End of file \"%s\". */", name);
     cout("");
-    code_reset_source();
     symtab_add(lib_instances, name, NULL);
   } /* else file has already been embedded */
 } /* embed_file */
@@ -1454,9 +1449,7 @@ int cogen_decls(struct instr_def *instr)
   cout("/* ********************** component definition declarations. **************** */");
   cout("");
   liter = list_iterate(instr->complist);
-  index=0;
   while((comp = list_next(liter))) {
-    comp->index=++index;        /* comp index starts at 1, as in instrument.y */
     // NOTE: "counter_instances" no longer matters, due to class functions
     comp->def->counter_instances++;
     warnings += cogen_comp_declare(comp);
@@ -2020,7 +2013,8 @@ int cogen_raytrace(struct instr_def *instr)
             comp->name, this_jump->target, exp);
           coutf("        _particle->_index = %i;", this_jump->target_index-1);
           cout( "        _particle->flag_nocoordschange=1; /* pass corrdinate transformations when jumping */");
-          coutf("      } else\n" "          _particle->_logic.Jump_%s_%s=0; /* reset Jump loop and go forward */",
+          cout( "      } else");
+          coutf("          _particle->_logic.Jump_%s_%s=0; /* reset Jump loop and go forward */",
             comp->name, this_jump->target);
         } else {
           coutf("      if (%s) {/* conditional JUMP to %s */", exp, this_jump->target);
@@ -2977,7 +2971,8 @@ cogen_header(struct instr_def *instr, char *output_name)
       fclose(fid);
       content[index] = '\0';
       content_quoted = str_quote(content);
-      coutf("char  instrument_code[]   = \"%s\";\n", content_quoted);
+      coutf("char  instrument_code[]   = \"%s\";", content_quoted);
+      cout("");
       str_free(content_quoted);
       str_free(content);
     }
@@ -3275,6 +3270,15 @@ cogen(char *output_name, struct instr_def *instr)
   num_next_output_line = 1;
   if(output_handle == NULL)
     fatal_error("Error opening output file '%s'\n", output_name);
+
+  /* number the instances 1..N without the dropped REMOVABLE ones, before
+     cogen_header names the component USERVARS with it */
+  List_handle liter = list_iterate(instr->complist);
+  struct comp_inst *comp;
+  long index = 0;
+  while((comp = list_next(liter)))
+    comp->index = ++index;
+  list_iterate_end(liter);
 
   /* and we now call the writers, in output-file order:
      header + runtime, declarations, init/setpos, TRACE (class functions,
