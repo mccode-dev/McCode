@@ -1365,7 +1365,23 @@ complist:   /* empty */
       fclose(f);
       snprintf(out, sizeof(out), "%s.instr", $3);
 #ifdef _WIN32
-      snprintf(cmd, sizeof(cmd), "\"%s\" > \"%s\"", $3, out);
+      /* Run the #! interpreter from PATH, e.g. the conda env's python;
+         without #! the file association is used.
+         ponytail: python3 -> python only, as Windows Pythons lack python3.exe */
+      char interp[256] = "";
+      line = list_len($5->lines) ? list_access($5->lines, 0) : "";
+      if (!strncmp(line, "#!", 2)) {
+        char *s = line + 2 + strspn(line + 2, " \t"), *p;
+        int py3;
+        for (p = s; *p && !strchr(" \t\r\n", *p); p++)
+          if (*p == '/') s = p + 1; /* basename of the #! path */
+        if (!strncmp(s, "env", 3) && s[3] && strchr(" \t", s[3]))
+          s += 3 + strspn(s + 3, " \t");
+        py3 = !strncmp(s, "python3", 7) && s[7] && strchr(" \t\r\n", s[7]);
+        snprintf(interp, sizeof(interp), "%s%.*s ", py3 ? "python" : "",
+                 (int)strcspn(s + 7 * py3, "\r\n"), s + 7 * py3);
+      }
+      snprintf(cmd, sizeof(cmd), "%s\"%s\" > \"%s\"", interp, $3, out);
 #else
       chmod($3, 0755);
       snprintf(cmd, sizeof(cmd), "%s\"%s\" > \"%s\"", strchr($3, '/') ? "" : "./", $3, out);

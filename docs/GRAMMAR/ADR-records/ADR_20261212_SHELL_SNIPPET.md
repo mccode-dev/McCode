@@ -20,9 +20,11 @@ SHELL "file" %{
 
 At code generation the block is written to `file`, run, and its standard output is written to `file.instr` and `%include`d at that place. The existing `SHELL` keyword, `%{ %}` block and `%include` are reused: one parser rule, no new keyword and no lexer change.
 
-The language is picked by the operating system:
-- Unix: `file` is made executable and run, so its `#!` line picks the interpreter.
-- Windows: `file` is run through `cmd.exe`, so its extension picks the registered program (`assoc` / `ftype`).
+The `#!` line picks the language; there is no language keyword:
+- Unix: `file` is made executable and run, so the system reads its `#!` line.
+- Windows: the code generator reads the `#!` line and runs the named interpreter from `PATH` (e.g. `#!/usr/bin/env perl` runs `perl file`). In the shipped conda environment this finds the environment's own Python, which is not registered with Windows. `python3` is run as `python`, as Windows Pythons have no `python3.exe`. Without a `#!` line, `file` is run through `cmd.exe` and its extension picks the registered program (`assoc` / `ftype`).
+
+Portable snippets therefore start with a `#!` line.
 
 ## Consequences
 
@@ -34,4 +36,4 @@ Scripts that generate TRACE can live inside the instrument file. Code generation
 - `file` and `file.instr` are written relative to the working directory and are kept.
 - Write `%{` on the `SHELL` line, like `METADATA`, so `mccode-clangformat` does not format the script as C.
 - The rule ends at `%}` and needs no lookahead token, so `file.instr` is included before the next line is read.
-- Tested with `Unittest_SHELL_SNIPPET` (McStas and McXtrace, Python snippet) and with a failing and a `/bin/sh` snippet, on macOS arm64 only. Windows is not tested.
+- Tested with `Unittest_SHELL_SNIPPET` (McStas and McXtrace, Python snippet) and with a failing and a `/bin/sh` snippet, on macOS arm64 only. The Windows `#!` parsing was tested in a standalone harness on macOS; Windows itself is not tested.

@@ -140,8 +140,9 @@ DEPENDENCY " -DSOME_DEFINE -lsome -L/some/lib -I/some/include "
   it does not appear anywhere in the shipped `mcstas-comps`/`mcxtrace-comps` examples trees.
 * A `SHELL "file" %{ ... %}` code snippet may also appear **inside `TRACE`**. At parse time
   the block is written to `file` and run; its stdout is saved as `file.instr` and
-  `%include`d in its place. On Unix the `#!` line picks the interpreter, on Windows the file
-  extension picks the registered program. Keep `%{` on the `SHELL` line so the
+  `%include`d in its place. Start the script with a `#!` line: it picks the interpreter on
+  Unix, and on Windows the named interpreter is run from `PATH` (`python3` as `python`);
+  without it, Windows uses the file extension's registered program. Keep `%{` on the `SHELL` line so the
   clang-formatter leaves the script alone. See
   [ADR_20261212_SHELL_SNIPPET](../ADR-records/ADR_20261212_SHELL_SNIPPET.md).
 
