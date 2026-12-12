@@ -82,12 +82,21 @@ def main():
                 raise RuntimeError((r.stderr or r.stdout).strip()[-2000:])
             return out.read_text(encoding='utf-8')
 
+    # flavour logo: installed as logo.png, in a source tree linked to mcgui's
+    here = Path(__file__).resolve().parent
+    logo = here / 'logo.png'
+    if not logo.exists():
+        logo = here / f'{flavour}-py.png'
+
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *a, **kw):
             super().__init__(*a, directory=str(Path(__file__).resolve().parent), **kw)
 
         def log_message(self, fmt, *a):
             pass
+
+        def translate_path(self, path):
+            return str(logo) if urlparse(path).path == '/logo.png' else super().translate_path(path)
 
         def reply(self, body, ctype='application/json', code=200):
             data = (json.dumps(body) if ctype == 'application/json' else body).encode('utf-8')

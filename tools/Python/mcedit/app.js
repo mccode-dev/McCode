@@ -124,7 +124,7 @@ if (typeof document !== 'undefined') (async () => {
   let doc = scan(''), sel = 0, saved = init.text, timer;
   const fileName = init.name;
 
-  $('flavour').textContent = init.flavour === 'mcxtrace' ? 'McXtrace' : 'McStas';
+  $('logo').alt = init.flavour === 'mcxtrace' ? 'McXtrace' : 'McStas';
   $('file').textContent = init.file;
   if (init.remote) $('save').textContent = 'Export .instr';
   // add-component menu, one group per category

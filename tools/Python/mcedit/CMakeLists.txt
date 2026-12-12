@@ -70,6 +70,11 @@ install(
   FILES "${PROJECT_SOURCE_DIR}/index.html" "${PROJECT_SOURCE_DIR}/app.js"
   DESTINATION "${DEST_TOOLDIR}/${TOOLS_NAME}"
   )
+install(
+  FILES "${PROJECT_SOURCE_DIR}/${FLAVOR}-py.png"
+  DESTINATION "${DEST_TOOLDIR}/${TOOLS_NAME}"
+  RENAME "logo.png"
+  )
 
 # Wrapper-scripts on windows are handled via
 # cmake Modules/InstallMCCODE
