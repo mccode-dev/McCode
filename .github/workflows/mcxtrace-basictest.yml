@@ -749,7 +749,7 @@ jobs:
            if [ -n "$SCOPE" ]; then
              mkdir -p run_mxtest && cd run_mxtest
              ${MXTEST_EXECUTABLE} --verbose ${NOPLOTS} --mpi=${{ matrix.nmpi }} ${MCTEST_OACC} ${MCTEST_JOBS} --testdir $PWD $SCOPE --suffix=CHANGES_${{ matrix.cogen }}_${{ matrix.method }}_${{ matrix.CC || 'default' }}_${{ matrix.mpi }} $PERMISSIVE --uid=${MYWORKERID} || { echo "${MXTEST_EXECUTABLE} failed with exit code $?"; exit 1; }
-             if [ "${{ matrix.CC }}" == "clang" ] && [ "$RUNNER_OS" == "Linux" ]; then ( set -o pipefail; ${MXTEST_EXECUTABLE} --verbose --lint ${MCTEST_JOBS} --testdir $PWD $SCOPE --suffix=CHANGES_${{ matrix.cogen }}_${{ matrix.method }}_${{ matrix.CC }}_${{ matrix.mpi }} --uid=${MYWORKERID} 2>&1 | tee lint.log ); fi
+             if [ "${{ matrix.CC }}" == "clang" ] && [ "$RUNNER_OS" == "Linux" ]; then ( export CPATH=$(mpicc --showme:incdirs | tr " " ":"); set -o pipefail; ${MXTEST_EXECUTABLE} --verbose --lint ${MCTEST_JOBS} --testdir $PWD $SCOPE --suffix=CHANGES_${{ matrix.cogen }}_${{ matrix.method }}_${{ matrix.CC }}_${{ matrix.mpi }} --uid=${MYWORKERID} 2>&1 | tee lint.log ); fi
              if [ -z "${NOPLOTS}" ] && [ -z "${MCTEST_OACC}" ]; then ${MXVIEWTEST_EXECUTABLE} --nobrowse $PWD; fi
            else
              echo "No component or instrument code changes - nothing to test"
@@ -781,7 +781,7 @@ jobs:
       uses: actions/upload-artifact@v7
       if: always() && needs.changes.outputs.run == 'true' && !matrix.openacc
       with:
-        name: mcxtrace-artefacts-${{ matrix.cogen }}.${{ matrix.method }}.${{ matrix.os }}.${{ matrix.CC }}.${{ matrix.mpi }}.python-${{ matrix.python }}
+        name: mcxtrace-artefacts-${{ (matrix.CC == 'clang' && runner.os == 'Linux') && 'with-lint-' || '' }}${{ matrix.cogen }}.${{ matrix.method }}.${{ matrix.os }}.${{ matrix.CC }}.${{ matrix.mpi }}.python-${{ matrix.python }}
         path: "mcxtrace-${{ matrix.cogen }}.${{ matrix.method }}.${{ matrix.os }}.${{ matrix.CC }}.${{ matrix.mpi }}.python-${{ matrix.python }}_output.tgz"
 
     - name: 'Tar logs of failed tests'

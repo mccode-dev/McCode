@@ -118,6 +118,27 @@ void TableReflecFunc(double mc_pol_q, t_Table *mc_pol_par, double *mc_pol_r) {
   return;
 }
 
+void ReflecTableLoad(t_Table *table, char *filename, const char *component) {
+  memset(table, 0, sizeof(*table));
+  if (!filename || !*filename || !strcmp(filename, "NULL"))
+    return;
+
+  if (Table_Read(table, filename, 1) <= 0 || table->columns < 2) {
+    fprintf(stderr, "%s: Cannot read Q/R reflectivity table %s.\n", component, filename);
+    exit(-1);
+  }
+}
+
+#pragma acc routine seq
+double ReflecChannelValue(double q, double *parameters, const t_Table *table) {
+  if (table->data)
+    return Table_Value(*table, q, 1);
+
+  double reflection;
+  StdReflecFunc(q, parameters, &reflection);
+  return reflection;
+}
+
 
 /****************************************************************************
 * void StdDoubleReflecFunc(double q, double *par, double *r)

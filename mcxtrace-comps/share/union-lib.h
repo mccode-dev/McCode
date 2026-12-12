@@ -22,7 +22,7 @@
 #ifndef UNION_LIB_H
 #define UNION_LIB_H
 
-%include "geometry-mesh-lib"
+%include "mccode-mesh-lib"
 
 // McXtrace Union structures hold t_Table
 %include "read_table-lib"
@@ -130,7 +130,11 @@ Coords union_particle_position(const _class_particle *particle);
 Coords union_particle_direction(const _class_particle *particle);
 void union_particle_to_local(_class_particle *particle, Coords center, Rotation rotation);
 void union_particle_translate_to_local(_class_particle *particle, Coords center);
-void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name);
+enum union_particle_callback {
+  UNION_PARTICLE_QUERY,
+  UNION_PARTICLE_SCATTERING
+};
+void union_particle_check(const _class_particle *before, const _class_particle *after, enum union_particle_callback callback, const char *kind, const char *name);
 void union_particle_at_absorption_event(_class_particle *particle, double distance, double full_weight);
 
 // Statement macros used by Union_master TRACE; `out` receives the return value.
@@ -866,10 +870,7 @@ struct list_of_tagging_tree_node_pointers {
 struct tagging_tree_node_struct *make_tagging_tree_node(void);
 
 
-struct tagging_tree_node_struct  *simple_initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node);
-
-
-struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *new_node, struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume);
+struct tagging_tree_node_struct *initialize_tagging_tree_node(struct tagging_tree_node_struct *above_node, struct Volume_struct *this_volume);
 
 struct tagging_tree_node_struct *goto_process_node(struct tagging_tree_node_struct *current_node, int process_index, struct Volume_struct *this_volume, int *stop_tagging_ray, int stop_creating_nodes);
 
@@ -993,7 +994,7 @@ Coords direction_vector;
 };
 
 struct mesh_storage{
-gmesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
+mccode_mesh_struct mesh; // triangle mesh and BVH, in the frame of the mesh component
 int display_layer; // BVH layer whose boxes mcdisplay draws, 0 to draw the triangle edges
 };
 
