@@ -28,7 +28,7 @@ This model implements the XRD station for powders.
 
 ## Examples
 
-- **Test: MARS_E0=16.99 Detector: MARS_detector_diffraction_I=56123700.0**
+- **Test: MARS_E0=16.99 Detector: MARS_detector_diffraction_I=52617000.0**
 
 ## Input parameters
 

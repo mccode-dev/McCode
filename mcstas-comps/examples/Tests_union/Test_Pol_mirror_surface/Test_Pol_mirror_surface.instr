@@ -1,0 +1,126 @@
+/*******************************************************************************
+ * Instrument: Test_Pol_mirror_surface
+ *
+ * %Identification
+ * Written by: McStas contributors
+ * Date: December 2026
+ * Origin: McStas
+ * %INSTRUMENT_SITE: Tests_union
+
+ Compare a Union polarizing mirror against Pol_mirror.
+
+ %Description
+ The same incoming neutron goes through each mirror model. Forced reflection
+ and transmission let the test compare the outgoing velocity, weight and spin
+ per neutron. The Union coating belongs to the lower-priority box at an
+ internal cut made by a higher-priority box. Its local -z axis maps to the
+  reference mirror's +y axis. The master has its own rotation and translation.
+  The endpoint cases tell the Union mirror to sample an impossible branch.
+
+ %Test: -n64 reflect=1 equal=0 Detector: detector_I=36.8
+ %Test: -n64 reflect=0 equal=0 Detector: detector_I=27.2
+  %Test: -n64 reflect=1 equal=1 Detector: detector_I=51.2
+  %Test: -n64 reflect=1 down_data=spin_down.rfl Detector: detector_I=41.6
+  %Test: -n64 reflect=1 endpoint=0 Detector: detector_I=64
+  %Test: -n64 reflect=0 endpoint=1 Detector: detector_I=64
+
+ %Parameters
+ reflect: [1] Force reflection (1) or transmission (0)
+  equal:   [1] Use equal reflectivities to test that transverse spin is preserved
+  endpoint: [1] Use both reflectivities equal to 0 or 1; -1 uses the spin-dependent test values
+  down_data: [str] Optional spin-down reflectivity table for both mirrors
+
+ %End
+ *******************************************************************************/
+
+DEFINE INSTRUMENT Test_Pol_mirror_surface(int reflect=1, int equal=0, int endpoint=-1, string down_data="NULL")
+
+DECLARE
+%{
+  #define RESET_MIRROR_TEST_PARTICLE() do { \
+    x = -1; y = 0; z = 0; \
+    vx = 5; vy = 0; vz = 0; \
+    sx = 0.125; sy = 0.25; sz = -0.2; \
+    t = 0; p = 1; \
+  } while (0)
+%}
+
+USERVARS
+%{
+  double reference_vx;
+  double reference_sx;
+  double reference_sy;
+  double reference_sz;
+  double reference_weight;
+%}
+
+TRACE
+
+COMPONENT source = Arm()
+AT (0,0,0) ABSOLUTE
+EXTEND
+%{
+  RESET_MIRROR_TEST_PARTICLE ();
+%}
+
+COMPONENT reference = Pol_mirror(
+    zwidth=1, yheight=1, p_reflect=(endpoint < 0 ? reflect : -1),
+    rUpPar={(endpoint < 0 ? 0.8 : endpoint),0.0219,6.07,2.0,0.003},
+    rDownPar={(endpoint < 0 ? (equal ? 0.8 : 0.2) : endpoint),0.0219,6.07,2.0,0.003},
+    rDownData=down_data)
+AT (0,0,0) ABSOLUTE
+EXTEND
+%{
+  reference_vx = vx;
+  reference_sx = sx;
+  reference_sy = sy;
+  reference_sz = sz;
+  reference_weight = p;
+  RESET_MIRROR_TEST_PARTICLE ();
+%}
+
+COMPONENT coating = Pol_mirror_surface(
+    p_reflect=reflect,
+    rUpPar={(endpoint < 0 ? 0.8 : endpoint),0.0219,6.07,2.0,0.003},
+    rDownPar={(endpoint < 0 ? (equal ? 0.8 : 0.2) : endpoint),0.0219,6.07,2.0,0.003},
+    rDownData=down_data)
+AT (0,0,0) ABSOLUTE
+
+// Union geometry requires a material declaration even for vacuum volumes.
+COMPONENT unused_material = Union_make_material(my_absorption=1, absorber=1)
+AT (0,0,0) ABSOLUTE
+
+COMPONENT substrate = Union_box(
+    xwidth=3, yheight=1, zdepth=1, priority=10, material_string="Vacuum",
+    cut_surface="coating", pol_axis_y=0, pol_axis_z=-2)
+AT (-0.5,0,0) ABSOLUTE
+ROTATED (90,0,0) ABSOLUTE
+
+COMPONENT cut = Union_box(
+    xwidth=2, yheight=0.5, zdepth=0.5, priority=20, material_string="Vacuum",
+    pol_axis_x=1, pol_axis_y=0)
+AT (1,0,0) ABSOLUTE
+
+COMPONENT master = Union_master(
+    verbal=0, safe_mode=1, allow_inside_start=1, enable_refraction=0)
+AT (0.03,0.04,0.05) ABSOLUTE
+ROTATED (13,24,35) ABSOLUTE
+
+COMPONENT check = Arm()
+AT (0,0,0) ABSOLUTE
+EXTEND
+%{
+  const double tolerance = 1e-10;
+  if (!(fabs (vx - reference_vx) < tolerance && fabs (vy) < tolerance && fabs (vz) < tolerance && fabs (p - reference_weight) < tolerance
+        && fabs (sx - reference_sx) < tolerance && fabs (sy - reference_sy) < tolerance && fabs (sz - reference_sz) < tolerance)) {
+    fprintf (stderr, "Union mirror disagrees with Pol_mirror: velocity=(%g,%g,%g), weight=%g, spin=(%g,%g,%g)\n", vx, vy, vz, p, sx, sy, sz);
+    fprintf (stderr, "Pol_mirror: vx=%g, weight=%g, spin=(%g,%g,%g)\n", reference_vx, reference_weight, reference_sx, reference_sy, reference_sz);
+    exit (-1);
+  }
+%}
+
+COMPONENT detector = PSD_monitor(xwidth=1, yheight=1, nx=1, ny=1, filename="detector.dat")
+AT (((endpoint < 0 ? reflect : endpoint) ? -3 : 3),0,0) ABSOLUTE
+ROTATED (0,((endpoint < 0 ? reflect : endpoint) ? -90 : 90),0) ABSOLUTE
+
+END

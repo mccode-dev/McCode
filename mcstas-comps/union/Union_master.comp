@@ -34,10 +34,12 @@
 * The live particle is kept in master coordinates. Process callbacks receive it
 * in the process frame. Cross-section queries may only advance the RNG state;
 * scattering may also update velocity and weight. Surface callbacks receive the
-* master-frame particle and may update velocity and weight. Loggers receive
+* master-frame particle and may update velocity, weight and spin. Loggers receive
 * const before/after particles, absorption loggers a const event particle with
 * its full pre-attenuation weight plus a separate absorbed weight, and
 * conditionals a const final particle, all in master coordinates.
+* With a magnetic field, the absorption event carries the spin precessed to
+* the logged position. Sampling an absorption event does not change the live ray.
 * With safe_mode=1, a process or surface callback that changes any other
 * standard particle field stops the simulation with an error. Instrument
 * USERVARS, JUMP state, shared process storage and pointer targets are not checked.
@@ -735,9 +737,10 @@ INITIALIZE
       Volumes[volume_index]->geometry.center.y = rotated_position.y;
       Volumes[volume_index]->geometry.center.z = rotated_position.z;
 
-      // Use same rotation on the aim vector of the isotropic focus_data element
+      // Rotate geometry-local directions without translating them.
       Volumes[volume_index]->geometry.focus_data_array.elements[0].Aim
           = rot_apply (Volumes[volume_index]->geometry.rotation_matrix, Volumes[volume_index]->geometry.focus_data_array.elements[0].Aim);
+      Volumes[volume_index]->geometry.pol_axis = rot_apply (Volumes[volume_index]->geometry.rotation_matrix, Volumes[volume_index]->geometry.pol_axis);
 
       // To allocate enough memory to hold information on all processes, the maximum of these is updated if this volume has more
       if (Volumes[volume_index]->p_physics->number_of_processes > max_number_of_processes)
@@ -1112,7 +1115,6 @@ TRACE
   weight_limit = p * weight_ratio_limit;
   double* sampling_mus;
   double v_length;
-  double abs_distance;
   // Keep the ray used by cached intersections fixed until the cache is cleared.
   double reference_position[3] = { x, y, z };
   double reference_direction[3] = { vx, vy, vz };
@@ -1578,7 +1580,7 @@ TRACE
                 UNION_PHYSICS_MY (physics_output, process, &mu, this_focus_data, _particle);
                 if (safe_mode) {
                   union_particle_copy_rng (&query_before, _particle);
-                  union_particle_check (&query_before, _particle, 0, "process", process->name);
+                  union_particle_check (&query_before, _particle, UNION_PARTICLE_QUERY, "process", process->name);
                 }
                 union_particle_snapshot_restore (_particle, &query_state);
                 current_p_physics->mus[p_index][i] = mu;
@@ -1595,7 +1597,7 @@ TRACE
               UNION_PHYSICS_MY (physics_output, process, p_my_trace, this_focus_data, _particle);
               if (safe_mode) {
                 union_particle_copy_rng (&query_before, _particle);
-                union_particle_check (&query_before, _particle, 0, "process", process->name);
+                union_particle_check (&query_before, _particle, UNION_PARTICLE_QUERY, "process", process->name);
               }
               union_particle_snapshot_restore (_particle, &query_state);
               if (current_p_physics->sampling_points != -1) {
@@ -1713,28 +1715,38 @@ TRACE
       // }
       p *= abs_weight_factor;
 
-      // Create event for absorption loggers
-      // Need to use start position and length travelled to sample that trajectory for absorption event. Could do several, here just one.
+      if (scattering_event == 1) {
+        time_to_scattering = length_to_scattering / v_length;
+        #ifdef Union_trace_verbal_setting
+        printf ("SCATTERING EVENT \n");
+        printf ("current_volume            = %d \n", current_volume);
+        printf ("r = (%f,%f,%f) v = (%f,%f,%f) \n", x, y, z, vx, vy, vz);
+        printf ("time to scattering        = %2.20f \n", time_to_scattering);
+        printf ("length to boundery = %f, length to scattering = %f \n", length_to_boundary, length_to_scattering);
+        #endif
 
-      // min length: 0, max length: length_to_scattering if scattering, else length to boundary
+        // Keep propagation straight-line even when gravity is enabled globally.
+        PROP_NO_G_DT (time_to_scattering);
+      }
 
       // Avoid logging absorption when the ray is in vacuum.
       if (current_volume != 0 && abs_weight_factor_set == 1) {    // Volume 0 is always vacuum, and if this is the current volume, an event will not occur
         if (Volumes[current_volume]->p_physics->is_vacuum == 0) { // No absorption in vacuum
 
           if (Volumes[current_volume]->abs_loggers.num_elements > 0 || global_all_volume_abs_logger_list_master->num_elements > 0) {
+            union_particle_snapshot flight_state;
+            union_particle_snapshot_capture (&flight_state, _particle);
             if (scattering_event == 1) {
-              // When scattering occurs, place the absorption event at the scattering position.
-              abs_distance = length_to_scattering;
+              // The particle already has the position and incoming spin at the scattering point.
+              p = initial_weight;
             } else {
-              // Sample the absorption position along the path to the boundary.
-              abs_distance = -log (1.0 - rand0max (1.0 - exp (-my_sum_plus_abs * length_to_boundary))) / my_sum_plus_abs;
+              // Sample and precess to the absorption point without splitting the live flight to the boundary.
+              const double abs_distance = -log (1.0 - rand0max (1.0 - exp (-my_sum_plus_abs * length_to_boundary))) / my_sum_plus_abs;
+              if (mcMagnet && abs_distance > 0) {
+                PROP_MAGNET (abs_distance / v_length, 0, 0, 0);
+              }
+              union_particle_at_absorption_event (_particle, abs_distance, initial_weight);
             }
-
-            // Move the particle to the absorption event; abs loggers get it as const in the master frame.
-            union_particle_snapshot segment_state;
-            union_particle_snapshot_capture (&segment_state, _particle);
-            union_particle_at_absorption_event (_particle, abs_distance, initial_weight);
             double absorbed_weight = initial_weight * (1.0 - abs_weight_factor);
 
             // Logging for detector components associated with this volume.
@@ -1756,29 +1768,12 @@ TRACE
               abs_logger->function_pointers.active_record_function (_particle, absorbed_weight, scattered_flag[current_volume], number_of_scattering_events,
                                                                     abs_logger, &abs_loggers_with_data_array);
             }
-            union_particle_snapshot_restore (_particle, &segment_state);
+            union_particle_snapshot_restore (_particle, &flight_state);
           }
         }
       }
 
       if (scattering_event == 1) {
-        #ifdef Union_trace_verbal_setting
-        printf ("SCATTERING EVENT \n");
-        printf ("current_volume            = %d \n", current_volume);
-        printf ("r = (%f,%f,%f) v = (%f,%f,%f) \n", x, y, z, vx, vy, vz);
-        #endif
-
-        // Calculate the time to scattering
-        time_to_scattering = length_to_scattering / v_length;
-
-        #ifdef Union_trace_verbal_setting
-        printf ("time to scattering        = %2.20f \n", time_to_scattering);
-        printf ("length to boundery = %f, length to scattering = %f \n", length_to_boundary, length_to_scattering);
-        #endif
-
-        // Keep propagation straight-line even when gravity is enabled globally.
-        PROP_NO_G_DT (time_to_scattering);
-
         // Safe check that should be unecessary. Used to fine tune how close to the edge of a volume a scattering event is allowed to take place (1E-14 m away
         // currently).
         if (r_within_function (coords_set (x, y, z), &Volumes[current_volume]->geometry) == 0) {
@@ -1836,7 +1831,7 @@ TRACE
           process_before = *_particle;
         UNION_PHYSICS_SCATTERING (scattering_output, process, this_focus_data, _particle);
         if (safe_mode)
-          union_particle_check (&process_before, _particle, 1, "process", process->name);
+          union_particle_check (&process_before, _particle, UNION_PARTICLE_SCATTERING, "process", process->name);
         if (process_rotation_index != -1) {
           mccoordschange_polarisation (Volumes[current_volume]->geometry.transpose_process_rot_matrix_array[process_rotation_index], &vx, &vy, &vz);
         }
@@ -2151,7 +2146,6 @@ TRACE
         double nx;
         double ny;
         double nz;
-        double normal_vector[3];
 
         if (previous_volume
             != current_volume) { // With masks, it can happen that the ray takes an extra iteration within the same volume, can skip surface / refraction
@@ -2162,6 +2156,7 @@ TRACE
           ny = intersection_time_table.normal_vector_y[min_volume][min_solution];
           nz = intersection_time_table.normal_vector_z[min_volume][min_solution];
           NORM (nx, ny, nz);
+          const Coords normal = coords_set (nx, ny, nz);
 
           // loop over surface processes
           // Need face index of both the geometry the ray is leaving and entering, only one from scattering
@@ -2287,10 +2282,7 @@ TRACE
               else
                 inward_or_outward = outward_bound;
 
-              // fresh normal in case surface function messed with it
-              normal_vector[0] = nx;
-              normal_vector[1] = ny;
-              normal_vector[2] = nz;
+              int surface_volume = surface_transverse_index < n_leaving ? previous_volume : current_volume;
 
               // The surface callback updates the master-frame particle and continues.
               #ifdef Union_trace_verbal_setting
@@ -2302,9 +2294,14 @@ TRACE
               continues = 1;
               if (safe_mode)
                 surface_particle_before = *_particle;
-              UNION_PHYSICS_SURFACE (surface_output, surface_pointer, _particle, &continues, normal_vector, inward_or_outward);
+              UNION_PHYSICS_SURFACE (surface_output, surface_pointer, _particle, &continues, normal, Volumes[surface_volume]->geometry.pol_axis,
+                                     inward_or_outward);
               if (safe_mode)
-                union_particle_check (&surface_particle_before, _particle, 1, "surface", "");
+                union_particle_check (&surface_particle_before, _particle, UNION_PARTICLE_SURFACE, "surface", surface_pointer->name);
+              if (surface_output == UNION_SURFACE_INVALID_REFLECTIVITY) {
+                printf ("Warning: Union surface %s returned a negative or non-finite reflection probability; absorbing ray.\n", surface_pointer->name);
+                ABSORB;
+              }
               #ifdef Union_trace_verbal_setting
               printf (" physics_surface reported continues = %d \n", continues);
               #endif

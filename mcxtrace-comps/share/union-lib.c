@@ -3930,9 +3930,8 @@ int mesh_within_box(struct geometry_struct *geometry_child,struct geometry_struc
 
 
 int box_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 
@@ -3944,16 +3943,14 @@ int mesh_within_sphere(struct geometry_struct *geometry_child,struct geometry_st
 
 
 int sphere_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 
 int cone_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 
@@ -3972,17 +3969,14 @@ int mesh_within_cylinder(struct geometry_struct *geometry_child,struct geometry_
 
 
 int cylinder_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 
 int mesh_within_mesh(struct geometry_struct *geometry_child,struct geometry_struct *geometry_parent) {
-    // WARNING: This may fail as one or both of the meshes may not be convex
-    // Function returns 1 if the cone is completely within the cylinder, 0 otherwise
-    // Brute force place holder
-    return mesh_A_within_B(geometry_child,geometry_parent); // 30 points on each end cap
+    // A mesh may be non-convex, so no volume is considered completely within it
+    return 0;
 }
 
 int box_overlaps_cylinder(struct geometry_struct *geometry_box,struct geometry_struct *geometry_cyl) {
@@ -4595,17 +4589,9 @@ int cone_overlaps_box(struct geometry_struct *geometry_cone,struct geometry_stru
     double sphere_1_radius = sqrt(radius_bottom_cone*radius_bottom_cone+dist_above_bottom*dist_above_bottom);
 
 
-    double dist_to_corner;
-    double sphere_2_radius = 0;
-
-    dist_to_corner = sqrt(pow(x_width1,2)+pow(x_width1,2));
-    if (dist_to_corner > sphere_2_radius) { sphere_2_radius = dist_to_corner ; }
-    dist_to_corner = sqrt(pow(x_width1,2)+pow(x_width2,2));
-    if (dist_to_corner > sphere_2_radius) { sphere_2_radius = dist_to_corner ; }
-    dist_to_corner = sqrt(pow(x_width2,2)+pow(x_width1,2));
-    if (dist_to_corner > sphere_2_radius) { sphere_2_radius = dist_to_corner ; }
-    dist_to_corner = sqrt(pow(x_width2,2)+pow(x_width2,2));
-    if (dist_to_corner > sphere_2_radius) { sphere_2_radius = dist_to_corner ; }
+    double face1_radius_squared = x_width1*x_width1 + y_height1*y_height1;
+    double face2_radius_squared = x_width2*x_width2 + y_height2*y_height2;
+    double sphere_2_radius = 0.5*sqrt(fmax(face1_radius_squared, face2_radius_squared) + z_depth*z_depth);
 
     Coords sphere_2_pos = center_box;
 
@@ -4848,6 +4834,7 @@ int cylinder_within_box(struct geometry_struct *geometry_child,struct geometry_s
     int iterate;
     for (iterate=0;iterate<number_of_points;iterate++) {
         if (geometry_parent->within_function(circle_point_array[iterate],geometry_parent) == 0) {
+            free(circle_point_array);
             return 0; // If part of the cylinder is outside the box, the cylinder is not inside the box
         }
     }
@@ -4856,6 +4843,7 @@ int cylinder_within_box(struct geometry_struct *geometry_child,struct geometry_s
     points_on_circle(circle_point_array,cyl_bottom_point,cyl_direction,radius,number_of_points);
     for (iterate=0;iterate<number_of_points;iterate++) {
         if (geometry_parent->within_function(circle_point_array[iterate],geometry_parent) == 0) {
+            free(circle_point_array);
             return 0; // If part of the cylinder is outside the box, the cylinder is not inside the box
         }
     }
@@ -5619,7 +5607,7 @@ int inside_function(struct Volume_struct *parent_volume, struct Volume_struct *c
         if (cone_within_mesh(&child_volume->geometry,&parent_volume->geometry)) return 1;
     }
     else if (strcmp("cylinder",parent_volume->geometry.shape) == 0 && strcmp("mesh",child_volume->geometry.shape) == 0) {
-        if (cylinder_within_mesh(&child_volume->geometry,&parent_volume->geometry)) return 1;
+        if (mesh_within_cylinder(&child_volume->geometry,&parent_volume->geometry)) return 1;
     }
     else if (strcmp("sphere",parent_volume->geometry.shape) == 0 && strcmp("mesh",child_volume->geometry.shape) == 0) {
         if (mesh_within_sphere(&child_volume->geometry,&parent_volume->geometry)) return 1;
@@ -7864,7 +7852,7 @@ void union_particle_at_absorption_event(_class_particle *particle, double distan
 
 /* Check standard particle fields only: instrument USERVARS, generated JUMP
    counters, and data behind pointers are not checked. */
-void union_particle_check(const _class_particle *before, const _class_particle *after, int scattering, const char *kind, const char *name) {
+void union_particle_check(const _class_particle *before, const _class_particle *after, enum union_particle_callback callback, const char *kind, const char *name) {
 #define UNION_CHECK_FIELD(field) do { \
   if (memcmp(&before->field, &after->field, sizeof(before->field)) != 0) { \
     fprintf(stderr, "Union safe_mode=1: %s %s modified particle field %s\n", kind, name, #field); \
@@ -7878,7 +7866,7 @@ void union_particle_check(const _class_particle *before, const _class_particle *
   UNION_CHECK_FIELD(_mctmp_a); UNION_CHECK_FIELD(_mctmp_b); UNION_CHECK_FIELD(_mctmp_c);
   UNION_CHECK_FIELD(_uid); UNION_CHECK_FIELD(_index); UNION_CHECK_FIELD(_absorbed);
   UNION_CHECK_FIELD(_scattered); UNION_CHECK_FIELD(_restore); UNION_CHECK_FIELD(flag_nocoordschange);
-  if (!scattering) {
+  if (callback == UNION_PARTICLE_QUERY) {
     UNION_CHECK_FIELD(kx); UNION_CHECK_FIELD(ky); UNION_CHECK_FIELD(kz);
     UNION_CHECK_FIELD(p); UNION_CHECK_FIELD(randstate);
   }
