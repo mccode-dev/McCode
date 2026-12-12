@@ -407,10 +407,13 @@ def add_mcstas_options(parser):
         action='store_true', default=False,
         help='Append data files to those already in directory DIR')
 
+    format_help = 'Output data files using format FORMAT, usually McCode or NeXus'
+    if (mccode_config.configuration["MCCODE"] == 'mcstas'):
+        format_help += '; Mantid is short-hand for NeXus with --IDF'
     add('--format',
         metavar='FORMAT', default='McCode',
-        help='Output data files using format FORMAT, usually McCode or NeXus '
-             '(format list obtained from <instr>.%s -h)' % mccode_config.platform["EXESUFFIX"])
+        help=format_help + ' (format list obtained from <instr>.%s -h)'
+             % mccode_config.platform["EXESUFFIX"])
 
     # --IDF-option only makes sense in McStas case
     if (mccode_config.configuration["MCCODE"] == 'mcstas'):
@@ -671,6 +674,12 @@ def main():
 
     # Parse options
     (options, args) = parser.parse_args()
+
+    # McStas only: --format=Mantid is short-hand for --format=NeXus --IDF
+    if (mccode_config.configuration["MCCODE"] == 'mcstas'
+            and options.format.lower() == 'mantid'):
+        options.format = 'NeXus'
+        options.IDF = True
 
     if options.showcfg:
         #For now, all options are actually directly available as keys in the
