@@ -88,8 +88,6 @@ static int file_stack_ptr = 0;
    by the <<EOF>> rule when lib.h ends. */
 static char *switch_line = NULL;
 
-static void push_include(char *name);
-
 %}
 
 

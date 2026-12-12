@@ -61,6 +61,8 @@ int yylex(void *yylval);
 #define popen _popen
 #define pclose _pclose
 #endif
+#else
+#include <sys/stat.h> /* chmod, for SHELL %{ %} in TRACE */
 #endif
 
 // target definitions
@@ -1342,6 +1344,40 @@ complist:   /* empty */
     | complist search
     {
       /* extend the search path inside of trace */
+    }
+    | complist "SHELL" TOK_STRING TOK_CODE_START code TOK_CODE_END
+    {
+      /* write the block to file $3, run it, and %include its output $3.instr.
+         Unix: the #! line picks the interpreter; Windows: the file extension
+         picks the registered program. The rule ends at %} with no lookahead,
+         so the include comes before the next token is read. */
+      char out[1024], cmd[2200];
+      char *line;
+      List_handle liter;
+      FILE *f = fopen($3, "w");
+      if (!f) {
+        print_error("SHELL: cannot write %s at line %s:%d.\n", $3, instr_current_filename, instr_current_line);
+        exit(-1);
+      }
+      liter = list_iterate($5->lines);
+      while ((line = list_next(liter))) fputs(line, f);
+      list_iterate_end(liter);
+      fclose(f);
+      snprintf(out, sizeof(out), "%s.instr", $3);
+#ifdef _WIN32
+      snprintf(cmd, sizeof(cmd), "\"%s\" > \"%s\"", $3, out);
+#else
+      chmod($3, 0755);
+      snprintf(cmd, sizeof(cmd), "%s\"%s\" > \"%s\"", strchr($3, '/') ? "" : "./", $3, out);
+#endif
+      printf("SHELL: Executing: %s ... ", cmd);
+      fflush(stdout);
+      if (system(cmd)) {
+        printf("SHELL: FAILED %s\n", cmd);
+        exit(-1);
+      }
+      printf("SHELL: success!\n");
+      push_include(out);
     }
 ;
 

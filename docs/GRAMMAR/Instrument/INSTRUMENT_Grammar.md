@@ -138,6 +138,20 @@ DEPENDENCY " -DSOME_DEFINE -lsome -L/some/lib -I/some/include "
   (e.g. `pkg-config --variable=compdir my-neutron-lib`). This mechanism is used mainly by
   Greg Tucker's `mcstas-antlr` infrastructure for BIFROST-style external component repos —
   it does not appear anywhere in the shipped `mcstas-comps`/`mcxtrace-comps` examples trees.
+* A `SHELL "file" %{ ... %}` code snippet may also appear **inside `TRACE`**. At parse time
+  the block is written to `file` and run; its stdout is saved as `file.instr` and
+  `%include`d in its place. On Unix the `#!` line picks the interpreter, on Windows the file
+  extension picks the registered program. Keep `%{` on the `SHELL` line so the
+  clang-formatter leaves the script alone. See
+  [ADR_20261212_SHELL_SNIPPET](../ADR-records/ADR_20261212_SHELL_SNIPPET.md).
+
+  ```c
+  SHELL "guides.py" %{
+  #!/usr/bin/env python3
+  for i in range(10):
+      print(f'COMPONENT G{i} = Guide(w1=0.05, h1=0.05, l=1) AT (0,0,1) RELATIVE PREVIOUS')
+  %}
+  ```
 
 ## 4. `DECLARE` / `USERVARS` / `INITIALIZE`
 
@@ -500,7 +514,7 @@ All tokens below are reserved and case-insensitive; do not reuse them as C ident
 | `SEARCH` | I | Extra component/instrument search directory — **TRACE-section only** (§3). |
 | `SETTING` | C | Component parameters compiled as ordinary C variables. |
 | `SHARE` | C | C code emitted once, shared across all instances. |
-| `SHELL` | I, C | Run a shell command at parse time (§3). |
+| `SHELL` | I, C | Run a shell command at parse time; in `TRACE`, run a code snippet and include its output (§3). |
 | `SPLIT` | I | Boost downstream statistics by event repetition (§6). |
 | `TRACE` | I, C | The particle-propagation / component-interaction section. |
 | `USERVARS` | I, C | Per-particle custom fields (§4). |
