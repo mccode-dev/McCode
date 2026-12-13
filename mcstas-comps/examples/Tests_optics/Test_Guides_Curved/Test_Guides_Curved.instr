@@ -15,6 +15,15 @@
 * Cross comparison of curved Guide components, using McStas and
 * contributed components. It shows that all implementations are to good approximation equivalent.
 *
+* All four bend towards +x (left, seen along the beam). Each component defines
+* the direction of curvature differently:
+* 1 Guide_curved:           curvature > 0 bends left; drawn curved.
+* 2 Elliptic_guide_gravity: curvature > 0 bends right, so it gets -curvature; drawn
+*                           straight, the curve is a centripetal force on the neutron.
+* 3 Pol_bender:             radius > 0 bends left, < 0 right; drawn curved.
+* 4 Bender:                 always bends right (r < 0 is refused), so it is rotated
+*                           180 deg about z; drawn straight, exit in the straight frame.
+*
 * %Test: Guide=1 Detector: Monitor2_xy1_I=0.00224746
 * %Test: Guide=2 Detector: Monitor2_xy2_I=0.00177338
 * %Test: Guide=3 Detector: Monitor2_xy3_I=0.00186028
@@ -83,22 +92,21 @@ COMPONENT GuideR = Guide_curved(
   AT (0, 0, 0) RELATIVE Guide_Position
 
 
-// Current implementation seems to have the opposite sign in the curvature than Guide_curved.
-// Does not bend the guide but bends the neutron, via adding centripetal force in gravity
+// Opposite sign definition of Guide_curved. Does not bend the guide but bends
+// the neutron, via adding centripetal force in gravity
 COMPONENT GuideEl = Elliptic_guide_gravity(
   xwidth = 0.05, yheight=0.05, l = length,
   linxw=1e6, linyh=1e6, loutxw=1e6, loutyh=1e6, dimensionsAt="mid", curvature=-curvature)
   WHEN (Guide == 2)
   AT (0, 0, 0) RELATIVE Guide_Position
 
-// For visibility in mcdisplay this component bends the other way
-COMPONENT GuideB = Pol_bender(xwidth = 0.05, yheight = 0.05, length = length, radius=-curvature,
+COMPONENT GuideB = Pol_bender(xwidth = 0.05, yheight = 0.05, length = length, radius=curvature,
 	     nslit=1)
 WHEN (Guide == 3)  AT (0, 0, 0) RELATIVE Guide_Position
 
-// Does not bend the guide but bends the neutron
+// Does not bend the guide but bends the neutron, always to -x: rotated to bend left
 COMPONENT GuideB2 = Bender(w = 0.05, h = 0.05, r=curvature, Win=length/curvature,k=1)
-WHEN (Guide == 4)  AT (0, 0, 0) RELATIVE Guide_Position
+WHEN (Guide == 4)  AT (0, 0, 0) RELATIVE Guide_Position ROTATED (0, 0, 180) RELATIVE Guide_Position
 
 COMPONENT RArm=Arm()
   AT (calcX(length, curvature),0,calcZ(length, curvature)) RELATIVE GuideR
@@ -115,14 +123,10 @@ COMPONENT Monitor2_xy2 = Monitor_nD(
   WHEN (Guide == 2)
   AT (0, 0, length+2) RELATIVE Guide_Position
 
-COMPONENT BArm=Arm()
-  AT (calcX(length, -curvature),0,calcZ(length, curvature)) RELATIVE GuideR
-  ROTATED (0, calcAlpha(length,-curvature),0) RELATIVE GuideR
-
 COMPONENT Monitor2_xy3 = Monitor_nD(
     options = "x y", xwidth = 0.07, yheight = 0.07)
 WHEN (Guide == 3)
- AT (0, 0, 2) RELATIVE BArm
+ AT (0, 0, 2) RELATIVE RArm
 
 COMPONENT Monitor2_xy4 = Monitor_nD(
     options = "x y", xwidth = 0.07, yheight = 0.07)
