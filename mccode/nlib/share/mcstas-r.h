@@ -51,6 +51,8 @@
 
 #define SCATTER0 do {DEBUG_SCATTER(); SCATTER0_func(_particle);} while(0)
 #define SCATTER SCATTER0
+/* on entry of a component: weight and velocity before its events, for Logger_nD */
+#define MCLOG_ENTRY do {_particle->_p0 = p; _particle->_vx0 = vx; _particle->_vy0 = vy; _particle->_vz0 = vz;} while(0)
 
 void SCATTER_func(_class_particle *_particle); /* provides function to SCATTER from within libaries */
 #pragma acc routine

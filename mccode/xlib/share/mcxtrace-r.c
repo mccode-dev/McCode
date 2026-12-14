@@ -59,6 +59,7 @@ _class_particle mcsetstate(double x, double y, double z, double kx, double ky, d
   mcphoton._restore   = 0;
   mcphoton._scattered = 0;
   mcphoton._p0       = mcphoton.p;
+  mcphoton._kx0 = kx; mcphoton._ky0 = ky; mcphoton._kz0 = kz;
 
   // init uservars via cogen'd-function
   particle_uservar_init(&mcphoton);
@@ -97,6 +98,7 @@ void SCATTER0_func(_class_particle *_particle) {
   if (_particle->p < _particle->_p0) mclog_call(_particle, _particle->_p0 - _particle->p, 1); /* lost since entry or last SCATTER */
   mclog_call(_particle, _particle->p, 0);
   _particle->_p0 = _particle->p;
+  _particle->_kx0 = _particle->kx; _particle->_ky0 = _particle->ky; _particle->_kz0 = _particle->kz;
   _particle->_scattered++;
 }
 void ABSORB_func(_class_particle *_particle) {

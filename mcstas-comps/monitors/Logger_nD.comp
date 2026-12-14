@@ -35,6 +35,14 @@
 * user1="lam0", options="user1 bins=20 limits=[0 10]". Their values are those
 * at the SCATTER/ABSORB, as set by EXTEND of earlier components, untransformed.
 *
+* direction sets the velocity given to Monitor_nD: "after" the event,
+* "before" it (on entry to the component or at its last SCATTER), or their
+* "change", after - before, for which the option k gives the momentum
+* transfer q [1/AA]. Gravity between the two bends "before" slightly.
+*
+* A component that INHERITs Logger_nD may change the logged weight by
+* redefining LOGGER_ND_WEIGHT in its SHARE, as Logger_nD_capture does.
+*
 * WHEN, GROUP, JUMP and EXTEND on the logger have no effect.
 * At most 16 loggers per instrument. On GPU (OpenACC), 'auto' limits are not
 * available and list mode is limited by the buffer, as in Monitor_nD.
@@ -46,6 +54,7 @@
 * last:    [str] Last component to log, default the last of the instrument
 * options: [str] Monitor_nD options, e.g. "x z" or "z auto lambda"
 * absorb:  [1]   0: log scattered weight, 1: log lost weight
+* direction: [str] Velocity to log: "after" the event, "before" it, or their "change"
 * user0:    [str] Name of the USERVAR monitored by the option user0
 * user1:    [str] Name of the USERVAR monitored by the option user1
 * user2:    [str] Name of the USERVAR monitored by the option user2
@@ -69,12 +78,13 @@
 *
 * %L
 * <a href="Monitor_nD.html">Monitor_nD</a>
+* <a href="Logger_nD_capture.html">Logger_nD_capture</a>
 *
 * %E
 *******************************************************************************/
 DEFINE COMPONENT Logger_nD
 
-SETTING PARAMETERS (string first = "", string last = "", string options = "x z", int absorb = 0,
+SETTING PARAMETERS (string first = "", string last = "", string options = "x z", int absorb = 0, string direction = "after",
   string user0 = "", string user1 = "", string user2 = "", string user3 = "", string user4 = "",
   string user5 = "", string user6 = "", string user7 = "", string user8 = "", string user9 = "",
   string username0 = "", string username1 = "", string username2 = "", string username3 = "", string username4 = "",
@@ -92,6 +102,7 @@ SHARE
     Rotation rot;
     int i0, i1; /* index of first, last */
     int mode;   /* absorb parameter */
+    int dir;    /* direction: 0 after, 1 before, 2 change */
   };
   /* all loggers: a table, not pointers, so that it lives on the GPU too */
   struct Logger_nD_data Logger_nD_list[LOGGER_ND_MAX];
@@ -107,6 +118,15 @@ SHARE
     rot_transpose (_instrument_var._rotation_absolute[k], tk);
     rot_mul (L->rot, tk, t);
     _class_particle g = *_particle;
+    if (L->dir == 1) {
+      g.vx = g._vx0;
+      g.vy = g._vy0;
+      g.vz = g._vz0;
+    } else if (L->dir == 2) {
+      g.vx -= g._vx0;
+      g.vy -= g._vy0;
+      g.vz -= g._vz0;
+    }
     mccoordschange (rot_apply (L->rot, coords_sub (_instrument_var._position_absolute[k], L->pos)), t, &g);
     g.p = w;
     #ifndef OPENACC
@@ -115,19 +135,20 @@ SHARE
     Monitor_nD_Trace (&L->DEFS, &L->Vars, &g);
   }
 
-  /* MCLOG_DISPATCH: called at every SCATTER/ABSORB, so the particle copy stays
-     out of it (25% slower with it inline, at -O2) */
-  #pragma acc routine seq
-  void
-  Logger_nD_dispatch (_class_particle* _particle, double w, int absorbed) {
-    int k = _particle->_index;
-    for (int i = 0; i < Logger_nD_n; i++) {
-      struct Logger_nD_data* L = &Logger_nD_list[i];
-      if (k >= L->i0 && k <= L->i1 && absorbed == L->mode)
-        Logger_nD_one (L, _particle, w, k);
+  /* weight logged by logger L, (w) by default. MCLOG_DISPATCH expands in the
+     generated mclog_call, after all SHAREs, so a component that INHERITs
+     Logger_nD can #undef and #define this in its SHARE, wherever it is in the
+     instrument. */
+  #define LOGGER_ND_WEIGHT(L, _particle, w) (w)
+  /* at every SCATTER/ABSORB: the particle copy stays in Logger_nD_one (25%
+     slower with it inline, at -O2) */
+  #define MCLOG_DISPATCH(_particle, w, absorbed) \
+    for (int _i = 0; _i < Logger_nD_n; _i++) { \
+      struct Logger_nD_data* _L = &Logger_nD_list[_i]; \
+      int _k = (_particle)->_index; \
+      if (_k >= _L->i0 && _k <= _L->i1 && (absorbed) == _L->mode) \
+        Logger_nD_one (_L, (_particle), LOGGER_ND_WEIGHT (_L, (_particle), (w)), _k); \
     }
-  }
-  #define MCLOG_DISPATCH Logger_nD_dispatch
   #endif
 %}
 
@@ -146,6 +167,16 @@ INITIALIZE
     i1 = _getcomp_index (last);
   if (i0 < 0 || i1 < 0) {
     fprintf (stderr, "Logger_nD: %s: unknown component in first=\"%s\" or last=\"%s\"\n", NAME_CURRENT_COMP, first, last);
+    exit (-1);
+  }
+
+  int dir = 0;
+  if (!strcmp (direction, "before"))
+    dir = 1;
+  else if (!strcmp (direction, "change"))
+    dir = 2;
+  else if (strcmp (direction, "after")) {
+    fprintf (stderr, "Logger_nD: %s: direction=\"%s\", use \"after\", \"before\" or \"change\"\n", NAME_CURRENT_COMP, direction);
     exit (-1);
   }
 
@@ -189,6 +220,7 @@ INITIALIZE
   L->i0 = i0;
   L->i1 = i1;
   L->mode = absorb;
+  L->dir = dir;
   #pragma acc update device(Logger_nD_list, Logger_nD_n)
   detector.m = 0;
 %}

@@ -63,6 +63,7 @@ _class_particle mcsetstate(double x, double y, double z, double vx, double vy, d
   mcneutron._restore   = 0;
   mcneutron._scattered = 0;
   mcneutron._p0       = mcneutron.p;
+  mcneutron._vx0 = vx; mcneutron._vy0 = vy; mcneutron._vz0 = vz;
   mcneutron.flag_nocoordschange = 0;
   
   /* init tmp-vars - FIXME are they used? */
@@ -105,6 +106,7 @@ void SCATTER0_func(_class_particle *_particle) {
   if (_particle->p < _particle->_p0) mclog_call(_particle, _particle->_p0 - _particle->p, 1); /* lost since entry or last SCATTER */
   mclog_call(_particle, _particle->p, 0);
   _particle->_p0 = _particle->p;
+  _particle->_vx0 = _particle->vx; _particle->_vy0 = _particle->vy; _particle->_vz0 = _particle->vz;
   _particle->_scattered++;
 }
 void ABSORB_func(_class_particle *_particle) {

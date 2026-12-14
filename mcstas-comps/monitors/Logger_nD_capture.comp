@@ -1,0 +1,156 @@
+/*******************************************************************************
+* McStas, neutron ray-tracing package
+*         Copyright 1997-2026, All rights reserved
+*         DTU Physics, Kgs. Lyngby, Denmark
+*         Institut Laue Langevin, Grenoble, France
+*
+* Component: Logger_nD_capture
+*
+* %I
+* Written by: Peter Willendrup, after R. Kolevatov
+* Date: December 2026
+* Origin: DTU
+*
+* Logger_nD histogram of neutrons captured in the Ni or Ti layers of guide coatings.
+*
+* %D
+* A Logger_nD (it INHERITs it, with all its parameters) that logs, at every
+* loss of weight in the components first..last, the weight captured in the
+* Ni (capture="Ni") or Ti (capture="Ti") layers of a supermirror coating
+* with m-value mvalue. This is the source of the gamma production in the
+* guide, e.g. for shielding estimates. The model is that of R. Kolevatov et
+* al. (see %L), ported from the McStas 2 Shielding_log_iterator_Ni_new and
+* Shielding_log_iterator_Ti_new components. It holds for borosilicate
+* substrates only.
+*
+* It always logs losses: absorb has no effect. mvalue is one value for all
+* logged components: log each guide section with its own logger.
+*
+* The momentum transfer q is taken from the velocity before and after the
+* event (see direction in Logger_nD), so gravity bends it slightly.
+*
+* Example: Logger_nD_capture(first="Guide1", last="Guide9", capture="Ni", mvalue=2, options="z bins=800 limits=[0 70]")
+*
+* %P
+* capture: [str] Coating layer: "Ni" or "Ti"
+* mvalue:  [1]   Coating m-value of the logged components
+* m1thickness: [AA] Thickness of an m=1 coating, for Ni capture below Qc
+* first:   [str] First component to log, default the first of the instrument
+* last:    [str] Last component to log, default the last of the instrument
+* options: [str] Monitor_nD options, e.g. "z bins=800 limits=[0 70]"
+* absorb:  [1]   No effect: losses are always logged
+* direction: [str] Velocity to log, see Logger_nD
+* user0:    [str] Name of the USERVAR monitored by the option user0
+* user1:    [str] Name of the USERVAR monitored by the option user1
+* user2:    [str] Name of the USERVAR monitored by the option user2
+* user3:    [str] Name of the USERVAR monitored by the option user3
+* user4:    [str] Name of the USERVAR monitored by the option user4
+* user5:    [str] Name of the USERVAR monitored by the option user5
+* user6:    [str] Name of the USERVAR monitored by the option user6
+* user7:    [str] Name of the USERVAR monitored by the option user7
+* user8:    [str] Name of the USERVAR monitored by the option user8
+* user9:    [str] Name of the USERVAR monitored by the option user9
+* username0: [str] Axis label for user0, default the USERVAR name
+* username1: [str] Axis label for user1, default the USERVAR name
+* username2: [str] Axis label for user2, default the USERVAR name
+* username3: [str] Axis label for user3, default the USERVAR name
+* username4: [str] Axis label for user4, default the USERVAR name
+* username5: [str] Axis label for user5, default the USERVAR name
+* username6: [str] Axis label for user6, default the USERVAR name
+* username7: [str] Axis label for user7, default the USERVAR name
+* username8: [str] Axis label for user8, default the USERVAR name
+* username9: [str] Axis label for user9, default the USERVAR name
+*
+* %L
+* <a href="Logger_nD.html">Logger_nD</a>
+* <a href="https://doi.org/10.3233/JNR-180088">R. Kolevatov et al., J. Neutron Res. 20 (2018)</a>
+* <a href="https://doi.org/10.1016/j.nima.2018.12.069">R. Kolevatov et al., Nucl. Instr. Meth. A 922 (2019)</a>
+*
+* %E
+*******************************************************************************/
+DEFINE COMPONENT Logger_nD_capture INHERIT Logger_nD
+
+SETTING PARAMETERS (string capture = "Ni", double mvalue = 0, double m1thickness = 1500)
+
+SHARE INHERIT Logger_nD EXTEND
+%{
+  #ifndef LOGGER_ND_CAPTURE
+  #define LOGGER_ND_CAPTURE
+  /* per logger, beside Logger_nD_list: 0 for a plain Logger_nD */
+  struct Logger_nD_capture_data {
+    int kind; /* 1 Ni, 2 Ti */
+    double m;
+    double d1; /* m=1 coating thickness [AA] */
+  };
+  struct Logger_nD_capture_data Logger_nD_capture_list[LOGGER_ND_MAX];
+  #pragma acc declare create(Logger_nD_capture_list)
+
+  /* weight captured in the Ni (kind=1) or Ti (kind=2) layers of a coating m
+     (m=1 thickness d1 [AA]), at an event with speed v [m/s], momentum
+     transfer q [1/AA], weight before and weight lost. From Shielding_log_iterator_Ni_new and _Ti_new
+     (R. Kolevatov, IFE), capped at the weight lost. */
+  #pragma acc routine seq
+  double
+  Logger_nD_capture_weight (int kind, double m, double d1, double v, double q, double before, double lost) {
+    double qm = q / 0.0218; /* in units of Qc(Ni) */
+    double cp = 0;          /* capture probability */
+    if (before <= 0 || lost <= 1e-5 * before || qm < 0.0001)
+      return 0;
+    if (kind == 1) {
+      if (qm <= 1.01) { /* below Qc(Ni): diffuse scattering beyond the coating cut-off */
+        double sdif = v > 1950 ? 18.5 : (v < 1300 ? 5.2 : 5.2 + 13.3 * (1950 - v) / (1950.0 - 1300.0));
+        /* Im k in the m=1 layer at its reflectivity dip, Sigma*d/lambda [1/AA], over 3 thicknesses */
+        double imk = 1e-8 * (sdif * 0.09121 + 0.41 * 2200.0 / v) * v / 3956.0 * d1;
+        cp = 4.49 * 2200.0 / v / (sdif + 4.49 * 2200.0 / v) * lost * (1 - exp (-2.0 * imk * d1 * 3.0)) / before;
+        if (m >= 1.05) { /* multilayer */
+          double c2 = 0.005 * (m + 0.1) * lost / before;
+          if (c2 > cp)
+            cp = c2;
+        }
+      } else if (qm <= m + 0.1) /* reflection */
+        cp = 0.005 * qm;
+      else /* transmission beyond the cut-off */
+        cp = m < 1.05 ? 0.0025 * 1.3 * 1.3 / qm : 0.0025 * (m + 0.1) * (m + 0.1) / qm;
+    } else if (kind == 2 && m >= 1.02) { /* no Ti in m=1 coatings */
+      if (qm <= 1.02)
+        cp = 0.0045 * (m - 0.9) * lost / before;
+      else if (qm <= m + 0.1)
+        cp = 0.0045 * (qm - 1.0);
+      else
+        cp = 0.00225 * (m - 0.9) * (m + 0.1) / qm;
+    }
+    return before * cp < lost ? before * cp : lost;
+  }
+
+  /* LOGGER_ND_WEIGHT of logger i: the captured weight for capture loggers */
+  #pragma acc routine seq
+  double
+  Logger_nD_capture_hook (int i, _class_particle* _particle, double w) {
+    struct Logger_nD_capture_data* C = &Logger_nD_capture_list[i];
+    if (!C->kind)
+      return w;
+    double vx = _particle->vx, vy = _particle->vy, vz = _particle->vz;
+    double dvx = vx - _particle->_vx0, dvy = vy - _particle->_vy0, dvz = vz - _particle->_vz0;
+    return Logger_nD_capture_weight (C->kind, C->m, C->d1, sqrt (vx * vx + vy * vy + vz * vz), V2Q * sqrt (dvx * dvx + dvy * dvy + dvz * dvz),
+                                     fmax (_particle->_p0, _particle->p), w);
+  }
+  #undef LOGGER_ND_WEIGHT
+  #define LOGGER_ND_WEIGHT(L, _particle, w) Logger_nD_capture_hook ((int)((L) - Logger_nD_list), (_particle), (w))
+  #endif
+%}
+
+INITIALIZE INHERIT Logger_nD EXTEND
+%{
+  int kind = !strcmp (capture, "Ni") ? 1 : (!strcmp (capture, "Ti") ? 2 : 0);
+  if (!kind || mvalue <= 0 || m1thickness <= 0) {
+    fprintf (stderr, "Logger_nD_capture: %s: capture=\"%s\" must be \"Ni\" or \"Ti\", mvalue and m1thickness >0\n", NAME_CURRENT_COMP, capture);
+    exit (-1);
+  }
+  L->mode = 1;
+  Logger_nD_capture_list[idx].kind = kind;
+  Logger_nD_capture_list[idx].m = mvalue;
+  Logger_nD_capture_list[idx].d1 = m1thickness;
+  #pragma acc update device(Logger_nD_list, Logger_nD_capture_list)
+%}
+
+END
