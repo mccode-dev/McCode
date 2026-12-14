@@ -1489,7 +1489,9 @@ component: removable cpuonly split "COMPONENT" instname '=' instref
           comp->cpuonly = comp->def->flag_noacc;
         }
         comp->removable = $1;
-        comp->index = ++comp_current_index;     /* index of comp instance */
+        ++comp_current_index;  /* Keep counting all declarations for COPY names. */
+        /* GROUP needs the final TRACE index, excluding dropped REMOVABLEs. */
+        comp->index = list_len(comp_instances_list) + 1;
         
         if(comp->def != NULL)
         {
@@ -1512,7 +1514,7 @@ component: removable cpuonly split "COMPONENT" instname '=' instref
         comp->pos->orientation_rel =
             $11.isdefault ? $10.place_rel : $11.orientation_rel;
 
-        if ($12) {
+        if ($12 && !comp->removable) {
           comp->group = $12;    /* component is part of an exclusive group */
           /* store first and last comp of group. Check if a SPLIT is inside */
           if (!comp->group->first_comp) {
