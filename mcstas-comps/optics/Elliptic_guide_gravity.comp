@@ -11,10 +11,9 @@
 * Written by: Henrik Bo Hoffmann Carlsen and Mads Bertelsen
 * Date: 27 Aug 2012
 * Origin: NBI
+* Waviness version received from Artur Glavic, PSI
 *
-* Perfect elliptic guide which allows for simulations with gravity.
-* The guide mirrors can be divided into segments with individual m-values.
-* Parabolic guide components can also be simulated.
+* Elliptic guide with gravity, optional mirror waviness and segmented m-values.
 *
 * %D
 *
@@ -30,12 +29,18 @@
 * majorAxisxw, minorAxisxw, majorAxisyh, minorAxisyh, together with
 * majorAxisoffsetxw and majorAxisoffsetyh, where the offset parameters place the
 * ellipse centers respectively.
-* Further, it is possible to approximate the ellipses through parabolas, or as
-* half ellipses.
+* A parabolic guide is approximated by placing one focal point far away.
 *
 * m-values for the guides may be specified independently for each of the four walls,
 * as a scalar value for the entire wall, or as a vector distributing the m-values
 * evenly (seglength left unset) or according to the vector seglength.
+* A wall without an m-value vector uses its scalar m-value.
+*
+* Waviness: at each reflection the normal of the ideal ellipse is tilted by
+* two Gaussian random angles, along the guide (wavy_z_*) and transverse to it
+* (wavy_xy_*), given as FWHM like in Guide_wavy. Tilts that would send the
+* neutron into the back of the facet or into the wall are redrawn, at most
+* 100 times before the neutron is absorbed. All wavy_* zero gives the ideal guide.
 *
 * <b>Example 1, Elliptical definition using focal points:</b>
 *
@@ -46,18 +51,7 @@
 *                 R0=0.99,Qc=0.0219,alpha=6.07,m=1.0,W=0.003
 * )
 *
-* <b>Example 2: Half elliptical definition:</b>
-*
-* Elliptic_guide_gravity(
-*                 l=50,
-*                 linxw=5,linyh=5,loutxw=10,loutyh=10,
-*                 xwidth=0.1,yheight=0.1,
-*                 R0=0.99,Qc=0.0219,alpha=6.07,m=1.0,W=0.003,
-*                 option = "halfEllipse",
-*                 dimensionsAt = "entrance"
-* )
-*
-* <b>Example 3: Parabolic approximation:</b>
+* <b>Example 2: Parabolic approximation:</b>
 *
 * Elliptic_guide_gravity(
 *                 l=50,
@@ -67,21 +61,28 @@
 *                 dimensionsAt = "exit"
 * )
 *
-* <b>Example 4: Elliptical definition with varying m-values:</b>
+* <b>Example 3: Elliptical definition with varying m-values:</b>
 *
 * Elliptic_guide_gravity(
 *                 l=50,
 *                 linxw=5,linyh=5,loutxw=10,loutyh=10,
 *                 xwidth=0.1,yheight=0.1,
 *                 R0 = 0.99,Qc=0.0219,alpha=6.07,m=1.0,W=0.003,
+*                 nSegments=50,
 *                 mvaluesright=marray,mvaluesleft=marray,mvaluestop=marray,mvaluesbottom=marray
 * )
 *
-* where marray is initialized as
-* for(iter=0; iter < 50; iter++){ marray[iter] = 2; }
-* And Declared as
-* double mValues[50];
-* If you are using the array-based coating-specification, you **must** give nSegments a compatible value.
+* where marray is declared as double marray[50] and filled in INITIALIZE.
+* With m-value vectors, nSegments must be given as their length.
+*
+* <b>Example 4: Wavy mirrors:</b>
+*
+* Elliptic_guide_gravity(
+*                 l=50,
+*                 linxw=5,linyh=5,loutxw=10,loutyh=10,
+*                 xwidth=0.05,yheight=0.05,m=3,
+*                 wavy_z_left=0.01,wavy_z_right=0.01,wavy_z_top=0.01,wavy_z_bottom=0.01
+* )
 *
 * %P
 * INPUT PARAMETERS:
@@ -110,18 +111,26 @@
 * mright: [1]               m-value of material for right vertical mirror
 * alphaleft: [AA]           Slope of reflectivity for left vertical mirror
 * mleft: [1]                m-value of material for left vertical mirror
-* option: [string]          Options are 'ellipse' and 'halfEllipse'. Ellipse is defined by both the focal points, while halfEllipse locked the center of the ellipse either the entrance or exit of the guide, and use the focal point of the other end to define the ellipse
-* dimensionsAt: [string]    Define whether xwidth and yheight sets the size of the opening, minor axis or the end of the guide.
-** majorAxisxw: [m]         Direct definition of the guide geometry, will ignore linxw, loutxw, linyh, and loutyh if this is nonzero. Length of the axis parallel to z for the horizontal ellipse.
+* option: [string]          Only 'ellipse' is supported, the ellipse is defined by both focal points
+* dimensionsAt: [string]    Where xwidth and yheight apply: 'entrance', 'mid' (minor axis) or 'exit'
+* majorAxisxw: [m]          Direct definition of the guide geometry, will ignore linxw, loutxw, linyh, and loutyh if this is nonzero. Length of the axis parallel to z for the horizontal ellipse.
 * minorAxisxw: [m]          Direct definition of the guide geometry, will ignore linxw, loutxw, linyh, and loutyh if this is nonzero. Length of the axis perpendicular to z for the horizontal ellipse.
 * majorAxisyh: [m]          Direct definition of the guide geometry, will ignore linxw, loutxw, linyh, and loutyh if this is nonzero. Length of the axis parallel to z for the vertical ellipse.
 * minorAxisyh: [m]          Direct definition of the guide geometry, will ignore linxw, loutxw, linyh, and loutyh if this is nonzero. Length of the axis perpendicular to z for the vertical ellipse.
 * majorAxisoffsetxw: [m]    Direct definition of the guide geometry, distance between the center of the horizontal ellipse and the guide entrance.
 * majorAxisoffsetyh: [m]    Direct definition of the guide geometry, distance between the center of the vertical ellipse and the guide entrance.
-* verbose: [bool]           Give extra information about calculations
+* verbose: [string]         'on' gives extra information about calculations
 * curvature: [m]            Simulate horizontal radius of curvature by centripetal force added to the gravity. Note: Does not curve the guide in mcdisplay but "curves the neutron". Has opposite sign definition of Guide_curved.
-* nSegments: [m]            Must be used to specify number of guide segments, i.e. when giving inputs mvaluesright ... etc.
-* enableGravity: [m]        Flag to select propagation with gravity.
+* nSegments: [1]            Number of guide segments, required with mvaluesright etc.
+* enableGravity: [1]        Gravity scale factor, 0 disables gravity
+* wavy_z_right: [deg]       Waviness FWHM along the guide, right mirror
+* wavy_xy_right: [deg]      Waviness FWHM transverse to the guide, right mirror
+* wavy_z_left: [deg]        - same, left mirror
+* wavy_xy_left: [deg]       - same, left mirror
+* wavy_z_top: [deg]         - same, top mirror
+* wavy_xy_top: [deg]        - same, top mirror
+* wavy_z_bottom: [deg]      - same, bottom mirror
+* wavy_xy_bottom: [deg]     - same, bottom mirror
 *
 * OUTPUT PARAMETERS
 *
@@ -148,7 +157,11 @@ SETTING PARAMETERS (xwidth = 0,yheight = 0,l,
 	curvature=0,
 	int nSegments=-1,
 	vector mvaluesright=NULL, vector mvaluesleft=NULL, vector mvaluestop=NULL, vector mvaluesbottom=NULL,
-		    vector seglength=NULL)
+		    vector seglength=NULL,
+	wavy_z_right=0, wavy_xy_right=0,
+	wavy_z_left=0, wavy_xy_left=0,
+	wavy_z_top=0, wavy_xy_top=0,
+	wavy_z_bottom=0, wavy_xy_bottom=0)
 
 
 
@@ -215,6 +228,10 @@ SHARE
     double alphaArr[4];
     double mArr[4];
     double WArr[4];
+
+    // waviness, Gaussian sigma [rad]
+    double etaZArr[4];
+    double etaXYArr[4];
 
     // mirror type
     enum MirrorType InnerSide[4];
@@ -508,141 +525,116 @@ SHARE
       else
         currentCollision->side = LeftSide;
     }
-    if (tside < 1e-15)
-      printf ("low time is: %e\n", tside);
-
     return boolean;
   }
 
   ///////////////////////////////////////////////////////////////////////////
   /////////////// reflection functions
   ///////////////////////////////////////////////////////////////////////////
-
   /**
-          Calculate the new velocity vector for the particle colliding on
-          the inner side of the elliptic mirror and returns the loss-factor (TODO)
+          Reflect the velocity on the inner side of the elliptic mirror, with
+          the normal tilted by Gaussian waviness, and return the weight factor.
+          V is the transverse axis of this ellipse (x or y), W is z and U the
+          other transverse axis (y or x).
 
-          @param pos_V0,pos_W0 Is the 2d position vector of the particle,
-                          assumed to be a point on the ellipse. [m]
-          @param pvel_V0,pvel_W0 Is the 2d velocity vector of the particle. [m/s]
-          @param ellipse_V_axis_squared,ellipse_W_axis_squared
-                          are the axes of the ellipse. [m]
-          @param ellipse_V_offset,ellipse_W_offset Is the 2d vector difference
-                          between the ellipse coordinate system (center of the ellipse)
-                          and the guide coordinate system [m]
-          @param R0, Mvalue, Qc, W, Alpha #TODO
-                  slaa beskrivelse af disse variabler i andre dokumenter
-                  og hold dig til standarden.
-          @return the new wieght of the package
+          @param pos_V,pos_W position of the neutron, on the ellipse [m]
+          @param pvel_U,pvel_V,pvel_W velocity of the neutron [m/s]
+          @param ellipse_V_axis,ellipse_W_axis half axes of the ellipse [m]
+          @param ellipse_V_offset,ellipse_W_offset centre of the ellipse [m]
+          @param R0,Qc,alpha,Mvalue,W reflectivity parameters
+          @param eta_z,eta_xy Gaussian sigma of the normal tilt along the guide
+                          and transverse to it [rad]
+          @return the weight factor, 0 if the neutron is absorbed
   */
   #pragma acc routine seq
   double
-  guide_elliptical_ReflectionOnEllipticSurface (double pos_V, double pos_W, double* pvel_V, double* pvel_W, double ellipse_V_axis, double ellipse_W_axis,
-                                                double ellipse_V_offset, double ellipse_W_offset, double R0, double Qc, double alpha, double Mvalue, double W) {
+  guide_elliptical_ReflectionOnEllipticSurface (double pos_V, double pos_W, double* pvel_U, double* pvel_V, double* pvel_W, double ellipse_V_axis,
+                                                double ellipse_W_axis, double ellipse_V_offset, double ellipse_W_offset, double R0, double Qc, double alpha,
+                                                double Mvalue, double W, double eta_z, double eta_xy, _class_particle* _particle) {
+    double vel_U = *pvel_U, vel_V = *pvel_V, vel_W = *pvel_W;
 
-    // Turns the velocity vector (vel_V0,vel_W0) into a local value
-    double vel_V = *pvel_V;
-    double vel_W = *pvel_W;
+    // Outward unit normal of the ideal ellipse in the (V,W) plane
+    pos_V -= ellipse_V_offset;
+    pos_W -= ellipse_W_offset;
+    double n_V = pos_V * ellipse_W_axis / ellipse_V_axis;
+    double n_W = pos_W * ellipse_V_axis / ellipse_W_axis;
+    double n_length = sqrt (n_V * n_V + n_W * n_W);
+    n_V /= n_length;
+    n_W /= n_length;
 
-    // Galilean transformation of the particles start position
-    // to the ellipse coordinate system
-    pos_V = pos_V - ellipse_V_offset;
-    pos_W = pos_W - ellipse_W_offset;
+    int wavy = (eta_z != 0 || eta_xy != 0);
+    int attempt;
+    double new_U = 0, new_V = 0, new_W = 0, vdotm = 0, m2 = 1;
+    for (attempt = 0; attempt < 100; attempt++) {
+      double d_z = 0, d_xy = 0;
+      if (wavy) {
+        d_z = eta_z * randnorm ();
+        d_xy = eta_xy * randnorm ();
+      }
+      // Tilted normal m = n + d_z (0,-n_W,n_V) + d_xy (1,0,0)
+      double m_U = d_xy, m_V = n_V - d_z * n_W, m_W = n_W + d_z * n_V;
+      m2 = m_U * m_U + m_V * m_V + m_W * m_W;
+      vdotm = vel_U * m_U + vel_V * m_V + vel_W * m_W;
+      new_U = vel_U - 2 * vdotm * m_U / m2;
+      new_V = vel_V - 2 * vdotm * m_V / m2;
+      new_W = vel_W - 2 * vdotm * m_W / m2;
+      // Accept if the neutron hits the front of the facet and leaves the wall
+      if (!wavy || (vdotm > 0 && new_V * n_V + new_W * n_W < 0))
+        break;
+    }
+    if (attempt == 100)
+      return 0;
 
-    /*
-     *   If we reflect the velocity vector in the normal
-     *	to the ellipse in the point of intersection
-     *   The resulting vector will be -f2, do to conservation of momentum.
-     *   this result in the following equation
-     *   f2 = -f1 + 2(f1 dot nhat)nhat
-     *   which is equal to f2 = f1 - 2(f1 dot n)n/nlength^2
-     */
+    *pvel_U = new_U;
+    *pvel_V = new_V;
+    *pvel_W = new_W;
 
-    // The normal vector to the point of intersection
-    double normVec_V = -pos_W * ellipse_V_axis / ellipse_W_axis;
-    double normVec_W = pos_V * ellipse_W_axis / ellipse_V_axis;
-
-    double normVec_length_squared = normVec_V * normVec_V + normVec_W * normVec_W;
-
-    // Dot product of (vel_V0,vel_W0) and the normal vector
-    double Vel_dot_NV = vel_V * normVec_V + vel_W * normVec_W;
-
-    // Calculate f2
-    double vel_V_2 = -vel_V + 2 * Vel_dot_NV * normVec_V / normVec_length_squared;
-    double vel_W_2 = -vel_W + 2 * Vel_dot_NV * normVec_W / normVec_length_squared;
-
-    // Apply the new velocity vector to the particle globally
-    *pvel_V = vel_V_2;
-    *pvel_W = vel_W_2;
-
-    // Calculate q and the weighting of the neutron package
-    // q=f1-f2
-    double delta_vel_V = vel_V - vel_V_2;
-    double delta_vel_W = vel_W - vel_W_2;
-    double q = V2Q * sqrt (delta_vel_V * delta_vel_V + delta_vel_W * delta_vel_W);
-
-    // Calculate the loss of neutrons due to the reflection
+    double q = V2Q * 2 * fabs (vdotm) / sqrt (m2);
     double mirrorPar[] = { R0, Qc, alpha, Mvalue, W };
     double weight = 1.0;
     StdReflecFunc (q, mirrorPar, &weight);
-
     return weight;
   }
 
   /**
-          Use the found side of Intersection to call guide_elliptical_ReflectionOnEllipticSurface with
-          the parameters of that side.
+          Reflect on the wall cc->side, with the m-value of the guide segment
+          at z0 when segments are used.
   */
   #pragma acc routine seq
   double
-  guide_elliptical_handleReflection (double x0, double y0, double z0, double* vx_p, double* vy_p, double* vz_p, struct SGI* sgi, struct Intersection* cc) {
+  guide_elliptical_handleReflection (double x0, double y0, double z0, double* vx_p, double* vy_p, double* vz_p, struct SGI* sgi, struct Intersection* cc,
+                                     _class_particle* _particle) {
+    int s = cc->side;
+    double Mvalue = sgi->mArr[s];
 
-    if (!sgi->enableSegments) {
-      if (cc->side == RightSide || cc->side == LeftSide)
-        return guide_elliptical_ReflectionOnEllipticSurface (x0, z0, vx_p, vz_p, sgi->ellipseMinorAxis[cc->side], sgi->ellipseMajorAxis[cc->side],
-                                                             sgi->ellipseMinorOffset[cc->side], sgi->ellipseMajorOffset[cc->side], sgi->R0Arr[cc->side],
-                                                             sgi->QcArr[cc->side], sgi->alphaArr[cc->side], sgi->mArr[cc->side], sgi->WArr[cc->side]);
-      if (cc->side == TopSide || cc->side == BottomSide)
-        return guide_elliptical_ReflectionOnEllipticSurface (y0, z0, vy_p, vz_p, sgi->ellipseMinorAxis[cc->side], sgi->ellipseMajorAxis[cc->side],
-                                                             sgi->ellipseMinorOffset[cc->side], sgi->ellipseMajorOffset[cc->side], sgi->R0Arr[cc->side],
-                                                             sgi->QcArr[cc->side], sgi->alphaArr[cc->side], sgi->mArr[cc->side], sgi->WArr[cc->side]);
-    } else {
-      int currentSegment = -1;
-      double combinedLength = 0;
-      int i;
-      for (i = 0; i < sgi->numberOfSegments; i++) {
-        combinedLength = combinedLength + sgi->segLength[i];
-        if (z0 < combinedLength) {
-          currentSegment = i;
-          break;
+    if (sgi->enableSegments) {
+      double* mValues = s == RightSide ? sgi->mValuesright : s == LeftSide ? sgi->mValuesleft : s == TopSide ? sgi->mValuestop : sgi->mValuesbottom;
+      if (mValues) {
+        int currentSegment = -1;
+        double combinedLength = 0;
+        int i;
+        for (i = 0; i < sgi->numberOfSegments; i++) {
+          combinedLength += sgi->segLength[i];
+          if (z0 < combinedLength) {
+            currentSegment = i;
+            break;
+          }
         }
+        if (currentSegment < 0) {
+          printf ("Elliptic_guide_gravity: Error indexing guide segment\n");
+          return 0;
+        }
+        Mvalue = mValues[currentSegment];
       }
-      if (currentSegment < 0) {
-        printf ("Elliptic_guide_gravity: Error indexing guide segment\n");
-        return 0;
-      }
-
-      if (cc->side == RightSide)
-        return guide_elliptical_ReflectionOnEllipticSurface (x0, z0, vx_p, vz_p, sgi->ellipseMinorAxis[cc->side], sgi->ellipseMajorAxis[cc->side],
-                                                             sgi->ellipseMinorOffset[cc->side], sgi->ellipseMajorOffset[cc->side], sgi->R0Arr[cc->side],
-                                                             sgi->QcArr[cc->side], sgi->alphaArr[cc->side], sgi->mValuesright[currentSegment],
-                                                             sgi->WArr[cc->side]);
-      if (cc->side == LeftSide)
-        return guide_elliptical_ReflectionOnEllipticSurface (x0, z0, vx_p, vz_p, sgi->ellipseMinorAxis[cc->side], sgi->ellipseMajorAxis[cc->side],
-                                                             sgi->ellipseMinorOffset[cc->side], sgi->ellipseMajorOffset[cc->side], sgi->R0Arr[cc->side],
-                                                             sgi->QcArr[cc->side], sgi->alphaArr[cc->side], sgi->mValuesleft[currentSegment],
-                                                             sgi->WArr[cc->side]);
-      if (cc->side == TopSide)
-        return guide_elliptical_ReflectionOnEllipticSurface (y0, z0, vy_p, vz_p, sgi->ellipseMinorAxis[cc->side], sgi->ellipseMajorAxis[cc->side],
-                                                             sgi->ellipseMinorOffset[cc->side], sgi->ellipseMajorOffset[cc->side], sgi->R0Arr[cc->side],
-                                                             sgi->QcArr[cc->side], sgi->alphaArr[cc->side], sgi->mValuestop[currentSegment], sgi->WArr[cc->side]);
-      if (cc->side == BottomSide)
-        return guide_elliptical_ReflectionOnEllipticSurface (y0, z0, vy_p, vz_p, sgi->ellipseMinorAxis[cc->side], sgi->ellipseMajorAxis[cc->side],
-                                                             sgi->ellipseMinorOffset[cc->side], sgi->ellipseMajorOffset[cc->side], sgi->R0Arr[cc->side],
-                                                             sgi->QcArr[cc->side], sgi->alphaArr[cc->side], sgi->mValuesbottom[currentSegment],
-                                                             sgi->WArr[cc->side]);
     }
-    return 0;
+
+    if (s == RightSide || s == LeftSide)
+      return guide_elliptical_ReflectionOnEllipticSurface (x0, z0, vy_p, vx_p, vz_p, sgi->ellipseMinorAxis[s], sgi->ellipseMajorAxis[s],
+                                                           sgi->ellipseMinorOffset[s], sgi->ellipseMajorOffset[s], sgi->R0Arr[s], sgi->QcArr[s], sgi->alphaArr[s],
+                                                           Mvalue, sgi->WArr[s], sgi->etaZArr[s], sgi->etaXYArr[s], _particle);
+    return guide_elliptical_ReflectionOnEllipticSurface (y0, z0, vx_p, vy_p, vz_p, sgi->ellipseMinorAxis[s], sgi->ellipseMajorAxis[s], sgi->ellipseMinorOffset[s],
+                                                         sgi->ellipseMajorOffset[s], sgi->R0Arr[s], sgi->QcArr[s], sgi->alphaArr[s], Mvalue, sgi->WArr[s],
+                                                         sgi->etaZArr[s], sgi->etaXYArr[s], _particle);
   }
 
   ///////////////////////////////////////////////////////////////////////////
@@ -709,6 +701,17 @@ INITIALIZE
       guideInfo.mArr[sides] = m;
   }
 
+  // Waviness: FWHM [deg] to Gaussian sigma [rad], as in Guide_wavy
+  double wavy2eta = DEG2RAD / sqrt (8 * log (2));
+  guideInfo.etaZArr[RightSide] = wavy_z_right * wavy2eta;
+  guideInfo.etaXYArr[RightSide] = wavy_xy_right * wavy2eta;
+  guideInfo.etaZArr[LeftSide] = wavy_z_left * wavy2eta;
+  guideInfo.etaXYArr[LeftSide] = wavy_xy_left * wavy2eta;
+  guideInfo.etaZArr[TopSide] = wavy_z_top * wavy2eta;
+  guideInfo.etaXYArr[TopSide] = wavy_xy_top * wavy2eta;
+  guideInfo.etaZArr[BottomSide] = wavy_z_bottom * wavy2eta;
+  guideInfo.etaXYArr[BottomSide] = wavy_xy_bottom * wavy2eta;
+
   // Test user input for illegal values
   int inputErrors = 0;
   // Lower or equal to zero
@@ -734,6 +737,10 @@ INITIALIZE
   if (guideInfo.mArr[LeftSide] < 0)
     inputErrors += guide_elliptical_illegalInputLessThanZero ("mleft", guideInfo.verboseSetting);
 
+  for (sides = RightSide; sides <= BottomSide; sides++)
+    if (guideInfo.etaZArr[sides] < 0 || guideInfo.etaXYArr[sides] < 0)
+      inputErrors += guide_elliptical_illegalInputLessThanZero ("wavy_*", guideInfo.verboseSetting);
+
   // Focal points result in hyperbola instead of an ellipse
   if (l <= -linxw - loutxw)
     inputErrors += guide_elliptical_illegalInputFocalPointsHyperbola ("linw", "loutw", linxw, loutxw, guideInfo.verboseSetting);
@@ -746,11 +753,17 @@ INITIALIZE
             "Input must be string containing \"entrance\",\"mid\" or \"exit\" \n");
   }
 
+  if (strcmp (option, "ellipse") != 0) {
+    inputErrors += 1;
+    printf ("option must be \"ellipse\"\n");
+  }
+
   // Terminate program if any input errors occurred
   if (inputErrors != 0) {
-    exit (printf ("\nCRITICAL ERROR(S) IN COMPONENT %s"
-                  " CONSIDER CHECKING USER INPUT AS %d INPUT ERRORS WAS FOUND.\n",
-                  NAME_CURRENT_COMP, inputErrors));
+    printf ("\nCRITICAL ERROR(S) IN COMPONENT %s"
+            " CONSIDER CHECKING USER INPUT AS %d INPUT ERRORS WAS FOUND.\n",
+            NAME_CURRENT_COMP, inputErrors);
+    exit (-1);
   }
 
   ///////////////////////////////////////////////////////////////////////////
@@ -792,7 +805,7 @@ INITIALIZE
     guideInfo.entranceVerticalWidth = 2 * sqrt (1 - (majorAxisoffsetxw * majorAxisoffsetxw) / (majorAxisxw * majorAxisxw)) * minorAxisxw;
   }
 
-  if (strcmp (option, "ellipse") == 0 && directDefinition == 0) {
+  if (directDefinition == 0) {
     if (strcmp (dimensionsAt, "entrance") == 0) {
       double lofbs_horizontal = sqrt (linxw * linxw + xwidth * xwidth * 0.25) + sqrt ((l + loutxw) * (l + loutxw) + xwidth * xwidth * 0.25);
 
@@ -892,61 +905,8 @@ INITIALIZE
                                                   / (guideInfo.ellipseMajorAxis[TopSide] * guideInfo.ellipseMajorAxis[TopSide]))
                                     * guideInfo.ellipseMinorAxis[TopSide];
 
-  if (strcmp (option, "halfellipse") == 0 && directDefinition == 0) {
-    exit (printf ("Critical error in %s; the option for option = halfellipse is currently disabled.", NAME_CURRENT_COMP));
-
-    double used_focal_vertical;
-    double used_focal_horizontal;
-    double major_offset_horizontal = 0;
-    double major_offset_vertical = 0;
-
-    if (strcmp (dimensionsAt, "entrance") == 0) {
-      used_focal_vertical = sqrt ((yheight * yheight) / 4 + (l + linyh) * (l + linyh));
-      used_focal_horizontal = sqrt ((xwidth * xwidth) / 4 + (l + linxw) * (l + linxw));
-      major_offset_vertical = l;
-      major_offset_horizontal = l;
-    } else {
-      used_focal_vertical = sqrt ((yheight * yheight) / 4 + (l + loutyh) * (l + loutyh));
-      used_focal_horizontal = sqrt ((xwidth * xwidth) / 4 + (l + loutxw) * (l + loutxw));
-    }
-
-    guideInfo.Length = l;
-
-    guideInfo.ellipseMajorAxis[RightSide] = used_focal_horizontal;
-    guideInfo.ellipseMinorAxis[RightSide] = xwidth / 2;
-
-    guideInfo.ellipseMajorOffset[RightSide] = major_offset_horizontal;
-    guideInfo.ellipseMinorOffset[RightSide] = 0;
-
-    guideInfo.ellipseMajorAxis[LeftSide] = guideInfo.ellipseMajorAxis[RightSide];
-    guideInfo.ellipseMinorAxis[LeftSide] = guideInfo.ellipseMinorAxis[RightSide];
-    guideInfo.ellipseMajorOffset[LeftSide] = guideInfo.ellipseMajorOffset[RightSide];
-    guideInfo.ellipseMinorOffset[LeftSide] = guideInfo.ellipseMinorOffset[RightSide];
-
-    guideInfo.ellipseMajorAxis[TopSide] = used_focal_vertical;
-    guideInfo.ellipseMinorAxis[TopSide] = yheight / 2;
-
-    guideInfo.ellipseMajorOffset[TopSide] = major_offset_vertical;
-    guideInfo.ellipseMinorOffset[TopSide] = 0;
-
-    guideInfo.ellipseMajorAxis[BottomSide] = guideInfo.ellipseMajorAxis[TopSide];
-    guideInfo.ellipseMinorAxis[BottomSide] = guideInfo.ellipseMinorAxis[TopSide];
-    guideInfo.ellipseMajorOffset[BottomSide] = guideInfo.ellipseMajorOffset[TopSide];
-    guideInfo.ellipseMinorOffset[BottomSide] = guideInfo.ellipseMinorOffset[TopSide];
-  }
-
   // Applies the properties of the mirrors in the guide given by the user.
   // These variables are used in the reflection functions.
-
-  // Give a warning if all side of the guide is turned off,
-  // as the guide is essentially turned off
-  if (guideInfo.OuterSide[RightSide] == 1 && guideInfo.OuterSide[TopSide] == 1 && guideInfo.OuterSide[LeftSide] == 1 && guideInfo.OuterSide[BottomSide] == 1
-      && guideInfo.InnerSide[RightSide] == 1 && guideInfo.InnerSide[TopSide] == 1 && guideInfo.InnerSide[LeftSide] == 1 && guideInfo.InnerSide[BottomSide] == 1)
-    printf ("Warning: In %s all the sides of the guide has been disabled,"
-            " so it not possible for any particle"
-            " to collide with the guide, consider"
-            " disabling this component",
-            NAME_CURRENT_COMP);
 
   if (guideInfo.mArr[RightSide] <= 0)
     guideInfo.InnerSide[RightSide] = MirrorTypeabsorption;
@@ -956,21 +916,6 @@ INITIALIZE
     guideInfo.InnerSide[LeftSide] = MirrorTypeabsorption;
   if (guideInfo.mArr[BottomSide] <= 0)
     guideInfo.InnerSide[BottomSide] = MirrorTypeabsorption;
-
-  if (strcmp (option, "halfellipse") == 0 && directDefinition == 0) {
-    guideInfo.entranceHorizontalWidth = (guideInfo.ellipseMinorAxis[RightSide]
-                                             * sqrt (1
-                                                     - (guideInfo.ellipseMajorOffset[RightSide] * guideInfo.ellipseMajorOffset[RightSide])
-                                                           / (guideInfo.ellipseMajorAxis[RightSide] * guideInfo.ellipseMajorAxis[RightSide]))
-                                         + guideInfo.ellipseMinorOffset[RightSide])
-                                        * 2;
-    guideInfo.entranceVerticalWidth = (guideInfo.ellipseMinorAxis[TopSide]
-                                           * sqrt (1
-                                                   - (guideInfo.ellipseMajorOffset[TopSide] * guideInfo.ellipseMajorOffset[TopSide])
-                                                         / (guideInfo.ellipseMajorAxis[TopSide] * guideInfo.ellipseMajorAxis[TopSide]))
-                                       + guideInfo.ellipseMinorOffset[TopSide])
-                                      * 2;
-  }
 
   guideInfo.EnclosingBoxOn = 0;
 
@@ -1123,7 +1068,7 @@ TRACE
       ABSORB;
     }
     if (latestParticleCollision.collisionType == Reflex) {
-      p *= guide_elliptical_handleReflection (x, y, z, &vx, &vy, &vz, &guideInfo, &latestParticleCollision);
+      p *= guide_elliptical_handleReflection (x, y, z, &vx, &vy, &vz, &guideInfo, &latestParticleCollision, _particle);
       SCATTER;
       if (p == 0)
         ABSORB;
@@ -1176,20 +1121,7 @@ MCDISPLAY
           to find second coordinate (x^2+z^2 = 1)
   */
 
-  /////////////////////////////////////////////////////////
-  double Length;
-  double entranceHorizontalWidth;
-  double entranceVerticalWidth;
-
-  // ellipses infomation
-  double ellipseMajorAxis[4], ellipseMinorAxis[4];
-  double ellipseMajorOffset[4], ellipseMinorOffset[4];
-
-  enum Side { RightSide, TopSide, LeftSide, BottomSide, None };
-  /////////////////////////////////////////////////////////
-
   int i = 0;
-  double tempz = 0;
   for (i = 0; i < ApproximationMirrors + 1; i++) {
 
     tempx = sqrt (guideInfo.ellipseMinorAxis[RightSide] * guideInfo.ellipseMinorAxis[RightSide]
