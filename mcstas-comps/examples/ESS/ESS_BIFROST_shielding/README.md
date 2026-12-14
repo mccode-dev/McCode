@@ -1,6 +1,6 @@
 # The `ESS_BIFROST_shielding` Instrument
 
-*McStas: Model of the ESS BIFROST guide that illustrates gamma-production estimates with Logger_nD_capture*
+*McStas: Model of the ESS BIFROST guide that illustrates gamma-production estimates with Elliptic_guide_gravity_capture and Logger_nD_capture*
 
 ## Identification
 
@@ -22,17 +22,13 @@ borosilicate glass substrate. If the substrate is, e.g. copper, the dose rates f
 through the coating and captured in the substrate will overshoot the coating contribution significantly,
 so that shielding has to be enforced by few tens of centimeters of concrete.
 
-The loggers NiCapture_* and TiCapture_* give the neutron weight captured in the Ni and Ti layers
-of the coatings, one pair per guide section: the expanding ellipse (3), the straight section (2)
-and the four parts of the focusing ellipse (1_1 to 1_4). TotalCapture gives all weight lost in
-these sections. All are along the distance z from the moderator. The McStas 2 version also fed
-these to Shielding_calculator and Dose_calculator, which are not part of McStas.
-
-Accuracy: each logger uses one m per wall, the mean over the segments of its elliptic guide.
-Compared to the m at each hit, this puts Ti capture about 9% low overall and about 18% low in
-the expanding ellipse; Ni is barely affected. For a more detailed study, cut the guides into more,
-shorter components, each with its own logger pair (at most 16 loggers per instrument), or use a
-guide component that computes the capture itself at each reflection.
+The elliptic guides of the expanding ellipse (elliptical_guide_gravity3) and the focusing
+ellipse (elliptical_guide_gravity1_1 to 1_4) are Elliptic_guide_gravity_capture: each gives the
+neutron weight captured in the Ni and Ti layers of its coating (files NAME_Ni, NAME_Ti), with the
+m-value of each wall and segment. The loggers NiCapture and TiCapture do the same for the straight
+section, with its m per wall, and TotalCapture gives all weight lost from the expanding ellipse to
+the end of the guide. All are along the distance z from the moderator. The McStas 2 version also
+fed these to Shielding_calculator and Dose_calculator, which are not part of McStas.
 
 Changed from the McStas 2 version: straight_guide_2_2 now starts after straight_guide_2_1. Before,
 it started 2 cm after the start of straight_guide_2_1, so the two overlapped, the straight section
@@ -44,7 +40,7 @@ Example: ESS_BIFROST_shielding.instr WaveMin=1
 
 ## Examples
 
-- **Test: Detector: NiCapture_3_I=1.20713e+09**
+- **Test: Detector: elliptical_guide_gravity3_Ni_I=1.32493e+09**
 
 ## Input parameters
 

@@ -7,7 +7,7 @@
 * Origin: IFE
 * %INSTRUMENT_SITE: ESS
 *
-* Model of the ESS BIFROST guide that illustrates gamma-production estimates with Logger_nD_capture
+* Model of the ESS BIFROST guide that illustrates gamma-production estimates with Elliptic_guide_gravity_capture and Logger_nD_capture
 *
 * %D
 * This model of the ESS BIFROST guide illustrates the estimate of gamma production in the guide
@@ -20,17 +20,13 @@
 * through the coating and captured in the substrate will overshoot the coating contribution significantly,
 * so that shielding has to be enforced by few tens of centimeters of concrete.
 *
-* The loggers NiCapture_* and TiCapture_* give the neutron weight captured in the Ni and Ti layers
-* of the coatings, one pair per guide section: the expanding ellipse (3), the straight section (2)
-* and the four parts of the focusing ellipse (1_1 to 1_4). TotalCapture gives all weight lost in
-* these sections. All are along the distance z from the moderator. The McStas 2 version also fed
-* these to Shielding_calculator and Dose_calculator, which are not part of McStas.
-*
-* Accuracy: each logger uses one m per wall, the mean over the segments of its elliptic guide.
-* Compared to the m at each hit, this puts Ti capture about 9% low overall and about 18% low in
-* the expanding ellipse; Ni is barely affected. For a more detailed study, cut the guides into more,
-* shorter components, each with its own logger pair (at most 16 loggers per instrument), or use a
-* guide component that computes the capture itself at each reflection.
+* The elliptic guides of the expanding ellipse (elliptical_guide_gravity3) and the focusing
+* ellipse (elliptical_guide_gravity1_1 to 1_4) are Elliptic_guide_gravity_capture: each gives the
+* neutron weight captured in the Ni and Ti layers of its coating (files NAME_Ni, NAME_Ti), with the
+* m-value of each wall and segment. The loggers NiCapture and TiCapture do the same for the straight
+* section, with its m per wall, and TotalCapture gives all weight lost from the expanding ellipse to
+* the end of the guide. All are along the distance z from the moderator. The McStas 2 version also
+* fed these to Shielding_calculator and Dose_calculator, which are not part of McStas.
 *
 * Changed from the McStas 2 version: straight_guide_2_2 now starts after straight_guide_2_1. Before,
 * it started 2 cm after the start of straight_guide_2_1, so the two overlapped, the straight section
@@ -39,7 +35,7 @@
 *
 * Example: ESS_BIFROST_shielding.instr WaveMin=1
 *
-* %Test: Detector: NiCapture_3_I=1.20713e+09
+* %Test: Detector: elliptical_guide_gravity3_Ni_I=1.32493e+09
 *
 * %P
 * WaveMin:           [AA]   Minimum wavelength from moderator
@@ -221,10 +217,6 @@ DECLARE
   double benderAngle = 0.01886551; // Mads numbers = 0.0183513513514;
 
   int i;
-
-  /* mean m per wall over the segments of the elliptic sections 3, 1_1 .. 1_4, for the capture loggers */
-  double mh[5];
-  double mv[5];
 %}
 
 INITIALIZE
@@ -644,24 +636,6 @@ INITIALIZE
   elementLength6S[12] = 0.488444444444444 - 0.015 - 0.076264444 - 0.00047; // End of Feeder (after window 2)
   mValues6verticalS[12] = 2.0;
   mValues6horizontalS[12] = 1.5;
-
-  {
-    double* eh[5] = { mValues3horizontalS, mValues1horizontal_part_1, mValues1horizontal_part_2, mValues1horizontal_part_3, mValues1horizontal_part_4 };
-    double* ev[5] = { mValues3verticalS, mValues1vertical_part_1, mValues1vertical_part_2, mValues1vertical_part_3, mValues1vertical_part_4 };
-    double* el[5] = { elementLength3S, elementLength1_part_1, elementLength1_part_2, elementLength1_part_3, elementLength1_part_4 };
-    int en[5] = { 51, 41, 3, 2, 3 };
-    for (int j = 0; j < 5; j++) {
-      double L = 0;
-      mh[j] = mv[j] = 0;
-      for (i = 0; i < en[j]; i++) {
-        mh[j] += eh[j][i] * el[j][i];
-        mv[j] += ev[j][i] * el[j][i];
-        L += el[j][i];
-      }
-      mh[j] /= L;
-      mv[j] /= L;
-    }
-  }
 
   /************************************************/
   /*                  Chopper calculations                    */
@@ -1444,7 +1418,7 @@ COMPONENT Div2d_AfterBender = Divergence_monitor(
 
 
 
-COMPONENT elliptical_guide_gravity3= Elliptic_guide_gravity(
+COMPONENT elliptical_guide_gravity3= Elliptic_guide_gravity_capture(frame="ESS_source", options="z bins=300 limits=[20 170]",
 l=24.928800, linxw=3.709727, linyh=4.423828, loutxw=28.638527, loutyh=29.352628,
 xwidth = 0.060000, yheight = 0.090000, dimensionsAt="mid",
 R0=0.990000, Qc=0.021700, alpha=3.100000, mvaluesright = mValues3horizontalS, mvaluesleft = mValues3horizontalS,mvaluestop = mValues3verticalS,mvaluesbottom = mValues3verticalS,seglength = elementLength3S, W=0.003000, nSegments=51)
@@ -1537,7 +1511,7 @@ AT (0,0,length2-chopBWPos+startXposition_straight-BW_chopGap/2 + u) RELATIVE str
 
 /*********************** LAST FOCUSING SECTION **************************/
 
-COMPONENT elliptical_guide_gravity1_1= Elliptic_guide_gravity(
+COMPONENT elliptical_guide_gravity1_1= Elliptic_guide_gravity_capture(frame="ESS_source", options="z bins=300 limits=[20 170]",
 l=length1-DivSlit3Pos-DivSlit3Gap/2.0+sample_dist, linxw=Linx1, 
 linyh=Liny1, loutxw=Loutx1+DivSlit3Pos+DivSlit3Gap/2.0-sample_dist, 
 loutyh=Louty1+DivSlit3Pos+DivSlit3Gap/2.0-sample_dist,
@@ -1550,7 +1524,7 @@ COMPONENT DiwJaw3 = Slit(
     yheight =1, xwidth= DivSlit3_width)
 AT (0,0, 2*u+length1-(DivSlit3Pos-sample_dist)) RELATIVE EndOfelement_2
 
-COMPONENT elliptical_guide_gravity1_2= Elliptic_guide_gravity(
+COMPONENT elliptical_guide_gravity1_2= Elliptic_guide_gravity_capture(frame="ESS_source", options="z bins=300 limits=[20 170]",
 l=DivSlit3Pos-DivSlit2Gap/2.0-DivSlit3Gap/2.0-DivSlit2Pos, linxw=Linx1+length1-(DivSlit3Pos-DivSlit3Gap/2.0-sample_dist), 
 linyh=Liny1+length1-(DivSlit3Pos-DivSlit3Gap/2.0-sample_dist), loutxw=Loutx1+DivSlit2Pos+DivSlit2Gap/2.0-sample_dist, 
 loutyh=Louty1+DivSlit2Pos+DivSlit2Gap/2.0-sample_dist,
@@ -1563,7 +1537,7 @@ COMPONENT DiwJaw2 = Slit(
     yheight = 1, xwidth=DivSlit2_width)
 AT (0,0, u+length1-(DivSlit2Pos-sample_dist))  RELATIVE EndOfelement_2
 
-COMPONENT elliptical_guide_gravity1_3= Elliptic_guide_gravity(
+COMPONENT elliptical_guide_gravity1_3= Elliptic_guide_gravity_capture(frame="ESS_source", options="z bins=300 limits=[20 170]",
 l=DivSlit2Pos-DivSlit1Gap/2.0-DivSlit2Gap/2.0-DivSlit1Pos, linxw=Linx1+length1-(DivSlit2Pos-DivSlit2Gap/2.0-sample_dist), 
 linyh=Liny1+length1-(DivSlit2Pos-DivSlit2Gap/2.0-sample_dist), loutxw=Loutx1+DivSlit1Pos+DivSlit1Gap/2.0-sample_dist, 
 loutyh=Louty1+DivSlit1Pos+DivSlit1Gap/2.0-sample_dist,
@@ -1576,7 +1550,7 @@ COMPONENT DiwJaw1 = Slit(
     yheight =1, xwidth= DivSlit1_width)
 AT (0,0, 5*u+length1-(DivSlit1Pos-sample_dist)) RELATIVE EndOfelement_2
 
-COMPONENT elliptical_guide_gravity1_4= Elliptic_guide_gravity(
+COMPONENT elliptical_guide_gravity1_4= Elliptic_guide_gravity_capture(frame="ESS_source", options="z bins=300 limits=[20 170]",
 l=DivSlit1Pos-DivSlit1Gap/2.0-sample_dist, linxw=Linx1+length1-(DivSlit1Pos-DivSlit1Gap/2.0-sample_dist), 
 linyh=Liny1+length1-(DivSlit1Pos-DivSlit1Gap/2.0-sample_dist), loutxw=Loutx1, loutyh=Louty1,
 xwidth = 2*smallaxis_x1, yheight = 2*smallaxis_y1, dimensionsAt="mid",
@@ -1603,55 +1577,14 @@ AT (0,0, 7*u+length1+DivSlit0Gap/2.0) RELATIVE EndOfelement_2
 
 
 
-/* Gamma production in the coatings of the expanding ellipse (3), the straight
-   section (2) and the focusing ellipse (1_1 .. 1_4), along z from the moderator:
-   one Ni/Ti pair per section, with its m per wall */
-COMPONENT NiCapture_3 = Logger_nD_capture(first = "elliptical_guide_gravity3", last = "elliptical_guide_gravity3", capture = "Ni",
-    mleft = mh[0], mright = mh[0], mtop = mv[0], mbottom = mv[0], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT TiCapture_3 = Logger_nD_capture(first = "elliptical_guide_gravity3", last = "elliptical_guide_gravity3", capture = "Ti",
-    mleft = mh[0], mright = mh[0], mtop = mv[0], mbottom = mv[0], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT NiCapture_2 = Logger_nD_capture(first = "straight_guide_2_1", last = "straight_guide_2_2", capture = "Ni",
+/* Gamma production in the coatings of the straight section, along z from the
+   moderator; the elliptic guides histogram their own (Elliptic_guide_gravity_capture) */
+COMPONENT NiCapture = Logger_nD_capture(first = "straight_guide_2_1", last = "straight_guide_2_2", capture = "Ni",
     mleft = 1.5, mright = 1.5, mtop = 1.0, mbottom = 1.0, options = "z bins=300 limits=[20 170]")
 AT (0, 0, 0) RELATIVE ESS_source
 
-COMPONENT TiCapture_2 = Logger_nD_capture(first = "straight_guide_2_1", last = "straight_guide_2_2", capture = "Ti",
+COMPONENT TiCapture = Logger_nD_capture(first = "straight_guide_2_1", last = "straight_guide_2_2", capture = "Ti",
     mleft = 1.5, mright = 1.5, mtop = 1.0, mbottom = 1.0, options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT NiCapture_1_1 = Logger_nD_capture(first = "elliptical_guide_gravity1_1", last = "elliptical_guide_gravity1_1", capture = "Ni",
-    mleft = mh[1], mright = mh[1], mtop = mv[1], mbottom = mv[1], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT TiCapture_1_1 = Logger_nD_capture(first = "elliptical_guide_gravity1_1", last = "elliptical_guide_gravity1_1", capture = "Ti",
-    mleft = mh[1], mright = mh[1], mtop = mv[1], mbottom = mv[1], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT NiCapture_1_2 = Logger_nD_capture(first = "elliptical_guide_gravity1_2", last = "elliptical_guide_gravity1_2", capture = "Ni",
-    mleft = mh[2], mright = mh[2], mtop = mv[2], mbottom = mv[2], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT TiCapture_1_2 = Logger_nD_capture(first = "elliptical_guide_gravity1_2", last = "elliptical_guide_gravity1_2", capture = "Ti",
-    mleft = mh[2], mright = mh[2], mtop = mv[2], mbottom = mv[2], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT NiCapture_1_3 = Logger_nD_capture(first = "elliptical_guide_gravity1_3", last = "elliptical_guide_gravity1_3", capture = "Ni",
-    mleft = mh[3], mright = mh[3], mtop = mv[3], mbottom = mv[3], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT TiCapture_1_3 = Logger_nD_capture(first = "elliptical_guide_gravity1_3", last = "elliptical_guide_gravity1_3", capture = "Ti",
-    mleft = mh[3], mright = mh[3], mtop = mv[3], mbottom = mv[3], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT NiCapture_1_4 = Logger_nD_capture(first = "elliptical_guide_gravity1_4", last = "elliptical_guide_gravity1_4", capture = "Ni",
-    mleft = mh[4], mright = mh[4], mtop = mv[4], mbottom = mv[4], options = "z bins=300 limits=[20 170]")
-AT (0, 0, 0) RELATIVE ESS_source
-
-COMPONENT TiCapture_1_4 = Logger_nD_capture(first = "elliptical_guide_gravity1_4", last = "elliptical_guide_gravity1_4", capture = "Ti",
-    mleft = mh[4], mright = mh[4], mtop = mv[4], mbottom = mv[4], options = "z bins=300 limits=[20 170]")
 AT (0, 0, 0) RELATIVE ESS_source
 
 COMPONENT TotalCapture = Logger_nD(first = "elliptical_guide_gravity3", last = "DiwJaw0", absorb = 1,
