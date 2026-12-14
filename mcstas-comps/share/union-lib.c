@@ -148,8 +148,8 @@ void remove_element_in_list_by_value(struct pointer_to_1d_int_list *list,int val
 void merge_lists(struct pointer_to_1d_int_list *result,struct pointer_to_1d_int_list *list1,struct pointer_to_1d_int_list *list2) {
     if (result->num_elements > 0) free(result->elements);
     result->num_elements = list1->num_elements + list2->num_elements;
-    if (result->num_elements != 0) {
-      result->elements = malloc(result->num_elements*sizeof(int));
+    if (result->num_elements > 0) {
+      result->elements = calloc(result->num_elements, sizeof(int));
       if (!result->elements) {
 	fprintf(stderr,"Failure allocating list in Union function merge_lists- Exit!\n");
 	  exit(EXIT_FAILURE);
@@ -1151,7 +1151,7 @@ void write_tagging_tree(struct list_of_tagging_tree_node_pointers *master_list, 
   int volume_index,done,volume_iterate,process_iterate,current_volume,next_node_found,current_number_of_processes,history_iterate,hist_num;
 
   struct tagging_tree_node_struct *search_node;
-  struct tagging_tree_node_struct **kill_candidate;
+  struct tagging_tree_node_struct **kill_candidate = NULL;
   struct dynamic_history_list history_data; // Allocate the history list struct
   struct dynamic_history_list *history;     // Use this pointer in the algorithm
 
@@ -1249,7 +1249,7 @@ void write_tagging_tree(struct list_of_tagging_tree_node_pointers *master_list, 
           history->used_elements = 0;
 
           // end of tree, no new nodes
-          if (search_node->above == NULL) {
+          if (search_node->above == NULL || !kill_candidate) {
             done = 1;
           } else {
             // reset to the root of the tree
@@ -7090,7 +7090,7 @@ void generate_intersect_check_lists_experimental(struct pointer_to_1d_int_list *
       for (iterate=0;iterate<work_list.num_elements;iterate++) work_list.elements[iterate] = true_overlap_lists[volume_index]->elements[iterate];
 
     //2) remove parents of n (normal parent list, with masks)
-    for (iterate=work_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=work_list.num_elements;iterate-- > 0;) {
       if (on_int_list(*parents_lists[volume_index],work_list.elements[iterate]))
         remove_element_in_list_by_index(&work_list,iterate);
     }
@@ -7098,7 +7098,7 @@ void generate_intersect_check_lists_experimental(struct pointer_to_1d_int_list *
     //if (verbal) print_1d_int_list(work_list,"After 2)");
 
     //3) remove volumes that do not mask n and are true parents of n
-    for (iterate=work_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=work_list.num_elements;iterate-- > 0;) {
       if (on_int_list(Volumes[volume_index]->geometry.masked_by_list,work_list.elements[iterate]) == 0 && on_int_list(*true_parents_lists[volume_index],work_list.elements[iterate]))
         remove_element_in_list_by_index(&work_list,iterate);
     }
@@ -7106,7 +7106,7 @@ void generate_intersect_check_lists_experimental(struct pointer_to_1d_int_list *
     //if (verbal) print_1d_int_list(work_list,"After 3)");
 
     //4) remove volumes that are not masks and have lower priority than n
-    for (iterate=work_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=work_list.num_elements;iterate-- > 0;) {
       if (Volumes[work_list.elements[iterate]]->geometry.is_mask_volume == 0 && Volumes[work_list.elements[iterate]]->geometry.priority_value < Volumes[volume_index]->geometry.priority_value)
         remove_element_in_list_by_index(&work_list,iterate);
     }
@@ -7133,7 +7133,7 @@ void generate_intersect_check_lists_experimental(struct pointer_to_1d_int_list *
     }
 
     // Now the elements marked for removal can be removed without interfering in the operation
-    for (iterate=work_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=work_list.num_elements;iterate-- > 0;) {
       if (logic_list.elements[iterate] == 0) remove_element_in_list_by_index(&work_list,iterate);
     }
     free(logic_list.elements);
@@ -7152,7 +7152,7 @@ void generate_intersect_check_lists_experimental(struct pointer_to_1d_int_list *
     }
 
     //7) remove volumes on the mask_intersect_list whos masks does not overlap (standard overlap list) n
-    for (iterate=Volumes[volume_index]->geometry.mask_intersect_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=Volumes[volume_index]->geometry.mask_intersect_list.num_elements;iterate-- > 0;) {
       // Need to check if the volumes masking Volumes[volume_index]->geometry.mask_intersect_list.elements[iterate] overlaps with n
       masked_volume_index = Volumes[volume_index]->geometry.mask_intersect_list.elements[iterate];
 
@@ -7277,7 +7277,7 @@ void generate_destinations_lists_experimental(struct pointer_to_1d_int_list **tr
 
 
     // 2) Remove elements from n's intersection list
-    for (iterate=work_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=work_list.num_elements;iterate-- > 0;) {
       if (on_int_list(Volumes[volume_index]->geometry.intersect_check_list,work_list.elements[iterate]))
         remove_element_in_list_by_index(&work_list,iterate);
     }
@@ -7293,7 +7293,7 @@ void generate_destinations_lists_experimental(struct pointer_to_1d_int_list **tr
     }
 
     // 4) Remove elements from mask intersection list
-    for (iterate=work_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=work_list.num_elements;iterate-- > 0;) {
       if (on_int_list(Volumes[volume_index]->geometry.mask_intersect_list,work_list.elements[iterate]))
         remove_element_in_list_by_index(&work_list,iterate);
     }
@@ -7317,13 +7317,13 @@ void generate_destinations_lists_experimental(struct pointer_to_1d_int_list **tr
       remove_element_in_list_by_value(&work_list,true_grandparents_lists[volume_index]->elements[iterate]);
 
     // 8) Remove mask volumes
-    for (iterate=work_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=work_list.num_elements;iterate-- > 0;) {
       if (Volumes[work_list.elements[iterate]]->geometry.is_mask_volume == 1)
         remove_element_in_list_by_index(&work_list,iterate);
     }
 
     // 9) Remove true parents of n on the list that has other true parents of n on the list with higher priority
-    for (iterate=work_list.num_elements-1;iterate>-1;iterate--) {
+    for (iterate=work_list.num_elements;iterate-- > 0;) {
       if (on_int_list(*true_parents_lists[volume_index],work_list.elements[iterate])){
         // work_list.elements[iterate] is the volume index of a volume that is a true parent of n
         for (iterate2=0;iterate2<work_list.num_elements;iterate2++) {
@@ -7409,7 +7409,7 @@ void generate_destinations_list(int N_volume,struct Volume_struct **Volumes,stru
     // print_1d_int_list(overlap_list,string_output);
 
     // 2) remove all masks
-    for (iterate=overlap_list.num_elements-1;iterate > -1;iterate--) {
+    for (iterate=overlap_list.num_elements;iterate-- > 0;) {
         if (Volumes[overlap_list.elements[iterate]]->geometry.is_mask_volume == 1) {
             remove_element_in_list_by_index(&overlap_list,iterate);
         }
@@ -7820,7 +7820,7 @@ void generate_next_volume_list(struct Volume_struct **Volumes, int number_of_vol
         /* // This complication is taken into account by adding the mask_intersect list instead
         // It is possible that the next volume is still not on this list, as when masks are encountered the next volume can be a volume they mask.
         // For each on the list, add the volumes masked by that mask (do not iterate over this, as masks can not be masked regardless)
-        for (iterate=Volumes[volume_index]->geometry.next_volume_list.num_elements-1;iterate>-1;iterate--) {
+        for (iterate=Volumes[volume_index]->geometry.next_volume_list.num_elements;iterate-- > 0;) {
           if (Volumes[Volumes[volume_index]->geometry.next_volume_list.elements[iterate]]->geometry.is_mask_volume == 1) {
             for (mask_index=0;mask_index<Volumes[Volumes[volume_index]->geometry.next_volume_list.elements[iterate]]->geometry.mask_list.num_elements;mask_index++) {
               add_element_to_int_list(&Volumes[volume_index]->geometry.next_volume_list,Volumes[Volumes[volume_index]->geometry.next_volume_list.elements[iterate]]->geometry.mask_list.elements[mask_index]);
@@ -7830,7 +7830,7 @@ void generate_next_volume_list(struct Volume_struct **Volumes, int number_of_vol
         */
 
         // Remove mask volumes from the next volume list, as they never occur as current_volume, and thus just create dead branches that takes up memory
-        for (iterate=Volumes[volume_index]->geometry.next_volume_list.num_elements-1;iterate>-1;iterate--)
+        for (iterate=Volumes[volume_index]->geometry.next_volume_list.num_elements;iterate-- > 0;)
           if (Volumes[Volumes[volume_index]->geometry.next_volume_list.elements[iterate]]->geometry.is_mask_volume == 1)
             remove_element_in_list_by_index(&Volumes[volume_index]->geometry.next_volume_list,iterate);
 

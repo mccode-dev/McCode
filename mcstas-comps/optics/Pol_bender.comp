@@ -146,35 +146,35 @@ INITIALIZE
     /*if rUpTopData is set assume we'll be usning tabled data for all reflectivities*/
     if (Table_Read (&rTopUpTable, rTopUpData, 1) <= 0) {
       fprintf (stderr, "Pol_bender: %s: can not read file %s\n", NAME_CURRENT_COMP, rTopUpData);
-      exit (1);
+      exit (-1);
     }
     if (Table_Read (&rTopDownTable, rTopDownData, 1) <= 0) {
       fprintf (stderr, "Pol_bender: %s: can not read file %s\n", NAME_CURRENT_COMP, rTopDownData);
-      exit (1);
+      exit (-1);
     }
     if (Table_Read (&rBotUpTable, rBotUpData, 1) <= 0) {
       fprintf (stderr, "Pol_bender: %s: can not read file %s\n", NAME_CURRENT_COMP, rBotUpData);
-      exit (1);
+      exit (-1);
     }
     if (Table_Read (&rBotDownTable, rBotDownData, 1) <= 0) {
       fprintf (stderr, "Pol_bender: %s: can not read file %s\n", NAME_CURRENT_COMP, rBotDownData);
-      exit (1);
+      exit (-1);
     }
     if (Table_Read (&rLeftUpTable, rLeftUpData, 1) <= 0) {
       fprintf (stderr, "Pol_bender: %s: can not read file %s\n", NAME_CURRENT_COMP, rLeftUpData);
-      exit (1);
+      exit (-1);
     }
     if (Table_Read (&rLeftDownTable, rLeftDownData, 1) <= 0) {
       fprintf (stderr, "Pol_bender: %s: can not read file %s\n", NAME_CURRENT_COMP, rLeftDownData);
-      exit (1);
+      exit (-1);
     }
     if (Table_Read (&rRightUpTable, rRightUpData, 1) <= 0) {
       fprintf (stderr, "Pol_bender: %s: can not read file %s\n", NAME_CURRENT_COMP, rRightUpData);
-      exit (1);
+      exit (-1);
     }
     if (Table_Read (&rRightDownTable, rRightDownData, 1) <= 0) {
       fprintf (stderr, "Pol_bender: %s: can not read file %s\n", NAME_CURRENT_COMP, rRightDownData);
-      exit (1);
+      exit (-1);
     }
   }
   if ((xwidth <= 0) || (yheight <= 0) || (length <= 0) || (radius == 0)) {
@@ -182,12 +182,12 @@ INITIALIZE
              "Pol_bender: %s: NULL or negative length scale!\n"
              "ERROR      (xwidth,yheight,length, radius). Exiting\n",
              NAME_CURRENT_COMP);
-    exit (1);
+    exit (-1);
   }
 
   if (drawOption < 1 || drawOption > 3) {
     fprintf (stderr, "Pol_bender: %s: drawOption %i not supported. Exiting.\n", NAME_CURRENT_COMP, drawOption);
-    exit (1);
+    exit (-1);
   }
 
   if (mcgravitation) {
@@ -245,7 +245,7 @@ TRACE
   int nerr = 0;
 
   // Pol variables
-  double FN, FM, Rup, Rdown, weight;
+  double FN, FM, Rup = 0, Rdown = 0, weight;
 
   double Rleft;  /* radius of curvature of left mirror */
   double Rright; /* radius of curvature of right mirror */
@@ -280,6 +280,7 @@ TRACE
     Rright = absR + sign * whalf;
   }
 
+  int last = 0; /* surface of the last reflection: 1 inner side wall, 2 top, 3 bottom */
   for (;;) {
 
     double tLeft, tRight, tTop, tBot, tIn, tOut, tMirror;
@@ -313,26 +314,38 @@ TRACE
     }
 
     /* Choose appropriate reflection time */
-    tLeft = (t11 < tThreshold) ? t12 : t11;
-    tRight = (t21 < tThreshold) ? t22 : t21;
+    /* side walls: the entry of the inner cylinder, but not right after reflecting
+       off it (convex), or the exit of the outer one; 0 is no hit */
+    if (Rleft < Rright) {
+      tLeft = (last != 1 && t11 > 0) ? t11 : 0;
+      tRight = t22;
+    } else {
+      tRight = (last != 1 && t21 > 0) ? t21 : 0;
+      tLeft = t12;
+    }
+    /* top/bottom: not the plane just reflected off */
+    if (last == 2 || tTop <= 0)
+      tTop = 0;
+    if (last == 3 || tBot <= 0)
+      tBot = 0;
 
     /* Choose appropriate reflection time */
-    if (tTop > tThreshold && (tTop < tBot || tBot <= tThreshold))
+    if (tTop > 0 && (tTop < tBot || tBot <= 0))
       tUp = tTop;
     else
       tUp = tBot;
 
-    if (tLeft > tThreshold && (tLeft < tRight || tRight <= tThreshold))
+    if (tLeft > 0 && (tLeft < tRight || tRight <= 0))
       tSide = tLeft;
     else
       tSide = tRight;
 
-    if (tUp > tThreshold && (tUp < tSide || tSide <= tThreshold))
+    if (tUp > 0 && (tUp < tSide || tSide <= 0))
       time = tUp;
     else
       time = tSide;
 
-    if (time <= tThreshold) {
+    if (time <= 0) {
       nerr++;
       if (nerr < 10) {
         fprintf (stdout,
@@ -364,6 +377,7 @@ TRACE
         R = sign * Rleft;
       else
         R = sign * Rright;
+      last = ((time == tLeft) == (Rleft < Rright)) ? 1 : 0; /* 1: inner wall */
 
       phi = atan (vx / vz);       /* angle of neutron trajectory */
       alpha = asin (z / R);       /* angle of guide wall */
@@ -377,6 +391,7 @@ TRACE
     } else { /* Top or Bottom wall */
       theta = fabs (atan (vy / vz));
       vy = -vy;
+      last = (time == tTop) ? 2 : 3;
     }
 
     /* Now compute reflectivity. */
@@ -469,7 +484,7 @@ MCDISPLAY
   x1 = x2 = z1 = z2 = 0;
   const int n = 90;
   double* xplot = malloc (n * sizeof (double));
-  double* zplot = malloc (n * sizeof (double));
+  double* zplot = calloc (n, sizeof (double));
   int ns = 0;
   int j = 1;
   const double lengthOfGuide = sin (length / radius) * radius;
@@ -478,8 +493,10 @@ MCDISPLAY
   int nSlitsMax = nslit;
   int nMax = n;
 
-  if (lengthOfGuide <= 0)
-    exit (fprintf (stdout, "Pol_bender: %s: Negative guide length ! lengthOfGuide=%g\n", NAME_CURRENT_COMP, lengthOfGuide));
+  if (lengthOfGuide <= 0) {
+    fprintf (stderr, "Pol_bender: %s: Negative guide length ! lengthOfGuide=%g\n", NAME_CURRENT_COMP, lengthOfGuide);
+    exit (-1);
+  }
 
   if (drawOption == 2) {
 
