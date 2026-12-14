@@ -17,14 +17,29 @@
 * A Logger_nD (it INHERITs it, with all its parameters) that logs, at every
 * loss of weight in the components first..last, the weight captured in the
 * Ni (capture="Ni") or Ti (capture="Ti") layers of a supermirror coating
-* with m-value mvalue. This is the source of the gamma production in the
+* with m-value mvalue, or mleft/mright/mtop/mbottom per wall. This is the source of the gamma production in the
 * guide, e.g. for shielding estimates. The model is that of R. Kolevatov et
 * al. (see %L), ported from the McStas 2 Shielding_log_iterator_Ni_new and
 * Shielding_log_iterator_Ti_new components. It holds for borosilicate
 * substrates only.
 *
-* It always logs losses: absorb has no effect. mvalue is one value for all
-* logged components: log each guide section with its own logger.
+* It always logs losses: absorb has no effect.
+*
+* The wall is found from the change of velocity at the event, in the frame of
+* the logged component: mostly along -x is the left wall (+x), along +x the
+* right, along -y the top, along +y the bottom. Walls without their own value
+* use mvalue. The m-values are the same for all logged components, so log
+* each guide section with its own logger pair.
+*
+* Accuracy: the m at the hit is not known to the logger. A guide with
+* m-values per segment, e.g. Elliptic_guide_gravity with mvaluesleft etc., is
+* described by one mean m per wall. In ESS_BIFROST_shielding this puts Ti
+* capture about 9% low overall and about 18% low in its expanding ellipse; Ni
+* is barely affected. For a more detailed study:
+* 1. Cut long guides into more, shorter components, each with its own m and
+*    its own logger pair. At most 16 loggers per instrument (LOGGER_ND_MAX).
+* 2. Write a guide component that computes the Ni/Ti capture itself at each
+*    reflection, where it knows the m, and histograms it as a monitor does.
 *
 * The momentum transfer q is taken from the velocity before and after the
 * event (see direction in Logger_nD), so gravity bends it slightly.
@@ -34,6 +49,10 @@
 * %P
 * capture: [str] Coating layer: "Ni" or "Ti"
 * mvalue:  [1]   Coating m-value of the logged components
+* mleft:   [1]   m-value of the left (+x) walls, mvalue if negative
+* mright:  [1]   m-value of the right (-x) walls, mvalue if negative
+* mtop:    [1]   m-value of the top (+y) walls, mvalue if negative
+* mbottom: [1]   m-value of the bottom (-y) walls, mvalue if negative
 * m1thickness: [AA] Thickness of an m=1 coating, for Ni capture below Qc
 * first:   [str] First component to log, default the first of the instrument
 * last:    [str] Last component to log, default the last of the instrument
@@ -70,7 +89,8 @@
 *******************************************************************************/
 DEFINE COMPONENT Logger_nD_capture INHERIT Logger_nD
 
-SETTING PARAMETERS (string capture = "Ni", double mvalue = 0, double m1thickness = 1500)
+SETTING PARAMETERS (string capture = "Ni", double mvalue = 0, double mleft = -1, double mright = -1, double mtop = -1, double mbottom = -1,
+  double m1thickness = 1500)
 
 SHARE INHERIT Logger_nD EXTEND
 %{
@@ -78,9 +98,9 @@ SHARE INHERIT Logger_nD EXTEND
   #define LOGGER_ND_CAPTURE
   /* per logger, beside Logger_nD_list: 0 for a plain Logger_nD */
   struct Logger_nD_capture_data {
-    int kind; /* 1 Ni, 2 Ti */
-    double m;
-    double d1; /* m=1 coating thickness [AA] */
+    int kind;    /* 1 Ni, 2 Ti */
+    double m[4]; /* left, right, top, bottom */
+    double d1;   /* m=1 coating thickness [AA] */
   };
   struct Logger_nD_capture_data Logger_nD_capture_list[LOGGER_ND_MAX];
   #pragma acc declare create(Logger_nD_capture_list)
@@ -131,7 +151,9 @@ SHARE INHERIT Logger_nD EXTEND
       return w;
     double vx = _particle->vx, vy = _particle->vy, vz = _particle->vz;
     double dvx = vx - _particle->_vx0, dvy = vy - _particle->_vy0, dvz = vz - _particle->_vz0;
-    return Logger_nD_capture_weight (C->kind, C->m, C->d1, sqrt (vx * vx + vy * vy + vz * vz), V2Q * sqrt (dvx * dvx + dvy * dvy + dvz * dvz),
+    /* the wall from the change of velocity, which is along its normal */
+    int wall = fabs (dvx) > fabs (dvy) ? (dvx < 0 ? 0 : 1) : (dvy < 0 ? 2 : 3);
+    return Logger_nD_capture_weight (C->kind, C->m[wall], C->d1, sqrt (vx * vx + vy * vy + vz * vz), V2Q * sqrt (dvx * dvx + dvy * dvy + dvz * dvz),
                                      fmax (_particle->_p0, _particle->p), w);
   }
   #undef LOGGER_ND_WEIGHT
@@ -142,13 +164,18 @@ SHARE INHERIT Logger_nD EXTEND
 INITIALIZE INHERIT Logger_nD EXTEND
 %{
   int kind = !strcmp (capture, "Ni") ? 1 : (!strcmp (capture, "Ti") ? 2 : 0);
-  if (!kind || mvalue <= 0 || m1thickness <= 0) {
-    fprintf (stderr, "Logger_nD_capture: %s: capture=\"%s\" must be \"Ni\" or \"Ti\", mvalue and m1thickness >0\n", NAME_CURRENT_COMP, capture);
+  double mw[4] = { mleft, mright, mtop, mbottom };
+  for (int i = 0; i < 4; i++)
+    if (mw[i] < 0)
+      mw[i] = mvalue;
+  if (!kind || mw[0] <= 0 || mw[1] <= 0 || mw[2] <= 0 || mw[3] <= 0 || m1thickness <= 0) {
+    fprintf (stderr, "Logger_nD_capture: %s: capture=\"%s\" must be \"Ni\" or \"Ti\", m-values and m1thickness >0\n", NAME_CURRENT_COMP, capture);
     exit (-1);
   }
   L->mode = 1;
   Logger_nD_capture_list[idx].kind = kind;
-  Logger_nD_capture_list[idx].m = mvalue;
+  for (int i = 0; i < 4; i++)
+    Logger_nD_capture_list[idx].m[i] = mw[i];
   Logger_nD_capture_list[idx].d1 = m1thickness;
   #pragma acc update device(Logger_nD_list, Logger_nD_capture_list)
 %}
