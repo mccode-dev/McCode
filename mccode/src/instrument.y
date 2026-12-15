@@ -1489,9 +1489,8 @@ component: removable cpuonly split "COMPONENT" instname '=' instref
           comp->cpuonly = comp->def->flag_noacc;
         }
         comp->removable = $1;
-        ++comp_current_index;  /* Keep counting all declarations for COPY names. */
-        /* GROUP needs the final TRACE index, excluding dropped REMOVABLEs. */
-        comp->index = list_len(comp_instances_list) + 1;
+        ++comp_current_index;  /* Count all declarations for COPY names. */
+        comp->index = list_len(comp_instances_list) + 1;  /* Final TRACE index, excluding dropped REMOVABLEs. */
         
         if(comp->def != NULL)
         {

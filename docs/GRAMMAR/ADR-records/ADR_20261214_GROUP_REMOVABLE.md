@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -15,6 +15,7 @@ one component after the group for each earlier removal.
 
 Assign the one-based TRACE index from the number of already retained
 components in the parser. Only retained members set GROUP boundaries.
+A standalone instrument keeps its REMOVABLE components.
 Remove the redundant renumbering pass in the C generator. Keep the separate
 declaration count for automatically generated COPY names.
 
@@ -24,9 +25,4 @@ McStas and McXtrace use the same indices for component instances and GROUP
 boundaries in both TRACE layouts. No syntax changes. Recompile affected
 instruments; their simulated intensities can change.
 
-## Behaviour
-
-The first retained member marks group entry. Scattering resumes execution
-immediately after the last retained member. A ray that misses every member
-is absorbed there. A REMOVABLE component retained in a standalone instrument
-still counts normally.
+mccode-antlr already derives GROUP boundaries from the retained components.
