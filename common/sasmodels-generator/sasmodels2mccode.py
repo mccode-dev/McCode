@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""SAS constructor from sasmodels for McStas
+"""SAS constructor from sasmodels for McStas and McXtrace
 
-Requires one input argument, where necessary files are located.
-To work, it needs:
+Requires one input argument, the flavour (mcstas or mcxtrace).
+To work, it needs, next to this script:
     - models: folder from sasmodels/sasmodels/models ,
-    - other_models: any other models added by the user,
     - kernel_header.c: generic header file for all models.
-If there foldes and file are in the same standing folder together
-with sasmodels2mcstas.py, then run:
-    python sasmodels2mcstas.py .
+Run:
+    python sasmodels2mccode.py mcstas
+    python sasmodels2mccode.py mcxtrace
 
 This parser performs 3 main tasks, each in an independent method:
-    - generate_mcstas_models() : creates .c files for each model.
-    - generate_indiv_files(OUTPUT_DIR) creates .comp files for each model.
+    - generate_models() : creates .c files for each model.
+    - generate_indiv_files() creates .comp files for each model, and
+      copies them to <flavour>-comps/sasmodels.
     - generate_tests() creates test folder for each model.
 
 The vector input models core_multi_shell, rpa and onion compile but are
@@ -27,12 +27,195 @@ import shutil
 import subprocess
 
 # Define where to find everything needed.
-DATA_PATH = sys.argv[1]
+DATA_PATH = os.path.dirname(os.path.abspath(__file__))
 MODELS_PATH = os.path.join(DATA_PATH, "models")
-OTHER_MODELS_PATH = os.path.join(DATA_PATH, "other_models")
+
+# What differs between the McStas and McXtrace components and tests
+FLAVOURS = {
+    "mcstas": {
+        "name": "McStas",
+        "header": """\
+* McStas, neutron ray-tracing package
+*         Copyright (C) 1997-2008, All rights reserved
+*         Risoe National Laboratory, Roskilde, Denmark
+*         Institut Laue Langevin, Grenoble, France
+""",
+        "test_package": "McStas, neutron ray-tracing package",
+        "particle": "neutrons",
+        "phi": "phi",
+        "abs_var": "my_a_v",
+        "abs_init": "  my_a_v = model_abs*2200*100; /* Is not yet divided by v. 100: Convert barns -> fm^2 */\n",
+        "trace": """\
+  double t0, t1, vel, l_full, l, l_1, dt, d_phi, my_s;
+  double aim_x=0, aim_y=0, aim_z=1, axis_x, axis_y, axis_z;
+  double arg, tmp_vx, tmp_vy, tmp_vz, vout_x, vout_y, vout_z;
+  double f, solid_angle, vx_i, vy_i, vz_i, q, qx, qy, qz;
+  char intersect=0;
+
+  /* Intersection neutron trajectory / sample (sample surface) */
+  if (shape == 0){
+    intersect = cylinder_intersect(&t0, &t1, x, y, z, vx, vy, vz, R, yheight);}
+  else if (shape == 1){
+    intersect = box_intersect(&t0, &t1, x, y, z, vx, vy, vz, xwidth, yheight, zdepth);}
+  else if (shape == 2){
+    intersect = sphere_intersect(&t0, &t1, x, y, z, vx, vy, vz, R);}
+  if(intersect)
+  {
+    if(t0 < 0)
+      ABSORB;
+
+    /* Neutron enters at t=t0. */
+    vel = sqrt(vx*vx + vy*vy + vz*vz);
+    l_full = vel * (t1 - t0);          /* Length of full path through sample */
+    dt = rand01()*(t1 - t0) + t0;    /* Time of scattering */
+    PROP_DT(dt);                     /* Point of scattering */
+    l = vel*(dt-t0);                   /* Penetration in sample */
+
+    vx_i=vx;
+    vy_i=vy;
+    vz_i=vz;
+    if ((target_x || target_y || target_z)) {
+      aim_x = target_x-x;            /* Vector pointing at target (anal./det.) */
+      aim_y = target_y-y;
+      aim_z = target_z-z;
+    }
+    if(focus_aw && focus_ah) {
+      randvec_target_rect_angular(&vx, &vy, &vz, &solid_angle,
+        aim_x, aim_y, aim_z, focus_aw * DEG2RAD, focus_ah * DEG2RAD, ROT_A_CURRENT_COMP);
+    } else if(focus_xw && focus_yh) {
+      randvec_target_rect(&vx, &vy, &vz, &solid_angle,
+        aim_x, aim_y, aim_z, focus_xw, focus_yh, ROT_A_CURRENT_COMP);
+    } else {
+      randvec_target_circle(&vx, &vy, &vz, &solid_angle, aim_x, aim_y, aim_z, focus_r);
+    }
+    NORM(vx, vy, vz);
+    vx *= vel;
+    vy *= vel;
+    vz *= vel;
+    qx = V2K*(vx_i-vx);
+    qy = V2K*(vy_i-vy);
+    qz = V2K*(vz_i-vz);
+""",
+        "weight": "    l_1 = vel*t1;\n    p *= l_full*solid_angle*Iq_out*exp(-my_a_v*(l+l_1)/vel);",
+        "test_abs_doc": "* model_abs: [ ] Absorption cross section density at 2200 m/s.\n",
+        "test_abs_par": "      model_abs=0.0,\n",
+        "test_abs_arg": " model_abs=model_abs,",
+        "test_beam": """\
+COMPONENT source = Source_simple(
+    radius = 0.02, dist = 3, focus_xw = 0.01, focus_yh = 0.01,
+    lambda0 = lambda, dlambda = dlambda, flux = 1e10)
+  AT (0, 0, 0) RELATIVE arm
+
+COMPONENT coll1 = Slit(
+    radius = 0.005)
+  AT (0, 0, 3) RELATIVE arm
+
+COMPONENT coll2 = Slit(
+    radius = 0.005)
+  AT (0, 0, 6) RELATIVE arm
+
+""",
+    },
+    "mcxtrace": {
+        "name": "McXtrace",
+        "header": """\
+* McXtrace, X-ray tracing package
+*         Copyright, All rights reserved
+*         DTU Physics, Kgs. Lyngby, Denmark
+*         Synchrotron SOLEIL, Saint-Aubin, France
+""",
+        "test_package": "McXtrace, X ray-tracing package",
+        "particle": "X-rays",
+        "phi": "Phi",
+        "abs_var": "my_a_k",
+        "abs_init": "  /*TODO fix absorption*/\n  my_a_k = model_abs; /* assume absorption is given in 1/m */\n",
+        "trace": """\
+  double l0, l1, k, l_full, l, dl, d_Phi;
+  double aim_x=0, aim_y=0, aim_z=1, axis_x, axis_y, axis_z;
+  double f, solid_angle, kx_i, ky_i, kz_i, q, qx, qy, qz;
+  char intersect=0;
+
+  /* Intersection photon trajectory / sample (sample surface) */
+  if (shape == 0){
+    intersect = cylinder_intersect(&l0, &l1, x, y, z, kx, ky, kz, R, yheight);}
+  else if (shape == 1){
+    intersect = box_intersect(&l0, &l1, x, y, z, kx, ky, kz, xwidth, yheight, zdepth);}
+  else if (shape == 2){
+    intersect = sphere_intersect(&l0, &l1, x, y, z, kx, ky, kz, R);}
+  if(intersect)
+  {
+    if(l0 < 0)
+      ABSORB;
+
+    /* Photon enters at l0. */
+    k = sqrt(kx*kx + ky*ky + kz*kz);
+    l_full = (l1 - l0);          /* Length of full path through sample */
+    dl = rand01()*(l1 - l0) + l0;    /* Point of scattering */
+    PROP_DL(dl);                     /* Point of scattering */
+    l = (dl-l0);                   /* Penetration in sample */
+
+    kx_i=kx;
+    ky_i=ky;
+    kz_i=kz;
+    if ((target_x || target_y || target_z)) {
+      aim_x = target_x-x;            /* Vector pointing at target (anal./det.) */
+      aim_y = target_y-y;
+      aim_z = target_z-z;
+    }
+    if(focus_aw && focus_ah) {
+      randvec_target_rect_angular(&kx, &ky, &kz, &solid_angle,
+        aim_x, aim_y, aim_z, focus_aw * DEG2RAD, focus_ah * DEG2RAD, ROT_A_CURRENT_COMP);
+    } else if(focus_xw && focus_yh) {
+      randvec_target_rect(&kx, &ky, &kz, &solid_angle,
+        aim_x, aim_y, aim_z, focus_xw, focus_yh, ROT_A_CURRENT_COMP);
+    } else {
+      randvec_target_circle(&kx, &ky, &kz, &solid_angle, aim_x, aim_y, aim_z, focus_r);
+    }
+    NORM(kx, ky, kz);
+    kx *= k;
+    ky *= k;
+    kz *= k;
+    qx = (kx_i-kx);
+    qy = (ky_i-ky);
+    qz = (kz_i-kz);
+""",
+        "weight": "    \n    p *= l_full*solid_angle*Iq_out*exp(-my_a_k*(l+l1));\n",
+        "test_abs_doc": "",
+        "test_abs_par": "",
+        "test_abs_arg": "",
+        "test_beam": """\
+COMPONENT source = Source_flat(
+	xwidth = 0.0005,
+	yheight = 0.0005,
+	dist = 6, 
+	focus_yh = 0.0003, 
+	focus_xw = 0.0003,
+	lambda0 = lambda, 
+	dlambda = dlambda,
+    flux = 1e10)
+  AT (0, 0, 0) RELATIVE arm
+
+COMPONENT coll1 = Slit(
+    radius = 0.0005)
+  AT (0, 0, 3) RELATIVE arm
+
+COMPONENT coll2 = Slit(
+    radius = 0.0003)
+  AT (0, 0, 6) RELATIVE arm
+
+""",
+    },
+}
+
+if len(sys.argv) != 2 or sys.argv[1] not in FLAVOURS:
+    print("Usage: python sasmodels2mccode.py mcstas|mcxtrace")
+    sys.exit(-1)
+FLAVOUR = sys.argv[1]
+F = FLAVOURS[FLAVOUR]
 
 # Define where to output sasmodels and tests
-OUTPUT_DIR = "generated_mcstas_models"
+OUTPUT_DIR = f"generated_{FLAVOUR}_models"
+COMPS_DIR = os.path.join(DATA_PATH, "..", "..", f"{FLAVOUR}-comps", "sasmodels")
 append_to_save = "tests/test_"
 
 
@@ -111,11 +294,14 @@ def get_params(module_name):
     - param_vals: default values of parameters in SasView.
     - angle_vals: default values of orientational parameters in Sasview.
     - metadata: extra data from python file: range, description, units
-    - angle_meta: the same for the orientational parameters"""
-    module = importlib.import_module("models." + module_name)
-    if hasattr(module, "parameters"):
-        params = module.parameters
-    del module
+    - angle_meta: the same for the orientational parameters
+    - vol_names: names of the volume parameters, in the order in which
+      sasmodels passes them to form_volume()"""
+    params = importlib.import_module("models." + module_name).parameters
+    if module_name == "elliptical_cylinder":
+        # component parameter axis_ratio is named r_ratio
+        params = [["r_ratio"] + p[1:] if p[0] == "axis_ratio" else p
+                  for p in params]
     param_vals = []
     angle_vals = []
     metadata = []
@@ -131,7 +317,8 @@ def get_params(module_name):
             # Save general parameters
             param_vals.append((param_list[2], param_list[0]))
             metadata.append(meta)
-    return param_vals, angle_vals, metadata, angle_meta
+    vol_names = [p[0].split("[")[0] for p in params if p[4] == "volume"]
+    return param_vals, angle_vals, metadata, angle_meta, vol_names
 
 
 def search_functions(total_content):
@@ -153,22 +340,10 @@ def search_functions(total_content):
     return funcs, names
 
 
-def get_volume_params(module_name):
-    """Names of the volume parameters of the model (type "volume"), in the
-    order in which sasmodels passes them to form_volume()."""
-    module = importlib.import_module("models." + module_name)
-    names = [p[0].split("[")[0] for p in getattr(module, "parameters", [])
-             if p[4] == "volume"]
-    if module_name == "elliptical_cylinder":
-        # renamed component parameter, see generate_indiv_files()
-        names = ["r_ratio" if n == "axis_ratio" else n for n in names]
-    return names
-
-
 def suffix_helpers(code, model_name):
     """Suffix the model's own helper functions with the model name, since
     models share names such as outer_radius or _fq. The kernel functions
-    are renamed in generate_mcstas_models()."""
+    are renamed in generate_models()."""
     kernel = re.compile(r"(Fq|Iq|Iqac|Iqabc|form_volume|radius_\w+)$")
     defs = re.findall(r"^(?:static\s+)?(?:inline\s+)?(?:double|float|int|void)\s+(\w+)\s*\(", code, re.M)
     for name in set(defs):
@@ -177,7 +352,7 @@ def suffix_helpers(code, model_name):
     return code
 
 
-def generate_mcstas_models():
+def generate_models():
     """Main function, generates the .c files for each model."""
     model_status = {}
     for model_name in MODELS:
@@ -251,9 +426,9 @@ def generate_mcstas_models():
             if "radius_from_volume(" in code:
                 code = code.replace('radius_from_volume(', 'radius_from_volume_' + model_name + '(')
 
-            if not os.path.isdir("generated_mcstas_models"):
-                os.mkdir("generated_mcstas_models")
-            with open("_".join(["generated_mcstas_models/sas", fname]), "w") as f:
+            if not os.path.isdir(OUTPUT_DIR):
+                os.mkdir(OUTPUT_DIR)
+            with open(f"{OUTPUT_DIR}/sas_{fname}", "w") as f:
                 f.writelines(code)
                 f.writelines("\n\n")
             model_status[model_name] = status
@@ -261,8 +436,8 @@ def generate_mcstas_models():
 
 
 def generate_indiv_files():
-    """Main function. Creates the components for McStas using the .c
-    files generated with generate_mcstas_models()."""
+    """Main function. Creates the components using the .c
+    files generated with generate_models()."""
     # Common content to be added at the end
     final_content = """
     SCATTER;
@@ -285,20 +460,19 @@ MCDISPLAY
 END\n\n"""
 
     for i in range(len(MODELS)):
-        with open("generated_mcstas_models/sas_" + MODELS[i] + ".c", "r") as fcode:
+        with open(f"{OUTPUT_DIR}/sas_{MODELS[i]}.c", "r") as fcode:
             lines = fcode.readlines()
             total_content = "".join(lines)
             # As in sasmodels, I(q) is normalised by the volume of the
             # scattering material: shell_volume() for hollow models, else
             # form_volume(), of the volume parameters (if the model has these)
-            vol_pars = []
+            params, angles, metadata, angle_meta, vol_pars = get_params(MODELS[i])
             vol_func = f"form_volume_{MODELS[i]}"
             if f"shell_volume_{MODELS[i]}(" in total_content:
                 vol_func = f"shell_volume_{MODELS[i]}"
-            if f"{vol_func}(" in total_content:
-                vol_pars = get_volume_params(MODELS[i])
+            if f"{vol_func}(" not in total_content:
+                vol_pars = []
             _funcs, names = search_functions(total_content)
-            params, angles, metadata, angle_meta = get_params(MODELS[i])
 
             # Create function specific variables.
             content_func = {}
@@ -320,8 +494,6 @@ END\n\n"""
                 pd_condition = "    if ("
                 n_pd_params = 0
                 for (val, name), meta in zip(params, metadata):
-                    if MODELS[i] == "elliptical_cylinder" and name == "axis_ratio":
-                        name = "r_ratio"
                     # sasmodels vector name[n] -> McCode vector name
                     vec = "[" in name
                     name = name.split("[")[0]
@@ -353,7 +525,7 @@ END\n\n"""
                 pd_condition_ang = "    if ("
                 n_pd_angles = 0
                 if ftype in ["Iqac", "Iqabc"]:
-                    for angle, name, meta in zip(angles, ["theta", "phi", "Psi"], angle_meta):
+                    for angle, name, meta in zip(angles, ["theta", F["phi"], "Psi"], angle_meta):
                         content += f"* {name}: [deg] ({meta[0]}) {meta[1]}.\n"
                         content2 += f"      {name}={angle},\n"
                         func_param_str += f", {name}"
@@ -381,11 +553,7 @@ END\n\n"""
                     ftype
                 ] = f"""/*******************************************************************************
 *
-* McStas, neutron ray-tracing package
-*         Copyright (C) 1997-2008, All rights reserved
-*         Risoe National Laboratory, Roskilde, Denmark
-*         Institut Laue Langevin, Grenoble, France
-*
+{F['header']}*
 * Component: SasView_{MODELS[i]}{suffix}
 *
 * %Identification
@@ -450,13 +618,11 @@ SETTING PARAMETERS (\n"""
                             f"        vector {name}=" + "{" + f"{val}" + "},\n"
                         )
                     else:
-                        if MODELS[i] == "elliptical_cylinder" and name == "axis_ratio":
-                            name = "r_ratio"
                         content_func[ftype] += f"        {name}={val},\n"
                     func_param_str += f", {name}"
 
                 if ftype in ["Iqac", "Iqabc"]:
-                    for angle, name in zip(angles, ["theta", "phi", "Psi"]):
+                    for angle, name in zip(angles, ["theta", F["phi"], "Psi"]):
                         content_func[ftype] += f"        {name}={angle},\n"
                         func_param_str += f", {name}"
 
@@ -504,14 +670,14 @@ SETTING PARAMETERS (\n"""
     """
                 content_func[
                     ftype
-                ] += """DECLARE
-%{
+                ] += f"""DECLARE
+%{{
   double shape;
-  double my_a_v;
-%}
+  double {F['abs_var']};
+%}}
 
 INITIALIZE
-%{
+%{{
 shape=-1;  /* -1:no shape, 0:cyl, 1:box, 2:sphere  */
 if (xwidth && yheight && zdepth)
     shape=1;
@@ -526,76 +692,26 @@ if (xwidth && yheight && zdepth)
   /* now compute target coords if a component index is supplied */
   if (!target_index && !target_x && !target_y && !target_z) target_index=1;
   if (target_index)
-  {
+  {{
     Coords ToTarget;
     ToTarget = coords_sub(POS_A_COMP_INDEX(INDEX_CURRENT_COMP+target_index),POS_A_CURRENT_COMP);
     ToTarget = rot_apply(ROT_A_CURRENT_COMP, ToTarget);
     coords_get(ToTarget, &target_x, &target_y, &target_z);
-  }
+  }}
 
-  if (!(target_x || target_y || target_z)) {
+  if (!(target_x || target_y || target_z)) {{
     printf("SasView_model: %s: The target is not defined. Using direct beam (Z-axis).\\n",
       NAME_CURRENT_COMP);
     target_z=1;
-  }
+  }}
 
-  my_a_v = model_abs*2200*100; /* Is not yet divided by v. 100: Convert barns -> fm^2 */
-
-%}
+{F['abs_init']}
+%}}
 
 
 TRACE
-%{
-  double t0, t1, vel, l_full, l, l_1, dt, d_phi, my_s;
-  double aim_x=0, aim_y=0, aim_z=1, axis_x, axis_y, axis_z;
-  double arg, tmp_vx, tmp_vy, tmp_vz, vout_x, vout_y, vout_z;
-  double f, solid_angle, vx_i, vy_i, vz_i, q, qx, qy, qz;
-  char intersect=0;
-
-  /* Intersection neutron trajectory / sample (sample surface) */
-  if (shape == 0){
-    intersect = cylinder_intersect(&t0, &t1, x, y, z, vx, vy, vz, R, yheight);}
-  else if (shape == 1){
-    intersect = box_intersect(&t0, &t1, x, y, z, vx, vy, vz, xwidth, yheight, zdepth);}
-  else if (shape == 2){
-    intersect = sphere_intersect(&t0, &t1, x, y, z, vx, vy, vz, R);}
-  if(intersect)
-  {
-    if(t0 < 0)
-      ABSORB;
-
-    /* Neutron enters at t=t0. */
-    vel = sqrt(vx*vx + vy*vy + vz*vz);
-    l_full = vel * (t1 - t0);          /* Length of full path through sample */
-    dt = rand01()*(t1 - t0) + t0;    /* Time of scattering */
-    PROP_DT(dt);                     /* Point of scattering */
-    l = vel*(dt-t0);                   /* Penetration in sample */
-
-    vx_i=vx;
-    vy_i=vy;
-    vz_i=vz;
-    if ((target_x || target_y || target_z)) {
-      aim_x = target_x-x;            /* Vector pointing at target (anal./det.) */
-      aim_y = target_y-y;
-      aim_z = target_z-z;
-    }
-    if(focus_aw && focus_ah) {
-      randvec_target_rect_angular(&vx, &vy, &vz, &solid_angle,
-        aim_x, aim_y, aim_z, focus_aw * DEG2RAD, focus_ah * DEG2RAD, ROT_A_CURRENT_COMP);
-    } else if(focus_xw && focus_yh) {
-      randvec_target_rect(&vx, &vy, &vz, &solid_angle,
-        aim_x, aim_y, aim_z, focus_xw, focus_yh, ROT_A_CURRENT_COMP);
-    } else {
-      randvec_target_circle(&vx, &vy, &vz, &solid_angle, aim_x, aim_y, aim_z, focus_r);
-    }
-    NORM(vx, vy, vz);
-    vx *= vel;
-    vy *= vel;
-    vz *= vel;
-    qx = V2K*(vx_i-vx);
-    qy = V2K*(vy_i-vy);
-    qz = V2K*(vz_i-vz);
-    q = sqrt(qx*qx+qy*qy+qz*qz);
+%{{
+{F['trace']}    q = sqrt(qx*qx+qy*qy+qz*qz);
     \n"""
 
                 # include polidispersity
@@ -658,28 +774,28 @@ TRACE
                 elif ftype == "Iqac":
                     content_func[
                         ftype
-                    ] += """    double qab=0.0, qc=0.0;
+                    ] += f"""    double qab=0.0, qc=0.0;
     QACRotation rotation;
 
-    qac_rotation(&rotation, trace_theta, trace_phi, dtheta, dphi);
+    qac_rotation(&rotation, trace_theta, trace_{F['phi']}, dtheta, d{F['phi']});
     qac_apply(&rotation, qx, qy, &qab, &qc);
 """
                     func_param_str = func_param_str.replace(", theta,", "")
-                    func_param_str = func_param_str = func_param_str.replace("phi", "")
+                    func_param_str = func_param_str.replace(F["phi"], "")
                     content_func[
                         ftype
                     ] += f"    Iq_out = Iqac_{MODELS[i]}(qab, qc{func_param_str});\n"
                 elif ftype == "Iqabc":
                     content_func[
                         ftype
-                    ] += """    double qa=0.0, qb=0.0, qc=0.0;
+                    ] += f"""    double qa=0.0, qb=0.0, qc=0.0;
     QABCRotation rotation;
 
-    qabc_rotation(&rotation, trace_theta, trace_phi, trace_Psi, dtheta, dphi, dPsi);
+    qabc_rotation(&rotation, trace_theta, trace_{F['phi']}, trace_Psi, dtheta, d{F['phi']}, dPsi);
     qabc_apply(&rotation, qx, qy, &qa, &qb, &qc);
 """
                     func_param_str = func_param_str.replace(", theta,", "")
-                    func_param_str = func_param_str.replace("phi,", "")
+                    func_param_str = func_param_str.replace(F["phi"] + ",", "")
                     func_param_str = func_param_str.replace("Psi", "")
                     content_func[
                         ftype
@@ -692,11 +808,10 @@ TRACE
 
     float vol;
 {content_vol}
-    // Scale by 1.0E2 [SasView: 1/cm  ->   McStas: 1/m]
+    // Scale by 1.0E2 [SasView: 1/cm  ->   {F['name']}: 1/m]
     Iq_out = model_scale*Iq_out / vol * 1.0E2;
 
-    l_1 = vel*t1;
-    p *= l_full*solid_angle*Iq_out*exp(-my_a_v*(l+l_1)/vel);"""
+{F['weight']}"""
 
                 # Save functions
                 content_func[ftype] += final_content
@@ -715,7 +830,7 @@ def generate_tests():
     for i in range(len(MODELS)):
         content = f"""/*******************************************************************************
 *
-* McStas, neutron ray-tracing package
+* {F['test_package']}
 *         Copyright (C) 1997-2008, All rights reserved
 *         Risoe National Laboratory, Roskilde, Denmark
 *         Institut Laue Langevin, Grenoble, France
@@ -736,11 +851,11 @@ def generate_tests():
 * Very simple test instrument for the SasView_{MODELS[i]} component
 *
 * %Parameters\n"""
-        with open("generated_mcstas_models/sas_" + MODELS[i] + ".c", "r") as fcode:
+        with open(f"{OUTPUT_DIR}/sas_{MODELS[i]}.c", "r") as fcode:
             lines = fcode.readlines()
             total_content = "\n".join(lines)
             _funcs, names = search_functions(total_content)
-            params, angles, metadata, angle_meta = get_params(MODELS[i])
+            params, angles, metadata, angle_meta, _vol_pars = get_params(MODELS[i])
 
             found_funcs = [namesi for namesi in names if namesi != ""]
 
@@ -754,8 +869,6 @@ def generate_tests():
                 pd_init = ",\n"
                 pd_args = ", "
                 for (val, name), meta in zip(params, metadata):
-                    if MODELS[i] == "elliptical_cylinder" and name == "axis_ratio":
-                        name = "r_ratio"
                     # sasmodels vector name[n] -> McCode vector name
                     vec = "[" in name
                     name = name.split("[")[0]
@@ -777,7 +890,7 @@ def generate_tests():
                 content2 += "\n"
                 pd_angles = []
                 if ftype in ["Iqac", "Iqabc"]:
-                    for angle, name, meta in zip(angles, ["theta", "phi", "Psi"], angle_meta):
+                    for angle, name, meta in zip(angles, ["theta", F["phi"], "Psi"], angle_meta):
                         content_func[ftype] += f"* {name}: ({meta[0]}) {meta[1]}.\n"
                         content2 += f"      {name}={angle},\n"
                         func_param_str += f"{name}={name}, "
@@ -791,10 +904,9 @@ def generate_tests():
                 pd_args = pd_args[:-2]
                 content_func[
                     ftype
-                ] += f"""* lambda: [AA]   Mean wavelength of neutrons.
-* dlambda: [AA]  Wavelength spread of neutrons.
-* model_abs: [ ] Absorption cross section density at 2200 m/s.
-* model_scale: [ ] Global scale factor for scattering kernel. For systems without inter-particle interference, the form factors can be related to the scattering intensity by the particle volume fraction.
+                ] += f"""* lambda: [AA]   Mean wavelength of {F['particle']}.
+* dlambda: [AA]  Wavelength spread of {F['particle']}.
+{F['test_abs_doc']}* model_scale: [ ] Global scale factor for scattering kernel. For systems without inter-particle interference, the form factors can be related to the scattering intensity by the particle volume fraction.
 * xwidth: [m] ([-inf, inf]) Horiz. dimension of sample, as a width.
 * yheight: [m] ([-inf, inf]) vert . dimension of sample, as a height for cylinder/box
 * zdepth: [m] ([-inf, inf]) depth of sample
@@ -819,8 +931,7 @@ DEFINE INSTRUMENT test_SasView_{MODELS[i]}(
 
 {content2}
       model_scale=1.0,
-      model_abs=0.0,
-      xwidth=0.01,
+{F['test_abs_par']}      xwidth=0.01,
       yheight=0.01,
       zdepth=0.005,
       R=0,
@@ -853,20 +964,7 @@ COMPONENT a1 = Progress_bar()
 COMPONENT arm = Arm(
     )
   AT (0, 0, 0) ABSOLUTE
-COMPONENT source = Source_simple(
-    radius = 0.02, dist = 3, focus_xw = 0.01, focus_yh = 0.01,
-    lambda0 = lambda, dlambda = dlambda, flux = 1e10)
-  AT (0, 0, 0) RELATIVE arm
-
-COMPONENT coll1 = Slit(
-    radius = 0.005)
-  AT (0, 0, 3) RELATIVE arm
-
-COMPONENT coll2 = Slit(
-    radius = 0.005)
-  AT (0, 0, 6) RELATIVE arm
-
-COMPONENT sample_arm = Arm()
+{F['test_beam']}COMPONENT sample_arm = Arm()
 AT (0,0,target_z) RELATIVE coll2
 
 """
@@ -883,7 +981,7 @@ AT (0,0,target_z) RELATIVE coll2
                 ] += f"""
 SPLIT COMPONENT sample = SasView_{MODELS[i]}{suffix}(
         {func_param_str}
-        model_scale=model_scale, model_abs=model_abs, xwidth=xwidth,
+        model_scale=model_scale,{F['test_abs_arg']} xwidth=xwidth,
         yheight=yheight, zdepth=zdepth, R=R, target_x=target_x,
         target_y=target_y, target_z=target_z, target_index=target_index,
         focus_xw=focus_xw, focus_yh=focus_yh, focus_aw=focus_aw, focus_ah=focus_ah,focus_r=focus_r{pd_args})
@@ -938,10 +1036,12 @@ def format_comps():
     for fname in os.listdir("indiv_comps"):
         if fname.endswith(".orig"):
             os.remove(os.path.join("indiv_comps", fname))
+        else:
+            shutil.copy2(os.path.join("indiv_comps", fname), COMPS_DIR)
 
 
 def main():
-    _model_status = generate_mcstas_models()
+    _model_status = generate_models()
     print(_model_status)
     generate_indiv_files()
     format_comps()
