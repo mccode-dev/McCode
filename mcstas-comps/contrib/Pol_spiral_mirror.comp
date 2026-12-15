@@ -101,23 +101,54 @@ SHARE
     return log (sqrt (yp * yp + zp * zp) / a) - b * atan2 (yp, zp);
   }
 
-  /* Time in [t0,t1] when the trajectory crosses the shifted spiral, -1 if it does not */
+  /* pol_spiral_F along the trajectory at time t */
+  #pragma acc routine seq
+  double
+  pol_spiral_Ft (double t, double y, double z, double vy, double vz, double gy, double gz, double a, double b, double yoff, double s, double zf) {
+    return pol_spiral_F (y + vy * t + 0.5 * gy * t * t, z + vz * t + 0.5 * gz * t * t, a, b, yoff, s, zf);
+  }
+
+  /* First time in [t0,t1] when the trajectory crosses the shifted spiral, -1 if it does not.
+     F < c is convex over the mirror angle, so F has one minimum along a straight ray: when both ends
+     are outside, a ray crossing twice is bracketed at that minimum. ponytail: gravity bends the ray
+     slightly, ignored here */
   #pragma acc routine seq
   double
   pol_spiral_hit (double y, double z, double vy, double vz, double gy, double gz, double t0, double t1, double a, double b, double yoff, double s, double zf) {
-    double f0 = pol_spiral_F (y + vy * t0 + 0.5 * gy * t0 * t0, z + vz * t0 + 0.5 * gz * t0 * t0, a, b, yoff, s, zf);
-    double f1 = pol_spiral_F (y + vy * t1 + 0.5 * gy * t1 * t1, z + vz * t1 + 0.5 * gz * t1 * t1, a, b, yoff, s, zf);
+    double f0 = pol_spiral_Ft (t0, y, z, vy, vz, gy, gz, a, b, yoff, s, zf);
+    double f1 = pol_spiral_Ft (t1, y, z, vy, vz, gy, gz, a, b, yoff, s, zf);
     int i;
-    if (t1 <= t0 || (f0 > 0) == (f1 > 0))
+    if (t1 <= t0)
+      return -1;
+    if (f0 > 0 && f1 > 0) {
+      double l = t0, u = t1;
+      for (i = 0; i < 60; i++) { /* ternary search for the minimum */
+        double tl = l + (u - l) / 3, tu = u - (u - l) / 3;
+        if (pol_spiral_Ft (tl, y, z, vy, vz, gy, gz, a, b, yoff, s, zf) < pol_spiral_Ft (tu, y, z, vy, vz, gy, gz, a, b, yoff, s, zf))
+          u = tu;
+        else
+          l = tl;
+      }
+      t1 = 0.5 * (l + u);
+      f1 = pol_spiral_Ft (t1, y, z, vy, vz, gy, gz, a, b, yoff, s, zf);
+    }
+    if ((f0 > 0) == (f1 > 0))
       return -1;
     for (i = 0; i < 60; i++) {
       double tm = 0.5 * (t0 + t1);
-      if ((pol_spiral_F (y + vy * tm + 0.5 * gy * tm * tm, z + vz * tm + 0.5 * gz * tm * tm, a, b, yoff, s, zf) > 0) == (f0 > 0))
+      if ((pol_spiral_Ft (tm, y, z, vy, vz, gy, gz, a, b, yoff, s, zf) > 0) == (f0 > 0))
         t0 = tm;
       else
         t1 = tm;
     }
     return 0.5 * (t0 + t1);
+  }
+
+  /* Half width in x at distance u from the focal point along the axis */
+  #pragma acc routine seq
+  double
+  pol_spiral_halfw (double u, double h1, double h2, double zmin, double length) {
+    return 0.5 * (h1 + (h2 - h1) * (u - zmin) / length);
   }
 
   /* Unit normal (0,ny,nz) of the shifted spiral at (y,z) */
@@ -248,7 +279,7 @@ TRACE
       break;
     }
     PROP_DT (t1);
-    if (fabs (x) > 0.5 * (h1 + (h2 - h1) * (sp_s * (z - zf) - zmin) / length)) {
+    if (fabs (x) > pol_spiral_halfw (sp_s * (z - zf), h1, h2, zmin, length)) {
       if (abs_out)
         ABSORB;
       break;
@@ -294,7 +325,7 @@ TRACE
     }
     PROP_DT (t2);
     p *= exp (-T_loss * t2);
-    if (fabs (x) > 0.5 * (h1 + (h2 - h1) * (sp_s * (z - zf) - zmin) / length)) {
+    if (fabs (x) > pol_spiral_halfw (sp_s * (z - zf), h1, h2, zmin, length)) {
       if (abs_out)
         ABSORB;
       break;
@@ -329,7 +360,7 @@ MCDISPLAY
     double yoff = k * off, y0 = 0, z0 = 0, w0 = 0;
     for (i = 0; i <= 20; i++) {
       double th = delta_theta * (i / 20.0 - 0.5), r = sp_a * exp (sp_b * th);
-      double y1 = r * sin (th) + yoff, z1 = zf + sp_s * r * cos (th), w1 = 0.5 * (h1 + (h2 - h1) * (r * cos (th) - zmin) / length);
+      double y1 = r * sin (th) + yoff, z1 = zf + sp_s * r * cos (th), w1 = pol_spiral_halfw (r * cos (th), h1, h2, zmin, length);
       if (i > 0) {
         line (-w0, y0, z0, -w1, y1, z1);
         line (w0, y0, z0, w1, y1, z1);
