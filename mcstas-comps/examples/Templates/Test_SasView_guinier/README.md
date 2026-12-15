@@ -17,7 +17,7 @@ Very simple test instrument for the SasView_guinier component
 
 ## Examples
 
-- **Test: model_scale=1 Detector: detector_I=0.445598**
+- **Test: model_scale=1 Detector: detector_I=5.59955**
 
 ## Input parameters
 
