@@ -153,37 +153,16 @@ def search_functions(total_content):
     return funcs, names
 
 
-def __getFormVolumeSign(text):
-    """Retrieve the FormVolume function from the C file."""
-    # get all cases covered
-    define_str_ver1 = r"#define\s+VOLUME_PARAMETER_DECLARATIONS\s+([\w\s,]*\n)"
-    sign_str = r"\w+\s+form_volume\(([\w\s,]*)\)"
-    sign_str_2 = r"\w+\s+form_volume\(([\w\s,\[\]]*)\)"
-
-    # NOTE: sometimes VOLUME_PARAMETER_DECLARATIONS turns out "void"
-
-    # logics to extract signature
-    m = re.search(define_str_ver1, text)
-    if m:
-        # entire non-q sign is contained in the define
-        sign = re.sub("\\s+", " ", m.group(1))
-        sign = sign.strip(" ")
-        return sign
-    else:
-        # entire sign is contained in the function declaration
-        m = re.search(sign_str, text)
-        if not m:
-            m = re.search(sign_str_2, text)
-        if m:
-            sign = re.sub("\\s+", " ", m.group(1))
-            sign = sign.strip(" ")
-            sign = re.sub("float", "", sign)
-            sign = re.sub("double", "", sign)
-            sign = re.sub("\\s+", " ", sign)
-            Hint = sign.replace(" ", "").split(",")
-            return Hint
-        else:
-            return []
+def get_volume_params(module_name):
+    """Names of the volume parameters of the model (type "volume"), in the
+    order in which sasmodels passes them to form_volume()."""
+    module = importlib.import_module("models." + module_name)
+    names = [p[0].split("[")[0] for p in getattr(module, "parameters", [])
+             if p[4] == "volume"]
+    if module_name == "elliptical_cylinder":
+        # renamed component parameter, see generate_indiv_files()
+        names = ["r_ratio" if n == "axis_ratio" else n for n in names]
+    return names
 
 
 def suffix_helpers(code, model_name):
@@ -309,7 +288,15 @@ END\n\n"""
         with open("generated_mcstas_models/sas_" + MODELS[i] + ".c", "r") as fcode:
             lines = fcode.readlines()
             total_content = "".join(lines)
-            vol_pars = __getFormVolumeSign(total_content)
+            # As in sasmodels, I(q) is normalised by the volume of the
+            # scattering material: shell_volume() for hollow models, else
+            # form_volume(), of the volume parameters (if the model has these)
+            vol_pars = []
+            vol_func = f"form_volume_{MODELS[i]}"
+            if f"shell_volume_{MODELS[i]}(" in total_content:
+                vol_func = f"shell_volume_{MODELS[i]}"
+            if f"{vol_func}(" in total_content:
+                vol_pars = get_volume_params(MODELS[i])
             _funcs, names = search_functions(total_content)
             params, angles, metadata, angle_meta = get_params(MODELS[i])
 
@@ -473,23 +460,9 @@ SETTING PARAMETERS (\n"""
                         content_func[ftype] += f"        {name}={angle},\n"
                         func_param_str += f", {name}"
 
-                vol_par_str = []
-
-                for vol_par in vol_pars:
-                    # Solve specific cases
-                    if "[]" in vol_par:
-                        vol_par = vol_par.replace("[]", "")
-                    if "fp_" == vol_par[:3]:
-                        vol_par = vol_par.replace("fp_", "")
-                    if vol_par == "r_minor":
-                        vol_par = "R"
-
-                    if vol_par != "void":
-                        vol_par_str.append(f"{vol_par}")
-
-                if len(vol_par_str) > 0:
-                    vol_par_str = ", ".join(vol_par_str)
-                    content_vol = f"    vol = form_volume_{MODELS[i]}({vol_par_str});\n"
+                if len(vol_pars) > 0:
+                    vol_par_str = ", ".join(vol_pars)
+                    content_vol = f"    vol = {vol_func}({vol_par_str});\n"
                 else:
                     content_vol = "    vol = 1;\n"
 
@@ -723,7 +696,7 @@ TRACE
     Iq_out = model_scale*Iq_out / vol * 1.0E2;
 
     l_1 = vel*t1;
-    p *= l_full*solid_angle/(4*PI)*Iq_out*exp(-my_a_v*(l+l_1)/vel);"""
+    p *= l_full*solid_angle*Iq_out*exp(-my_a_v*(l+l_1)/vel);"""
 
                 # Save functions
                 content_func[ftype] += final_content
