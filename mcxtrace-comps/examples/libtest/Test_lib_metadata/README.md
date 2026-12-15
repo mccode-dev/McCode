@@ -21,7 +21,7 @@ Tests: mccode-dev/McCode#3180
 
 ## Examples
 
-- **Test: Ncount=10 Detector: PSD_I=10**
+- **Test: Ncount=1000 Detector: PSD_I=1000**
 
 ## Input parameters
 
@@ -29,7 +29,7 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| Ncount | 1 | Number of particles | 10 |
+| Ncount | 1 | Number of particles | 1000 |
 
 ## Links
 

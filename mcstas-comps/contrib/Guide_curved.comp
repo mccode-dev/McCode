@@ -86,29 +86,32 @@ TRACE
   if (x <= -whalf || x >= whalf || y <= -hhalf || y >= hhalf)
     ABSORB;
   SCATTER;
+  int after_inner = 0; /* last reflection was off the inner wall */
   for (;;) {
     double par[] = { R0, Qc, alpha, m, W };
     /* Find itersection points of neutron with inside and outside guide walls.
        A missed wall leaves its times at 0, i.e. no hit. */
     t11 = t12 = t21 = t22 = 0;
     ii = cylinder_intersect (&t11, &t12, x - curvature, y, z, vx, vy, vz, R1, h1);
-    ii = cylinder_intersect (&t21, &t22, x - curvature, y, z, vx, vy, vz, R2, h1);
+    ii = cylinder_intersect (&t21, &t22, x - curvature, y, z, vx, vy, vz, R2, h1); /* ii: outer cylinder */
 
-    /* Choose appropriate reflection time */
-    time1 = (t11 < 1e-7) ? t12 : t11;
-    time2 = (t21 < 1e-7) ? t22 : t21;
-    time = (time1 < 1e-7 || time2 < time1) ? time2 : time1;
+    /* Choose appropriate reflection time: the entry of the inner cylinder, but
+       not right after reflecting off it (convex), or the exit of the outer one */
+    time1 = (!after_inner && t11 > 0) ? t11 : 0;
+    time2 = t22;
+    time = (time1 > 0 && time1 < time2) ? time1 : time2;
 
     /* Has neutron left the guide? */
     endtime = (z_off - z) / vz;
-    if (time > endtime || time <= 1e-7)
+    if (time > endtime || time <= 0)
       break;
 
     PROP_DT (time);
 
     /* Find reflection surface */
     R = (time == time1) ? R1 : R2;
-    i_bounce = (fabs (y - hhalf) < 1e-7 || fabs (y + hhalf) < 1e-7) ? 2 : 1;
+    i_bounce = (time == time2 && (ii & (8 | 16))) ? 2 : 1; /* outer exit at a cap */
+    after_inner = (i_bounce == 1 && R == R1);
     switch (i_bounce) {
     case 1:                          /* Inside or Outside wall */
       phi = atan (vx / vz);          /* angle of neutron trajectory */
