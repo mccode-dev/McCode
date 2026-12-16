@@ -8,7 +8,8 @@
 * Library: share/dispersion-roots-lib.c
 *
 * %Identification
-* Written by: Henrik Jacobsen
+* Written by: Henrik Jacobsen, refined by Daniel Lomholt Christensen.
+* Based on the work by Kim Lefmann and subsequently Anders Komar Ravn.
 * Date: December 2026
 * Origin: ESS
 *
