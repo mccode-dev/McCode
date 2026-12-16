@@ -2245,11 +2245,19 @@ int cogen_rt_funnel(struct instr_def *instr)
   coutf("");
   coutf("  // create particles struct and pointer arrays (same memory used by all batches)");
   coutf("  _class_particle* particles = malloc(gpu_innerloop*sizeof(_class_particle));");
-  coutf("  _class_particle* pbuffer = malloc(gpu_innerloop*sizeof(_class_particle));");
-  coutf("  if (!particles || !pbuffer) {");
+  coutf("  if (!particles) {");
   coutf("    fprintf(stderr, \"Error: cannot allocate %%llu particles (raytrace_all_funnel). Use a smaller --gpu_innerloop.\\n\", gpu_innerloop);");
-  coutf("    exit(1);");
+  coutf("    exit(-1);");
   coutf("  }");
+  // one buffer per SPLIT keeps the rays that arrive there
+  liter = list_iterate(instr->complist);
+  while((comp = list_next(liter)) != NULL) {
+    if (comp->split) {
+      coutf("  _class_particle* split_save_%s = malloc(gpu_innerloop*sizeof(_class_particle));", comp->name);
+      coutf("  if (!split_save_%s) { fprintf(stderr, \"Error: cannot allocate SPLIT buffer (raytrace_all_funnel). Use a smaller --gpu_innerloop.\\n\"); exit(-1); }", comp->name);
+    }
+  }
+  list_iterate_end(liter);
   coutf("  long livebatchsize = gpu_innerloop;");
   coutf("");
 
@@ -2286,6 +2294,7 @@ int cogen_rt_funnel(struct instr_def *instr)
   int cpuonly_last=-1;
   int first=1;
   int do_split=0;
+  int split_rounds=0; // SPLIT round loops opened, closed at the end of the batch
   liter = list_iterate(instr->complist);
   // iterate component list
   while((comp = list_next(liter)) != NULL) {
@@ -2300,11 +2309,17 @@ int cogen_rt_funnel(struct instr_def *instr)
     if (!first && ((comp->cpuonly != cpuonly_last) || comp->split)) { // Terminate loop if we are shifting between processing units
       coutf("    }");
       if (comp->split) {
+        char *exp=exp_tostring(comp->split);
         coutf("");
-        coutf("    // SPLIT with available livebatchsize ");
-        coutf("    long mult_%s;",comp->name);
-        coutf("    livebatchsize = sort_absorb_last(particles, pbuffer, livebatchsize, gpu_innerloop, 1, &mult_%s);",comp->name);
-        coutf("    //printf(\"livebatchsize: %cld, split: %cld\\n\",  livebatchsize, mult);", '%', '%');
+        coutf("    // SPLIT %s: exactly SplitS copies of each live ray, in rounds that fit the buffer", exp);
+        coutf("    long split_L_%s = funnel_compact(particles, split_save_%s, livebatchsize, gpu_innerloop);", comp->name, comp->name);
+        coutf("    long SplitS_%s = %s; // evaluated once per batch: must not depend on the ray", comp->name, exp);
+        coutf("    for (long split_done_%s = 0; split_L_%s > 0 && split_done_%s < SplitS_%s; split_done_%s += gpu_innerloop / split_L_%s) {",
+              comp->name, comp->name, comp->name, comp->name, comp->name, comp->name);
+        coutf("    livebatchsize = funnel_split_expand(particles, split_save_%s, split_L_%s, split_done_%s, SplitS_%s, gpu_innerloop);",
+              comp->name, comp->name, comp->name, comp->name);
+        split_rounds++;
+        str_free(exp);
       }
       if (comp->split) {
         printf("-> SPLIT within buffer at component %s\n",comp->name);
@@ -2380,18 +2395,31 @@ int cogen_rt_funnel(struct instr_def *instr)
     }
     coutf("        _particle->_index++;");
     coutf("      }");
+    if (!comp->cpuonly) { // -DFUNNEL_KBREAK=N: start a new kernel after every N-th component
+      coutf("#if defined(FUNNEL_KBREAK) && (%i %% FUNNEL_KBREAK) == 0", comp->index);
+      coutf("    }");
+      coutf("    #pragma acc parallel loop present(particles[0:livebatchsize])");
+      coutf("    for (unsigned long pidx=0 ; pidx < livebatchsize ; pidx++) {");
+      coutf("      _class_particle* _particle = &particles[pidx];");
+      coutf("      _class_particle _particle_save;");
+      coutf("#endif");
+    }
     first=0;
     cpuonly_last = comp->cpuonly;
   } /* end while comp list (case) */
   coutf("");
   coutf("    }");
-  cout( "");
   list_iterate_end(liter);
+  for (i = 0; i < split_rounds; i++) coutf("    } // SPLIT rounds");
+  cout( "");
 
   coutf("  } // outer loop / particle batches");
   cout( "");
   coutf("  free(particles);");
-  coutf("  free(pbuffer);");
+  liter = list_iterate(instr->complist);
+  while((comp = list_next(liter)) != NULL)
+    if (comp->split) coutf("  free(split_save_%s);", comp->name);
+  list_iterate_end(liter);
   cout( "");
   coutf("  printf(\"\\n\");");
   coutf("  // if on GPU and mcdotrace just exit");
