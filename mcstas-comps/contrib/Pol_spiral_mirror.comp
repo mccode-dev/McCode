@@ -32,7 +32,10 @@
 * weight is reduced by exp(-T_loss t), with t the time spent in the
 * substrate, which is the 1/v law of absorption. At the second surface the
 * neutron is refracted out; with both_coated it can first be reflected there,
-* using the reflectivities of the first surface. The magnetic field, and
+* using the reflectivities of the first surface. The way out through the
+* first surface is then applied at once: the neutron gets the absorption of
+* the way back, passes the coating with spin-dependent probability and is
+* refracted out, or is absorbed if reflected again. The magnetic field, and
 * hence the spin quantisation axis, is along x.
 *
 * The variable nRefracted is 1 after a neutron was transmitted through the
@@ -48,8 +51,10 @@
 *
 * %BUGS
 * Neutrons are assumed to meet the coated upstream-facing surface first.
-* A neutron reflected at the second surface leaves the component inside the
-* substrate. The second surface uses the reflectivities of the first.
+* A neutron reflected at the second surface leaves the component at that
+* surface; its way out uses the time and reflectivities of the way in, and a
+* neutron reflected again at the first surface is absorbed instead of followed.
+* Both surfaces use the reflectivities of the first crossing.
 *
 * %P
 * INPUT PARAMETERS:
@@ -339,7 +344,10 @@ TRACE
       double vn = vy * ny + vz * nz;
       vy -= 2 * vn * ny;
       vz -= 2 * vn * nz;
-      break;
+      /* Way out through the first surface, applied here from this trace: absorption, coating, refraction */
+      p *= exp (-T_loss * t2);
+      if (pol_spiral_reflects (Rup, Rdown, &sx, &sy, &sz, _particle))
+        ABSORB; /* ponytail: further bounces inside the substrate are not followed */
     }
     pol_spiral_refract (&vx, &vy, &vz, ny, nz, 1 / n2); /* out of the substrate, never fails */
   } while (0);
