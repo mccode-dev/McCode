@@ -32,6 +32,10 @@ Copies have weight `p/N`. Copy 0 keeps its random state; copy j > 0 is reseeded
 from that state and j. A ray's copies are therefore independent of the buffer
 size and of the order that atomic compaction leaves.
 
+Each FUNNEL kernel holds its ray in a thread-local copy, as the default loop
+does, and writes it back to the buffer at the end. Before, every access went
+through the buffer in global memory.
+
 `-DFUNNEL_KBREAK=N` starts a new kernel after every N-th GPU component. It is
 off by default.
 
@@ -58,6 +62,7 @@ without `-DFUNNEL_KBREAK=1`. The prototype agreed with the default loop over
 seed scans (BNL_H8 64 seeds +0.75σ, PSI_DMC 16 seeds −0.3σ) and on GH200 (event
 counts to four digits, intensities within 1.2σ). There, with atomic compaction,
 FUNNEL was 6.8× faster than the default loop on BNL_H8 and 2.7× on PSI_DMC, for
-the same statistics.
+the same statistics. The thread-local copy gave identical results there and
+raised this to 8.9× and 3.05×; it was nowhere slower.
 
 Not yet run on GPU from this branch.

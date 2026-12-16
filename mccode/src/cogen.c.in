@@ -2307,6 +2307,7 @@ int cogen_rt_funnel(struct instr_def *instr)
     }
 
     if (!first && ((comp->cpuonly != cpuonly_last) || comp->split)) { // Terminate loop if we are shifting between processing units
+      coutf("      particles[pidx] = _particle_local;");
       coutf("    }");
       if (comp->split) {
         char *exp=exp_tostring(comp->split);
@@ -2340,7 +2341,8 @@ int cogen_rt_funnel(struct instr_def *instr)
 	coutf("    #endif");
       }
       coutf("    for (unsigned long pidx=0 ; pidx < livebatchsize ; pidx++) {");
-      coutf("      _class_particle* _particle = &particles[pidx];");
+      coutf("      _class_particle _particle_local = particles[pidx]; // thread-local during the kernel, as in the default loop");
+      coutf("      _class_particle* _particle = &_particle_local;");
       coutf("      _class_particle _particle_save;");
     }
     coutf("");
@@ -2397,10 +2399,12 @@ int cogen_rt_funnel(struct instr_def *instr)
     coutf("      }");
     if (!comp->cpuonly) { // -DFUNNEL_KBREAK=N: start a new kernel after every N-th component
       coutf("#if defined(FUNNEL_KBREAK) && (%i %% FUNNEL_KBREAK) == 0", comp->index);
+      coutf("      particles[pidx] = _particle_local;");
       coutf("    }");
       coutf("    #pragma acc parallel loop present(particles[0:livebatchsize])");
       coutf("    for (unsigned long pidx=0 ; pidx < livebatchsize ; pidx++) {");
-      coutf("      _class_particle* _particle = &particles[pidx];");
+      coutf("      _class_particle _particle_local = particles[pidx];");
+      coutf("      _class_particle* _particle = &_particle_local;");
       coutf("      _class_particle _particle_save;");
       coutf("#endif");
     }
@@ -2408,6 +2412,7 @@ int cogen_rt_funnel(struct instr_def *instr)
     cpuonly_last = comp->cpuonly;
   } /* end while comp list (case) */
   coutf("");
+  coutf("      particles[pidx] = _particle_local;");
   coutf("    }");
   list_iterate_end(liter);
   for (i = 0; i < split_rounds; i++) coutf("    } // SPLIT rounds");
