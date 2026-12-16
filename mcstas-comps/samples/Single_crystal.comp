@@ -21,6 +21,7 @@
 * Modified by: PW, Feb 2018:  GPU edits
 * Modified by: EF, June 2023: can now read CIF files
 * Modified by: MB, November 2024: Fixed issue with leaving crystal due to order
+* Modified by: PW, December 2026: reservoir draw on GPU, reflection list on CPU
 *
 * Mosaic single crystal with multiple scattering vectors, optimised for speed
 * with large crystals and many reflections.
@@ -38,17 +39,21 @@
 * In order to dramatically improve the simulation efficiency, we recommend to
 * use a SPLIT keyword on this component (or prior to it), as well as to disable
 * the multiple scattering handling by setting order=1. This is especially powerful
-* for large reflection lists such as with macromolecular proteins. Each SPLIT
-* iteration searches reciprocal space and draws its own reflection among those
-* reachable, with probability proportional to their intensity.
+* for large reflection lists such as with macromolecular proteins.
 *
-* <b>Optional reflection list on CPU, -DMCSX_REFL_SLIST</b>
-* For SPLIT on CPU with order=1, compile with -DMCSX_REFL_SLIST to keep the reachable
-* reflections in a list: a particle identical to the preceding one (within deltak)
-* then skips the reciprocal space search and only makes a Monte Carlo choice in that
-* list. The list holds MCSX_REFL_SLIST_SIZE reflections (default 128), and the rest
-* are ignored, with a warning at the end of the simulation. GPU builds ignore this
-* option and always use the default selection, without a list.
+* <b>Reflection selection: list on CPU, reservoir draw on GPU</b>
+* On CPU, the reflections reachable by a particle are kept in a list. With SPLIT, a
+* particle identical to the preceding one (within deltak) then skips the reciprocal
+* space search and only makes a Monte Carlo choice in that list. The list holds
+* MCSX_REFL_SLIST_SIZE reflections (default 128); the rest are ignored, with a
+* warning at the end of the simulation.
+* GPU builds keep no list: the search draws one reflection among those reachable,
+* with probability proportional to their intensity (a weighted reservoir draw), so
+* each SPLIT iteration searches again. Compile with -DMCSX_REFL_RESERVOIR to use
+* this on CPU too, e.g. to compare with a GPU run.
+* Both give the same statistics. Reflections are sorted on a fixed tau grid, then h, k,
+* l, so their order no longer depends on compiler rounding; fixed-seed results differ
+* from McStas 3.11 and earlier.
 *
 * <b>Mosaicity modes:</b>
 * The component features three independent ways of parametrising mosaicity:
@@ -211,7 +216,7 @@
 * aa: [deg]                                               Unit cell angles alpha, beta and gamma. Then uses norms of vectors a,b and c as lattice parameters
 * bb: [deg]                                               Beta angle
 * cc: [deg]                                               Gamma angle
-* deltak: [AA^-1]                                          Equality-threshold for SPLIT with -DMCSX_REFL_SLIST. If all of ki_{x,y,z} differ by less than deltak from the previous particle, the reflection search is skipped. Unused otherwise.
+* deltak: [AA^-1]                                          Equality-threshold for SPLIT on CPU. If all of ki_{x,y,z} differ by less than deltak from the previous particle, the reflection search is skipped. Unused on GPU and with -DMCSX_REFL_RESERVOIR.
 * barns: [1]                                              Flag to indicate if |F|^2 from 'reflections' is in barns or fm^2. barns=1 for laz and isotropic constant elastic scattering (reflections=NULL), barns=0 for lau type files
 * RX: [m]                                                 Radius of horizontal along X lattice curvature. flat for 0
 * RY: [m]                                                 Radius of vertical along Y lattice curvature. flat for 0
@@ -324,9 +329,11 @@ SHARE
   #ifndef SINGLE_CRYSTAL_DECL
   #define SINGLE_CRYSTAL_DECL
 
-  /* -DMCSX_REFL_SLIST: reflection list and SPLIT reuse, for CPU only. See %D. */
-  #ifdef OPENACC
+  /* Reflection list and SPLIT reuse on CPU; reservoir draw on GPU or with -DMCSX_REFL_RESERVOIR. See %D. */
+  #if defined(OPENACC) || defined(MCSX_REFL_RESERVOIR)
   #undef MCSX_REFL_SLIST
+  #elif !defined(MCSX_REFL_SLIST)
+  #define MCSX_REFL_SLIST
   #endif
   #ifdef MCSX_REFL_SLIST
   #ifndef MCSX_REFL_SLIST_SIZE
