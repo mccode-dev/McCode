@@ -101,85 +101,44 @@ SHARE
     return nb;
   }
   #undef T2E
+
   #pragma acc routine
-  double
-  magnon_omega_q (double* parms) {
-    /* dispersion in units of meV  */
-    double vi, vf, vv_x, vv_y, vv_z, vi_x, vi_y, vi_z;
-    double q, qx, qy, qz, FM, J1, J2, J10, J1q, J20, J2q, D, Verbose, res_magnon, res_neutron;
-    double ah, a, s, tmp, coherence_flag, coherence_fac, Omega_magnon;
-    double u_sq_v_sq, uv, cos_factor;
-
-    vf = parms[0];
-    vi = parms[1];
-    vv_x = parms[2];
-    vv_y = parms[3];
-    vv_z = parms[4];
-    vi_x = parms[5];
-    vi_y = parms[6];
-    vi_z = parms[7];
-    a = parms[8];
-    J1 = parms[9];
-    J2 = parms[10];
-    s = parms[11];
-    D = parms[12];
-    Verbose = parms[13];
-    coherence_flag = parms[14];
-    FM = parms[15];
-    ah = a / 2.0;
-
-    qx = V2K * (vi_x - vf * vv_x);
-    qy = V2K * (vi_y - vf * vv_y);
-    qz = V2K * (vi_z - vf * vv_z);
-
-    /*       q=sqrt(qx*qx+qy*qy+qz*qz); */
-    J10 = 8 * J1;
-    J1q = 2 * J1 * (cos (ah * (qx + qy + qz)) + cos (ah * (qx + qy - qz)) + cos (ah * (qx - qy + qz)) + cos (ah * (qx - qy - qz)));
-    J20 = 6 * J2;
-    J2q = 2 * J2 * (cos (a * qx) + cos (a * qy) + cos (a * qz));
-    if (FM == 1) {
-      Omega_magnon = s * ((J10 + J20) - (J1q + J2q)) + D * (2 * s + 1);
-    } else {
-      tmp = (s * J10 - s * J20 + s * J2q + D * (2 * s - 1)) * (s * J10 - s * J20 + s * J2q + D * (2 * s - 1)) - s * s * J1q * J1q;
-      Omega_magnon = sqrt (tmp);
-    }
-    res_magnon = Omega_magnon;
-    res_neutron = fabs (VS2E * (vi * vi - vf * vf));
-    if ((Verbose == 2) && fabs (res_magnon - res_neutron) < 1e-3 && (vi > vf)) {
-      //          printf("ah = %g, ah*(qx+qy+qz) = %g, cos = %g \n",ah,ah*(qx+qy+qz),cos(ah*(qx+qy+qz)));
-      printf ("omega_q called with parameters vf= %g, vi=%g (%g %g %g) vv=(%g, %g, %g) q=(%g %g %g)\n", vf, vi, vi_x, vi_y, vi_z, vv_x, vv_y, vv_z, qx, qy, qz);
-      printf ("omega_q gives: J10 = %g , J1q = %g, J20 = %g, J2q = %g, D = %g, tmp = %g \n", J10, J1q, J20, J2q, D, tmp);
-      printf ("in omega_q: q=(%g %g %g) omega_magnon=%g, omega_neutron=%g\n", qx, qy, qz, res_magnon, res_neutron);
-      //      printf("omega_q returning %g - %g\n",res_magnon,res_neutron);
-    }
-    if (coherence_flag) {
-      if (FM == 1)
-        return (1); // no coherence factor for a FM
-      else {        // This is a tricky equation, which may need a second check (KL 240718)
-        u_sq_v_sq = 2 * s * (2 * s * J10 - 2 * s * (J20 - J2q)) / Omega_magnon;
-        uv = -2 * s * s * J1q / Omega_magnon;
-        cos_factor = 1; // TODO: this is probably always so (despite otherwise written in Marshall and Lowsey)
-        coherence_fac = u_sq_v_sq + 2 * cos_factor * uv;
-        return (coherence_fac);
-      }
-    } else
-      return (res_magnon - res_neutron);
+  void
+  magnon_exchange (Coords Q, double a, double J1, double J2, double* J1q, double* J2q) {
+    // exchange sums [meV] at Q [1/AA] over nearest (J1q) and next nearest (J2q) neighbours
+    double qx = Q.x, qy = Q.y, qz = Q.z, ah = a / 2.0;
+    *J1q = 2 * J1 * (cos (ah * (qx + qy + qz)) + cos (ah * (qx + qy - qz)) + cos (ah * (qx - qy + qz)) + cos (ah * (qx - qy - qz)));
+    *J2q = 2 * J2 * (cos (a * qx) + cos (a * qy) + cos (a * qz));
   }
 
   #pragma acc routine
   double
   magnon_w2 (Coords Q, double a, double J1, double J2, double s, double D, double FM) {
-    // squared magnon energy [meV^2] at Q [1/AA], the dispersion of magnon_omega_q
-    double qx = Q.x, qy = Q.y, qz = Q.z, ah = a / 2.0;
-    double J10 = 8 * J1, J20 = 6 * J2;
-    double J1q = 2 * J1 * (cos (ah * (qx + qy + qz)) + cos (ah * (qx + qy - qz)) + cos (ah * (qx - qy + qz)) + cos (ah * (qx - qy - qz)));
-    double J2q = 2 * J2 * (cos (a * qx) + cos (a * qy) + cos (a * qz));
+    // squared magnon energy [meV^2] at Q [1/AA]
+    double J10 = 8 * J1, J20 = 6 * J2, J1q, J2q;
+    magnon_exchange (Q, a, J1, J2, &J1q, &J2q);
     if (FM == 1) {
       double omega = s * ((J10 + J20) - (J1q + J2q)) + D * (2 * s + 1);
       return omega * omega;
     }
     double t = s * J10 - s * J20 + s * J2q + D * (2 * s - 1);
     return t * t - s * s * J1q * J1q;
+  }
+
+  #pragma acc routine
+  double
+  magnon_coherence (Coords Q, double a, double J1, double J2, double s, double D, double FM) {
+    // AFM coherence factor at Q [1/AA]; a FM has none
+    if (FM == 1)
+      return 1;
+    double J10 = 8 * J1, J20 = 6 * J2, J1q, J2q;
+    magnon_exchange (Q, a, J1, J2, &J1q, &J2q);
+    double omega = sqrt (magnon_w2 (Q, a, J1, J2, s, D, FM));
+    // This is a tricky equation, which may need a second check (KL 240718)
+    double u_sq_v_sq = 2 * s * (2 * s * J10 - 2 * s * (J20 - J2q)) / omega;
+    double uv = -2 * s * s * J1q / omega;
+    double cos_factor = 1; // TODO: this is probably always so (despite otherwise written in Marshall and Lowsey)
+    return u_sq_v_sq + 2 * cos_factor * uv;
   }
 
   #endif
@@ -261,9 +220,8 @@ TRACE
   int nf, index;                          /* Number of allowed final velocities */
   dispersion_root_search roots;           /* Search for the allowed final velocities */
   double J_factor, coherence_factor;      /* Jacobian from delta fnc.s in cross section  + AFM coherence factor */
-  double f1, f2;                          /* probed values of omega_q minus omega */
+  double f1, f2;                          /* magnon energy minus energy transfer at v_f -+ DV */
   double p1, p2, p3, p4, p5;              /* temporary multipliers */
-  double parms[16];
 
   if (cylinder_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, yheight)) {
     if (t0 < 0)
@@ -293,87 +251,64 @@ TRACE
     }
     NORM (vx, vy, vz);
     /*    printf("focussed direction (vx,vy,vz=(%g %g %g) \n",vx,vy,vz); */
-    parms[0] = -1;
-    parms[1] = v_i;
-    parms[2] = vx;
-    parms[3] = vy;
-    parms[4] = vz;
-    parms[5] = vx_i;
-    parms[6] = vy_i;
-    parms[7] = vz_i;
-    parms[8] = a;
-    parms[9] = J1;
-    parms[10] = J2;
-    parms[11] = s;
-    parms[12] = D;
-    parms[13] = verbose;
-    parms[14] = 0;
-    parms[15] = FM;
     search_start (&roots, &roots_bounds, coords_set (vx_i, vy_i, vz_i), coords_set (vx, vy, vz));
     while (isolate_roots (&roots))
       roots.omega2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
     nf = roots.n_roots;
-
+    if (!nf)
+      ABSORB; /* no allowed final velocity, the weight would be zero */
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
 
-    if (nf > 0) {
-      while (refine_root (&roots, index))
-        roots.omega2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
-      v_f = roots.root_speed;
-      parms[0] = v_f;
-      parms[14] = 1; // return coherence factor
-      coherence_factor = magnon_omega_q (parms);
-      parms[0] = v_f - DV;
-      parms[14] = 0; // return dispersion
-      f1 = magnon_omega_q (parms);
-      parms[0] = v_f + DV;
-      f2 = magnon_omega_q (parms);
-      J_factor = fabs (f2 - f1) / (2 * DV);
-      /*    printf("f1,f2: %g %g , J factor %g \n",f1,f2,J_factor); */
-      omega = VS2E * (v_i * v_i - v_f * v_f);
-      /*    printf("nf, omega: %i %g v_i index, v_f: %g %i %g \n", nf,omega,v_i,index,v_f); */
-      vx *= v_f;
-      vy *= v_f;
-      vz *= v_f;
-      /* printf("vi= %g (vi_x,vi_y,vi_z)= (%g %g %g); vf= %g (vx,vy,vz)=(%g %g %g) \n",
-         v_i,vx_i,vy_i,vz_i,v_f,vx,vy,vz); */
-      kappa_x = V2K * (vx_i - vx);
-      kappa_y = V2K * (vy_i - vy);
-      kappa_z = V2K * (vz_i - vz);
-      kappa2 = kappa_z * kappa_z + kappa_y * kappa_y + kappa_x * kappa_x;
-      kappa2_norm_z = kappa_z * kappa_z / kappa2;
+    while (refine_root (&roots, index))
+      roots.omega2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
+    v_f = roots.root_speed;
+    coherence_factor = magnon_coherence (scattering_vector (&roots, v_f), a, J1, J2, s, D, FM);
+    // magnon energy minus energy transfer at v_f -+ DV
+    double v_low = v_f - DV, v_high = v_f + DV;
+    f1 = sqrt (magnon_w2 (scattering_vector (&roots, v_low), a, J1, J2, s, D, FM)) - fabs (VS2E * (v_i * v_i - v_low * v_low));
+    f2 = sqrt (magnon_w2 (scattering_vector (&roots, v_high), a, J1, J2, s, D, FM)) - fabs (VS2E * (v_i * v_i - v_high * v_high));
+    J_factor = fabs (f2 - f1) / (2 * DV);
+    /*    printf("f1,f2: %g %g , J factor %g \n",f1,f2,J_factor); */
+    omega = VS2E * (v_i * v_i - v_f * v_f);
+    /*    printf("nf, omega: %i %g v_i index, v_f: %g %i %g \n", nf,omega,v_i,index,v_f); */
+    vx *= v_f;
+    vy *= v_f;
+    vz *= v_f;
+    /* printf("vi= %g (vi_x,vi_y,vi_z)= (%g %g %g); vf= %g (vx,vy,vz)=(%g %g %g) \n",
+       v_i,vx_i,vy_i,vz_i,v_f,vx,vy,vz); */
+    kappa_x = V2K * (vx_i - vx);
+    kappa_y = V2K * (vy_i - vy);
+    kappa_z = V2K * (vz_i - vz);
+    kappa2 = kappa_z * kappa_z + kappa_y * kappa_y + kappa_x * kappa_x;
+    kappa2_norm_z = kappa_z * kappa_z / kappa2;
 
-      // printf("State before cyl interscect: \n xyz  %g %g %g \n vxyz %g %g %g and vf %g\n nf %i \n",x,y,z,vx,vy,vz,v_f,nf);
-      if (cylinder_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, yheight)) {
-        dt = t1;
-        l_o = v_f * dt;
+    // printf("State before cyl interscect: \n xyz  %g %g %g \n vxyz %g %g %g and vf %g\n nf %i \n",x,y,z,vx,vy,vz,v_f,nf);
+    if (cylinder_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, yheight)) {
+      dt = t1;
+      l_o = v_f * dt;
 
-        my_a_i = V_my_a_v / v_i;
-        my_a_f = V_my_a_v / v_f;
-        bose_factor = magnon_nbose (omega, T);
-        p1 = exp (-(V_my_s * (l_i + l_o) + my_a_i * l_i + my_a_f * l_o)); /* Absorption factor */
-        p2 = nf * solid_angle * l_full * V_rho / (4 * PI);                /* Focusing factors; assume random choice of n_f possibilities */
-        p3 = gamma_n * gamma_n * r0 * r0 * (v_f / v_i) * F2 * DW * s * s * (1 + kappa2_norm_z) * bose_factor;
-        /* Cross section factor approx */
-        p4 = 2 * VS2E * v_f / J_factor; /* Jacobian of delta functions in cross section */
-        p5 = coherence_factor;          /* Cross section factor 2 */
-        p *= p1 * p2 * p3 * p4 * p5;
-        SCATTER;
+      my_a_i = V_my_a_v / v_i;
+      my_a_f = V_my_a_v / v_f;
+      bose_factor = magnon_nbose (omega, T);
+      p1 = exp (-(V_my_s * (l_i + l_o) + my_a_i * l_i + my_a_f * l_o)); /* Absorption factor */
+      p2 = nf * solid_angle * l_full * V_rho / (4 * PI);                /* Focusing factors; assume random choice of n_f possibilities */
+      p3 = gamma_n * gamma_n * r0 * r0 * (v_f / v_i) * F2 * DW * s * s * (1 + kappa2_norm_z) * bose_factor;
+      /* Cross section factor approx */
+      p4 = 2 * VS2E * v_f / J_factor; /* Jacobian of delta functions in cross section */
+      p5 = coherence_factor;          /* Cross section factor 2 */
+      p *= p1 * p2 * p3 * p4 * p5;
+      SCATTER;
 
-        if (verbose == 1) {
-          printf ("p factors : %g %g %g %g %g Omega: %g \n", p1, p2, p3, p4, p5, omega);
-          printf ("J_factor %g l_full %g, v_f/v_i %g, DW %g, kappa2 %g, bose_factor%g, fabs(omega) %g, coherence %g \n", J_factor, l_full, v_f / v_i, DW, kappa2,
-                  bose_factor, fabs (omega), coherence_factor);
-        }
-      } else {  /* ??? did not hit cylinder */
-        ABSORB; // Simply absorb if we can not hit, no fatal errors. (Typically indication of v_f==0)
-                // magnon_fatalerror("FATAL ERROR: Did not hit cylinder from inside.\n", _particle);
+      if (verbose == 1) {
+        printf ("p factors : %g %g %g %g %g Omega: %g \n", p1, p2, p3, p4, p5, omega);
+        printf ("J_factor %g l_full %g, v_f/v_i %g, DW %g, kappa2 %g, bose_factor%g, fabs(omega) %g, coherence %g \n", J_factor, l_full, v_f / v_i, DW, kappa2,
+                bose_factor, fabs (omega), coherence_factor);
       }
-
-    } else {
-      ABSORB; // Findroots returned junk
+    } else {  /* ??? did not hit cylinder */
+      ABSORB; // Simply absorb if we can not hit, no fatal errors. (Typically indication of v_f==0)
+              // magnon_fatalerror("FATAL ERROR: Did not hit cylinder from inside.\n", _particle);
     }
   } /* else transmit: Neutron did not hit the sample */
 %}

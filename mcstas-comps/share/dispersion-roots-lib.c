@@ -21,12 +21,18 @@
 #include "dispersion-roots-lib.h"
 #endif
 
-// Sets search->Q to the scattering vector at final speed v, Q = V2K (v_i - v u),
-// where the component is to evaluate omega^2 next
+// Scattering vector Q = V2K (v_i - v u) [1/AA] at final speed v
+#pragma acc routine seq
+Coords
+scattering_vector (const dispersion_root_search* search, double speed) {
+  return coords_scale (coords_sub (search->velocity_in, coords_scale (search->direction_out, speed)), V2K);
+}
+
+// Sets search->Q to Q at final speed v, where the component is to evaluate omega^2 next
 #pragma acc routine seq
 static void
 request_speed (dispersion_root_search* search, double speed) {
-  search->Q = coords_scale (coords_sub (search->velocity_in, coords_scale (search->direction_out, speed)), V2K);
+  search->Q = scattering_vector (search, speed);
 }
 
 // Energy mismatch g = omega^2 - dE^2 at final speed v, from omega^2 there

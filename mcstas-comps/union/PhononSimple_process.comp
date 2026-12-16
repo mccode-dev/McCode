@@ -99,7 +99,6 @@ SHARE
     double my_constant;
     double Temp;
     double solid_angle;
-    double parms[10];
     int enable_longitudinal;
     int enable_transverse;
 
@@ -119,44 +118,10 @@ SHARE
     return nb;
   }
   #undef T2E
-  double
-  omega_q_union (double* parms) {
-    /* dispersion in units of meV  */
-    double vi, vf, vv_x, vv_y, vv_z, vi_x, vi_y, vi_z;
-    double q, qx, qy, qz, Jq, res_phonon, res_neutron;
-    double ah, a, c;
-
-    vf = parms[0];
-    vi = parms[1];
-    vv_x = parms[2];
-    vv_y = parms[3];
-    vv_z = parms[4];
-    vi_x = parms[5];
-    vi_y = parms[6];
-    vi_z = parms[7];
-    a = parms[8];
-    c = parms[9];
-    ah = a / 2.0;
-
-    /*    printf("omega_q called with parameters vf= %g, vi=%g (%g %g %g) vv=(%g, %g, %g) \n",vf,vi,vi_x,vi_y,vi_z,vv_x,vv_y,vv_z); */
-    qx = V2K * (vi_x - vf * vv_x);
-    qy = V2K * (vi_y - vf * vv_y);
-    qz = V2K * (vi_z - vf * vv_z);
-    q = sqrt (qx * qx + qy * qy + qz * qz);
-    Jq = 2 * (cos (ah * (qx + qy)) + cos (ah * (qx - qy)) + cos (ah * (qx + qz)) + cos (ah * (qx - qz)) + cos (ah * (qy + qz)) + cos (ah * (qy - qz)));
-    res_phonon = c / a * sqrt (12 - Jq);
-    res_neutron = fabs (VS2E * (vi * vi - vf * vf));
-    /*      if (fabs(res_phonon-res_neutron)<1e-3)
-           printf("in omega_q: q=(%g %g %g), omega_phonon=%g, omega_neutron=%g\n ",
-                 qx,qy,qz,res_phonon,res_neutron); */
-    /*      printf("omega_q returning %g - %g\n",res_phonon,res_neutron); */
-
-    return (res_phonon - res_neutron);
-  }
 
   double
   PhononSimple_w2 (Coords Q, double a, double c) {
-    // squared phonon energy [meV^2] at Q [1/AA], the dispersion of omega_q_union
+    // squared phonon energy [meV^2] at Q [1/AA]
     double qx = Q.x, qy = Q.y, qz = Q.z, ah = a / 2.0;
     double Jq = 2 * (cos (ah * (qx + qy)) + cos (ah * (qx - qy)) + cos (ah * (qx + qz)) + cos (ah * (qx - qz)) + cos (ah * (qy + qz)) + cos (ah * (qy - qz)));
     return (12 - Jq) * (c * c) / (a * a);
@@ -175,7 +140,6 @@ SHARE
     double a, b, c, T;
     dispersion_root_search roots; /* Search for the allowed final velocities */
     int nf, index;
-    double* parms;
     double f1, f2, J_factor;
     double DV = 0.001; /* Velocity change used for numerical derivative */
     double omega;
@@ -194,21 +158,7 @@ SHARE
     NORM (k_out.x, k_out.y, k_out.z);
     data_transfer.pointer_to_a_PhononSimple_storage_struct->solid_angle = solid_angle;
 
-    // Avoid allocating the array for each neutron
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[0] = -1;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[1] = v_i;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[2] = k_out.x;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[3] = k_out.y;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[4] = k_out.z;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[5] = k_initial[0] * K2V;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[6] = k_initial[1] * K2V;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[7] = k_initial[2] * K2V;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[8] = a;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[9] = c;
-
-    parms = &data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[0];
-
-    Coords velocity_initial = coords_set (parms[5], parms[6], parms[7]);
+    Coords velocity_initial = coords_set (k_initial[0] * K2V, k_initial[1] * K2V, k_initial[2] * K2V);
     search_start (&roots, &data_transfer.pointer_to_a_PhononSimple_storage_struct->roots_bounds, velocity_initial, k_out);
     while (isolate_roots (&roots))
       roots.omega2 = PhononSimple_w2 (roots.Q, a, c);
@@ -224,12 +174,10 @@ SHARE
     while (refine_root (&roots, index))
       roots.omega2 = PhononSimple_w2 (roots.Q, a, c);
     v_f = roots.root_speed;
-    // parms[0]=v_f-DV;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[0] = v_f - DV;
-    f1 = omega_q_union (parms);
-    // parms[0]=v_f+DV;
-    data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[0] = v_f + DV;
-    f2 = omega_q_union (parms);
+    // phonon energy minus energy transfer at v_f -+ DV
+    double v_low = v_f - DV, v_high = v_f + DV;
+    f1 = sqrt (PhononSimple_w2 (scattering_vector (&roots, v_low), a, c)) - fabs (VS2E * (v_i * v_i - v_low * v_low));
+    f2 = sqrt (PhononSimple_w2 (scattering_vector (&roots, v_high), a, c)) - fabs (VS2E * (v_i * v_i - v_high * v_high));
     // J_factor = fabs(f2-f1)/(2*DV*K2V);
     J_factor = fabs (f2 - f1) / (2 * DV);
     omega = VS2E * (v_i * v_i - v_f * v_f); /* unit of energy */

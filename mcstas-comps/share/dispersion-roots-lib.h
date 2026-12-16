@@ -55,7 +55,7 @@
 *               // search.n_roots roots isolated; pick one, 0 <= root_index < search.n_roots
 *               while (refine_root (&search, root_index))
 *                 search.omega2 = my_omega2 (search.Q);
-*               // final speed in search.root_speed
+*               // final speed in search.root_speed; scattering_vector (&search, v) gives Q at any v
 *
 *******************************************************************************/
 
@@ -137,5 +137,7 @@ void search_start (dispersion_root_search* search, const dispersion_bounds* boun
 int isolate_roots (dispersion_root_search* search);
 #pragma acc routine seq
 int refine_root (dispersion_root_search* search, int root_index);
+#pragma acc routine seq
+Coords scattering_vector (const dispersion_root_search* search, double speed);
 
 #endif
