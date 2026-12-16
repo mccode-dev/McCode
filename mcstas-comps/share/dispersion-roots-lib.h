@@ -22,31 +22,39 @@
 * such as one of several eigenvalues sorted by energy where they cross, or a
 * dispersion interpolated linearly from a table, needs a different search.
 *
-* On the line Q(v) = V2K (v_i - v u_f) the search solves
+* Along the final direction u, Q(v) = V2K (v_i - v u) and the search solves the
+* energy mismatch
 *   g(v) = omega^2(Q(v)) - dE(v)^2 = 0,   dE(v) = VS2E (v_i^2 - v^2),
-* for |dE| <= wmax. With M a bound on |g''| over an interval [a,c] of width h:
+* in the speed window where |dE| <= omega_max. With M a bound on |g''| over a
+* speed interval [a,c] of width h:
 *   - if g(a) and g(c) have the same sign and the quadratic lower bound
 *     |g| >= linear interpolant - M (x-a)(c-x)/2 stays away from 0, there is no root;
 *   - if |g(c) - g(a)| > M h^2/2, g' keeps its sign and there is at most one root;
 *   - otherwise the interval is halved.
-* M = V2K^2 Hd + the exact curvature of dE^2, where Hd bounds the second
-* derivative of omega^2 along any straight line in Q. A bound found too small
-* during a search is raised for that neutron and the search repeated.
+* M = V2K^2 bounds.curvature + the exact curvature of dE^2, where
+* bounds.curvature bounds the second derivative of omega^2 along any
+* straight line in Q. A bound found too small during a search stops the
+* simulation with an error (on GPU the neutron gets no root): the component's
+* bounds are then wrong, or omega^2 is not twice differentiable and needs a
+* different search. The root that is used is then refined
+* with Ridders' method.
 *
-* The search never calls the dispersion itself: it asks for omega^2 at S.Q, so
-* the same code runs on CPU and GPU and several components can use it at once.
+* The search never calls the dispersion itself: it asks for omega^2 at
+* search.Q, so the same code runs on CPU and GPU and several components can use
+* it at once. The component sets the bounds in INITIALIZE, from its model.
 *
 * Usage:
 *   SHARE       %include "dispersion-roots-lib"
-*   DECLARE     dr_bounds bounds;
-*   INITIALIZE  bounds.wmax and bounds.Hd from the model, or estimated:
-*                 dr_scan_start (&scan, Qmax, 20000);
-*                 while (dr_scan (&scan, &bounds)) scan.w2 = my_w2 (scan.Q);
-*   TRACE       dr_search S;
-*               dr_start (&S, &bounds, v_i_vector, unit_final_direction);
-*               while (dr_isolate (&S)) S.w2 = my_w2 (S.Q);   // S.n roots
-*               dr_select (&S, index);                       // pick one, 0 <= index < S.n
-*               while (dr_polish (&S)) S.w2 = my_w2 (S.Q);    // v_f = S.v
+*   DECLARE     dispersion_bounds bounds;
+*   INITIALIZE  bounds.omega_max = ...; bounds.curvature = ...;
+*   TRACE       dispersion_root_search search;
+*               search_start (&search, &bounds, velocity_in, direction_out);
+*               while (isolate_roots (&search))
+*                 search.omega2 = my_omega2 (search.Q);
+*               // search.n_roots roots isolated; pick one, 0 <= root_index < search.n_roots
+*               while (refine_root (&search, root_index))
+*                 search.omega2 = my_omega2 (search.Q);
+*               // final speed in search.root_speed
 *
 *******************************************************************************/
 
@@ -55,51 +63,78 @@
 #include <float.h>
 #include <math.h>
 
-#define DR_MAXROOTS 64 /* roots kept per neutron                                 */
-#define DR_DEPTH 64    /* subdivision stack; depth <= log2(window / DR_HMIN) ~ 30 */
-#define DR_HMIN 1e-6   /* [m/s] closer root pairs count as one tangency          */
-#define DR_XACC 1e-8   /* [m/s] root accuracy                                    */
+// Sizes of the per-neutron arrays. The subdivision depth stays near
+// log2(speed window / min_width) ~ 30, below the stack size.
+enum { DISPERSION_MAX_ROOTS = 64, DISPERSION_STACK_SIZE = 64 };
 
 typedef struct {
-  double wmax; /* [meV] largest omega to cover                                 */
-  double Hd;   /* [meV^2 AA^2] bound on |d^2 omega^2 / ds^2| along a line in Q  */
-} dr_bounds;
+  double omega_max; // [meV] largest omega to cover
+  double curvature; // [meV^2 AA^2] bound on |d^2 omega^2 / ds^2| along any line in Q
+} dispersion_bounds;
+
+// A speed interval and the energy mismatch g at its two ends
+typedef struct {
+  double v_low, v_high; // [m/s]
+  double g_low, g_high; // [meV^2]
+} dispersion_interval;
+
+// Where the search is; the WINDOW_, MIDPOINT and RIDDERS_ states wait for
+// omega^2 at the speed they requested
+enum dispersion_search_state {
+  DISPERSION_START,
+  DISPERSION_WINDOW_LOW,
+  DISPERSION_WINDOW_IN,
+  DISPERSION_WINDOW_HIGH,
+  DISPERSION_CLASSIFY,
+  DISPERSION_MIDPOINT,
+  DISPERSION_ISOLATED,
+  DISPERSION_RIDDERS_MID,
+  DISPERSION_RIDDERS_ESTIMATE,
+  DISPERSION_REFINED,
+  DISPERSION_FAILED
+};
 
 typedef struct {
-  double a, c, ga, gc; /* interval and g at its ends */
-} dr_bracket;
+  // Exchanged with the component
+  Coords Q;            // out: where omega^2 is needed [1/AA]
+  double omega2;       // in:  omega^2 at Q [meV^2]
+  int n_roots;         // out: number of roots, after isolate_roots
+  int roots_truncated; // out: 1 if more than DISPERSION_MAX_ROOTS roots were found and only those were kept
+  double root_speed;   // out: the refined root [m/s], after refine_root
 
-typedef struct {
-  double Q[3]; /* out: where omega^2 is needed [1/AA]                          */
-  double w2;   /* in:  omega^2 at Q [meV^2]                                     */
-  int n;       /* out: number of roots, after dr_isolate                        */
-  double v;    /* out: the selected root [m/s], after dr_polish                 */
-  int overflow; /* out: 1 if there were more than DR_MAXROOTS roots             */
-  /* internal */
-  dr_bounds b;
-  double vi, vin[3], u[3], lo, hi, w2w[3], mid, x, xold;
-  int state, k, side, sp, last, it;
-  dr_bracket cur, pol, st[DR_DEPTH], br[DR_MAXROOTS];
-} dr_search;
+  // Tolerances, set by search_start
+  double min_width;      // [m/s] narrower intervals are not split; a closer root pair counts as no root
+  double speed_accuracy; // [m/s] accuracy of the refined root
+  int max_steps;         // Ridders iterations before the refinement gives up
 
-typedef struct {
-  double Q[3]; /* out: where omega^2 is needed [1/AA] */
-  double w2;   /* in:  omega^2 at Q [meV^2]           */
-  /* internal */
-  double Qmax, Q0[3], u[3], w2max, d2max, w0, wp;
-  unsigned long long s;
-  int n, i, k;
-} dr_scan_state;
+  // Neutron and bounds for this search
+  dispersion_bounds bounds; // copy of the component's bounds
+  Coords velocity_in;       // [m/s]
+  Coords direction_out;     // unit vector
+  double speed_in;          // [m/s]
+
+  // Root isolation
+  enum dispersion_search_state state;
+  double window_low, window_high;                           // [m/s] speeds where |dE| <= omega_max
+  double omega2_low, omega2_in, omega2_high;                // omega^2 at window_low, speed_in and window_high
+  int stack_size;                                           // intervals left to classify
+  dispersion_interval stack[DISPERSION_STACK_SIZE];
+  dispersion_interval split_interval;                       // interval waiting for omega^2 at its midpoint
+  double split_speed;                                       // [m/s] midpoint of split_interval
+  dispersion_interval root_intervals[DISPERSION_MAX_ROOTS]; // one root in each
+
+  // Root refinement (Ridders' method)
+  dispersion_interval bracket;    // shrinking interval around the root
+  double mid, g_mid;              // [m/s], [meV^2] midpoint of bracket
+  double estimate, last_estimate; // [m/s]
+  int n_steps;
+} dispersion_root_search;
 
 #pragma acc routine seq
-void dr_start (dr_search* S, const dr_bounds* b, const double vin[3], const double u[3]);
+void search_start (dispersion_root_search* search, const dispersion_bounds* bounds, Coords velocity_in, Coords direction_out);
 #pragma acc routine seq
-int dr_isolate (dr_search* S);
+int isolate_roots (dispersion_root_search* search);
 #pragma acc routine seq
-void dr_select (dr_search* S, int index);
-#pragma acc routine seq
-int dr_polish (dr_search* S);
-void dr_scan_start (dr_scan_state* sc, double Qmax, int n);
-int dr_scan (dr_scan_state* sc, dr_bounds* b);
+int refine_root (dispersion_root_search* search, int root_index);
 
 #endif

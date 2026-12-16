@@ -105,7 +105,7 @@ SHARE
 
     Coords pol_vector;
     int pol_mode;
-    dr_bounds roots_bounds;
+    dispersion_bounds roots_bounds;
   };
 
   #define T2E (1/11.605)   /* Kelvin to meV */
@@ -155,9 +155,9 @@ SHARE
   }
 
   double
-  PhononSimple_w2 (const double* Q, double a, double c) {
-    /* squared phonon energy [meV^2] at Q [1/AA], the dispersion of omega_q_union */
-    double qx = Q[0], qy = Q[1], qz = Q[2], ah = a / 2.0;
+  PhononSimple_w2 (Coords Q, double a, double c) {
+    // squared phonon energy [meV^2] at Q [1/AA], the dispersion of omega_q_union
+    double qx = Q.x, qy = Q.y, qz = Q.z, ah = a / 2.0;
     double Jq = 2 * (cos (ah * (qx + qy)) + cos (ah * (qx - qy)) + cos (ah * (qx + qz)) + cos (ah * (qx - qz)) + cos (ah * (qy + qz)) + cos (ah * (qy - qz)));
     return (12 - Jq) * (c * c) / (a * a);
   }
@@ -173,7 +173,7 @@ SHARE
     double v_i = k_length * K2V;
 
     double a, b, c, T;
-    dr_search roots; /* Search for the allowed final velocities */
+    dispersion_root_search roots; /* Search for the allowed final velocities */
     int nf, index;
     double* parms;
     double f1, f2, J_factor;
@@ -208,11 +208,11 @@ SHARE
 
     parms = &data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[0];
 
-    double v_in[3] = { parms[5], parms[6], parms[7] }, u_out[3] = { k_out.x, k_out.y, k_out.z };
-    dr_start (&roots, &data_transfer.pointer_to_a_PhononSimple_storage_struct->roots_bounds, v_in, u_out);
-    while (dr_isolate (&roots))
-      roots.w2 = PhononSimple_w2 (roots.Q, a, c);
-    nf = roots.n;
+    Coords velocity_initial = coords_set (parms[5], parms[6], parms[7]);
+    search_start (&roots, &data_transfer.pointer_to_a_PhononSimple_storage_struct->roots_bounds, velocity_initial, k_out);
+    while (isolate_roots (&roots))
+      roots.omega2 = PhononSimple_w2 (roots.Q, a, c);
+    nf = roots.n_roots;
     if (!nf) {
       *my = 0; /* no allowed final velocity, no scattering */
       return 1;
@@ -221,10 +221,9 @@ SHARE
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
 
-    dr_select (&roots, index);
-    while (dr_polish (&roots))
-      roots.w2 = PhononSimple_w2 (roots.Q, a, c);
-    v_f = roots.v;
+    while (refine_root (&roots, index))
+      roots.omega2 = PhononSimple_w2 (roots.Q, a, c);
+    v_f = roots.root_speed;
     // parms[0]=v_f-DV;
     data_transfer.pointer_to_a_PhononSimple_storage_struct->parms[0] = v_f - DV;
     f1 = omega_q_union (parms);
@@ -408,9 +407,9 @@ INITIALIZE
   // PhononSimple_storage.mc_steps = MCsteps;
   // PhononSimple_storage.DW_factor = DW;
   PhononSimple_storage.Temp = T;
-  /* Exact bounds for the root search, as in Phonon_simple */
-  PhononSimple_storage.roots_bounds.wmax = 4 * c / a;
-  PhononSimple_storage.roots_bounds.Hd = 2 * c * c;
+  // Exact bounds for the root search, as in Phonon_simple
+  PhononSimple_storage.roots_bounds.omega_max = 4 * c / a;
+  PhononSimple_storage.roots_bounds.curvature = 2 * c * c;
 
   /*
   if (!pol_h && !pol_k && !pol_l)

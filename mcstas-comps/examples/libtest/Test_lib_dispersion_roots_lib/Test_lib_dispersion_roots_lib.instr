@@ -38,8 +38,8 @@ DECLARE
 
   #pragma acc routine seq
   double
-  model_w2 (const double* Q, double E0) {
-    double omega = E0 + MODEL_A * (1 - cos (MODEL_B * (Q[0] + MODEL_QC)));
+  model_w2 (Coords Q, double E0) {
+    double omega = E0 + MODEL_A * (1 - cos (MODEL_B * (Q.x + MODEL_QC)));
     return omega * omega;
   }
 
@@ -47,7 +47,8 @@ DECLARE
   #pragma acc routine seq
   double
   model_g (double vi, double v, double E0) {
-    double Q[3] = { -V2K * v, 0, V2K * vi }, dE = VS2E * (vi * vi - v * v);
+    Coords Q = coords_set (-V2K * v, 0, V2K * vi);
+    double dE = VS2E * (vi * vi - v * v);
     return model_w2 (Q, E0) - dE * dE;
   }
 
@@ -60,7 +61,7 @@ DECLARE
       if (x1 > c)
         x1 = c;
       double g1 = model_g (vi, x1, E0);
-      if (g0 * g1 < 0 && n < DR_MAXROOTS) {
+      if (g0 * g1 < 0 && n < DISPERSION_MAX_ROOTS) {
         double lo = x0, hi = x1, glo = g0;
         for (int i = 0; i < 60; i++) {
           double m = 0.5 * (lo + hi), gm = model_g (vi, m, E0);
@@ -90,9 +91,9 @@ COMPONENT Arm = Arm()
   AT (0,0,0) ABSOLUTE
 EXTEND %{
   /* Exact bounds: omega <= E0 + 2 A, |d2 omega^2 / ds2| <= 2 (E0 + 2 A) A b^2 + 2 A^2 b^2 */
-  dr_bounds bounds;
-  bounds.wmax = MODEL_E0MAX + 2 * MODEL_A;
-  bounds.Hd = 2 * (MODEL_E0MAX + 2 * MODEL_A) * MODEL_A * MODEL_B * MODEL_B + 2 * MODEL_A * MODEL_A * MODEL_B * MODEL_B;
+  dispersion_bounds bounds;
+  bounds.omega_max = MODEL_E0MAX + 2 * MODEL_A;
+  bounds.curvature = 2 * (MODEL_E0MAX + 2 * MODEL_A) * MODEL_A * MODEL_B * MODEL_B + 2 * MODEL_A * MODEL_A * MODEL_B * MODEL_B;
 
   double vi = 1700 + 800 * rand01 ();
   /* final speed vt where the dispersion and the energy transfer have equal slopes,
@@ -106,29 +107,31 @@ EXTEND %{
       vb = vt;
   }
   /* there omega is delta below (a pair of roots) or above (none) the energy transfer */
-  double delta = (rand01 () < 0.5 ? -1 : 1) * pow (10, -4 + 4 * rand01 ());
+  double delta_sign = 1;
+  if (rand01 () < 0.5)
+    delta_sign = -1;
+  double delta = delta_sign * pow (10, -4 + 4 * rand01 ());
   double E0 = VS2E * (vi * vi - vt * vt) - MODEL_A * (1 - cos (MODEL_B * (MODEL_QC - V2K * vt))) - delta;
 
   /* the library */
-  double v_in[3] = { 0, 0, vi }, u_out[3] = { 1, 0, 0 }, found[DR_MAXROOTS];
-  dr_search S;
-  dr_start (&S, &bounds, v_in, u_out);
-  while (dr_isolate (&S))
-    S.w2 = model_w2 (S.Q, E0);
-  for (int i = 0; i < S.n; i++) {
-    dr_select (&S, i);
-    while (dr_polish (&S))
-      S.w2 = model_w2 (S.Q, E0);
-    found[i] = S.v;
+  double found[DISPERSION_MAX_ROOTS];
+  dispersion_root_search search;
+  search_start (&search, &bounds, coords_set (0, 0, vi), coords_set (1, 0, 0));
+  while (isolate_roots (&search))
+    search.omega2 = model_w2 (search.Q, E0);
+  for (int root_index = 0; root_index < search.n_roots; root_index++) {
+    while (refine_root (&search, root_index))
+      search.omega2 = model_w2 (search.Q, E0);
+    found[root_index] = search.root_speed;
   }
 
   /* the scan */
-  double wmax = E0 + 2 * MODEL_A, expected[DR_MAXROOTS];
+  double wmax = E0 + 2 * MODEL_A, expected[DISPERSION_MAX_ROOTS];
   double lo = sqrt (fmax (0, vi * vi - wmax / VS2E)), hi = sqrt (vi * vi + wmax / VS2E);
   int n = scan_roots (vi, E0, lo, vi, 0.005, expected, 0);
   n = scan_roots (vi, E0, vi, hi, 0.005, expected, n);
 
-  int ok = S.n == n && !S.overflow;
+  int ok = search.n_roots == n && !search.roots_truncated;
   for (int i = 0; ok && i < n; i++) {
     int match = 0;
     for (int j = 0; j < n; j++)

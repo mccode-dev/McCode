@@ -114,12 +114,15 @@ SHARE
 
   #pragma acc routine
   double
-  phonon_w2 (const double* Q, struct phonon_params* phonon) {
-    /* squared phonon energy [meV^2] at Q [1/AA] */
+  phonon_w2 (Coords Q, struct phonon_params* phonon) {
+    // squared phonon energy [meV^2] at Q [1/AA]
     double ah = phonon->ah, a = phonon->a_, c = phonon->c_, gap = phonon->gap_;
-    double qx = Q[0], qy = Q[1], qz = Q[2];
+    double qx = Q.x, qy = Q.y, qz = Q.z;
     double Jq = 2 * (cos (ah * (qx + qy)) + cos (ah * (qx - qy)) + cos (ah * (qx + qz)) + cos (ah * (qx - qz)) + cos (ah * (qy + qz)) + cos (ah * (qy - qz)));
-    return (gap > 0 ? gap * gap : 0) + (12 - Jq) * (c * c) / (a * a);
+    double gap2 = 0;
+    if (gap > 0)
+      gap2 = gap * gap;
+    return gap2 + (12 - Jq) * (c * c) / (a * a);
   }
 
   #pragma acc routine
@@ -127,7 +130,7 @@ SHARE
   omega_q (struct neutron_params* neutron, struct phonon_params* phonon) {
     /* phonon energy minus neutron energy transfer [meV] at final speed neutron->vf */
     double vi = neutron->vi, vf = neutron->vf;
-    double Q[3] = { V2K * (neutron->vi_x - vf * neutron->vv_x), V2K * (neutron->vi_y - vf * neutron->vv_y), V2K * (neutron->vi_z - vf * neutron->vv_z) };
+    Coords Q = coords_set (V2K * (neutron->vi_x - vf * neutron->vv_x), V2K * (neutron->vi_y - vf * neutron->vv_y), V2K * (neutron->vi_z - vf * neutron->vv_z));
 
     return sqrt (phonon_w2 (Q, phonon)) - fabs (VS2E * (vi * vi - vf * vf));
   }
@@ -142,7 +145,7 @@ DECLARE
   double V_my_a_v;
   double DV;
   struct phonon_params phonon;
-  dr_bounds roots_bounds;
+  dispersion_bounds roots_bounds;
 %}
 INITIALIZE
 %{
@@ -162,10 +165,13 @@ INITIALIZE
   phonon.gap_ = gap;
   phonon.ah = a / 2.0;
 
-  /* Exact bounds for the root search: 12 - Jq <= 16, and the second derivative of
-     omega^2 along any unit direction in Q is at most 2 c^2 */
-  roots_bounds.wmax = sqrt ((gap > 0 ? gap * gap : 0) + 16 * c * c / (a * a));
-  roots_bounds.Hd = 2 * c * c;
+  // Exact bounds for the root search: 12 - Jq <= 16, and the second derivative of
+  // omega^2 along any unit direction in Q is at most 2 c^2
+  double gap2 = 0;
+  if (gap > 0)
+    gap2 = gap * gap;
+  roots_bounds.omega_max = sqrt (gap2 + 16 * c * c / (a * a));
+  roots_bounds.curvature = 2 * c * c;
 
   /* now compute target coords if a component index is supplied */
   if (!target_index && !target_x && !target_y && !target_z)
@@ -184,7 +190,7 @@ INITIALIZE
 TRACE
 %{
   struct neutron_params neutron;
-  dr_search roots;                        /* Search for the allowed final velocities */
+  dispersion_root_search roots;           /* Search for the allowed final velocities */
   double t0, t1;                          /* Entry/exit time for cylinder */
   double v_i, v_f;                        /* Neutron velocities: initial, final */
   double vx_i, vy_i, vz_i;                /* Neutron initial velocity vector */
@@ -240,21 +246,19 @@ TRACE
     neutron.vi_y = vy_i;
     neutron.vi_z = vz_i;
 
-    double v_in[3] = { vx_i, vy_i, vz_i }, u_out[3] = { vx, vy, vz };
-    dr_start (&roots, &roots_bounds, v_in, u_out);
-    while (dr_isolate (&roots))
-      roots.w2 = phonon_w2 (roots.Q, &phonon);
-    nf = roots.n;
+    search_start (&roots, &roots_bounds, coords_set (vx_i, vy_i, vz_i), coords_set (vx, vy, vz));
+    while (isolate_roots (&roots))
+      roots.omega2 = phonon_w2 (roots.Q, &phonon);
+    nf = roots.n_roots;
     if (!nf)
       ABSORB; /* no allowed final velocity, the weight would be zero */
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
 
-    dr_select (&roots, index);
-    while (dr_polish (&roots))
-      roots.w2 = phonon_w2 (roots.Q, &phonon);
-    v_f = roots.v;
+    while (refine_root (&roots, index))
+      roots.omega2 = phonon_w2 (roots.Q, &phonon);
+    v_f = roots.root_speed;
     neutron.vf = v_f - DV;
     f1 = omega_q (&neutron, &phonon);
     neutron.vf = v_f + DV;

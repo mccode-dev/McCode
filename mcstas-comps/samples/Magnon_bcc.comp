@@ -168,9 +168,9 @@ SHARE
 
   #pragma acc routine
   double
-  magnon_w2 (const double* Q, double a, double J1, double J2, double s, double D, double FM) {
-    /* squared magnon energy [meV^2] at Q [1/AA], the dispersion of magnon_omega_q */
-    double qx = Q[0], qy = Q[1], qz = Q[2], ah = a / 2.0;
+  magnon_w2 (Coords Q, double a, double J1, double J2, double s, double D, double FM) {
+    // squared magnon energy [meV^2] at Q [1/AA], the dispersion of magnon_omega_q
+    double qx = Q.x, qy = Q.y, qz = Q.z, ah = a / 2.0;
     double J10 = 8 * J1, J20 = 6 * J2;
     double J1q = 2 * J1 * (cos (ah * (qx + qy + qz)) + cos (ah * (qx + qy - qz)) + cos (ah * (qx - qy + qz)) + cos (ah * (qx - qy - qz)));
     double J2q = 2 * J2 * (cos (a * qx) + cos (a * qy) + cos (a * qz));
@@ -193,7 +193,7 @@ DECLARE
   double DV;
   double r0;
   double gamma_n;
-  dr_bounds roots_bounds;
+  dispersion_bounds roots_bounds;
 %}
 INITIALIZE
 %{
@@ -204,12 +204,29 @@ INITIALIZE
   V_my_a_v = (V_rho * 100 * sigma_abs * 2200);
   DV = 0.0001; /* Velocity change used for numerical derivative */
 
-  /* Bounds for the root search, estimated from the dispersion; it is periodic,
-     so a ball holding a period samples all of it */
-  dr_scan_state scan;
-  dr_scan_start (&scan, 20.0, 20000);
-  while (dr_scan (&scan, &roots_bounds))
-    scan.w2 = magnon_w2 (scan.Q, a, J1, J2, s, D, FM);
+  // Bounds for the root search, from the triangle inequality along a unit direction u in Q:
+  //   J1q = 2 J1 sum_n cos(a/2 n.Q), n = (1,+-1,+-1), where sum_n (n.u)^2 = 4 and so sum_n |n.u| <= 4:
+  //     |J1q| <= 8 |J1|, |J1q'| <= 4 |J1| a, |J1q''| <= 2 |J1| a^2
+  //   J2q = 2 J2 sum_k cos(a Q_k), where sum_k |u_k| <= sqrt(3) and sum_k u_k^2 = 1:
+  //     |J2q| <= 6 |J2|, |J2q'| <= 2 sqrt(3) |J2| a, |J2q''| <= 2 |J2| a^2
+  double J1q_max = 8 * fabs (J1), J1q_slope_max = 4 * fabs (J1) * a, J1q_curvature_max = 2 * fabs (J1) * a * a;
+  double J2q_max = 6 * fabs (J2), J2q_slope_max = 2 * sqrt (3.0) * fabs (J2) * a, J2q_curvature_max = 2 * fabs (J2) * a * a;
+  if (FM == 1) {
+    // omega = s (J10 + J20) + D (2s+1) - s (J1q + J2q), and (omega^2)'' = 2 (omega'^2 + omega omega'')
+    double omega_bound = fabs (s * (8 * J1 + 6 * J2) + D * (2 * s + 1)) + fabs (s) * (J1q_max + J2q_max);
+    double omega_slope_max = fabs (s) * (J1q_slope_max + J2q_slope_max);
+    double omega_curvature_max = fabs (s) * (J1q_curvature_max + J2q_curvature_max);
+    roots_bounds.omega_max = omega_bound;
+    roots_bounds.curvature = 2 * (omega_slope_max * omega_slope_max + omega_bound * omega_curvature_max);
+  } else {
+    // omega^2 = t^2 - s^2 J1q^2 with t = s (J10 - J20) + D (2s-1) + s J2q, so omega <= |t| and
+    // (omega^2)'' = 2 (t'^2 + t t'') - 2 s^2 (J1q'^2 + J1q J1q'')
+    double t_bound = fabs (s * (8 * J1 - 6 * J2) + D * (2 * s - 1)) + fabs (s) * J2q_max;
+    double t_slope_max = fabs (s) * J2q_slope_max, t_curvature_max = fabs (s) * J2q_curvature_max;
+    roots_bounds.omega_max = t_bound;
+    roots_bounds.curvature = 2 * (t_slope_max * t_slope_max + t_bound * t_curvature_max)
+                             + 2 * s * s * (J1q_slope_max * J1q_slope_max + J1q_max * J1q_curvature_max);
+  }
 
   /* now compute target coords if a component index is supplied */
   if (!target_index && !target_x && !target_y && !target_z)
@@ -242,7 +259,7 @@ TRACE
   double bose_factor;                     /* Calculated value of the Bose factor */
   double omega;                           /* energy transfer */
   int nf, index;                          /* Number of allowed final velocities */
-  dr_search roots;                        /* Search for the allowed final velocities */
+  dispersion_root_search roots;           /* Search for the allowed final velocities */
   double J_factor, coherence_factor;      /* Jacobian from delta fnc.s in cross section  + AFM coherence factor */
   double f1, f2;                          /* probed values of omega_q minus omega */
   double p1, p2, p3, p4, p5;              /* temporary multipliers */
@@ -292,21 +309,19 @@ TRACE
     parms[13] = verbose;
     parms[14] = 0;
     parms[15] = FM;
-    double v_in[3] = { vx_i, vy_i, vz_i }, u_out[3] = { vx, vy, vz };
-    dr_start (&roots, &roots_bounds, v_in, u_out);
-    while (dr_isolate (&roots))
-      roots.w2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
-    nf = roots.n;
+    search_start (&roots, &roots_bounds, coords_set (vx_i, vy_i, vz_i), coords_set (vx, vy, vz));
+    while (isolate_roots (&roots))
+      roots.omega2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
+    nf = roots.n_roots;
 
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
 
     if (nf > 0) {
-      dr_select (&roots, index);
-      while (dr_polish (&roots))
-        roots.w2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
-      v_f = roots.v;
+      while (refine_root (&roots, index))
+        roots.omega2 = magnon_w2 (roots.Q, a, J1, J2, s, D, FM);
+      v_f = roots.root_speed;
       parms[0] = v_f;
       parms[14] = 1; // return coherence factor
       coherence_factor = magnon_omega_q (parms);
