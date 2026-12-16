@@ -74,7 +74,7 @@ in help text, and the McStas-only `-g`/`--gravitation` flag, differ).
 | `--meta-defined META_DEFINED` | Print metadata names for component, or indicate if component:name exists |
 | `--meta-type META_TYPE` | Print metadata type for component:name |
 | `--meta-data META_DATA` | Print metadata for component:name |
-| `-d DIR`, `--dir DIR` | Put all data files in directory DIR. If unspecified INSTRUMENT_TIMESTAMP is used |
+| `-d DIR`, `--dir DIR` | Put all data files in directory DIR, creating missing parent directories. If unspecified INSTRUMENT_TIMESTAMP is used |
 | `--dirprefix dirprefix` | Put all data files in directory PREFIX_TIMESTAMP |
 | `--dirsuffix dirsuffix` | Put all data files in directory INSTRUMENT_DIRSUFFIX |
 | `-a`, `--append` | Append data files to those already in directory DIR |
