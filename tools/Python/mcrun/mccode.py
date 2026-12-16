@@ -478,12 +478,18 @@ class McStas:
             LOG.debug('Running via MPI: %s', self.binpath)
             binpath = self.options.mpirun
             if self.options.mpi == "auto":
-                LOG.info('Using system default number of MPI processes')
-                if os.name == 'nt':
-                    mpi_flags = [''] # msmpi mpiexec.exe does not accept --
-                    mpi_flags = ['-n', str(psutil.cpu_count(logical=False))] # probe number of available (non-logical) CPU's
+                try:
+                    openmpi = 'Open MPI' in Process(binpath).run(['--version'], pipe=True)
+                except CalledProcessError:
+                    openmpi = False
+                if openmpi:
+                    # Open MPI picks the number of processes; -- stops it from parsing the binary's options
+                    LOG.info('Using system default number of MPI processes')
+                    mpi_flags = ['--']
                 else:
-                    mpi_flags = ['--'] # ... whereas openmpi mpirun does.
+                    # e.g. MPICH and MS-MPI do not accept --: use the number of physical cores
+                    LOG.info('Using the number of physical cores as MPI processes')
+                    mpi_flags = ['-n', str(psutil.cpu_count(logical=False))]
             elif int(self.options.mpi) >= 1:
                 mpi_flags = ['-n', str(self.options.mpi)] # -n is accepted by mpirun, mpiexec and srun
             else:
