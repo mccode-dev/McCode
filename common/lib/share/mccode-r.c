@@ -3875,7 +3875,7 @@ static MCDETECTOR mcdetector_out_list_nexus_mpi(char *t, char *xl, char *yl,
   MPI_Gather(mine, 2, MPI_LONG_LONG, counts, 2, MPI_LONG_LONG,
     mpi_node_root, MPI_COMM_WORLD);
 
-  if (mpi_node_rank == mpi_node_root) {
+  if (counts) { /* only allocated on the root node */
     long long all = 0, allcols = 0;
     int node_i;
     for (node_i = 0; node_i < mpi_node_count; node_i++) {
