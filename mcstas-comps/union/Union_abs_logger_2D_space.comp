@@ -160,7 +160,7 @@ SHARE
       transformed_ray_position = coords_sub (transformed_ray_position, storage->position);
       transformed_ray_position = rot_apply (storage->rotation, transformed_ray_position);
 
-      double p1, p2;
+      double p1 = 0, p2 = 0;
 
       // dim_1_choice = 0 for x, 1 for y, 2 for z. Done in initialize from input. "x" "y" "z".
       if (storage->dim_1_choice == 0)
@@ -278,7 +278,7 @@ SHARE
       transformed_ray_position = coords_sub (transformed_ray_position, storage->position);
       transformed_ray_position = rot_apply (storage->rotation, transformed_ray_position);
 
-      double p1, p2;
+      double p1 = 0, p2 = 0;
 
       // dim_1_choice = 0 for x, 1 for y, 2 for z. Done in initialize from input. "x" "y" "z".
       if (storage->dim_1_choice == 0)
@@ -407,9 +407,13 @@ SHARE
     //  that has continous data as a static array would have,
     //  as that is the format expected by DETECTOR_OUT_2D.
     int i;
+    if (count_x < 1 || count_y < 1) {
+      fprintf (stderr, "Union_abs_logger_2D_space: ERROR, fewer than 1 bin\n");
+      exit (-1);
+    }
 
     // allocate space for actual data
-    double* data = malloc (sizeof (double) * count_x * count_y);
+    double* data = calloc (count_x * count_y, sizeof (double));
     if (!data)
       exit (fprintf (stderr, "Union_abs_logger_2D_space: ERROR allocating memory (allocate2Ddouble_2D_abs)\n"));
 
@@ -503,15 +507,6 @@ INITIALIZE
   this_abs_storage.Detector_2D.Array_N = allocate2Ddouble_2D_abs (n1, n2); // Here the n1 double is cast to an int
   this_abs_storage.Detector_2D.Array_p = allocate2Ddouble_2D_abs (n1, n2);
   this_abs_storage.Detector_2D.Array_p2 = allocate2Ddouble_2D_abs (n1, n2);
-
-  int l1, l2;
-  for (l1 = 0; l1 < n1; l1++) { // n1 is technically a double, but this works fine
-    for (l2 = 0; l2 < n2; l2++) {
-      this_abs_storage.Detector_2D.Array_N[l1][l2] = 0;
-      this_abs_storage.Detector_2D.Array_p[l1][l2] = 0;
-      this_abs_storage.Detector_2D.Array_p2[l1][l2] = 0;
-    }
-  }
 
   // printf("past 2D pointer assignment \n");
 
