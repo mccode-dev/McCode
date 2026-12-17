@@ -67,7 +67,8 @@
 *                    components along the crystallographic a, b, c axes
 *                    (e.g. 0.5 for spin-1/2; 0 for non-magnetic ions)
 *   Lx,Ly,Lz       : orbital angular momentum vector, same convention
-*                    (parsed, but not yet used by the scattering formulas)
+*                    (combined with the spin vector via gL into the total
+*                    magnetic moment used by the scattering formulas)
 *   j0*, j2*       : <j0>/<j2> magnetic form-factor coefficients in the Brown
 *                    parameterization j(x) = A*exp(-a*x^2) + B*exp(-b*x^2)
 *                    + C*exp(-c*x^2) + D (optional trailing columns,
@@ -420,7 +421,7 @@ SHARE
                 double i_x = 0, i_y = 0, i_z = 0;
                 /*G. Williams Definition of r0 / cm =-gamma*e^2/(m_e c^2)*/
                 const double r0 = -0.5391e-12;
-                double g, gs, gl;
+                double gs, gl;
                 double M, beta = 0;
                 gs = Table_Index (atoms, m, 6);
                 /*S_a,S_b,S_c in the file are given in crystal coordinates - so convert that to the crystal cartesian coordinate system*/
@@ -438,9 +439,12 @@ SHARE
                       + Table_Index (atoms, m, 13) * info->m_cy / info->m_c;
                 L_z = Table_Index (atoms, m, 11) * info->m_az / info->m_a + Table_Index (atoms, m, 12) * info->m_bz / info->m_b
                       + Table_Index (atoms, m, 13) * info->m_cz / info->m_c;
-                g = gs + gl;
+                /* Total moment: spin scaled with gs, orbital moment with gl. */
+                S_x = gs * S_x + gl * L_x;
+                S_y = gs * S_y + gl * L_y;
+                S_z = gs * S_z + gl * L_z;
 
-                M = fabs (r0) * g / 2 * 1e12; /*2nd factor to end up with x-sections in barns*/
+                M = fabs (r0) / 2 * 1e12; /*2nd factor to end up with x-sections in barns*/
                 if ((S_x != 0 || S_y != 0 || S_z != 0)) {
                   /*S_|_=q_norm x (S x q_norm) */
                   double S_orto_x, S_orto_y, S_orto_z;
