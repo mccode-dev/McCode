@@ -361,8 +361,6 @@ typedef struct {
   int m_natoms;
   double m_dw_core, m_T, m_xs_coh_tot, m_deltaV_Jacobi;
   double m_target[3], m_target_radius; /* target_radius<=0: 4pi */
-  int m_nsteps;
-  double m_xacc;
   int m_unbiased;
 } mcvine_kernel_Phonon_CoherentInelastic_SingleXtal;
 #pragma acc routine seq
