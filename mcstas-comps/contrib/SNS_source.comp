@@ -133,7 +133,11 @@ SHARE %{
     }
     while(fgets(line,Maxlength,fp)!=NULL);
     fclose(fp);
-    totalvals=idx2+1;
+    if (idx2==0) {
+      fprintf(stderr,"SNS_source: no time data found in %s. Exit!\n",fname);
+      exit(-1);
+    }
+    totalvals=idx2;
     printf("total vals: %d\n",totalvals);
     /* reformat data into an Ecol, a tcol, and an I matrix*/
     idx1=0;idx2=0;idx3=0;idx3max=0;
@@ -154,10 +158,13 @@ SHARE %{
         Ecol[idx2]=Ecoltmp[idx1];
         tcol[idx3]=tcoltmp[idx1];
         Imat[idx3][idx2]=Icoltmp[idx1];
-        idx1++;
+        idx1++;idx3++;
       }
     }
-   *ntvals=idx3max+1;*nEvals=idx2;
+    /* close the last energy column */
+    idx3max=idx3;
+    idx2++;
+   *ntvals=idx3max;*nEvals=idx2;
    printf("ntvals: %i idx: %i\n",*ntvals, idx3);
    free(Icoltmp);free(tcoltmp);free(Ecoltmp);free(line);
   } /* sns_source_load */
@@ -551,7 +558,7 @@ INITIALIZE
     }
   }
   for (idx1 = 0; idx1 < 200; idx1++) {
-    Imat[idx1] = malloc (500 * sizeof (double));
+    Imat[idx1] = calloc (500, sizeof (double));
     tmp = Imat[idx1];
     if (!tmp) {
       fprintf (stderr, "SNS_Source: malloc() failure in INIT. Itmat[%i]  Exit!!\n", idx1);
