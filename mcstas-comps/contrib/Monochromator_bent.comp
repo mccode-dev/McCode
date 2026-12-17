@@ -1404,6 +1404,7 @@ INITIALIZE
     z_rot = calloc (n_crystals, sizeof (double));
     memcpy (z_rot, temp, n_crystals * sizeof (double));
   }
+  free (temp);
   if (verbose)
     for (int i = 0; i < 1; i++) {
       printf ("x,y,z,rot=(%g,%g,%g,%g,%g,%g)\n", x_pos[i], y_pos[i], z_pos[i], x_rot[i], y_rot[i], z_rot[i]);
@@ -1424,20 +1425,13 @@ INITIALIZE
     if (radius_x > 0) {
       mono_arr.crystal[i].max_angle = PI + asin (zwidth / (2 * radius_x));
       mono_arr.crystal[i].min_angle = PI - asin (zwidth / (2 * radius_x));
-    } else if (radius_x < 0) {
+    } else {
       mono_arr.crystal[i].max_angle = -asin (zwidth / (2 * radius_x));
       mono_arr.crystal[i].min_angle = asin (zwidth / (2 * radius_x));
     }
     mono_arr.crystal[i].angle_range = mono_arr.crystal[i].max_angle - mono_arr.crystal[i].min_angle;
     // Figure out the type of Monochromator
-    if (radius_x)
-      mono_arr.crystal[i].type = mb_bent;
-    if (mosaicity)
-      mono_arr.crystal[i].type = mb_mosaic;
-    if (mosaicity && radius_x)
-      mono_arr.crystal[i].type = mb_bent_mosaic;
-    if (!radius_x && !mosaicity)
-      mono_arr.crystal[i].type = mb_flat;
+    mono_arr.crystal[i].type = mosaicity ? mb_bent_mosaic : mb_bent; // radius_x != 0, checked above
     // Read the designated plane of reflection, for use in the Monochromator.
     enum mb_crystal_plane plane = mb_stringToEnum ((const char*)&plane_of_reflection);
     // Set Monochromator values
@@ -1617,7 +1611,7 @@ MCDISPLAY
   double y_bottom;
   double z_inner[2];
   double z_outer[2];
-  double points[8][3];
+  double points[8][3] = { { 0 } };
   // We draw the monochromator by drawing lines between chosen points.
   // For this reason we need to move the points,
   // in accordance to their position in the array.
