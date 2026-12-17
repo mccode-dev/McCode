@@ -89,13 +89,20 @@ mcedit-web [--nobrowse] https://.../INSTRUMENT.instr
 <li><strong>3D view:</strong> the geometry of the saved instrument, as <code>mcdisplay-webgl</code> writes it, to turn and zoom with the mouse. When the instrument does not compile, it falls back to the sketch, and the page says why. Same needs as the 3D sketch.</li>
 </ul>
 <p>When a package is missing, the tab says how to install it with conda or pip. Neither is needed for the rest of the editor.
-- <strong>mcdisplay</strong> / <strong>mxdisplay (webgl-classic)</strong> compiles the instrument and shows 100 traced rays with the default parameters in a new browser tab, as <code>mcdisplay-webgl-classic</code> in mcgui. Unsaved edits are saved first, after asking. An instrument from an address runs in a temporary folder.
+- <strong>mcrun + mcdisplay</strong> / <strong>mxrun + mxdisplay</strong> runs <code>mcrun --mpi=auto -y -n NCOUNT --autodisplayer=mcdisplay-webgl-classic</code> with the default parameters and the <strong>ncount</strong> next to it, in the instrument's folder. The results go to a new dataset folder there, and the 3D view of up to 1000 rays and the monitors opens in a new browser tab. Unsaved edits are saved first, after asking. An instrument from an address runs in a temporary folder.
 - <strong>Left:</strong> the components of <code>TRACE</code> as blocks, in instrument order. Click to select, drag to reorder. The menu at the end adds a component, grouped by library category, with <code>local</code> for those in the instrument's folder.
 - <strong>Top right:</strong> the instrument code, with syntax highlighting and, as in mcgui, lists at the caret (↑ ↓ to choose, Enter or Tab to insert, Esc to close):
   - keywords and components, while typing a word;
   - the component's parameters, with defaults, after <code>(</code> or <code>,</code> in <code>= Type(</code>, leaving out those already given;
   - the earlier components, <code>PREVIOUS</code> and <code>ABSOLUTE</code>, after <code>RELATIVE</code>.</p>
 <p>The bracket at the caret is shown with its partner, or red when it has none. No lists in comments, strings or <code>%{ %}</code> code.
+- <strong>2D</strong> (experimental) shows a top view in place of the code, z along the beam and x up, as mcdisplay draws the saved instrument; <strong>Code</strong> goes back. Save redraws it.
+  - Click selects a component, as in the list.
+  - Dragging the selected component moves it in the view, along the x and z axes of the component it is placed relative to. Only the parts of its <code>AT</code> that are plain numbers change.
+  - Ctrl-drag or Alt-drag turns it about the vertical y axis: the y angle of <code>ROTATED</code> changes, or a <code>ROTATED (0, angle, 0)</code> is added.
+  - Right-click adds a component at that point of the beam, <code>RELATIVE</code> to the component before it. A following component placed <code>RELATIVE PREVIOUS</code> is given that name instead, so it stays where it is.
+  - Wheel zooms, dragging the background pans, double-click fits.
+  - Components that are new since the last save, or all of them when the instrument does not compile, are dashed boxes placed from numeric <code>AT</code> values; the view says why.
 - <strong>Bottom right:</strong> the selected component: name, <code>SPLIT</code>, <code>WHEN</code>, <code>AT</code>, <code>ROTATED</code>, <code>GROUP</code> and its parameters, with defaults and docs. Required parameters are marked <code>*</code>.
 - <strong>Save</strong> (Ctrl+S) writes the instrument file, or downloads it when started from an address. <strong>Export McStasScript</strong> downloads the McStasScript <code>.py</code>, written by <code>mcstas-pygen</code> / <code>mcxtrace-pygen</code>.</p>
 <p>The code is the only state: an edit in one pane shows in the others. Blocks and fields rewrite only the part of the code they show, so everything else stays as written. Instrument parameters, <code>DECLARE</code>, <code>INITIALIZE</code>, <code>EXTEND</code>, <code>JUMP</code> and the other sections are edited in the code.</p>
@@ -109,6 +116,7 @@ mcedit-web [--nobrowse] https://.../INSTRUMENT.instr
 <li>Reordering sets one empty line between components. A comment between two components moves with the one above it.</li>
 <li>A new component gets <code>AT (0, 0, 0) RELATIVE PREVIOUS</code> and no parameters, also no required ones.</li>
 <li>The guessed 3D geometry fails when <code>AT</code> or <code>ROTATED</code> use a variable set in <code>INITIALIZE</code>, and leaves out components whose shape it can not guess.</li>
+<li>The 2D view ignores <code>ROTATED</code> for components that are not compiled yet, does not draw polygons and polyhedra, and does not move or turn the components placed relative to a dragged one until the next save.</li>
 <li>References are not updated: renaming or moving a component can break <code>RELATIVE</code>, <code>COPY</code> or <code>JUMP</code> to it.</li>
 </ul>
 <hr />

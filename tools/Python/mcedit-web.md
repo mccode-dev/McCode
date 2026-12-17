@@ -27,7 +27,7 @@ The editor is served on `127.0.0.1` until Ctrl+C. It needs no extra Python packa
   - **3D view:** the geometry of the saved instrument, as `mcdisplay-webgl` writes it, to turn and zoom with the mouse. When the instrument does not compile, it falls back to the sketch, and the page says why. Same needs as the 3D sketch.
 
   When a package is missing, the tab says how to install it with conda or pip. Neither is needed for the rest of the editor.
-- **mcdisplay** / **mxdisplay (webgl-classic)** compiles the instrument and shows 100 traced rays with the default parameters in a new browser tab, as `mcdisplay-webgl-classic` in mcgui. Unsaved edits are saved first, after asking. An instrument from an address runs in a temporary folder.
+- **mcrun + mcdisplay** / **mxrun + mxdisplay** runs `mcrun --mpi=auto -y -n NCOUNT --autodisplayer=mcdisplay-webgl-classic` with the default parameters and the **ncount** next to it, in the instrument's folder. The results go to a new dataset folder there, and the 3D view of up to 1000 rays and the monitors opens in a new browser tab. Unsaved edits are saved first, after asking. An instrument from an address runs in a temporary folder.
 - **Left:** the components of `TRACE` as blocks, in instrument order. Click to select, drag to reorder. The menu at the end adds a component, grouped by library category, with `local` for those in the instrument's folder.
 - **Top right:** the instrument code, with syntax highlighting and, as in mcgui, lists at the caret (↑ ↓ to choose, Enter or Tab to insert, Esc to close):
   - keywords and components, while typing a word;
@@ -35,6 +35,13 @@ The editor is served on `127.0.0.1` until Ctrl+C. It needs no extra Python packa
   - the earlier components, `PREVIOUS` and `ABSOLUTE`, after `RELATIVE`.
 
   The bracket at the caret is shown with its partner, or red when it has none. No lists in comments, strings or `%{ %}` code.
+- **2D** (experimental) shows a top view in place of the code, z along the beam and x up, as mcdisplay draws the saved instrument; **Code** goes back. Save redraws it.
+  - Click selects a component, as in the list.
+  - Dragging the selected component moves it in the view, along the x and z axes of the component it is placed relative to. Only the parts of its `AT` that are plain numbers change.
+  - Ctrl-drag or Alt-drag turns it about the vertical y axis: the y angle of `ROTATED` changes, or a `ROTATED (0, angle, 0)` is added.
+  - Right-click adds a component at that point of the beam, `RELATIVE` to the component before it. A following component placed `RELATIVE PREVIOUS` is given that name instead, so it stays where it is.
+  - Wheel zooms, dragging the background pans, double-click fits.
+  - Components that are new since the last save, or all of them when the instrument does not compile, are dashed boxes placed from numeric `AT` values; the view says why.
 - **Bottom right:** the selected component: name, `SPLIT`, `WHEN`, `AT`, `ROTATED`, `GROUP` and its parameters, with defaults and docs. Required parameters are marked `*`.
 - **Save** (Ctrl+S) writes the instrument file, or downloads it when started from an address. **Export McStasScript** downloads the McStasScript `.py`, written by `mcstas-pygen` / `mcxtrace-pygen`.
 
@@ -49,6 +56,7 @@ The code is the only state: an edit in one pane shows in the others. Blocks and 
 - Reordering sets one empty line between components. A comment between two components moves with the one above it.
 - A new component gets `AT (0, 0, 0) RELATIVE PREVIOUS` and no parameters, also no required ones.
 - The guessed 3D geometry fails when `AT` or `ROTATED` use a variable set in `INITIALIZE`, and leaves out components whose shape it can not guess.
+- The 2D view ignores `ROTATED` for components that are not compiled yet, does not draw polygons and polyhedra, and does not move or turn the components placed relative to a dragged one until the next save.
 - References are not updated: renaming or moving a component can break `RELATIVE`, `COPY` or `JUMP` to it.
 
 ---

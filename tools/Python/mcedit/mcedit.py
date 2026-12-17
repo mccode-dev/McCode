@@ -99,15 +99,17 @@ def main():
         f.write_text(text, encoding='utf-8')
         return f
 
-    def mcdisplay(kind, f, *opts):
-        # as mcgui: compile and trace 100 rays with the default parameters
-        tool = mccode_config.get_mccode_prefix() + 'display-' + kind
-        r = subprocess.run(f'{tool} "{f.name}" -n100 -y ' + ' '.join(opts), shell=True, cwd=f.parent,
-                           capture_output=True, text=True)
+    def run(tool, f, opts):
+        # tool on instrument file f, in its folder as mcgui does
+        r = subprocess.run(f'{tool} "{f.name}" {opts}', shell=True, cwd=f.parent, capture_output=True, text=True)
         if r.returncode != 0:
             # the tool reports on stdout; stderr ends with the exception
             raise RuntimeError(f'{tool} failed:\n' + r.stdout.strip()[-1500:] + '\n'
                                + (r.stderr.strip().splitlines() or [''])[-1])
+
+    def mcdisplay(kind, f, *opts):
+        # as mcgui: compile and trace 100 rays with the default parameters
+        run(mccode_config.get_mccode_prefix() + 'display-' + kind, f, '-n100 -y ' + ' '.join(opts))
 
     def sketch(kind):
         text, note, args = latest[0] or read_instr(), '', []
@@ -169,6 +171,12 @@ def main():
                                 'comps': dict(sorted(category.items()))})
                 elif url.path == '/api/comp':
                     self.reply(comp_info(parse_qs(url.query)['name'][0]))
+                elif url.path == '/api/geometry':  # for the 2D view: what mcdisplay draws, without the rays
+                    with tempfile.TemporaryDirectory() as d:
+                        mcdisplay('webgl', display_file(latest[0] or read_instr(), d), '--nobrowse', f'-d "{Path(d, "view")}"')
+                        geometry = json.loads(Path(d, 'view', 'instrument.json').read_text(encoding='utf-8'))
+                    geometry.pop('rays', None)
+                    self.reply(geometry)
                 elif url.path in ('/sketch/diagram', '/sketch/3d', '/sketch/guess'):  # guess: 3D without compiling
                     kind = url.path.split('/')[-1]
                     try:
@@ -197,10 +205,17 @@ def main():
                     self.reply({})
                 elif self.path == '/api/export':
                     self.reply(export_py(text), ctype='text/x-python')
-                elif self.path == '/api/mcdisplay':
+                elif urlparse(self.path).path == '/api/mcrun':
                     # the page saved it first; from an address, kept: the browser reads the view from there
-                    mcdisplay('webgl-classic', display_file(text))
-                    self.reply({'started': 'mcdisplay'})
+                    try:
+                        n = float(parse_qs(urlparse(self.path).query)['n'][0])
+                    except (KeyError, ValueError):
+                        n = 0
+                    if not n >= 1:  # also false for nan
+                        raise ValueError('ncount must be a number, at least 1')
+                    p = mccode_config.get_mccode_prefix()
+                    run(p + 'run', display_file(text), f'--mpi=auto -y -n {n!r} --autodisplayer={p}display-webgl-classic')
+                    self.reply({'started': p + 'run'})
                 elif self.path == '/api/mcdoc':
                     # as mcgui: mcdoc/mxdoc opens its overview with the configured browser
                     cmd = mccode_config.get_mccode_prefix() + 'doc'
