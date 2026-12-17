@@ -216,6 +216,12 @@ def main():
                     p = mccode_config.get_mccode_prefix()
                     run(p + 'run', display_file(text), f'--mpi=auto -y -n {n!r} --autodisplayer={p}display-webgl-classic')
                     self.reply({'started': p + 'run'})
+                elif self.path == '/api/jupylab':
+                    # as mcgui: McStasScript notebook of the saved file, opened by jupyter lab in the browser
+                    f, tool = display_file(text), mccode_config.configuration['JUPYLAB']
+                    subprocess.Popen(f'{tool} "{f.name}"', shell=True, cwd=f.parent, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    self.reply({'started': tool})
                 elif self.path == '/api/mcdoc':
                     # as mcgui: mcdoc/mxdoc opens its overview with the configured browser
                     cmd = mccode_config.get_mccode_prefix() + 'doc'

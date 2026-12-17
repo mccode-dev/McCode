@@ -28,6 +28,7 @@ The editor is served on `127.0.0.1` until Ctrl+C. It needs no extra Python packa
 
   When a package is missing, the tab says how to install it with conda or pip. Neither is needed for the rest of the editor.
 - **mcrun + mcdisplay** / **mxrun + mxdisplay** runs `mcrun --mpi=auto -y -n NCOUNT --autodisplayer=mcdisplay-webgl-classic` with the default parameters and the **ncount** next to it, in the instrument's folder. The results go to a new dataset folder there, and the 3D view of up to 1000 rays and the monitors opens in a new browser tab. Unsaved edits are saved first, after asking. An instrument from an address runs in a temporary folder.
+- **jupyter** opens the saved instrument as a McStasScript notebook in jupyter lab, as mcgui does: `mcstas-jupylab` / `mcxtrace-jupylab` writes `<instrument>_generated.ipynb` next to it, and jupyter lab opens it in the browser. Unsaved edits are saved first, after asking. Jupyter lab keeps running after the editor stops: close it with File › Shut Down.
 - **Left:** the components of `TRACE` as blocks, in instrument order. Click to select, drag to reorder. The menu at the end adds a component, grouped by library category, with `local` for those in the instrument's folder.
 - **Top right:** the instrument code, with syntax highlighting and, as in mcgui, lists at the caret (↑ ↓ to choose, Enter or Tab to insert, Esc to close):
   - keywords and components, while typing a word;

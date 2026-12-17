@@ -726,13 +726,21 @@ if (typeof document !== 'undefined') (async () => {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); }
   });
   $('mcdoc').addEventListener('click', () => post('api/mcdoc', ''));
+  // the tools run the saved file: false when it is not saved
+  async function saveFirst() {
+    if (init.remote || ta.value === saved) return true;
+    if (!confirm('Save the instrument first?')) return false;
+    await save();
+    return ta.value === saved; // a failed save is already reported
+  }
+  $('jupylab').addEventListener('click', async () => {
+    if (!await saveFirst()) return;
+    const r = await post('api/jupylab', ta.value);
+    if (!r.ok) alert((await r.json()).error);
+  });
   $('mcrun').addEventListener('click', async () => {
     const b = $('mcrun'), label = b.innerHTML;
-    if (!init.remote && ta.value !== saved) {
-      if (!confirm('Save the instrument first?')) return;
-      await save();
-      if (ta.value !== saved) return; // save failed, already reported
-    }
+    if (!await saveFirst()) return;
     b.disabled = true; b.textContent = 'running …';
     try {
       const r = await post('api/mcrun?n=' + encodeURIComponent($('ncount').value), ta.value);
