@@ -1,0 +1,385 @@
+/*******************************************************************************
+*
+* McStas, neutron ray-tracing package
+*         Copyright (C) 1997-2011, All rights reserved
+*         Risoe National Laboratory, Roskilde, Denmark
+*         Institut Laue Langevin, Grenoble, France
+*
+* Component: Pol_spiral_mirror
+*
+* %I
+* Written by: Evangelos Matsinos and Artur Glavic
+* Date: 17/03/2018
+* Origin: PSI
+*
+* Logarithmic-spiral polarising mirror on a silicon substrate, as used in ESTIA.
+*
+* %D
+* A polarising supermirror bent in the y-z plane as a logarithmic spiral
+* r = a exp(b theta) around a focal point, so that all rays from (or towards)
+* the focal point meet the mirror at the same glancing angle. theta runs over
+* [-delta_theta/2, delta_theta/2] and the mirror spans z = 0 to length in the
+* component frame.
+*
+* lin > 0 gives a distal mirror: the focal point lies upstream at z = -lin.
+* lin < 0 gives a proximal mirror: the focal point lies downstream at
+* z = -lin, which must be beyond the exit (lin < -length).
+*
+* The mirror is a silicon wafer of thickness d_substrate, modelled as the
+* spiral and a copy shifted in y. At the coated upstream-facing surface the
+* neutron is reflected with spin-dependent probability (m_u, m_d, or tables
+* reflect_u, reflect_d), otherwise refracted into the substrate. Inside, the
+* weight is reduced by exp(-T_loss t), with t the time spent in the
+* substrate, which is the 1/v law of absorption. At the second surface the
+* neutron is refracted out; with both_coated it can first be reflected there,
+* using the reflectivities of the first surface. The way out through the
+* first surface is then applied at once: the neutron gets the absorption of
+* the way back, passes the coating with spin-dependent probability and is
+* refracted out, or is absorbed if reflected again. The magnetic field, and
+* hence the spin quantisation axis, is along x.
+*
+* The variable nRefracted is 1 after a neutron was transmitted through the
+* first surface; SCATTERED is 1 after the first surface and 2 after the
+* second. Both can be used in an EXTEND block.
+*
+* Received as Polariser.comp from the ESS ESTIA instrument model.
+*
+* Example: Pol_spiral_mirror(lin=0.2, length=0.2, delta_theta=0.035, h1=0.05,
+*          h2=0.14, m_u=5.5, m_d=0.45, alpha=2.3, W=0.0014)
+*
+* GRAVITY: YES
+*
+* %BUGS
+* Neutrons are assumed to meet the coated upstream-facing surface first.
+* A neutron reflected at the second surface leaves the component at that
+* surface; its way out uses the time and reflectivities of the way in, and a
+* neutron reflected again at the first surface is absorbed instead of followed.
+* Both surfaces use the reflectivities of the first crossing.
+*
+* %P
+* INPUT PARAMETERS:
+* enable_ref: [1]       If 0, the substrate does not refract (for testing)
+* abs_out: [1]          If 1, absorb neutrons that miss the mirror
+* abs_single: [1]       If 1 (and abs_out), absorb neutrons that cross the first surface but miss the second
+* abs_ref: [1]          If 1, absorb reflected neutrons
+* both_coated: [1]      If 1, the downstream surface is coated as well
+* lin: [m]              Distance from the focal point to the mirror entrance, negative for a proximal mirror
+* length: [m]           Length of the mirror along z
+* delta_theta: [rad]    Angle subtended by the mirror at the focal point
+* h1: [m]               Width along x at the end nearest the focal point
+* h2: [m]               Width along x at the end farthest from the focal point
+* R0: [1]               Low-angle reflectivity
+* alpha: [AA]           Slope of reflectivity
+* m_d: [1]              m-value of the coating for spin down
+* m_u: [1]              m-value of the coating for spin up
+* m_substrate: [1]      m-value (Qc relative to Ni) of the substrate, sets its refractive index
+* d_substrate: [m]      Thickness of the substrate
+* m_residual: [1]       Above m, the reflectivity is at least (m_residual Qc / q)^4
+* W: [AA^-1]            Width of supermirror cut-off
+* T_loss: [s^-1]        Absorption rate in the substrate, weight factor exp(-T_loss t)
+* reflect_d: [str]      Reflectivity file for spin down (q [AA^-1], R), "" for the analytic model
+* reflect_u: [str]      Reflectivity file for spin up (q [AA^-1], R), "" for the analytic model
+*
+* %L
+* <a href="https://git.esss.dk/dmsc-instrumentmodels/estia">ESTIA instrument model</a>
+*
+* %E
+*******************************************************************************/
+
+DEFINE COMPONENT Pol_spiral_mirror
+SETTING PARAMETERS (int enable_ref = 1, int abs_out = 1, int abs_single = 0, int abs_ref = 1, int both_coated = 1,
+                    lin = 0.17, length = 0.225, delta_theta = 0.0314159, h1 = 0.3, h2 = 0.4,
+                    R0 = 1.0, alpha = 6.49, m_d = 0.5, m_u = 4.0, m_substrate = 0.469522, d_substrate = 0.5e-3,
+                    m_residual = 0.57, W = 0.0033333, T_loss = 4.0e3, string reflect_d = "", string reflect_u = "")
+
+SHARE
+%{
+  %include "pol-lib"
+  %include "read_table-lib"
+  %include "ref-lib"
+
+  /* Zero on the spiral r = a exp(b theta) shifted by yoff in y, focal point at zf, s = +1 distal, -1 proximal */
+  #pragma acc routine seq
+  double
+  pol_spiral_F (double y, double z, double a, double b, double yoff, double s, double zf) {
+    double yp = y - yoff, zp = s * (z - zf);
+    return log (sqrt (yp * yp + zp * zp) / a) - b * atan2 (yp, zp);
+  }
+
+  /* pol_spiral_F along the trajectory at time t */
+  #pragma acc routine seq
+  double
+  pol_spiral_Ft (double t, double y, double z, double vy, double vz, double gy, double gz, double a, double b, double yoff, double s, double zf) {
+    return pol_spiral_F (y + vy * t + 0.5 * gy * t * t, z + vz * t + 0.5 * gz * t * t, a, b, yoff, s, zf);
+  }
+
+  /* First time in [t0,t1] when the trajectory crosses the shifted spiral, -1 if it does not.
+     F < c is convex over the mirror angle, so F has one minimum along a straight ray: when both ends
+     are outside, a ray crossing twice is bracketed at that minimum. ponytail: gravity bends the ray
+     slightly, ignored here */
+  #pragma acc routine seq
+  double
+  pol_spiral_hit (double y, double z, double vy, double vz, double gy, double gz, double t0, double t1, double a, double b, double yoff, double s, double zf) {
+    double f0 = pol_spiral_Ft (t0, y, z, vy, vz, gy, gz, a, b, yoff, s, zf);
+    double f1 = pol_spiral_Ft (t1, y, z, vy, vz, gy, gz, a, b, yoff, s, zf);
+    int i;
+    if (t1 <= t0)
+      return -1;
+    if (f0 > 0 && f1 > 0) {
+      double l = t0, u = t1;
+      for (i = 0; i < 60; i++) { /* ternary search for the minimum */
+        double tl = l + (u - l) / 3, tu = u - (u - l) / 3;
+        if (pol_spiral_Ft (tl, y, z, vy, vz, gy, gz, a, b, yoff, s, zf) < pol_spiral_Ft (tu, y, z, vy, vz, gy, gz, a, b, yoff, s, zf))
+          u = tu;
+        else
+          l = tl;
+      }
+      t1 = 0.5 * (l + u);
+      f1 = pol_spiral_Ft (t1, y, z, vy, vz, gy, gz, a, b, yoff, s, zf);
+    }
+    if ((f0 > 0) == (f1 > 0))
+      return -1;
+    for (i = 0; i < 60; i++) {
+      double tm = 0.5 * (t0 + t1);
+      if ((pol_spiral_Ft (tm, y, z, vy, vz, gy, gz, a, b, yoff, s, zf) > 0) == (f0 > 0))
+        t0 = tm;
+      else
+        t1 = tm;
+    }
+    return 0.5 * (t0 + t1);
+  }
+
+  /* Half width in x at distance u from the focal point along the axis */
+  #pragma acc routine seq
+  double
+  pol_spiral_halfw (double u, double h1, double h2, double zmin, double length) {
+    return 0.5 * (h1 + (h2 - h1) * (u - zmin) / length);
+  }
+
+  /* Unit normal (0,ny,nz) of the shifted spiral at (y,z) */
+  #pragma acc routine seq
+  void
+  pol_spiral_normal (double y, double z, double b, double yoff, double s, double zf, double* ny, double* nz) {
+    double th = atan2 (y - yoff, s * (z - zf));
+    double ty = b * sin (th) + cos (th), tz = s * (b * cos (th) - sin (th));
+    double tl = sqrt (ty * ty + tz * tz);
+    *ny = tz / tl;
+    *nz = -ty / tl;
+  }
+
+  /* Reflectivity at q: analytic with a (m_residual Qc / q)^4 floor above m, or table */
+  #pragma acc routine seq
+  double
+  pol_spiral_R (double q, double R0, double Qc, double alpha, double m, double W, double m_residual, int use_table, t_Table* table) {
+    double R = 0;
+    if (use_table) {
+      TableReflecFunc (q, table, &R);
+    } else {
+      double par[] = { R0, Qc, alpha, m, W };
+      StdReflecFunc (q, par, &R);
+      if (q > m * Qc && m_residual > 0)
+        R = fmax (R, pow (m_residual * Qc / q, 4));
+    }
+    return R < 0 ? 0 : (R > 1 ? 1 : R);
+  }
+
+  /* Reflect with the spin-dependent probability, field along x; update the spin, return 1 if reflected */
+  #pragma acc routine seq
+  int
+  pol_spiral_reflects (double Rup, double Rdown, double* sx, double* sy, double* sz, _class_particle* _particle) {
+    double FN, FM, prob, r = rand01 ();
+    if (Rup == Rdown)
+      return r < Rup || Rup >= 1;
+    GetMonoPolFNFM (Rup, Rdown, &FN, &FM);
+    GetMonoPolRefProb (FN, FM, *sx, &prob);
+    if (r < prob || prob >= 1) {
+      SetMonoPolRefOut (FN, FM, prob, sy, sx, sz);
+      return 1;
+    }
+    SetMonoPolTransOut (FN, FM, prob, sy, sx, sz);
+    return 0;
+  }
+
+  /* Refract across the surface with normal (0,ny,nz): |v| scales by sqrt(n2), the parallel part is kept. Return 0 on total reflection */
+  #pragma acc routine seq
+  int
+  pol_spiral_refract (double* vx, double* vy, double* vz, double ny, double nz, double n2) {
+    double v2 = (*vx) * (*vx) + (*vy) * (*vy) + (*vz) * (*vz);
+    double vn = (*vy) * ny + (*vz) * nz;
+    double vn2 = n2 * v2 - (v2 - vn * vn);
+    if (vn2 < 0)
+      return 0;
+    vn2 = (vn < 0 ? -sqrt (vn2) : sqrt (vn2)) - vn;
+    *vy += vn2 * ny;
+    *vz += vn2 * nz;
+    return 1;
+  }
+%}
+
+DECLARE
+%{
+  t_Table tableDn;
+  t_Table tableUp;
+  int useDn;
+  int useUp;
+  double sp_a;
+  double sp_b;
+  double off;
+  double sp_s;
+  double zf;
+  double zmin;
+  double zmax;
+  double qc_Ni;
+  double qc_sub;
+  double gx;
+  double gy;
+  double gz;
+%}
+
+INITIALIZE
+%{
+  zmin = lin > 0 ? lin : -(lin + length);
+  zmax = zmin + length;
+  if (length <= 0 || zmin <= 0 || h1 < 0 || h2 < 0 || delta_theta <= 0 || d_substrate <= 0 || m_d <= 0 || m_u <= 0 || R0 < 0 || R0 > 1) {
+    fprintf (stderr, "%s: invalid input parameter (a proximal mirror needs lin < -length)\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  sp_s = lin > 0 ? 1 : -1;
+  zf = -lin;
+  sp_a = sqrt (zmax * zmin) / cos (0.5 * delta_theta);
+  sp_b = log (zmax / zmin) / delta_theta;
+  off = d_substrate * sqrt (1 + sp_b * sp_b) / (sp_b * cos (0.5 * delta_theta)); /* y shift giving thickness d_substrate */
+  qc_Ni = sqrt (16.0 * PI * 9.408e-06);                                          /* Ni coherent SLD */
+  qc_sub = m_substrate * qc_Ni;
+
+  useDn = reflect_d[0] && strcmp (reflect_d, "NULL") && strcmp (reflect_d, "0");
+  useUp = reflect_u[0] && strcmp (reflect_u, "NULL") && strcmp (reflect_u, "0");
+  if (useDn && Table_Read (&tableDn, reflect_d, 1) <= 0) {
+    fprintf (stderr, "%s: cannot read %s\n", NAME_CURRENT_COMP, reflect_d);
+    exit (-1);
+  }
+  if (useUp && Table_Read (&tableUp, reflect_u, 1) <= 0) {
+    fprintf (stderr, "%s: cannot read %s\n", NAME_CURRENT_COMP, reflect_u);
+    exit (-1);
+  }
+
+  Coords g = rot_apply (ROT_A_CURRENT_COMP, coords_set (0, -GRAVITY, 0));
+  coords_get (g, &gx, &gy, &gz);
+%}
+
+TRACE
+%{
+  int nRefracted = 0;
+  double Gy = mcgravitation ? gy : 0, Gz = mcgravitation ? gz : 0;
+  double off1 = lin > 0 ? off : 0, off2 = off - off1; /* the upstream-facing surface is hit first */
+  double t1 = -1, ny, nz, n2 = 1, Rup = 0, Rdown = 0;
+
+  do {
+    /* First surface. ponytail: z-window ignores gz, which only matters for a mirror tilted along gravity */
+    if (vz > 0)
+      t1 = pol_spiral_hit (y, z, vy, vz, Gy, Gz, z < 0 ? -z / vz : 0, (length - z) / vz, sp_a, sp_b, off1, sp_s, zf);
+    if (t1 < 0) {
+      if (abs_out)
+        ABSORB;
+      break;
+    }
+    PROP_DT (t1);
+    if (fabs (x) > pol_spiral_halfw (sp_s * (z - zf), h1, h2, zmin, length)) {
+      if (abs_out)
+        ABSORB;
+      break;
+    }
+    SCATTER;
+
+    pol_spiral_normal (y, z, sp_b, off1, sp_s, zf, &ny, &nz);
+    double v = sqrt (vx * vx + vy * vy + vz * vz);
+    double q = 2 * fabs (vy * ny + vz * nz) * V2Q;
+    Rup = pol_spiral_R (q, R0, qc_Ni, alpha, m_u, W, m_residual, useUp, &tableUp);
+    Rdown = pol_spiral_R (q, R0, qc_Ni, alpha, m_d, W, m_residual, useDn, &tableDn);
+
+    if (pol_spiral_reflects (Rup, Rdown, &sx, &sy, &sz, _particle)) {
+      if (abs_ref)
+        ABSORB;
+      double vn = vy * ny + vz * nz;
+      vy -= 2 * vn * ny;
+      vz -= 2 * vn * nz;
+      break;
+    }
+    nRefracted = 1;
+
+    /* Into the substrate: n^2 = 1 - (lambda Qc / 4 pi)^2 */
+    if (enable_ref) {
+      double lq = (2 * PI / V2K) / v * qc_sub / (4 * PI);
+      n2 = 1 - lq * lq;
+    }
+    if (!pol_spiral_refract (&vx, &vy, &vz, ny, nz, n2)) { /* total reflection on the substrate */
+      if (abs_ref)
+        ABSORB;
+      double vn = vy * ny + vz * nz;
+      vy -= 2 * vn * ny;
+      vz -= 2 * vn * nz;
+      break;
+    }
+
+    /* Second surface */
+    double t2 = vz > 0 ? pol_spiral_hit (y, z, vy, vz, Gy, Gz, 0, (length - z) / vz, sp_a, sp_b, off2, sp_s, zf) : -1;
+    if (t2 < 0) {
+      if (abs_out && abs_single)
+        ABSORB;
+      break;
+    }
+    PROP_DT (t2);
+    p *= exp (-T_loss * t2);
+    if (fabs (x) > pol_spiral_halfw (sp_s * (z - zf), h1, h2, zmin, length)) {
+      if (abs_out)
+        ABSORB;
+      break;
+    }
+    SCATTER;
+
+    pol_spiral_normal (y, z, sp_b, off2, sp_s, zf, &ny, &nz);
+    if (both_coated && m_u > m_substrate && m_d > m_substrate && pol_spiral_reflects (Rup, Rdown, &sx, &sy, &sz, _particle)) {
+      if (abs_ref)
+        ABSORB;
+      double vn = vy * ny + vz * nz;
+      vy -= 2 * vn * ny;
+      vz -= 2 * vn * nz;
+      /* Way out through the first surface, applied here from this trace: absorption, coating, refraction */
+      p *= exp (-T_loss * t2);
+      if (pol_spiral_reflects (Rup, Rdown, &sx, &sy, &sz, _particle))
+        ABSORB; /* ponytail: further bounces inside the substrate are not followed */
+    }
+    pol_spiral_refract (&vx, &vy, &vz, ny, nz, 1 / n2); /* out of the substrate, never fails */
+  } while (0);
+%}
+
+FINALLY
+%{
+  if (useDn)
+    Table_Free (&tableDn);
+  if (useUp)
+    Table_Free (&tableUp);
+%}
+
+MCDISPLAY
+%{
+  int i, k;
+  for (k = 0; k < 2; k++) {
+    double yoff = k * off, y0 = 0, z0 = 0, w0 = 0;
+    for (i = 0; i <= 20; i++) {
+      double th = delta_theta * (i / 20.0 - 0.5), r = sp_a * exp (sp_b * th);
+      double y1 = r * sin (th) + yoff, z1 = zf + sp_s * r * cos (th), w1 = pol_spiral_halfw (r * cos (th), h1, h2, zmin, length);
+      if (i > 0) {
+        line (-w0, y0, z0, -w1, y1, z1);
+        line (w0, y0, z0, w1, y1, z1);
+      }
+      if (i == 0 || i == 20)
+        line (-w1, y1, z1, w1, y1, z1);
+      y0 = y1;
+      z0 = z1;
+      w0 = w1;
+    }
+  }
+%}
+
+END

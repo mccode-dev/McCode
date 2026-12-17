@@ -8,7 +8,8 @@
 * Library: share/dispersion-roots-lib.c
 *
 * %Identification
-* Written by: Henrik Jacobsen
+* Written by: Henrik Jacobsen, refined by Daniel Lomholt Christensen.
+* Based on the work by Kim Lefmann and subsequently Anders Komar Ravn.
 * Date: December 2026
 * Origin: ESS
 *
@@ -20,290 +21,337 @@
 #include "dispersion-roots-lib.h"
 #endif
 
-enum { DR_START, DR_WINDOW, DR_SPLIT, DR_MID, DR_DONE, DR_POLISH, DR_POLISHED };
+// Scattering vector Q = V2K (v_i - v u) [1/AA] at final speed v
+#pragma acc routine seq
+Coords
+scattering_vector (const dispersion_root_search* search, double speed) {
+  return coords_scale (coords_sub (search->velocity_in, coords_scale (search->direction_out, speed)), V2K);
+}
 
+// Sets search->Q to Q at final speed v, where the component is to evaluate omega^2 next
 #pragma acc routine seq
 static void
-dr_request (dr_search* S, double v) {
-  for (int k = 0; k < 3; k++)
-    S->Q[k] = V2K * (S->vin[k] - v * S->u[k]);
+request_speed (dispersion_root_search* search, double speed) {
+  search->Q = scattering_vector (search, speed);
 }
 
-/* g at the window edge or midpoint v, from omega^2 there */
+// Energy mismatch g = omega^2 - dE^2 at final speed v, from omega^2 there
 #pragma acc routine seq
 static double
-dr_g (const dr_search* S, double v, double w2) {
-  double d = S->vi * S->vi - v * v;
-  return w2 - VS2E * VS2E * d * d;
+mismatch (const dispersion_root_search* search, double speed, double omega2) {
+  double diff = search->speed_in * search->speed_in - speed * speed;
+  return omega2 - VS2E * VS2E * diff * diff;
 }
 
-/* No root in [a,c] if the lower bound g >= ga + (gc-ga) t - K t (1-t), t in [0,1],
- * K = M h^2/2, stays positive (ga, gc of the same sign; mirrored if negative). */
+// Bound M on |g''| on the interval: V2K^2 bounds.curvature for omega^2, plus
+// |d^2 dE^2 / dv^2| = VS2E^2 |12 v^2 - 4 v_i^2|, which is monotone in v >= 0 and so
+// largest at one of the ends
+#pragma acc routine seq
+static double
+curvature_bound (const dispersion_root_search* search, const dispersion_interval* interval) {
+  double vi2 = search->speed_in * search->speed_in;
+  double at_low = fabs (12 * interval->v_low * interval->v_low - 4 * vi2);
+  double at_high = fabs (12 * interval->v_high * interval->v_high - 4 * vi2);
+  return V2K * V2K * search->bounds.curvature + VS2E * VS2E * fmax (at_low, at_high);
+}
+
+// 1 if g has no root on an interval where g(a) = ga and g(c) = gc have the same sign:
+// with t in [0,1] and K = M h^2/2, the lower bound g >= ga + (gc-ga) t - K t (1-t)
+// stays positive (for negative ga, gc the same holds for -g)
 #pragma acc routine seq
 static int
-dr_no_root (double ga, double gc, double K) {
+root_excluded (double ga, double gc, double K) {
   if (ga < 0) {
     ga = -ga;
     gc = -gc;
   }
-  double b = K - (gc - ga); /* lower bound = ga - b t + K t^2, least at t = b/2K */
+  // lower bound = ga - b t + K t^2, least at t = b/2K
+  double b = K - (gc - ga);
   if (b <= 0 || b >= 2 * K)
     return fmin (ga, gc) > 0;
   return ga - b * b / (4 * K) > 0;
 }
 
 #pragma acc routine seq
-void
-dr_start (dr_search* S, const dr_bounds* b, const double vin[3], const double u[3]) {
-  S->b = *b;
-  S->vi = sqrt (vin[0] * vin[0] + vin[1] * vin[1] + vin[2] * vin[2]);
-  for (int k = 0; k < 3; k++) {
-    S->vin[k] = vin[k];
-    S->u[k] = u[k];
-  }
-  S->n = 0;
-  S->overflow = 0;
-  S->state = DR_START;
+static void
+push_interval (dispersion_root_search* search, double v_low, double v_high, double g_low, double g_high) {
+  dispersion_interval* interval = &search->stack[search->stack_size];
+  interval->v_low = v_low;
+  interval->v_high = v_high;
+  interval->g_low = g_low;
+  interval->g_high = g_high;
+  search->stack_size += 1;
 }
 
-/* Returns 1 while it needs S->w2 = omega^2(S->Q), then 0 with the S->n roots isolated. */
+// Stops the simulation (on GPU: leaves the neutron without roots) when the search
+// cannot be trusted, with found > limit as the evidence
+#pragma acc routine seq
+static void
+fail_search (dispersion_root_search* search, const char* reason, double found, double limit) {
+  printf ("dispersion-roots-lib: %s (%g > %g). Check the component's bounds (omega_max,\n"
+          "curvature), and that omega^2 is twice differentiable in Q.\n",
+          reason, found, limit);
+  search->n_roots = 0;
+  search->state = DISPERSION_FAILED;
+#ifndef OPENACC
+  exit (-1);
+#endif
+}
+
+#pragma acc routine seq
+void
+search_start (dispersion_root_search* search, const dispersion_bounds* bounds, Coords velocity_in, Coords direction_out) {
+  search->min_width = 1e-6;
+  search->speed_accuracy = 1e-8;
+  search->max_steps = 50;
+
+  search->bounds = *bounds;
+  search->velocity_in = velocity_in;
+  search->direction_out = direction_out;
+  search->speed_in = coords_len (velocity_in);
+
+  search->n_roots = 0;
+  search->roots_truncated = 0;
+  search->state = DISPERSION_START;
+}
+
+// Root isolation, run as a state machine so that the component evaluates omega^2:
+// each call advances the search until it needs omega^2 at search->Q (returns 1)
+// or has isolated all roots (returns 0). The steps are
+//   1. omega^2 at the low end of the speed window, at v_i and at the high end;
+//   2. the energy loss [low, v_i] and energy gain [v_i, high] intervals go on a
+//      stack, and each interval taken from it is discarded (no root), kept (one
+//      root) or split at its midpoint, which needs omega^2 there;
+//   3. when the stack is empty, search->n_roots intervals with one root each are
+//      in search->root_intervals, in order of increasing speed.
+// Evidence in steps 1 or 2 that a bound is too small stops the simulation.
 #pragma acc routine seq
 int
-dr_isolate (dr_search* S) {
-  const double E2 = VS2E * VS2E, vi2 = S->vi * S->vi;
-  double w2max = S->b.wmax * S->b.wmax;
+isolate_roots (dispersion_root_search* search) {
+  const double vi2 = search->speed_in * search->speed_in;
+  const double omega2_max = search->bounds.omega_max * search->bounds.omega_max;
 
-  for (;;) {
-    switch (S->state) {
-    case DR_START: /* (re)start with the current bounds */
-      S->lo = sqrt (fmax (0, vi2 - S->b.wmax / VS2E));
-      S->hi = sqrt (vi2 + S->b.wmax / VS2E);
-      S->n = 0;
-      S->overflow = 0;
-      S->k = 0;
-      S->state = DR_WINDOW;
-      dr_request (S, S->lo);
+  int received = search->state == DISPERSION_WINDOW_LOW || search->state == DISPERSION_WINDOW_IN
+                        || search->state == DISPERSION_WINDOW_HIGH || search->state == DISPERSION_MIDPOINT;
+  if (received && search->omega2 > omega2_max) {
+    fail_search (search, "omega above omega_max", sqrt (search->omega2), search->bounds.omega_max);
+    return 0;
+  }
+
+  // Each pass through the loop either returns or takes an interval from the stack
+  // without a new omega^2, so a call needs at most about DISPERSION_STACK_SIZE passes
+  const int max_passes = 1000;
+
+  for (int pass = 0; pass < max_passes; pass++) {
+    switch (search->state) {
+    case DISPERSION_START:
+      // Final speeds with |dE| = VS2E |v_i^2 - v^2| <= omega_max
+      search->window_low = sqrt (fmax (0, vi2 - search->bounds.omega_max / VS2E));
+      search->window_high = sqrt (vi2 + search->bounds.omega_max / VS2E);
+      search->stack_size = 0;
+      search->state = DISPERSION_WINDOW_LOW;
+      request_speed (search, search->window_low);
       return 1;
 
-    case DR_WINDOW: /* omega^2 at lo, v_i and hi */
-      if (S->w2 > w2max) { /* window too small */
-        S->b.wmax = 1.05 * sqrt (S->w2);
-        S->state = DR_START;
-        break;
-      }
-      S->w2w[S->k++] = S->w2;
-      if (S->k < 3) {
-        dr_request (S, S->k == 1 ? S->vi : S->hi);
-        return 1;
-      }
-      S->side = -1; /* energy loss (0), then energy gain (1) */
-      S->sp = 0;
-      S->state = DR_SPLIT;
+    case DISPERSION_WINDOW_LOW:
+      search->omega2_low = search->omega2;
+      search->state = DISPERSION_WINDOW_IN;
+      request_speed (search, search->speed_in);
+      return 1;
+
+    case DISPERSION_WINDOW_IN:
+      search->omega2_in = search->omega2;
+      search->state = DISPERSION_WINDOW_HIGH;
+      request_speed (search, search->window_high);
+      return 1;
+
+    case DISPERSION_WINDOW_HIGH: {
+      search->omega2_high = search->omega2;
+      double g_low = mismatch (search, search->window_low, search->omega2_low);
+      double g_in = mismatch (search, search->speed_in, search->omega2_in);
+      double g_high = mismatch (search, search->window_high, search->omega2_high);
+      // Energy gain below energy loss on the stack, so that energy loss is searched first
+      push_interval (search, search->speed_in, search->window_high, g_in, g_high);
+      push_interval (search, search->window_low, search->speed_in, g_low, g_in);
+      search->state = DISPERSION_CLASSIFY;
       break;
+    }
 
-    case DR_SPLIT:
-      if (S->sp == 0) {
-        if (++S->side == 2) {
-          if (S->n > DR_MAXROOTS) {
-            S->overflow = 1;
-            S->n = DR_MAXROOTS;
-          }
-          S->state = DR_DONE;
-          return 0;
+    case DISPERSION_CLASSIFY: {
+      if (search->stack_size == 0) {
+        // root_intervals holds the first DISPERSION_MAX_ROOTS roots; n_roots counted all
+        if (search->n_roots > DISPERSION_MAX_ROOTS) {
+          search->roots_truncated = 1;
+          search->n_roots = DISPERSION_MAX_ROOTS;
         }
-        double a = S->side ? S->vi : S->lo, c = S->side ? S->hi : S->vi;
-        S->st[S->sp].a = a;
-        S->st[S->sp].c = c;
-        S->st[S->sp].ga = S->w2w[S->side] - E2 * (vi2 - a * a) * (vi2 - a * a);
-        S->st[S->sp].gc = S->w2w[S->side + 1] - E2 * (vi2 - c * c) * (vi2 - c * c);
-        S->sp++;
+        search->state = DISPERSION_ISOLATED;
+        return 0;
       }
-      {
-        dr_bracket iv = S->st[--S->sp];
-        double h = iv.c - iv.a;
-        double ME = E2 * fmax (fabs (12 * iv.a * iv.a - 4 * vi2), fabs (12 * iv.c * iv.c - 4 * vi2));
-        double M = V2K * V2K * S->b.Hd + ME; /* bound on |g''| on [a,c] */
+      search->stack_size -= 1;
+      dispersion_interval interval = search->stack[search->stack_size];
+      double width = interval.v_high - interval.v_low;
+      // Largest gap between g and its linear interpolant on the interval is K/4, K = M h^2/2
+      double K = curvature_bound (search, &interval) * width * width / 2;
+      double ga = interval.g_low, gc = interval.g_high;
 
-        if (iv.ga * iv.gc > 0 && dr_no_root (iv.ga, iv.gc, M * h * h / 2))
-          break; /* no root */
+      int same_sign = ga * gc > 0;
+      if (same_sign && root_excluded (ga, gc, K))
+        break;
 
-        if (fabs (iv.gc - iv.ga) > M * h * h / 2 || h < DR_HMIN || S->sp + 2 > DR_DEPTH) {
-          /* g monotone: one root if the sign changes */
-          if (iv.ga * iv.gc < 0 || iv.ga == 0) {
-            if (S->n < DR_MAXROOTS)
-              S->br[S->n] = iv;
-            S->n++;
-          }
-          break;
+      int monotone = fabs (gc - ga) > K;
+      int too_narrow = width < search->min_width;
+      int stack_full = search->stack_size + 2 > DISPERSION_STACK_SIZE;
+      if (monotone || too_narrow || stack_full) {
+        // At most one root; it is there if the sign changes or g(a) = 0
+        int has_root = ga * gc < 0 || ga == 0;
+        if (has_root) {
+          if (search->n_roots < DISPERSION_MAX_ROOTS)
+            search->root_intervals[search->n_roots] = interval;
+          search->n_roots += 1;
         }
-        S->cur = iv;
-        S->mid = 0.5 * (iv.a + iv.c);
-        S->state = DR_MID;
-        dr_request (S, S->mid);
-        return 1;
-      }
-
-    case DR_MID: {
-      dr_bracket iv = S->cur;
-      double h = iv.c - iv.a, gm = dr_g (S, S->mid, S->w2);
-      double ME = E2 * fmax (fabs (12 * iv.a * iv.a - 4 * vi2), fabs (12 * iv.c * iv.c - 4 * vi2));
-      double M = V2K * V2K * S->b.Hd + ME;
-      if (S->w2 > w2max) { /* window too small */
-        S->b.wmax = 1.05 * sqrt (S->w2);
-        S->state = DR_START;
         break;
       }
-      /* |g''| somewhere in [a,c]; the second term is the largest rounding error of g */
-      double g2 = fabs (iv.ga - 2 * gm + iv.gc) / (h * h / 4), noise = 16 * DBL_EPSILON * w2max / (h * h);
-      if (g2 > M + noise) { /* curvature bound too small */
-        S->b.Hd += 1.5 * (g2 - ME) / (V2K * V2K);
-        S->state = DR_START;
-        break;
+
+      // g may turn on this interval, so it is split at the midpoint
+      search->split_interval = interval;
+      search->split_speed = 0.5 * (interval.v_low + interval.v_high);
+      search->state = DISPERSION_MIDPOINT;
+      request_speed (search, search->split_speed);
+      return 1;
+    }
+
+    case DISPERSION_MIDPOINT: {
+      dispersion_interval interval = search->split_interval;
+      double width = interval.v_high - interval.v_low;
+      double g_mid = mismatch (search, search->split_speed, search->omega2);
+      // |g''| at some speed in the interval, from the second difference. Each g has a
+      // rounding error up to about 100 eps (omega_max^2 + 2 omega_max E), with E the
+      // largest neutron energy in the window (the error of dE^2 = (VS2E (v_i^2 - v^2))^2);
+      // the second difference multiplies it by 16 / h^2
+      double curvature_seen = fabs (interval.g_low - 2 * g_mid + interval.g_high) / (width * width / 4);
+      double e_high = VS2E * search->window_high * search->window_high;
+      double rounding = 1600 * DBL_EPSILON * (omega2_max + 2 * search->bounds.omega_max * e_high) / (width * width);
+      double limit = curvature_bound (search, &interval) + rounding;
+      if (curvature_seen > limit) {
+        fail_search (search, "|g''| above its bound", curvature_seen, limit);
+        return 0;
       }
-      S->st[S->sp].a = S->mid;
-      S->st[S->sp].c = iv.c;
-      S->st[S->sp].ga = gm;
-      S->st[S->sp].gc = iv.gc;
-      S->sp++;
-      S->st[S->sp].a = iv.a;
-      S->st[S->sp].c = S->mid;
-      S->st[S->sp].ga = iv.ga;
-      S->st[S->sp].gc = gm;
-      S->sp++;
-      S->state = DR_SPLIT;
+      // Upper half below lower half on the stack, so that roots come in order of speed
+      push_interval (search, search->split_speed, interval.v_high, g_mid, interval.g_high);
+      push_interval (search, interval.v_low, search->split_speed, interval.g_low, g_mid);
+      search->state = DISPERSION_CLASSIFY;
       break;
     }
 
     default:
       return 0;
     }
-    w2max = S->b.wmax * S->b.wmax;
   }
+  fail_search (search, "root isolation made no progress: passes in one call", max_passes, max_passes - 1);
+  return 0;
 }
 
-/* Choose root number index (0 <= index < S->n) for dr_polish. */
 #pragma acc routine seq
-void
-dr_select (dr_search* S, int index) {
-  S->pol = S->br[index];
-  S->x = S->pol.a;
-  S->last = 0;
-  S->it = 0;
-  S->state = DR_POLISH;
+static int
+set_root (dispersion_root_search* search, double speed) {
+  search->root_speed = speed;
+  search->state = DISPERSION_REFINED;
+  return 0;
 }
 
-/* Illinois (modified regula falsi): one omega^2 per step. Returns 1 while it needs
- * S->w2 = omega^2(S->Q), then 0 with the root in S->v. */
+#pragma acc routine seq
+static int
+request_midpoint (dispersion_root_search* search) {
+  search->mid = 0.5 * (search->bracket.v_low + search->bracket.v_high);
+  search->state = DISPERSION_RIDDERS_MID;
+  request_speed (search, search->mid);
+  return 1;
+}
+
+// Refines root number root_index (0 <= root_index < search->n_roots) with Ridders'
+// method, two omega^2 per step. Returns 1 while it needs omega^2 at search->Q, then 0
+// with the root in search->root_speed. root_index is read on the first call only.
+//
+// Ridders' method: with g(a), g(m), g(c) at the ends and midpoint m, the function
+// g(x) e^(k x) is a straight line through the three points for one k. Its zero,
+//   x = m + (m - a) sign(g(a) - g(c)) g(m) / sqrt(g(m)^2 - g(a) g(c)),
+// lies in [a,c] and is the next estimate. The interval then shrinks to the part
+// between m, x, a and c in which g changes sign.
 #pragma acc routine seq
 int
-dr_polish (dr_search* S) {
-  dr_bracket* pol = &S->pol;
+refine_root (dispersion_root_search* search, int root_index) {
+  dispersion_interval* bracket = &search->bracket;
 
-  if (S->state == DR_POLISHED) {
-    double gx = dr_g (S, S->x, S->w2);
-    if (fabs (S->x - S->xold) < DR_XACC || gx == 0 || ++S->it >= 100) {
-      S->v = S->x;
-      S->state = DR_DONE;
+  switch (search->state) {
+  case DISPERSION_ISOLATED:
+  case DISPERSION_REFINED:
+    if (root_index < 0 || root_index >= search->n_roots) {
+      printf ("dispersion-roots-lib: root_index %d outside 0..%d\n", root_index, search->n_roots - 1);
       return 0;
     }
-    if ((gx > 0) == (pol->gc > 0)) {
-      pol->c = S->x;
-      pol->gc = gx;
-      if (S->last == -1)
-        pol->ga *= 0.5;
-      S->last = -1;
+    *bracket = search->root_intervals[root_index];
+    search->n_steps = 0;
+    if (bracket->g_low == 0)
+      return set_root (search, bracket->v_low);
+    return request_midpoint (search);
+
+  case DISPERSION_RIDDERS_MID: {
+    double g_mid = mismatch (search, search->mid, search->omega2);
+    if (g_mid == 0)
+      return set_root (search, search->mid);
+    double scale = sqrt (g_mid * g_mid - bracket->g_low * bracket->g_high);
+    double step = (search->mid - bracket->v_low) * g_mid / scale;
+    if (bracket->g_low < bracket->g_high)
+      step = -step;
+    search->g_mid = g_mid;
+    search->estimate = search->mid + step;
+    search->state = DISPERSION_RIDDERS_ESTIMATE;
+    request_speed (search, search->estimate);
+    return 1;
+  }
+
+  case DISPERSION_RIDDERS_ESTIMATE: {
+    double estimate = search->estimate, mid = search->mid;
+    double g_estimate = mismatch (search, estimate, search->omega2);
+    double g_mid = search->g_mid;
+
+    if (g_mid * g_estimate < 0) {
+      // Root between the mid and the estimate
+      bracket->v_low = fmin (mid, estimate);
+      bracket->v_high = fmax (mid, estimate);
+      if (mid < estimate) {
+        bracket->g_low = g_mid;
+        bracket->g_high = g_estimate;
+      } else {
+        bracket->g_low = g_estimate;
+        bracket->g_high = g_mid;
+      }
+    } else if (bracket->g_low * g_estimate < 0) {
+      bracket->v_high = estimate;
+      bracket->g_high = g_estimate;
     } else {
-      pol->a = S->x;
-      pol->ga = gx;
-      if (S->last == +1)
-        pol->gc *= 0.5;
-      S->last = +1;
+      bracket->v_low = estimate;
+      bracket->g_low = g_estimate;
     }
-  } else if (S->state == DR_POLISH && pol->ga == 0) {
-    S->v = pol->a;
-    S->state = DR_DONE;
-    return 0;
-  } else if (S->state != DR_POLISH)
-    return 0;
 
-  S->xold = S->x;
-  S->x = (pol->a * pol->gc - pol->c * pol->ga) / (pol->gc - pol->ga);
-  S->state = DR_POLISHED;
-  dr_request (S, S->x);
-  return 1;
-}
+    int converged = g_estimate == 0 || bracket->v_high - bracket->v_low < search->speed_accuracy;
+    if (search->n_steps > 0 && fabs (estimate - search->last_estimate) < search->speed_accuracy)
+      converged = 1;
+    if (converged)
+      return set_root (search, estimate);
 
-/* INITIALIZE: estimate wmax and Hd from n random (point, direction) pairs in the
- * ball |Q| < Qmax. The estimates get a margin, and a search raises them for a
- * neutron where they prove too small. */
-void
-dr_scan_start (dr_scan_state* sc, double Qmax, int n) {
-  sc->Qmax = Qmax;
-  sc->n = n;
-  sc->i = 0;
-  sc->k = 0;
-  sc->s = 12345;
-  sc->w2max = 0;
-  sc->d2max = 0;
-}
-
-static double
-dr_scan_rnd (dr_scan_state* sc) { /* uniform in [-1, 1) */
-  sc->s = sc->s * 6364136223846793005ULL + 1442695040888963407ULL;
-  return (sc->s >> 11) * (2.0 / 9007199254740992.0) - 1;
-}
-
-/* Returns 1 while it needs sc->w2 = omega^2(sc->Q), then 0 with the bounds set in b. */
-int
-dr_scan (dr_scan_state* sc, dr_bounds* b) {
-  const double step = 1e-2; /* [1/AA] */
-  double q2, u2;
-
-  switch (sc->k) {
-  case 1:
-    sc->w0 = sc->w2;
-    for (int k = 0; k < 3; k++)
-      sc->Q[k] = sc->Q0[k] + step * sc->u[k];
-    sc->k = 2;
-    return 1;
-  case 2:
-    sc->wp = sc->w2;
-    for (int k = 0; k < 3; k++)
-      sc->Q[k] = sc->Q0[k] - step * sc->u[k];
-    sc->k = 3;
-    return 1;
-  case 3:
-    sc->w2max = fmax (sc->w2max, sc->w0);
-    sc->d2max = fmax (sc->d2max, fabs (sc->wp - 2 * sc->w0 + sc->w2) / (step * step));
-    sc->i++;
-    break;
+    search->n_steps += 1;
+    if (search->n_steps >= search->max_steps) {
+      printf ("dispersion-roots-lib: root not converged after %d Ridders steps\n", search->max_steps);
+      return set_root (search, estimate);
+    }
+    search->last_estimate = estimate;
+    return request_midpoint (search);
   }
-  if (sc->i == sc->n) {
-    b->wmax = 1.05 * sqrt (sc->w2max);
-    b->Hd = 1.5 * sc->d2max;
-    sc->k = 0;
+
+  default:
     return 0;
   }
-  do {
-    q2 = 0;
-    for (int k = 0; k < 3; k++) {
-      sc->Q[k] = sc->Qmax * dr_scan_rnd (sc);
-      q2 += sc->Q[k] * sc->Q[k];
-    }
-  } while (q2 > sc->Qmax * sc->Qmax);
-  do {
-    u2 = 0;
-    for (int k = 0; k < 3; k++) {
-      sc->u[k] = dr_scan_rnd (sc);
-      u2 += sc->u[k] * sc->u[k];
-    }
-  } while (u2 > 1 || u2 < 1e-6);
-  for (int k = 0; k < 3; k++) {
-    sc->u[k] /= sqrt (u2);
-    sc->Q0[k] = sc->Q[k];
-  }
-  sc->k = 1;
-  return 1;
 }
 
 /* ---- search through a table interpolated multilinearly (dr_walk) ---- */
@@ -362,7 +410,7 @@ dr_walk_cubic (dr_walk_state* W, const double* p, double x, double h) {
     if (fa != 0 && fa * fc >= 0)
       continue;
     if (fa != 0)
-      for (int it = 0; it < 200 && (c - a) * h > DR_XACC; it++) {
+      for (int it = 0; it < 200 && (c - a) * h > DR_WALK_XACC; it++) {
         double m = 0.5 * (a + c), fm = ((p[3] * m + p[2]) * m + p[1]) * m + p[0];
         if ((fm < 0) == (fa < 0)) {
           a = m;

@@ -10,7 +10,7 @@
 * Date: 04.02.04
 * Origin: Risoe
 * Modified by: MB,    15.01.24   (removed extra K2V factor in weight, reduced scattered intensity significantly)
-* Modified by: HJ,    12.26      (final speeds from dispersion-roots-lib: close pairs no longer lost, e_steps_low/high unused)
+* Modified by: HJ,    12.26      (final speeds from dispersion-roots-lib: close pairs no longer lost, e_steps_low/high removed)
 *
 * A sample for phonon scattering based on cross section expressions from Squires, Ch.3.
 * Possibility for adding an (unphysical) bandgap.
@@ -54,8 +54,6 @@
 * target_z: [m]       position of target to focus at. Straight ahead.
 * target_index: [1]   relative index of component to focus at, e.g. next is +1 
 * gap: [meV]          Bandgap energy (unphysical)
-* e_steps_low: [1]    Unused: every final speed is found without a step count. Kept so that instruments setting it still compile.
-* e_steps_high: [1]   Unused, as e_steps_low.
 *
 * CALCULATED PARAMETERS:
 * V_rho: [AA^-3]      Atomic density
@@ -73,7 +71,7 @@ DEFINE COMPONENT Phonon_simple
 SETTING PARAMETERS (radius,yheight,sigma_abs,sigma_inc,a,b,M,c,DW,T,
               target_x=0, target_y=0, target_z=0, int target_index=0,
               focus_r=0,focus_xw=0,focus_yh=0,focus_aw=0,focus_ah=0, 
-              gap=0, int e_steps_low=50, int e_steps_high=50)
+              gap=0)
 
 /* Neutron parameters: (x,y,z,vx,vy,vz,t,sx,sy,sz,p) */
 SHARE
@@ -89,17 +87,6 @@ SHARE
     double gap_; // optional spin gap
     double ah;   // Half of a
   };
-  struct neutron_params {
-    // Statically allocate vectors that are always 3
-    double vf;   // Final velocity size
-    double vi;   // Initial velocity size
-    double vv_x; // vv is the unit vector of the final velocity vector
-    double vv_y;
-    double vv_z;
-    double vi_x; // vi is the initial velocity vector
-    double vi_y;
-    double vi_z;
-  };
 
   #pragma acc routine
   double
@@ -114,22 +101,15 @@ SHARE
 
   #pragma acc routine
   double
-  phonon_w2 (const double* Q, struct phonon_params* phonon) {
-    /* squared phonon energy [meV^2] at Q [1/AA] */
+  phonon_w2 (Coords Q, struct phonon_params* phonon) {
+    // squared phonon energy [meV^2] at Q [1/AA]
     double ah = phonon->ah, a = phonon->a_, c = phonon->c_, gap = phonon->gap_;
-    double qx = Q[0], qy = Q[1], qz = Q[2];
+    double qx = Q.x, qy = Q.y, qz = Q.z;
     double Jq = 2 * (cos (ah * (qx + qy)) + cos (ah * (qx - qy)) + cos (ah * (qx + qz)) + cos (ah * (qx - qz)) + cos (ah * (qy + qz)) + cos (ah * (qy - qz)));
-    return (gap > 0 ? gap * gap : 0) + (12 - Jq) * (c * c) / (a * a);
-  }
-
-  #pragma acc routine
-  double
-  omega_q (struct neutron_params* neutron, struct phonon_params* phonon) {
-    /* phonon energy minus neutron energy transfer [meV] at final speed neutron->vf */
-    double vi = neutron->vi, vf = neutron->vf;
-    double Q[3] = { V2K * (neutron->vi_x - vf * neutron->vv_x), V2K * (neutron->vi_y - vf * neutron->vv_y), V2K * (neutron->vi_z - vf * neutron->vv_z) };
-
-    return sqrt (phonon_w2 (Q, phonon)) - fabs (VS2E * (vi * vi - vf * vf));
+    double gap2 = 0;
+    if (gap > 0)
+      gap2 = gap * gap;
+    return gap2 + (12 - Jq) * (c * c) / (a * a);
   }
 
   #endif
@@ -142,7 +122,7 @@ DECLARE
   double V_my_a_v;
   double DV;
   struct phonon_params phonon;
-  dr_bounds roots_bounds;
+  dispersion_bounds roots_bounds;
 %}
 INITIALIZE
 %{
@@ -162,10 +142,13 @@ INITIALIZE
   phonon.gap_ = gap;
   phonon.ah = a / 2.0;
 
-  /* Exact bounds for the root search: 12 - Jq <= 16, and the second derivative of
-     omega^2 along any unit direction in Q is at most 2 c^2 */
-  roots_bounds.wmax = sqrt ((gap > 0 ? gap * gap : 0) + 16 * c * c / (a * a));
-  roots_bounds.Hd = 2 * c * c;
+  // Exact bounds for the root search: 12 - Jq <= 16, and the second derivative of
+  // omega^2 along any unit direction in Q is at most 2 c^2
+  double gap2 = 0;
+  if (gap > 0)
+    gap2 = gap * gap;
+  roots_bounds.omega_max = sqrt (gap2 + 16 * c * c / (a * a));
+  roots_bounds.curvature = 2 * c * c;
 
   /* now compute target coords if a component index is supplied */
   if (!target_index && !target_x && !target_y && !target_z)
@@ -183,8 +166,7 @@ INITIALIZE
 %}
 TRACE
 %{
-  struct neutron_params neutron;
-  dr_search roots;                        /* Search for the allowed final velocities */
+  dispersion_root_search roots;           /* Search for the allowed final velocities */
   double t0, t1;                          /* Entry/exit time for cylinder */
   double v_i, v_f;                        /* Neutron velocities: initial, final */
   double vx_i, vy_i, vz_i;                /* Neutron initial velocity vector */
@@ -201,7 +183,7 @@ TRACE
   double omega;                           /* energy transfer */
   int nf, index;                          /* Number of allowed final velocities */
   double J_factor;                        /* Jacobian from delta fnc.s in cross section */
-  double f1, f2;                          /* probed values of omega_q minus omega */
+  double f1, f2;                          /* phonon energy minus energy transfer at v_f -+ DV */
   double p1, p2, p3, p4, p5;              /* temporary multipliers */
 
   if (cylinder_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, yheight)) {
@@ -231,34 +213,23 @@ TRACE
       randvec_target_sphere (&vx, &vy, &vz, &solid_angle, aim_x, aim_y, aim_z, focus_r);
     }
     NORM (vx, vy, vz);
-    neutron.vf = -1;
-    neutron.vi = v_i;
-    neutron.vv_x = vx;
-    neutron.vv_y = vy;
-    neutron.vv_z = vz;
-    neutron.vi_x = vx_i;
-    neutron.vi_y = vy_i;
-    neutron.vi_z = vz_i;
-
-    double v_in[3] = { vx_i, vy_i, vz_i }, u_out[3] = { vx, vy, vz };
-    dr_start (&roots, &roots_bounds, v_in, u_out);
-    while (dr_isolate (&roots))
-      roots.w2 = phonon_w2 (roots.Q, &phonon);
-    nf = roots.n;
+    search_start (&roots, &roots_bounds, coords_set (vx_i, vy_i, vz_i), coords_set (vx, vy, vz));
+    while (isolate_roots (&roots))
+      roots.omega2 = phonon_w2 (roots.Q, &phonon);
+    nf = roots.n_roots;
     if (!nf)
       ABSORB; /* no allowed final velocity, the weight would be zero */
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
 
-    dr_select (&roots, index);
-    while (dr_polish (&roots))
-      roots.w2 = phonon_w2 (roots.Q, &phonon);
-    v_f = roots.v;
-    neutron.vf = v_f - DV;
-    f1 = omega_q (&neutron, &phonon);
-    neutron.vf = v_f + DV;
-    f2 = omega_q (&neutron, &phonon);
+    while (refine_root (&roots, index))
+      roots.omega2 = phonon_w2 (roots.Q, &phonon);
+    v_f = roots.root_speed;
+    // phonon energy minus energy transfer at v_f -+ DV
+    double v_low = v_f - DV, v_high = v_f + DV;
+    f1 = sqrt (phonon_w2 (scattering_vector (&roots, v_low), &phonon)) - fabs (VS2E * (v_i * v_i - v_low * v_low));
+    f2 = sqrt (phonon_w2 (scattering_vector (&roots, v_high), &phonon)) - fabs (VS2E * (v_i * v_i - v_high * v_high));
     J_factor = fabs (f2 - f1) / (2 * DV);
     omega = VS2E * (v_i * v_i - v_f * v_f);
     vx *= v_f;

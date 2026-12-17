@@ -198,14 +198,14 @@ SHARE
 
   #pragma acc routine
   double
-  disp_SBCO_w2 (const double* Q, const double* parms) {
+  disp_SBCO_w2 (Coords Q, const double* parms) {
     /* squared magnon energy [meV^2] at Q [1/AA], the dispersion of disp_SBCO_omega_q, with the
        parameters in parms[8..22] as there. omega^2 has a bounded second derivative also where
        the square root reaches zero, as it may only where the field term vanishes too. */
     double a1 = parms[8], a2 = parms[9], a3 = parms[10], j = parms[11], ja = parms[12], jb = parms[13], jc = parms[14];
     double S = parms[15], B = parms[16], D = parms[17], j_110 = parms[21], j_110_prime = parms[22];
     int branch = parms[18], FM_TAG = parms[20];
-    double qx = Q[0], qy = Q[1], qz = Q[2], omega_magnon;
+    double qx = Q.x, qy = Q.y, qz = Q.z, omega_magnon;
 
     double Jq = 8 * j * cos (a1 * qx / 2) * cos (a2 * qy / 2) * cos (a3 * qz / 2);
     double J0 = 8 * j;
@@ -230,7 +230,7 @@ DECLARE
   double gamma_n;
   double r_0;
   double g;
-  dr_bounds roots_bounds[2]; /* root search bounds of each branch */
+  dispersion_bounds roots_bounds[2]; /* root search bounds of each branch */
 %}
 INITIALIZE
 %{
@@ -274,7 +274,8 @@ INITIALIZE
   }
 
   /* Bounds for the root search of each branch: the largest magnon energy, and the curvature
-     of omega^2 estimated from the dispersion, which is periodic */
+     of omega^2 estimated from second differences at random points |Q| < 20 1/AA and random
+     directions, with a margin */
   double E_max;
   if (FM == 0) {
     E_max = fabs (S * (8 * fabs (j) + 4 * (fabs (ja) + fabs (jb) + fabs (jc)) + 2 * (fabs (j_110) + fabs (j_110_prime))) - 2 * D * (S - 0.5)) + fabs (B2E * B)
@@ -298,11 +299,22 @@ INITIALIZE
     model[20] = FM;
     model[21] = j_110;
     model[22] = j_110_prime;
-    dr_scan_state scan;
-    dr_scan_start (&scan, 20.0, 20000);
-    while (dr_scan (&scan, &roots_bounds[branch]))
-      scan.w2 = disp_SBCO_w2 (scan.Q, model);
-    roots_bounds[branch].wmax = fmax (roots_bounds[branch].wmax, E_max);
+    double w2_max = 0, curvature = 0, step = 1e-2; /* [1/AA] */
+    for (int i = 0; i < 20000; i++) {
+      Coords Q, u;
+      do
+        Q = coords_set (randpm1 (), randpm1 (), randpm1 ());
+      while (coords_len (Q) > 1);
+      Q = coords_scale (Q, 20);
+      randvec_target_circle (&u.x, &u.y, &u.z, NULL, 0, 0, 1, 0);
+      double w2 = disp_SBCO_w2 (Q, model);
+      double w2_up = disp_SBCO_w2 (coords_add (Q, coords_scale (u, step)), model);
+      double w2_down = disp_SBCO_w2 (coords_sub (Q, coords_scale (u, step)), model);
+      w2_max = fmax (w2_max, w2);
+      curvature = fmax (curvature, fabs (w2_up - 2 * w2 + w2_down) / (step * step));
+    }
+    roots_bounds[branch].omega_max = fmax (1.05 * sqrt (w2_max), E_max);
+    roots_bounds[branch].curvature = 1.5 * curvature;
   }
 %}
 TRACE
@@ -323,7 +335,7 @@ TRACE
   double bose_factor;                                    /* Calculated value of the Bose factor */
   double omega;                                          /* energy transfer */
   int nf, index;                                         /* Number of allowed final velocities */
-  dr_search roots;                                       /* Search for the allowed final velocities */
+  dispersion_root_search roots;                          /* Search for the allowed final velocities */
   double J_factor;                                       /* Jacobian from delta fnc.s in cross section */
   double coherence_factor;                               /* Coherence factor in cross section*/
   double f1, f2;                                         /* probed values of omega_q minus omega */
@@ -397,20 +409,18 @@ TRACE
     parms[22] = j_110_prime;
     parms[23] = verbose;
 
-    double v_in[3] = { vx_i, vy_i, vz_i }, u_out[3] = { vx, vy, vz };
-    dr_start (&roots, &roots_bounds[mode], v_in, u_out);
-    while (dr_isolate (&roots))
-      roots.w2 = disp_SBCO_w2 (roots.Q, parms);
-    nf = roots.n;
+    search_start (&roots, &roots_bounds[mode], coords_set (vx_i, vy_i, vz_i), coords_set (vx, vy, vz));
+    while (isolate_roots (&roots))
+      roots.omega2 = disp_SBCO_w2 (roots.Q, parms);
+    nf = roots.n_roots;
 
     index = (int)floor (rand01 () * nf);
     if (index >= nf)
       index = nf - 1; /* rand01() may return 1.0 */
     if (nf > 0) {
-      dr_select (&roots, index);
-      while (dr_polish (&roots))
-        roots.w2 = disp_SBCO_w2 (roots.Q, parms);
-      v_f = roots.v;
+      while (refine_root (&roots, index))
+        roots.omega2 = disp_SBCO_w2 (roots.Q, parms);
+      v_f = roots.root_speed;
       parms[0] = v_f;
 
       parms[19] = 1; /*coherence flag*/

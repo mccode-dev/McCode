@@ -249,7 +249,7 @@ void *Table_File_List_store(t_Table *tab){
           }
         }
       }
-      if (!hfile && instrument_exe[0] != '\0' && strlen(instrument_exe)) /* search in PWD instrument executable location */
+      if (!hfile && instrument_exe && instrument_exe[0]) /* search in PWD instrument executable location */
       {
         char *path_pos   = NULL;
         /* extract path: searches for last file separator */
@@ -331,8 +331,6 @@ void *Table_File_List_store(t_Table *tab){
     /*Need to be able to store the pointer*/
     if (!Table) return(-1);
 
-    /*TK: Valgrind flags it as usage of uninitialised variable: */
-    Table->quiet = 0;
     Table_Init(Table, 0, 0);
 
     //if (offset && *offset) snprintf(name, 1024, "%s@%li", File, *offset);
@@ -450,7 +448,7 @@ void *Table_File_List_store(t_Table *tab){
     }
     nelements = fread(data, sizeofelement, nelements, hfile);
 
-    if (!nelements)
+    if (!nelements || ferror(hfile))
     {
       if(!(Table->quiet>1))
         fprintf(stderr,"Error: reading %ld elements from %s file '%s' (Table_Read_Offset_Binary)\n", nelements, type, File);
@@ -1155,6 +1153,7 @@ long Table_Init(t_Table *Table, long rows, long columns)
   if (!Table) return(0);
 
   Table->header  = NULL;
+  Table->quiet   = 0;
   Table->filename[0]= '\0';
   Table->filesize= 0;
   Table->min_x   = 0;

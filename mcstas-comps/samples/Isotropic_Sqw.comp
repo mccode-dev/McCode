@@ -659,8 +659,10 @@ SHARE
     } /* end for */
 
     /* now builds new Table_Array to continue with Sqw_readfile */
-    if (q_max == q_min || !q_step)
+    if (q_max == q_min || !q_step) {
+      free (list);
       return (NULL);
+    }
     if (!flag_qSq)
       size = 3 * q_max / q_step; /* set a default of 3 q values per line */
     else
@@ -676,14 +678,17 @@ SHARE
       char* header;
       if (!Table_Init (&retTable[0], size, 1)) {
         printf ("Isotropic_Sqw: ERROR Cannot allocate q-axis [%li] from Powder lines.\n", size);
+        free (list);
         return (NULL);
       }
       if (!Table_Init (&retTable[1], 1, 1)) {
         printf ("Isotropic_Sqw: ERROR Cannot allocate w-axis from Powder lines.\n");
+        free (list);
         return (NULL);
       }
       if (!Table_Init (&retTable[2], size, 1)) {
         printf ("Isotropic_Sqw: ERROR Cannot allocate Sqw [%li] from Powder lines.\n", size);
+        free (list);
         return (NULL);
       }
       Table_Init (&retTable[3], 0, 0);
@@ -745,7 +750,7 @@ SHARE
       Table_Stat (&retTable[2]);
       Sqw->sqw_norm = 0; /* F2 are normalized already */
     }
-
+    free (list);
     return (retTable);
   } /* Sqw_read_PowderN */
 
@@ -774,17 +779,12 @@ SHARE
         index_w = 0;
     }
 
-    while (index_w < Sqw->w_bins && (&(Sqw->SW[index_w]) != NULL) && (randnum > Sqw->SW[index_w].cumul_proba))
+    while (index_w < Sqw->w_bins && (randnum > Sqw->SW[index_w].cumul_proba))
       index_w++;
     if (index_w >= Sqw->w_bins)
       index_w = Sqw->w_bins - 1;
 
-    if (&(Sqw->SW[index_w]) == NULL) {
-      printf ("Isotropic_Sqw: Warning: No corresponding value in the SW. randnum too big.\n");
-      printf ("  index_w=%i ; randnum=%f ; Sqw->SW[index_w-1].cumul_proba=%f (Sqw_search_SW)\n", index_w, randnum, Sqw->SW[index_w - 1].cumul_proba);
-      return index_w - 1;
-    } else
-      return (index_w);
+    return (index_w);
   }
 
   /*****************************************************************************
@@ -811,16 +811,13 @@ SHARE
         index_q = 0;
     }
 
-    while (index_q < Sqw->q_bins && (&(Sqw->SQW[index_w][index_q]) != NULL) && (randnum > Sqw->SQW[index_w][index_q].cumul_proba)) {
+    while (index_q < Sqw->q_bins && (randnum > Sqw->SQW[index_w][index_q].cumul_proba)) {
       index_q++;
     }
     if (index_q >= Sqw->q_bins)
       index_q = Sqw->q_bins - 1;
 
-    if (&(Sqw->SQW[index_w][index_q]) == NULL)
-      return -1;
-    else
-      return (index_q);
+    return (index_q);
   }
 
   /*****************************************************************************
@@ -1222,6 +1219,10 @@ SHARE
     strncpy (Sqw_Data->filename, file, 80);
     if (!Table_Array)
       return (NULL);
+    if (!nblocks) {
+      Table_Free_Array (Table_Array);
+      return (NULL);
+    }
 
     /* (1) parsing of header ================================================== */
     parsing = Table_ParseHeader (Table_Array[0].header, "Vc", "V_0", "sigma_abs", "sigma_a ", "sigma_inc", "sigma_i ", "column_j",                       /* 6 */
@@ -1540,6 +1541,8 @@ SHARE
 
     /* free memory and store limits for new full Sqw table */
     Table_Free_Array (Table_Array);
+    free (w_file2full);
+    free (q_file2full);
 
     /* if only one S(q,w) side is given, it is symmetrised by mirroring, then M1=0 */
 
@@ -1960,8 +1963,6 @@ SHARE
     if ((Sqw_Data->QW_lookup || Sqw_Data->SW_lookup) && Sqw->verbose_output > 2) {
       MPI_MASTER (printf ("Isotropic_Sqw: %s: Generated lookup tables with %li entries\n", Sqw->compname, Sqw->lookup_length););
     }
-    free (w_file2full);
-    free (q_file2full);
     return (Sqw_Data);
   } /* end Sqw_readfile */
 

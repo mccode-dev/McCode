@@ -28,7 +28,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     concurrency: nightly-site
     steps:
     - name: Checkout nightly repo (history)
@@ -105,4 +105,11 @@ jobs:
         path: _site
 
     - id: deploy
+      uses: actions/deploy-pages@v5
+      continue-on-error: true
+    # deploy-pages can find no artifact right after the upload: wait and retry once
+    - if: steps.deploy.outcome == 'failure'
+      run: sleep 60
+    - id: deploy-retry
+      if: steps.deploy.outcome == 'failure'
       uses: actions/deploy-pages@v5
