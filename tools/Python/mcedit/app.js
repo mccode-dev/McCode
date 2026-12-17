@@ -141,7 +141,8 @@ if (typeof document !== 'undefined') (async () => {
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'X-McEdit': '1' }, body });
 
   function paint() {
-    hl.innerHTML = highlight(ta.value, kws, comps);
+    hl.innerHTML = highlight(bracketMarks(ta.value), kws, comps)
+      .replace(/\uE000/g, '<span class="bm">').replace(/\uE001/g, '<span class="bx">').replace(/\uE002/g, '</span>');
     hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft;
     document.title = (ta.value === saved ? '' : '• ') + fileName + (init.flavour === 'mcxtrace' ? ' - mxedit-web' : ' - mcedit-web');
   }
@@ -292,13 +293,115 @@ if (typeof document !== 'undefined') (async () => {
   }
 
   // code pane
-  ta.addEventListener('input', () => { paint(); clearTimeout(timer); timer = setTimeout(refresh, 250); });
+  ta.addEventListener('input', e => {
+    paint(); clearTimeout(timer); timer = setTimeout(refresh, 250);
+    if (e.inputType === 'insertText' || e.inputType === 'insertLineBreak' || (list && e.inputType === 'deleteContentBackward')) assist();
+    else close();
+  });
   ta.addEventListener('scroll', () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; });
   const caretSelect = () => {
     const i = doc.blocks.findIndex(b => ta.selectionStart >= b.start && ta.selectionStart < b.end);
     if (i >= 0 && i !== sel) select(i);
   };
   ta.addEventListener('click', caretSelect);
+
+  // ---- code assist, as mcgui's editor: lists at the caret, and the bracket matching the one at the caret ----
+  const pop = $('pop');
+  const blank = s => s.replace(/[^\n]/g, ' ');
+  const plain = src => src.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|%\{|%\}/g, blank); // C code kept
+  let list = null; // { items: [[label, text to insert]], from, i }
+
+  // what to offer at caret c: parameters inside "= Type(", components after RELATIVE, else keywords and components
+  async function choices(c) {
+    const m = mask(ta.value).slice(0, c); // comments, strings and C code blanked: no lists there
+    let x, y;
+    if ((x = /\bRELATIVE\s+(\w*)$/i.exec(m))) {
+      const names = [...m.matchAll(/\bCOMPONENT\s+(\w+)\s*=/gi)].map(z => z[1]).slice(0, -1).reverse(); // not the current one
+      return { word: x[1], items: [...new Set(names), 'PREVIOUS', 'ABSOLUTE'].map(n => [n, n]) };
+    }
+    let o = -1; // innermost unclosed bracket
+    for (let i = c - 1, d = 0; i >= 0 && o < 0; i--) {
+      if (')]}'.includes(m[i])) d++;
+      else if ('([{'.includes(m[i]) && !d--) o = i;
+    }
+    // ponytail: like mcgui, a comma in a nested call counts as a parameter separator
+    if (o >= 0 && m[o] === '(' && (x = /\bCOMPONENT\s+\w+\s*=\s*(\w+)\s*$/i.exec(m.slice(0, o))) &&
+        comps.has(x[1]) && (y = /(?:^|,)\s*(\w*)$/.exec(m.slice(o + 1)))) {
+      if (!compInfo[x[1]]) compInfo[x[1]] = await (await fetch('api/comp?name=' + encodeURIComponent(x[1]))).json();
+      const given = new Set([...m.slice(o + 1).matchAll(/(\w+)\s*=/g)].map(z => z[1]));
+      return { word: y[1], items: compInfo[x[1]].pars.filter(p => !given.has(p.name))
+        .map(p => [p.name + (p.default ? '=' + p.default : ''), p.name + '=']) };
+    }
+    if ((x = /(?:^|[^\w.])([A-Za-z_]\w*)$/.exec(m)))
+      return { word: x[1], items: [...init.keywords, ...comps].map(n => [n, n]) };
+    return null;
+  }
+
+  async function assist() {
+    const c = ta.selectionStart, r = ta.selectionEnd === c && await choices(c);
+    if (!r || ta.selectionStart !== c) return close(); // none, or typed on meanwhile
+    const w = r.word.toLowerCase(), items = r.items.filter(([l]) => l.toLowerCase().startsWith(w) && l !== r.word);
+    if (!items.length) return close();
+    list = { items, from: c - r.word.length, i: 0 };
+    pop.innerHTML = items.map(([l], i) => `<li${i ? '' : ' class="on"'}>${esc(l)}</li>`).join('');
+    pop.hidden = false;
+    // below the caret, above it near the bottom; monospace and no wrapping, so line and column give the place
+    const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight), before = ta.value.slice(0, c);
+    let col = 0;
+    for (const ch of before.slice(before.lastIndexOf('\n') + 1)) col = ch === '\t' ? col + 4 - col % 4 : col + 1;
+    const probe = hl.appendChild(document.createElement('span')); // character width in the code's own font
+    probe.textContent = '0'.repeat(100);
+    const cw = probe.getBoundingClientRect().width / 100, top = parseFloat(cs.paddingTop) + before.split('\n').length * lh - ta.scrollTop;
+    probe.remove();
+    pop.style.left = parseFloat(cs.paddingLeft) + col * cw - ta.scrollLeft + 'px';
+    pop.style.top = (top + pop.offsetHeight > ta.clientHeight ? top - lh - pop.offsetHeight : top) + 'px';
+  }
+
+  function close() { list = null; pop.hidden = true; }
+
+  function accept() {
+    const [, text] = list.items[list.i], from = list.from;
+    close();
+    ta.setRangeText(text, from, ta.selectionStart, 'end');
+    ta.dispatchEvent(new Event('input')); // repaint and rescan, no new list
+  }
+
+  ta.addEventListener('keydown', e => {
+    if (!list) return;
+    const n = list.items.length;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      list.i = (list.i + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+      [...pop.children].forEach((li, i) => li.classList.toggle('on', i === list.i));
+      pop.children[list.i].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); accept(); }
+    else if (['Escape', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) close();
+  });
+  pop.addEventListener('mousedown', e => { // keep the focus in the code
+    e.preventDefault();
+    const li = e.target.closest('li');
+    if (li) { list.i = [...pop.children].indexOf(li); accept(); }
+  });
+  for (const ev of ['blur', 'click']) ta.addEventListener(ev, close);
+  ta.addEventListener('scroll', () => list && assist()); // follow the caret
+
+  // sentinels around the bracket at the caret and its partner, made spans by paint()
+  function bracketMarks(src) {
+    const c = ta.selectionStart, p = plain(src), br = '([{)]}';
+    const a = br.includes(p[c - 1]) ? c - 1 : br.includes(p[c]) ? c : -1;
+    if (a < 0 || ta.selectionEnd !== c || document.activeElement !== ta) return src;
+    const k = br.indexOf(p[a]) % 3, open = br.indexOf(p[a]) < 3, step = open ? 1 : -1;
+    let b = -1;
+    for (let i = a, d = 0; i >= 0 && i < p.length; i += step) {
+      d += p[i] === br[k] ? step : p[i] === br[k + 3] ? -step : 0;
+      if (d === 0) { b = i; break; }
+    }
+    const wrap = (s, i, mark) => s.slice(0, i) + mark + s[i] + '\uE002' + s.slice(i + 1);
+    if (b < 0) return wrap(src, a, '\uE001');
+    return wrap(wrap(src, Math.max(a, b), '\uE000'), Math.min(a, b), '\uE000');
+  }
+  document.addEventListener('selectionchange', () => document.activeElement === ta && paint());
+  ta.addEventListener('blur', paint);
   ta.addEventListener('keyup', e => e.key.startsWith('Arrow') && caretSelect());
 
   // block pane

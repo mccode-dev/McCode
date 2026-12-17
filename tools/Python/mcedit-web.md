@@ -29,7 +29,12 @@ The editor is served on `127.0.0.1` until Ctrl+C. It needs no extra Python packa
   When a package is missing, the tab says how to install it with conda or pip. Neither is needed for the rest of the editor.
 - **mcdisplay** / **mxdisplay (webgl-classic)** compiles the instrument and shows 100 traced rays with the default parameters in a new browser tab, as `mcdisplay-webgl-classic` in mcgui. Unsaved edits are saved first, after asking. An instrument from an address runs in a temporary folder.
 - **Left:** the components of `TRACE` as blocks, in instrument order. Click to select, drag to reorder. The menu at the end adds a component, grouped by library category, with `local` for those in the instrument's folder.
-- **Top right:** the instrument code, with syntax highlighting.
+- **Top right:** the instrument code, with syntax highlighting and, as in mcgui, lists at the caret (↑ ↓ to choose, Enter or Tab to insert, Esc to close):
+  - keywords and components, while typing a word;
+  - the component's parameters, with defaults, after `(` or `,` in `= Type(`, leaving out those already given;
+  - the earlier components, `PREVIOUS` and `ABSOLUTE`, after `RELATIVE`.
+
+  The bracket at the caret is shown with its partner, or red when it has none. No lists in comments, strings or `%{ %}` code.
 - **Bottom right:** the selected component: name, `SPLIT`, `WHEN`, `AT`, `ROTATED`, `GROUP` and its parameters, with defaults and docs. Required parameters are marked `*`.
 - **Save** (Ctrl+S) writes the instrument file, or downloads it when started from an address. **Export McStasScript** downloads the McStasScript `.py`, written by `mcstas-pygen` / `mcxtrace-pygen`.
 
