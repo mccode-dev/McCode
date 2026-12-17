@@ -121,6 +121,8 @@
 *                    columns hold the total moment vector J (moment = gS*S,
 *                    L columns ignored); form factor uses g = gS. Default 0:
 *                    moment = gS*S + gL*L, form factor uses g = gS + gL.
+* formfactor:    [1] If 0, the Brown magnetic form factor is not applied even
+*                    when the atom file has j0/j2 columns (f = 1). Default 1.
 *
 * Optional input parameters:
 *
@@ -143,7 +145,7 @@ SETTING PARAMETERS(string atom_sites=0, string geometry=NULL,
             mosaic = -1, mosaic_h = -1, mosaic_v = -1, mosaic_n = -1,
             recip_cell=0, q_min=0,q_max=-1,mx=0,my=1,mz=0,
             na=1, nb=1, nc=1, ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0, cx = 0, cy = 0, cz = 0,
-            p_transmit = -1, sigma_abs = 0, sigma_inc = 0, order=0, int verbose = 0, int lande = 0)
+            p_transmit = -1, sigma_abs = 0, sigma_inc = 0, order=0, int verbose = 0, int lande = 0, int formfactor = 1)
 NOACC
 
 SHARE
@@ -201,6 +203,8 @@ SHARE
     int m_lande;               /* if set, gS is the Lande g and S the total J;
                                   named m_lande: the setting-parameter macro 'lande'
                                   would expand a '.lande' member access in comp code */
+    int m_formfactor;          /* if 0, skip the Brown form factor even if the
+                                  atom file provides j0/j2 columns */
   };
 
   struct tau_data {
@@ -465,7 +469,7 @@ SHARE
                 M = fabs (r0) / 2 * 1e12; /*2nd factor to end up with x-sections in barns*/
                 /* Brown magnetic form factor, ITC Vol. C 6.1.2.4 eq. 6.1.2.17:
                    f = <j0> + (1-2/g)<j2>, s = q/(4*pi) in AA^-1 */
-                if (atoms.columns > 20) {
+                if (info->m_formfactor && atoms.columns > 20) {
                   double s2 = q * q / (16 * M_PI * M_PI);
                   double j0 = Table_Index (atoms, m, 14) * exp (-Table_Index (atoms, m, 15) * s2)
                             + Table_Index (atoms, m, 16) * exp (-Table_Index (atoms, m, 17) * s2)
@@ -686,6 +690,7 @@ INITIALIZE
   hkl_info.tau_min = q_min;
   hkl_info.tau_max = q_max;
   hkl_info.m_lande = lande;
+  hkl_info.m_formfactor = formfactor;
   if (mx != 0 || my != 0 || mz != 0) {
     hkl_info.refx = mx;
     hkl_info.refy = my;
