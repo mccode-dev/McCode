@@ -131,9 +131,10 @@ def main():
             if r.returncode != 0:
                 raise RuntimeError((note + '\n\n' if note else '') + (r.stderr or r.stdout).strip()[-2000:])
             page = out.read_text(encoding='utf-8')
-            if kind != 'diagram' and not args:  # a guess: framed, as it can be incomplete
-                note += '\nNot all components may render.'
+            if kind != 'diagram':
                 page = page.replace('</head>', '<style>canvas { border: 1px solid #888; }</style></head>', 1)
+                if not args:  # a guess, which can be incomplete
+                    note += '\nNot all components may render.'
             return page.replace('<body>', f'<body><pre style="white-space: pre-wrap">{html.escape(note)}</pre>', 1) if note else page
 
     # flavour logo: installed as logo.png, in a source tree linked to mcgui's

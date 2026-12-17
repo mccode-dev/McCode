@@ -23,7 +23,7 @@ The editor is served on `127.0.0.1` until Ctrl+C. It needs no extra Python packa
 - **Top left:** the McStas / McXtrace logo, and **mcdoc** / **mxdoc**, which opens the documentation overview in a new browser tab, as in mcgui.
 - **Diagram**, **3D sketch** and **3D view** are drawn by McStasScript, in a new browser tab:
   - **Diagram:** the components with their `AT` (blue) and `ROTATED` (red) references and groups. Drawn from the code as it is, unsaved edits included, without compiling.
-  - **3D sketch** (experimental): the geometry McStasScript guesses from the component parameters of the code as it is, unsaved edits included, without compiling. It is framed, with a note that not all components may render. Needs `pythreejs` and internet access, for its JavaScript.
+  - **3D sketch** (experimental): the geometry McStasScript guesses from the component parameters of the code as it is, unsaved edits included, without compiling. A note says that not all components may render. Needs `pythreejs` and internet access, for its JavaScript.
   - **3D view:** the geometry of the saved instrument, as `mcdisplay-webgl` writes it, to turn and zoom with the mouse. When the instrument does not compile, it falls back to the sketch, and the page says why. Same needs as the 3D sketch.
 
   When a package is missing, the tab says how to install it with conda or pip. Neither is needed for the rest of the editor.
