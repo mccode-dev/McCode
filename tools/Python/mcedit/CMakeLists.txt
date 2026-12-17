@@ -67,7 +67,7 @@ install(
   RENAME "${P}edit-web.py"
   )
 install(
-  FILES "${PROJECT_SOURCE_DIR}/index.html" "${PROJECT_SOURCE_DIR}/app.js"
+  FILES "${PROJECT_SOURCE_DIR}/index.html" "${PROJECT_SOURCE_DIR}/app.js" "${PROJECT_SOURCE_DIR}/sketch.py"
   DESTINATION "${DEST_TOOLDIR}/${TOOLS_NAME}"
   )
 install(

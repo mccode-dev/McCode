@@ -4,7 +4,9 @@
 mcedit-web / mxedit-web: web-based instrument editor, served on 127.0.0.1.
 '''
 import argparse
+import html
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -70,20 +72,71 @@ def main():
         return {'name': name, 'file': comps[name], 'info': p.info, 'description': p.description,
                 'pars': [{'name': q.par_name, 'default': q.default_value, 'doc': q.doc_and_unit} for q in p.pars]}
 
+    def pygen(text, d):
+        # the code generator writes the McStasScript version of text into folder d: <flavour>-pygen
+        src, out = Path(d, instr.name), Path(d, instr.stem + '.py')
+        src.write_text(text, encoding='utf-8')
+        # run from the instrument folder, so its local comps are found (pygen rejects -I)
+        r = subprocess.run([flavour + '-pygen', '-o', str(out), str(src)],
+                           cwd=instr.parent, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError((r.stderr or r.stdout).strip()[-2000:])
+        return out
+
     def export_py(text):
-        # the code generator writes the McStasScript version: <flavour>-pygen
         with tempfile.TemporaryDirectory() as d:
-            src, out = Path(d, instr.name), Path(d, instr.stem + '.py')
-            src.write_text(text, encoding='utf-8')
-            # run from the instrument folder, so its local comps are found (pygen rejects -I)
-            r = subprocess.run([flavour + '-pygen', '-o', str(out), str(src)],
-                               cwd=instr.parent, capture_output=True, text=True)
+            return pygen(text, d).read_text(encoding='utf-8')
+
+    here = Path(__file__).resolve().parent
+    latest = [None]  # editor text as last sent by the page, drawn by the sketch views
+
+    def display_file(text, d=None):
+        # the file mcdisplay compiles: the saved one, in its folder with its comps and data files;
+        # from an address, the text in folder d, or in a new one that is kept
+        if not remote:
+            return instr
+        f = Path(d or tempfile.mkdtemp(prefix='mcedit-'), instr.name)
+        f.write_text(text, encoding='utf-8')
+        return f
+
+    def mcdisplay(kind, f, *opts):
+        # as mcgui: compile and trace 100 rays with the default parameters
+        tool = mccode_config.get_mccode_prefix() + 'display-' + kind
+        r = subprocess.run(f'{tool} "{f.name}" -n100 -y ' + ' '.join(opts), shell=True, cwd=f.parent,
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            # the tool reports on stdout; stderr ends with the exception
+            raise RuntimeError(f'{tool} failed:\n' + r.stdout.strip()[-1500:] + '\n'
+                               + (r.stderr.strip().splitlines() or [''])[-1])
+
+    def sketch(kind):
+        text, note, args = latest[0] or read_instr(), '', []
+        with tempfile.TemporaryDirectory() as d:
+            if kind == '3d':  # the geometry mcdisplay writes, else McStasScript's guess
+                try:
+                    mcdisplay('webgl', display_file(text, d), '--nobrowse', f'-d "{Path(d, "view")}"')
+                    args = [str(Path(d, 'view', 'instrument.json'))]
+                    if not remote and text != read_instr():  # McStasScript matches the geometry by component name
+                        text, note = read_instr(), 'The saved file, as compiled by mcdisplay: unsaved edits are not shown.'
+                except Exception as e:
+                    note = f'Geometry guessed by McStasScript from the parameters, as mcdisplay failed:\n{e}'
+            elif kind == 'guess':
+                note = 'Sketch: geometry guessed by McStasScript from the component parameters, without compiling.'
+            # McStasScript draws in a subprocess: no plot state here, and a failure can not stop the editor
+            out = Path(d, 'sketch.svg' if kind == 'diagram' else 'sketch.html')
+            r = subprocess.run([sys.executable, str(here / 'sketch.py'), 'diagram' if kind == 'diagram' else '3d',
+                                str(pygen(text, d)), str(out), *args],
+                               cwd=instr.parent, capture_output=True, text=True, timeout=300,
+                               env={**os.environ, 'MPLBACKEND': 'Agg'})
             if r.returncode != 0:
-                raise RuntimeError((r.stderr or r.stdout).strip()[-2000:])
-            return out.read_text(encoding='utf-8')
+                raise RuntimeError((note + '\n\n' if note else '') + (r.stderr or r.stdout).strip()[-2000:])
+            page = out.read_text(encoding='utf-8')
+            if kind != 'diagram' and not args:  # a guess: framed, as it can be incomplete
+                note += '\nNot all components may render.'
+                page = page.replace('</head>', '<style>canvas { border: 1px solid #888; }</style></head>', 1)
+            return page.replace('<body>', f'<body><pre style="white-space: pre-wrap">{html.escape(note)}</pre>', 1) if note else page
 
     # flavour logo: installed as logo.png, in a source tree linked to mcgui's
-    here = Path(__file__).resolve().parent
     logo = here / 'logo.png'
     if not logo.exists():
         logo = here / f'{flavour}-py.png'
@@ -115,6 +168,15 @@ def main():
                                 'comps': dict(sorted(category.items()))})
                 elif url.path == '/api/comp':
                     self.reply(comp_info(parse_qs(url.query)['name'][0]))
+                elif url.path in ('/sketch/diagram', '/sketch/3d', '/sketch/guess'):  # guess: 3D without compiling
+                    kind = url.path.split('/')[-1]
+                    try:
+                        self.reply(sketch(kind), ctype='image/svg+xml' if kind == 'diagram' else 'text/html')
+                    except Exception as e:
+                        self.reply(f'<!DOCTYPE html><title>{html.escape(instr.name)} - {kind}</title><h3>No {kind} for {html.escape(instr.name)}</h3>'
+                                   f'<pre style="white-space: pre-wrap">{html.escape(str(e))}</pre>'
+                                   + ('<p>The <a href="diagram">diagram</a> needs no geometry.</p>' if kind != 'diagram' else ''),
+                                   ctype='text/html', code=500)
                 else:
                     super().do_GET()
             except Exception as e:
@@ -129,8 +191,15 @@ def main():
                 if self.path == '/api/save' and not remote:
                     instr.write_text(text, encoding='utf-8')
                     self.reply({'saved': str(instr)})
+                elif self.path == '/api/text':
+                    latest[0] = text
+                    self.reply({})
                 elif self.path == '/api/export':
                     self.reply(export_py(text), ctype='text/x-python')
+                elif self.path == '/api/mcdisplay':
+                    # the page saved it first; from an address, kept: the browser reads the view from there
+                    mcdisplay('webgl-classic', display_file(text))
+                    self.reply({'started': 'mcdisplay'})
                 elif self.path == '/api/mcdoc':
                     # as mcgui: mcdoc/mxdoc opens its overview with the configured browser
                     cmd = mccode_config.get_mccode_prefix() + 'doc'

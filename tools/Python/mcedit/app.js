@@ -128,6 +128,7 @@ if (typeof document !== 'undefined') (async () => {
   $('file').textContent = init.file;
   if (init.remote) $('save').textContent = 'Export .instr';
   $('mcdoc').textContent = init.flavour === 'mcxtrace' ? 'mxdoc' : 'mcdoc';
+  if (init.flavour === 'mcxtrace') $('mcdisplay').innerHTML = 'mxdisplay<br>(webgl-classic)';
   // add-component menu, one group per category
   const groups = {}, order = ['local', 'sources', 'optics', 'samples', 'monitors', 'misc', 'contrib', 'union', 'sasmodels', 'astrox', 'obsolete'];
   const rank = g => { const i = order.indexOf(g); return i < 0 ? order.length : i; }; // unknown categories last
@@ -147,6 +148,7 @@ if (typeof document !== 'undefined') (async () => {
 
   function refresh() {
     paint();
+    post('api/text', ta.value); // what the sketch views draw
     doc = scan(ta.value);
     sel = Math.min(sel, Math.max(doc.blocks.length - 1, 0));
     renderBlocks();
@@ -334,6 +336,21 @@ if (typeof document !== 'undefined') (async () => {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); }
   });
   $('mcdoc').addEventListener('click', () => post('api/mcdoc', ''));
+  $('mcdisplay').addEventListener('click', async () => {
+    const b = $('mcdisplay'), label = b.innerHTML;
+    if (!init.remote && ta.value !== saved) {
+      if (!confirm('Save the instrument first?')) return;
+      await save();
+      if (ta.value !== saved) return; // save failed, already reported
+    }
+    b.disabled = true; b.textContent = 'compiling …';
+    try {
+      const r = await post('api/mcdisplay', ta.value);
+      if (!r.ok) alert((await r.json()).error);
+    } finally { b.disabled = false; b.innerHTML = label; }
+  });
+  // send text typed within the rescan delay before the link opens its tab
+  for (const id of ['diagram', 'sketch3d', 'guess3d']) $(id).addEventListener('pointerdown', () => post('api/text', ta.value));
   $('export').addEventListener('click', async () => {
     const r = await post('api/export', ta.value);
     if (!r.ok) return alert((await r.json()).error);
