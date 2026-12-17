@@ -67,7 +67,7 @@ function scan(src) {
   return { blocks, traceStart, traceEnd };
 }
 
-// WHEN / AT / ROTATED / GROUP of block b as {s, e, ws, ..}: ws is the whitespace kept on rewrite
+// WHEN / AT / ROTATED / GROUP / EXTEND of block b as {s, e, ws, ..}: ws is the whitespace kept on rewrite
 function clauses(b, src, m) {
   const sticky = (re, i) => { re.lastIndex = i; const r = re.exec(m); return r && re.lastIndex <= b.end ? r : null; };
   const after = r => r.index + r[0].length;
@@ -96,6 +96,14 @@ function clauses(b, src, m) {
   if (b.rot) p = b.rot.e;
   b.group = (r = sticky(/(\s*)GROUP\s+(\w+)/iy, p)) ? { s: p, e: after(r), ws: r[1], name: r[2] } : null;
   b.groupAt = p;
+  if (b.group) p = b.group.e;
+  b.extend = null;
+  b.extendAt = p;
+  const o = /\s*%\{/y; // the masked %{ %} is blank: find it in the source
+  if ((r = sticky(/(\s*)EXTEND\b/iy, p)) && (o.lastIndex = after(r), o.test(src))) {
+    const q = o.lastIndex, c = src.indexOf('%}', q);
+    if (c >= 0) b.extend = { s: p, e: c + 2, ws: r[1], code: src.slice(q, c).replace(/^[ \t]*\n/, '').replace(/\n[ \t]*$/, '') };
+  }
 }
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -227,6 +235,8 @@ if (typeof document !== 'undefined') (async () => {
         <tr><td>ROTATED</td><td>${field('@rot', b.rot ? b.rot.vec : '', '0, 0, 0')}</td></tr>
         <tr><td>RELATIVE</td><td><input type="text" list="reflist" data-k="@rotref" value="${esc(b.rot ? b.rot.ref : '')}"></td></tr>
         <tr><td>GROUP</td><td><input type="text" list="grouplist" data-k="@group" value="${esc(b.group ? b.group.name : '')}"></td></tr>
+        <tr><td>EXTEND</td><td><textarea data-k="@extend" rows="${b.extend ? Math.min(10, b.extend.code.split('\n').length + 1) : 2}"
+          placeholder="C code run after the component's TRACE, e.g.\n  if (!SCATTERED) ABSORB;">${esc(b.extend ? b.extend.code : '')}</textarea></td></tr>
       </table>
       <h4>Parameters</h4>
       <table>
@@ -257,6 +267,7 @@ if (typeof document !== 'undefined') (async () => {
       return setClause(b.rot, b.at ? b.at.e : b.close + 1, '\n', vec && `ROTATED (${vec}) RELATIVE ${ref}`);
     }
     if (k === '@group') return setClause(b.group, b.groupAt, '\n', v && `GROUP ${v}`);
+    if (k === '@extend') return setClause(b.extend, b.extendAt, '\n', v && `EXTEND\n%{\n${el.value.replace(/^\s*\n|\s+$/g, '')}\n%}`);
     // parameters: definition order first, then unknown ones as found
     const list = [...info.querySelectorAll('input[type=text]:not([data-k^="@"])')]
       .map(f => [f.dataset.k, f.value.trim()]).filter(([, val]) => val).map(([n, val]) => `${n}=${val}`);

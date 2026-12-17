@@ -29,10 +29,13 @@ assert.strictEqual(b[1].at.vec, '0, 0, f(L, 2)');
 assert.strictEqual(b[1].at.ref, 'PREVIOUS(1)');
 assert.deepStrictEqual([b[1].rot.vec, b[1].rot.ref], ['0, 90, 0', 'origin']);
 assert.strictEqual(b[1].group.name, 'g1');
+assert.strictEqual(b[1].extend.code, ' if (SCATTERED) ABSORB; ');
+assert.strictEqual(b[0].extend, null);
 assert.strictEqual(b[2].removable, true);
 assert.strictEqual(b[2].at.ref, 's'); // keywords are case-insensitive
 assert.strictEqual(b[2].type, 'Sample');
 assert.strictEqual(b[2].when, null);
 assert.strictEqual(b[2].group.name, 'g1');
+assert.strictEqual(b[2].extend, null); // JUMP follows, no EXTEND
 assert.strictEqual(src.slice(b[2].end).trimStart().slice(0, 7), 'FINALLY');
 console.log('scan ok');

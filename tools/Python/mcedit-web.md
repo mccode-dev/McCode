@@ -42,7 +42,7 @@ The editor is served on `127.0.0.1` until Ctrl+C. It needs no extra Python packa
   - Right-click adds a component at that point of the beam, `RELATIVE` to the component before it. A following component placed `RELATIVE PREVIOUS` is given that name instead, so it stays where it is.
   - Wheel zooms, dragging the background pans, double-click fits.
   - Components that are new since the last save, or all of them when the instrument does not compile, are dashed boxes placed from numeric `AT` values; the view says why.
-- **Bottom right:** the selected component: name, `SPLIT`, `WHEN`, `AT`, `ROTATED`, `GROUP` and its parameters, with defaults and docs. Required parameters are marked `*`.
+- **Bottom right:** the selected component: name, `SPLIT`, `WHEN`, `AT`, `ROTATED`, `GROUP`, the C code of `EXTEND` (written as an `EXTEND %{ %}` block, removed when emptied) and its parameters, with defaults and docs. Required parameters are marked `*`.
 - **Save** (Ctrl+S) writes the instrument file, or downloads it when started from an address. **Export McStasScript** downloads the McStasScript `.py`, written by `mcstas-pygen` / `mcxtrace-pygen`.
 
 The code is the only state: an edit in one pane shows in the others. Blocks and fields rewrite only the part of the code they show, so everything else stays as written. Instrument parameters, `DECLARE`, `INITIALIZE`, `EXTEND`, `JUMP` and the other sections are edited in the code.
