@@ -218,7 +218,10 @@ def main():
                     self.reply({'started': p + 'run'})
                 elif self.path == '/api/jupylab':
                     # as mcgui: McStasScript notebook of the saved file, opened by jupyter lab in the browser
-                    f, tool = display_file(text), mccode_config.configuration['JUPYLAB']
+                    # on Windows the same is mcstas-labenv.bat, in its own console as jupyter runs on
+                    f = display_file(text)
+                    tool = (f"start {mccode_config.configuration['MCCODE']}-labenv.bat" if sys.platform == 'win32'
+                            else mccode_config.configuration['JUPYLAB'])
                     subprocess.Popen(f'{tool} "{f.name}"', shell=True, cwd=f.parent, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     self.reply({'started': tool})
