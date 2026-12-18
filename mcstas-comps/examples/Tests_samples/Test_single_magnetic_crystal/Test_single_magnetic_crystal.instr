@@ -19,6 +19,7 @@
 * monitors.
 *
 * %Test: Test_single_magnetic_crystal.instr L0=4 Detector: PSD4PImon_I=1.19609e-05
+* %Test: Test_single_magnetic_crystal.instr L0=4 formfactor=1 Detector: PSD4PImon_I=1.24961e-05
 *
 * %Parameters
 * L0: [AA]    Centre wavelength to simulate
@@ -31,6 +32,8 @@
 * MOS:[arcmin] Isotropic mosaic of the crystal.
 * QMIN: [AA^-1] lower boundary of momentum transfer range to generate hkls in
 * QMAX: [AA^-1] upper boundary of momentum transfer range to generate hkls in
+* formfactor: [1] Passed to Single_magnetic_crystal; 0 disables the Brown magnetic
+*              form factor (default 0 keeps the %Test reference value valid).
 *
 * %Link
 * A reference/HTML link for more information
@@ -39,7 +42,7 @@
 *******************************************************************************/
 
 /* Change name of instrument and input parameters with default values */
-DEFINE INSTRUMENT Test_single_magnetic_crystal(L0=4,dL=3.91,OM=0,TT=0,PX=0,PY=1,PZ=0,MOS=100,QMIN=0.1,QMAX=5)
+DEFINE INSTRUMENT Test_single_magnetic_crystal(L0=4,dL=3.91,OM=0,TT=0,PX=0,PY=1,PZ=0,MOS=100,QMIN=0.1,QMAX=5,formfactor=0)
 
 /* The DECLARE section allows us to declare variables or  small      */
 /* functions in C syntax. These may be used in the whole instrument. */
@@ -115,7 +118,7 @@ COMPONENT Sample = Single_magnetic_crystal(
     atom_sites = "La2CuO4_rial_yzdirect_rel_all_nolabel.txt", xwidth = 0.01, yheight = 0.01,
     zdepth = 0.01, delta_d_d = 1e-4, mosaic = MOS, ax =5.356, ay = 0, az = 0, bx = 0, by = 5.402 , bz = 0, cx = 0, cy = 0, cz = 13.150,
     q_min=QMIN,q_max=QMAX,na=1, nb=1, nc=1,
-    sigma_abs = 0.086883, sigma_inc = 0.011368,mx=PX,my=PY,mz=PZ)
+    sigma_abs = 0.086883, sigma_inc = 0.011368,mx=PX,my=PY,mz=PZ, formfactor = formfactor)
 AT (0, 0, 0) RELATIVE A3
 EXTEND
 %{ 
@@ -124,12 +127,12 @@ EXTEND
 %}
 
 COMPONENT PSD4PImon = PSD_monitor_4PI(
-    nx = 1000, ny = 1000, filename = "PSD4PImon.dat",
+    nx = 512, ny = 256, filename = "PSD4PImon.dat",
     restore_neutron = 1, radius = 0.5)
   AT (0, 0, 2+1e-9) RELATIVE Source
 
 COMPONENT PSD4PImon_spin = PSD_monitor_4PI_spin(
-    nx = 1000, ny = 1000, filename = "PSD4PImon_spin",
+    nx = 512, ny = 256, filename = "PSD4PImon_spin",
     restore_neutron = 1, radius = 0.5, mx=PX,my=PY,mz=PZ)
   AT (0, 0, 2+2e-9) RELATIVE Source
 

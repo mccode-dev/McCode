@@ -67,15 +67,22 @@
 *                    components along the crystallographic a, b, c axes
 *                    (e.g. 0.5 for spin-1/2; 0 for non-magnetic ions)
 *   Lx,Ly,Lz       : orbital angular momentum vector, same convention
-*                    (parsed, but not yet used by the scattering formulas)
+*                    (combined with the spin vector via gL into the total
+*                    magnetic moment used by the scattering formulas)
 *   j0*, j2*       : <j0>/<j2> magnetic form-factor coefficients in the Brown
-*                    parameterization j(x) = A*exp(-a*x^2) + B*exp(-b*x^2)
-*                    + C*exp(-c*x^2) + D (optional trailing columns,
-*                    currently unused - the magnetic form factor is 1)
+*                    parameterization j(s) = A*exp(-a*s^2) + B*exp(-b*s^2)
+*                    + C*exp(-c*s^2) + D with s = q/(4*pi) in AA^-1. When
+*                    present, the magnetic form factor is
+*                    f = <j0> + (1 - 2/g) s^2 j2, where the tabulated j2
+*                    coefficients give <j2>/s^2 (Brown, International Tables
+*                    for Crystallography Vol. C, sec. 6.1.2.4, eq. 6.1.2.17).
+*                    Without these columns the form factor is 1.
 *
 * Files with 6 data columns or fewer are treated as nuclear-only. A magnetic
-* atom file must provide all 14 columns; files with 7-13 columns are rejected
-* as an error.
+* atom file must provide at least the 14 columns through Lz; files with 7-13
+* columns are rejected as an error. Any further trailing columns (14+) are
+* the optional j0/j2 form-factor coefficients described above, used only
+* when formfactor=1.
 *
 * Also, always use a non-zero value of delta_d_d.
 *
@@ -113,6 +120,12 @@
 * q_min:     [AA^-1] lower boundary of momentum transfer range to generate hkls in
 * q_max:     [AA^-1] upper boundary of momentum transfer range to generate hkls in
 * verbose:       [1] If non-zero output info on the computed reflections.
+* lande:         [1] If non-zero, gS is the Lande splitting factor g and the S
+*                    columns hold the total moment vector J (moment = gS*S,
+*                    L columns ignored); form factor uses g = gS. Default 0:
+*                    moment = gS*S + gL*L, form factor uses g = gS + gL.
+* formfactor:    [1] If 0, the Brown magnetic form factor is not applied even
+*                    when the atom file has j0/j2 columns (f = 1). Default 1.
 *
 * Optional input parameters:
 *
@@ -135,7 +148,7 @@ SETTING PARAMETERS(string atom_sites=0, string geometry=NULL,
             mosaic = -1, mosaic_h = -1, mosaic_v = -1, mosaic_n = -1,
             recip_cell=0, q_min=0,q_max=-1,mx=0,my=1,mz=0,
             na=1, nb=1, nc=1, ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0, cx = 0, cy = 0, cz = 0,
-            p_transmit = -1, sigma_abs = 0, sigma_inc = 0, order=0, int verbose = 0)
+            p_transmit = -1, sigma_abs = 0, sigma_inc = 0, order=0, int verbose = 0, int lande = 0, int formfactor = 1)
 NOACC
 
 SHARE
@@ -190,6 +203,11 @@ SHARE
     double tau_max;
     double tau_min;
     double refx, refy, refz; /*chosen polarisation reference direction*/
+    int m_lande;             /* if set, gS is the Lande g and S the total J;
+                                named m_lande: the setting-parameter macro 'lande'
+                                would expand a '.lande' member access in comp code */
+    int m_formfactor;        /* if 0, skip the Brown form factor even if the
+                                atom file provides j0/j2 columns */
   };
 
   struct tau_data {
@@ -420,7 +438,7 @@ SHARE
                 double i_x = 0, i_y = 0, i_z = 0;
                 /*G. Williams Definition of r0 / cm =-gamma*e^2/(m_e c^2)*/
                 const double r0 = -0.5391e-12;
-                double g, gs, gl;
+                double gs, gl;
                 double M, beta = 0;
                 gs = Table_Index (atoms, m, 6);
                 /*S_a,S_b,S_c in the file are given in crystal coordinates - so convert that to the crystal cartesian coordinate system*/
@@ -438,9 +456,36 @@ SHARE
                       + Table_Index (atoms, m, 13) * info->m_cy / info->m_c;
                 L_z = Table_Index (atoms, m, 11) * info->m_az / info->m_a + Table_Index (atoms, m, 12) * info->m_bz / info->m_b
                       + Table_Index (atoms, m, 13) * info->m_cz / info->m_c;
-                g = gs + gl;
+                /* Total moment: default is spin with gs plus orbital with gl;
+                   with lande set, S is the total J and gs the Lande g. */
+                double g_lande = info->m_lande ? gs : gs + gl;
+                if (info->m_lande) {
+                  S_x *= gs;
+                  S_y *= gs;
+                  S_z *= gs;
+                } else {
+                  S_x = gs * S_x + gl * L_x;
+                  S_y = gs * S_y + gl * L_y;
+                  S_z = gs * S_z + gl * L_z;
+                }
 
-                M = fabs (r0) * g / 2 * 1e12; /*2nd factor to end up with x-sections in barns*/
+                M = fabs (r0) / 2 * 1e12; /*2nd factor to end up with x-sections in barns*/
+                /* Brown magnetic form factor, ITC Vol. C 6.1.2.4 eq. 6.1.2.17:
+                   f = <j0> + (1-2/g) s^2 j2, s = q/(4*pi) in AA^-1; the
+                   tabulated j2 coefficients give <j2>/s^2, hence the s^2.
+                   Skipped for g_lande == 0 (non-magnetic atom): 2/g would be
+                   inf and inf*s2*j2 would poison M with nan. */
+                if (info->m_formfactor && atoms.columns > 20 && g_lande != 0) {
+                  double s2 = q * q / (16 * M_PI * M_PI);
+                  double j0 = Table_Index (atoms, m, 14) * exp (-Table_Index (atoms, m, 15) * s2)
+                              + Table_Index (atoms, m, 16) * exp (-Table_Index (atoms, m, 17) * s2)
+                              + Table_Index (atoms, m, 18) * exp (-Table_Index (atoms, m, 19) * s2) + Table_Index (atoms, m, 20);
+                  double j2 = 0.0;
+                  if (atoms.columns > 26)
+                    j2 = Table_Index (atoms, m, 21) * exp (-Table_Index (atoms, m, 22) * s2) + Table_Index (atoms, m, 23) * exp (-Table_Index (atoms, m, 24) * s2)
+                         + Table_Index (atoms, m, 25) * exp (-Table_Index (atoms, m, 26) * s2) + Table_Index (atoms, m, 27);
+                  M *= j0 + (1 - 2 / g_lande) * s2 * j2;
+                }
                 if ((S_x != 0 || S_y != 0 || S_z != 0)) {
                   /*S_|_=q_norm x (S x q_norm) */
                   double S_orto_x, S_orto_y, S_orto_z;
@@ -647,6 +692,8 @@ INITIALIZE
   hkl_info.recip = recip_cell;
   hkl_info.tau_min = q_min;
   hkl_info.tau_max = q_max;
+  hkl_info.m_lande = lande;
+  hkl_info.m_formfactor = formfactor;
   if (mx != 0 || my != 0 || mz != 0) {
     hkl_info.refx = mx;
     hkl_info.refy = my;
