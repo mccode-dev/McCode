@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mcedit-web</title>
+<link rel="icon" href="logo.png">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 14rem 1fr; grid-template-rows: auto 1fr;
+         font: 14px system-ui, sans-serif; }
+  header { grid-column: 1 / 3; display: flex; gap: .5rem; align-items: center; padding: .3rem .5rem; border-bottom: 1px solid #ccc; }
+  header #logo { height: 2.2rem; }
+  header a, header label { white-space: nowrap; }
+  header .file { flex: 1; color: #555; overflow-wrap: anywhere; }
+  #blocks { overflow-y: auto; padding: .4rem; border-right: 1px solid #ccc; background: #f6f6f6; }
+  #right { display: grid; grid-template-rows: 3fr 2fr; min-height: 0; }
+
+  .block { border: 1px solid #999; border-radius: 4px; background: #fff; padding: .25rem .4rem; margin: .25rem 0; cursor: grab; }
+  .block .type { font-size: 11px; color: #666; }
+  .block.sel { outline: 2px solid #2a6ad8; }
+  .block.when { border-style: dashed; }
+  .block.split-rail { box-shadow: -4px 0 0 #e8a33d; }
+  .block.ingroup { margin-left: 1rem; }
+  .block .badge { float: right; font-size: 11px; padding: 0 .3rem; border-radius: 3px; background: #eee; margin-left: .2rem; }
+  .grouphead { margin: .5rem 0 0 .2rem; font-size: 11px; font-weight: 600; color: #2a6ad8; }
+  .grouphead.split { color: #c00; }
+  #add { width: 100%; margin-top: .4rem; }
+  #add optgroup { font-style: normal; }
+
+  /* code pane: transparent textarea over a highlighted <pre> */
+  #code { position: relative; min-height: 0; border-bottom: 1px solid #ccc; }
+  #code pre, #code textarea { position: absolute; inset: 0; margin: 0; padding: .5rem; border: 0; overflow: auto;
+         font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre; tab-size: 4; }
+  #code textarea { color: transparent; background: transparent; caret-color: #000; resize: none; outline: none; }
+  /* 2D view, in place of the code */
+  #plan { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; cursor: grab; }
+  #planbar { position: absolute; left: 0; right: 0; top: 0; padding: .2rem .5rem; font-size: 12px; color: #444;
+             background: #fffd; white-space: pre-wrap; pointer-events: none; }
+  #planadd { position: absolute; z-index: 3; max-width: 18rem; }
+  .kw { color: #7a1fa2; font-weight: 600; } .cp { color: #1a6b2a; font-weight: 600; }
+  .cm { color: #888; font-style: italic; } .st { color: #b5440f; } .cb { color: #2a6ad8; }
+  .bm { background: #cde4ff; outline: 1px solid #2a6ad8; } .bx { background: #fcc; } /* matched / unmatched bracket */
+  #pop { position: absolute; z-index: 2; margin: 0; padding: 0; list-style: none; min-width: 10rem; max-height: 12rem; overflow-y: auto;
+         background: #fff; border: 1px solid #999; box-shadow: 0 2px 6px #0003; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  #pop li { padding: 0 .4rem; white-space: pre; cursor: pointer; }
+  #pop li.on { background: #2a6ad8; color: #fff; }
+
+  #info { overflow-y: auto; padding: .5rem; }
+  #info table { border-collapse: collapse; width: 100%; }
+  #info td { padding: .1rem .3rem; vertical-align: top; border-bottom: 1px solid #eee; }
+  #info td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; }
+  #info input[type=text] { width: 100%; }
+  #info textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
+  #info .doc { color: #555; font-size: 12px; }
+  #info .req::after { content: " *"; color: #c00; }
+  #info pre.desc { white-space: pre-wrap; font-size: 12px; color: #444; }
+</style>
+</head>
+<body>
+<header>
+  <img id="logo" src="logo.png" alt="mcedit-web">
+  <button id="mcdoc" title="Component and instrument documentation, opens in a new browser tab">mcdoc</button>
+  <a id="diagram" href="sketch/diagram" target="_blank" title="Connections of the components, drawn by McStasScript without compiling">Diagram</a>
+  <a id="guess3d" href="sketch/guess" target="_blank" title="Experimental: 3D geometry guessed by McStasScript from the parameters of the code as it is, without compiling. Needs pythreejs and internet access">3D sketch</a>
+  <a id="sketch3d" href="sketch/3d" target="_blank" title="3D geometry of the saved instrument from mcdisplay, drawn by McStasScript; guessed from the parameters if it does not compile. Needs pythreejs and internet access">3D view</a>
+  <label id="ncountlabel" title="Number of rays for mcrun">ncount <input id="ncount" value="1e6" size="6"></label>
+  <button id="mcrun" title="Saves, then runs mcrun --mpi=auto -y -n ncount with the default parameters, then mcdisplay-webgl-classic on the result in a new browser tab">mcrun<br>+ mcdisplay</button>
+  <button id="jupylab" title="Saves, then opens the instrument as a McStasScript notebook in jupyter lab, in a new browser tab">jupyter</button>
+  <span class="file" id="file"></span>
+  <button id="mode" title="Show the instrument as a 2D top view instead of the code">2D</button>
+  <button id="save" title="Ctrl+S">Save</button>
+  <button id="export" title="McStasScript .py, written by the code generator">Export McStasScript</button>
+</header>
+<nav id="blocks"></nav>
+<div id="right">
+  <div id="code"><pre id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" aria-label="Instrument code"></textarea><ul id="pop" hidden></ul>
+    <canvas id="plan" hidden></canvas><div id="planbar" hidden></div><select id="planadd" size="14" hidden aria-label="Add component here"></select></div>
+  <div id="info"></div>
+</div>
+<datalist id="reflist"></datalist>
+<datalist id="grouplist"></datalist>
+<script src="app.js"></script>
+</body>
+</html>

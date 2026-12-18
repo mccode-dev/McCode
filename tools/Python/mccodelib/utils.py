@@ -676,6 +676,12 @@ def get_instr_site(instr_file):
 # standalone instruments in their own right, so get_instr_comp_files() prunes
 # them from traversal entirely -- keeping them out of mctest, mcgui, mcdoc,
 # and any other consumer of this function.
+# McCode grammar keywords, see mccode/src/instrument.l
+MCCODE_KEYWORDS = ("ABSOLUTE AT COMPONENT COPY CPU DECLARE DEFINE DEFINITION DEPENDENCY DISPLAY END EXTEND "
+                   "FINALLY GROUP INCLUDE INHERIT INITIALISE INITIALIZE INSTRUMENT ITERATE JUMP MCDISPLAY "
+                   "METADATA MYSELF NEXT NOACC OUTPUT PARAMETERS POLARISATION PREVIOUS PRIVATE RELATIVE "
+                   "REMOVABLE ROTATED SAVE SEARCH SETTING SHARE SHELL SPLIT STATE TRACE USERVARS WHEN").split()
+
 EXCLUDED_INSTR_DIRNAMES = {"generated_includes","includes","snippets"}
 
 def get_instr_comp_files(mydir, recursive=True, instrfilter=None, withcomp=None, compfilter=None):
