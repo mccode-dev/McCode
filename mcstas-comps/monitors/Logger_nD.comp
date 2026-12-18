@@ -1,0 +1,257 @@
+/*******************************************************************************
+* McStas, neutron ray-tracing package
+*         Copyright 1997-2026, All rights reserved
+*         DTU Physics, Kgs. Lyngby, Denmark
+*         Institut Laue Langevin, Grenoble, France
+*
+* Component: Logger_nD
+*
+* %I
+* Written by: Peter Willendrup
+* Date: December 2026
+* Origin: DTU
+*
+* Monitor_nD histogram of where neutrons SCATTER or are lost.
+*
+* %D
+* Logs the neutron state at every SCATTER (or every loss of weight) in the
+* components first..last, into a Monitor_nD histogram given by options.
+* The logger itself does not interact with the beam: place it anywhere.
+*
+* Coordinates are in the frame of the logger: AT (0,0,0) ABSOLUTE gives the
+* global frame, AT (0,0,0) RELATIVE Sample one centred on the sample.
+*
+* absorb=0: logs weight p at each SCATTER.
+* absorb=1: logs weight lost, at each ABSORB and as the drop in p since the
+* component was entered (or since its last SCATTER) at each SCATTER.
+*
+* A 2D position map with explicit limits, e.g.
+*   options="x bins=100 limits=[-5 5], z bins=400 limits=[0 40]"
+* is drawn as a rectangle, so mcdisplay --simdir (mcrun --autodisplay) shows
+* it on the instrument. Give the axes in x, y, z order for that; 'auto'
+* limits or 1D options log fine but are not drawn.
+*
+* USERVARS are logged with the user0..user9 options, as in Monitor_nD, e.g.
+* user1="lam0", options="user1 bins=20 limits=[0 10]". Their values are those
+* at the SCATTER/ABSORB, as set by EXTEND of earlier components, untransformed.
+*
+* direction sets the velocity given to Monitor_nD: "after" the event,
+* "before" it (on entry to the component or at its last SCATTER), or their
+* "change", after - before, for which the option k gives the momentum
+* transfer q [1/AA]. Gravity between the two bends "before" slightly.
+*
+* A component that INHERITs Logger_nD may change the logged weight by
+* redefining LOGGER_ND_WEIGHT in its SHARE, as Logger_nD_capture does.
+*
+* WHEN, GROUP, JUMP and EXTEND on the logger have no effect.
+* At most 16 loggers per instrument. On GPU (OpenACC), 'auto' limits are not
+* available and list mode is limited by the buffer, as in Monitor_nD.
+*
+* Example: Logger_nD(first="Guide1", last="Sample", options="x bins=100 limits=[-5 5], z bins=400 limits=[0 40]")
+*
+* %P
+* first:   [str] First component to log, default the first of the instrument
+* last:    [str] Last component to log, default the last of the instrument
+* options: [str] Monitor_nD options, e.g. "x z" or "z auto lambda"
+* absorb:  [1]   0: log scattered weight, 1: log lost weight
+* direction: [str] Velocity to log: "after" the event, "before" it, or their "change"
+* user0:    [str] Name of the USERVAR monitored by the option user0
+* user1:    [str] Name of the USERVAR monitored by the option user1
+* user2:    [str] Name of the USERVAR monitored by the option user2
+* user3:    [str] Name of the USERVAR monitored by the option user3
+* user4:    [str] Name of the USERVAR monitored by the option user4
+* user5:    [str] Name of the USERVAR monitored by the option user5
+* user6:    [str] Name of the USERVAR monitored by the option user6
+* user7:    [str] Name of the USERVAR monitored by the option user7
+* user8:    [str] Name of the USERVAR monitored by the option user8
+* user9:    [str] Name of the USERVAR monitored by the option user9
+* username0: [str] Axis label for user0, default the USERVAR name
+* username1: [str] Axis label for user1, default the USERVAR name
+* username2: [str] Axis label for user2, default the USERVAR name
+* username3: [str] Axis label for user3, default the USERVAR name
+* username4: [str] Axis label for user4, default the USERVAR name
+* username5: [str] Axis label for user5, default the USERVAR name
+* username6: [str] Axis label for user6, default the USERVAR name
+* username7: [str] Axis label for user7, default the USERVAR name
+* username8: [str] Axis label for user8, default the USERVAR name
+* username9: [str] Axis label for user9, default the USERVAR name
+*
+* %L
+* <a href="Monitor_nD.html">Monitor_nD</a>
+* <a href="Logger_nD_capture.html">Logger_nD_capture</a>
+*
+* %E
+*******************************************************************************/
+DEFINE COMPONENT Logger_nD
+
+SETTING PARAMETERS (string first = "", string last = "", string options = "x z", int absorb = 0, string direction = "after",
+  string user0 = "", string user1 = "", string user2 = "", string user3 = "", string user4 = "",
+  string user5 = "", string user6 = "", string user7 = "", string user8 = "", string user9 = "",
+  string username0 = "", string username1 = "", string username2 = "", string username3 = "", string username4 = "",
+  string username5 = "", string username6 = "", string username7 = "", string username8 = "", string username9 = "")
+
+SHARE
+%{
+  #ifndef LOGGER_ND_MAX /* once, also when INHERIT copies this SHARE with the library inlined */
+  %include "monitor_nd-lib"
+  #define LOGGER_ND_MAX 16
+  struct Logger_nD_data {
+    MonitornD_Defines_type DEFS;
+    MonitornD_Variables_type Vars;
+    Coords pos; /* logger frame */
+    Rotation rot;
+    int i0, i1; /* index of first, last */
+    int mode;   /* absorb parameter */
+    int dir;    /* direction: 0 after, 1 before, 2 change */
+  };
+  /* all loggers: a table, not pointers, so that it lives on the GPU too */
+  struct Logger_nD_data Logger_nD_list[LOGGER_ND_MAX];
+  int Logger_nD_n = 0;
+  #pragma acc declare create(Logger_nD_list, Logger_nD_n)
+
+  /* the event of component k into the frame of logger L */
+  #pragma acc routine seq
+  void
+  Logger_nD_one (struct Logger_nD_data* L, _class_particle* _particle, double w, int k) {
+    // ponytail: two rotation products per event, cache per component index if it shows in profiles
+    Rotation tk, t;
+    rot_transpose (_instrument_var._rotation_absolute[k], tk);
+    rot_mul (L->rot, tk, t);
+    _class_particle g = *_particle;
+    if (L->dir == 1) {
+      g.vx = g._vx0;
+      g.vy = g._vy0;
+      g.vz = g._vz0;
+    } else if (L->dir == 2) {
+      g.vx -= g._vx0;
+      g.vy -= g._vy0;
+      g.vz -= g._vz0;
+    }
+    mccoordschange (rot_apply (L->rot, coords_sub (_instrument_var._position_absolute[k], L->pos)), t, &g);
+    g.p = w;
+    #ifndef OPENACC
+    Monitor_nD_EnsureCapacity (&L->DEFS, &L->Vars);
+    #endif
+    Monitor_nD_Trace (&L->DEFS, &L->Vars, &g);
+  }
+
+  /* weight logged by logger L, (w) by default. MCLOG_DISPATCH expands in the
+     generated mclog_call, after all SHAREs, so a component that INHERITs
+     Logger_nD can #undef and #define this in its SHARE, wherever it is in the
+     instrument. */
+  #define LOGGER_ND_WEIGHT(L, _particle, w) (w)
+  /* at every SCATTER/ABSORB: the particle copy stays in Logger_nD_one (25%
+     slower with it inline, at -O2) */
+  #define MCLOG_DISPATCH(_particle, w, absorbed) \
+    for (int _i = 0; _i < Logger_nD_n; _i++) { \
+      struct Logger_nD_data* _L = &Logger_nD_list[_i]; \
+      int _k = (_particle)->_index; \
+      if (_k >= _L->i0 && _k <= _L->i1 && (absorbed) == _L->mode) \
+        Logger_nD_one (_L, (_particle), LOGGER_ND_WEIGHT (_L, (_particle), (w)), _k); \
+    }
+  #endif
+%}
+
+DECLARE
+%{
+  int idx; /* in Logger_nD_list */
+  MCDETECTOR detector;
+%}
+
+INITIALIZE
+%{
+  int i0 = 1, i1 = INT_MAX;
+  if (first && strlen (first))
+    i0 = _getcomp_index (first);
+  if (last && strlen (last))
+    i1 = _getcomp_index (last);
+  if (i0 < 0 || i1 < 0) {
+    fprintf (stderr, "Logger_nD: %s: unknown component in first=\"%s\" or last=\"%s\"\n", NAME_CURRENT_COMP, first, last);
+    exit (-1);
+  }
+
+  int dir = 0;
+  if (!strcmp (direction, "before"))
+    dir = 1;
+  else if (!strcmp (direction, "change"))
+    dir = 2;
+  else if (strcmp (direction, "after")) {
+    fprintf (stderr, "Logger_nD: %s: direction=\"%s\", use \"after\", \"before\" or \"change\"\n", NAME_CURRENT_COMP, direction);
+    exit (-1);
+  }
+
+  if (Logger_nD_n >= LOGGER_ND_MAX) {
+    fprintf (stderr, "Logger_nD: %s: more than %d loggers\n", NAME_CURRENT_COMP, LOGGER_ND_MAX);
+    exit (-1);
+  }
+  idx = Logger_nD_n++;
+  struct Logger_nD_data* L = &Logger_nD_list[idx];
+
+  strcpy (L->Vars.compcurname, NAME_CURRENT_COMP);
+  L->Vars.compcurindex = INDEX_CURRENT_COMP;
+  L->Vars.compcurpos = POS_A_CURRENT_COMP;
+  rot_copy (L->Vars.compcurrot, ROT_A_CURRENT_COMP);
+  snprintf (L->Vars.option, CHAR_BUF_LENGTH, "%s previous", options);
+
+  /* USERVAR names and labels, before Monitor_nD_Init reads the options */
+  char* u[10] = { user0, user1, user2, user3, user4, user5, user6, user7, user8, user9 };
+  char* un[10] = { username0, username1, username2, username3, username4, username5, username6, username7, username8, username9 };
+  char* uvar[10] = { L->Vars.UserVariable0, L->Vars.UserVariable1, L->Vars.UserVariable2, L->Vars.UserVariable3, L->Vars.UserVariable4,
+                     L->Vars.UserVariable5, L->Vars.UserVariable6, L->Vars.UserVariable7, L->Vars.UserVariable8, L->Vars.UserVariable9 };
+  char* uname[10] = { L->Vars.UserName0, L->Vars.UserName1, L->Vars.UserName2, L->Vars.UserName3, L->Vars.UserName4,
+                      L->Vars.UserName5, L->Vars.UserName6, L->Vars.UserName7, L->Vars.UserName8, L->Vars.UserName9 };
+  for (int i = 0; i < 10; i++) {
+    if (!u[i] || !strlen (u[i]))
+      continue;
+    int fail;
+    _class_particle testparticle;
+    particle_getvar (&testparticle, u[i], &fail);
+    if (fail) {
+      fprintf (stderr, "Logger_nD: %s: user%d=\"%s\" is not a known particle variable\n", NAME_CURRENT_COMP, i, u[i]);
+      exit (-1);
+    }
+    strncpy (uvar[i], u[i], 127);
+    strncpy (uname[i], un[i] && strlen (un[i]) ? un[i] : u[i], 127);
+  }
+  Monitor_nD_Init (&L->DEFS, &L->Vars, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+  L->pos = POS_A_CURRENT_COMP;
+  rot_copy (L->rot, ROT_A_CURRENT_COMP);
+  L->i0 = i0;
+  L->i1 = i1;
+  L->mode = absorb;
+  L->dir = dir;
+  #pragma acc update device(Logger_nD_list, Logger_nD_n)
+  detector.m = 0;
+%}
+
+SAVE
+%{
+  struct Logger_nD_data* L = &Logger_nD_list[idx];
+  #pragma acc update host(Logger_nD_list)
+  detector = Monitor_nD_Save (&L->DEFS, &L->Vars);
+%}
+
+FINALLY
+%{
+  struct Logger_nD_data* L = &Logger_nD_list[idx];
+  Monitor_nD_Finally (&L->DEFS, &L->Vars);
+%}
+
+MCDISPLAY
+%{
+  struct Logger_nD_data* L = &Logger_nD_list[idx];
+  /* a 2D position map with fixed limits: its rectangle, for mcdisplay --simdir */
+  int a = L->Vars.Coord_Type[1] & (L->DEFS.COORD_LOG - 1), b = L->Vars.Coord_Type[2] & (L->DEFS.COORD_LOG - 1);
+  if (L->Vars.Coord_Number == 2 && !L->Vars.Flag_Multiple && !L->Vars.Flag_List && !L->Vars.Flag_Auto_Limits && a >= L->DEFS.COORD_X && a < b
+      && b <= L->DEFS.COORD_Z) {
+    double c[4][3] = { { 0 } };
+    for (int i = 0; i < 4; i++) {
+      c[i][a - 1] = (i == 1 || i == 2) ? L->Vars.Coord_Max[1] : L->Vars.Coord_Min[1];
+      c[i][b - 1] = (i >= 2) ? L->Vars.Coord_Max[2] : L->Vars.Coord_Min[2];
+    }
+    mcdis_multiline (5, c[0][0], c[0][1], c[0][2], c[1][0], c[1][1], c[1][2], c[2][0], c[2][1], c[2][2], c[3][0], c[3][1], c[3][2], c[0][0], c[0][1], c[0][2]);
+  }
+%}
+
+END
