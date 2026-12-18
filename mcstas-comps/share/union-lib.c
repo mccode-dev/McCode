@@ -358,61 +358,20 @@ void add_to_abs_logger_with_data(struct abs_logger_with_data_struct *abs_logger_
 }
 
 void add_function_to_conditional_list(struct conditional_list_struct *list,conditional_function_pointer new, union conditional_data_union *data_union) {
+    // an empty list may hold unset pointers: start from NULL, then grow by one
     if (list->num_elements == 0) {
-      list->num_elements++;
-      list->conditional_functions = malloc(list->num_elements*sizeof(conditional_function_pointer));
-      if (!list->conditional_functions) {
-	fprintf(stderr,"Failure allocating list in Union function add_function_to_conditional_list 1/6 - Exit!\n");
-	exit(EXIT_FAILURE);
-      }
-      list->p_data_unions = malloc(list->num_elements*sizeof(union conditional_data_union*));
-      if (!list->p_data_unions) {
-	fprintf(stderr,"Failure allocating list in Union function add_function_to_conditional_list 2/6 - Exit!\n");
-	exit(EXIT_FAILURE);
-      }
-      list->conditional_functions[0] = new;
-      list->p_data_unions[0] = data_union;
+      list->conditional_functions = NULL;
+      list->p_data_unions = NULL;
     }
-    else {
-    conditional_function_pointer *temp_fp=malloc(list->num_elements*sizeof(conditional_function_pointer));
-    if (!temp_fp) {
-      fprintf(stderr,"Failure allocating list in Union function add_function_to_conditional_list 3/6 - Exit!\n");
-      exit(EXIT_FAILURE);
-    }
-    union conditional_data_union **temp_du=malloc(list->num_elements*sizeof(union conditional_data_union*));
-    if (!temp_du) {
-      fprintf(stderr,"Failure allocating list in Union function add_function_to_conditional_list 4/6 - Exit!\n");
-      exit(EXIT_FAILURE);
-    }
-    int iterate;
-    // Could even get away with a shallow copy here instead of the loop, but it is not relevant for performance.
-    for (iterate=0;iterate<list->num_elements;iterate++) {
-      temp_fp[iterate] = list->conditional_functions[iterate];
-      temp_du[iterate] = list->p_data_unions[iterate];
-    }
-    free(list->conditional_functions);
-    free(list->p_data_unions);
     list->num_elements++;
-    list->conditional_functions = malloc(list->num_elements*sizeof(conditional_function_pointer));
-    if (!list->conditional_functions) {
-      fprintf(stderr,"Failure allocating list in Union function add_function_to_conditional_list 5/6 - Exit!\n");
-      exit(EXIT_FAILURE);
+    list->conditional_functions = realloc(list->conditional_functions, list->num_elements*sizeof(conditional_function_pointer));
+    list->p_data_unions = realloc(list->p_data_unions, list->num_elements*sizeof(union conditional_data_union*));
+    if (!list->conditional_functions || !list->p_data_unions) {
+      fprintf(stderr,"Failure allocating list in Union function add_function_to_conditional_list - Exit!\n");
+      exit(-1);
     }
-    list->p_data_unions = malloc(list->num_elements*sizeof(union conditional_data_union*));
-    if (!list->p_data_unions) {
-      fprintf(stderr,"Failure allocating list in Union function add_function_to_conditional_list 6/6 - Exit!\n");
-      exit(EXIT_FAILURE);
-    }
-    
-    for (iterate=0;iterate<list->num_elements-1;iterate++) {
-      list->conditional_functions[iterate] = temp_fp[iterate];
-      list->p_data_unions[iterate] = temp_du[iterate];
-    }
-    free(temp_fp);
-    free(temp_du);
     list->conditional_functions[list->num_elements-1] = new;
     list->p_data_unions[list->num_elements-1] = data_union;
-    }
 }
 
 void print_1d_int_list(struct pointer_to_1d_int_list list,char *name) {
