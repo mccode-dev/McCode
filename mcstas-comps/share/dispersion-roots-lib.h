@@ -57,6 +57,17 @@
 *                 search.omega2 = my_omega2 (search.Q);
 *               // final speed in search.root_speed; scattering_vector (&search, v) gives Q at any v
 *
+* A dispersion interpolated multilinearly from a table on a regular grid has kinks at
+* the cell faces, so it needs the other search, dr_walk. Give, for each grid axis k,
+* the row R[k] with h_k = R[k] . Q the coordinate the table is indexed by, gmin[k] and
+* gstep[k] its first grid point and spacing, and wmax the largest |omega| in the table.
+* The line is cut where any h_k crosses a grid plane or an integer (where a table over
+* one unit cell is folded) and at v_i; on each piece omega is a polynomial of degree at
+* most 3 in v, fitted from four values, and its roots are found exactly:
+*               dr_walk_state W;
+*               dr_walk_start (&W, wmax, v_i_vector, unit_final_direction, R, gmin, gstep);
+*               while (dr_walk (&W)) W.w = my_interpolated_omega (W.Q);   // W.n roots in W.v
+*
 *******************************************************************************/
 
 #ifndef DISPERSION_ROOTS_LIB_H
@@ -67,6 +78,10 @@
 // Sizes of the per-neutron arrays. The subdivision depth stays near
 // log2(speed window / min_width) ~ 30, below the stack size.
 enum { DISPERSION_MAX_ROOTS = 64, DISPERSION_STACK_SIZE = 64 };
+
+// dr_walk: roots kept per neutron, and their accuracy [m/s]
+#define DR_WALK_MAXROOTS 256
+#define DR_WALK_XACC 1e-8
 
 typedef struct {
   double omega_max; // [meV] largest omega to cover
@@ -139,5 +154,24 @@ int isolate_roots (dispersion_root_search* search);
 int refine_root (dispersion_root_search* search, int root_index);
 #pragma acc routine seq
 Coords scattering_vector (const dispersion_root_search* search, double speed);
+
+/* Search through a dispersion interpolated multilinearly from a table (see the end of the
+   header comment); the roots are exact, so no polishing step follows. */
+typedef struct {
+  double Q[3]; /* out: where omega is needed [1/AA]                      */
+  double w;    /* in:  omega at Q [meV], as the component interpolates it */
+  int n;       /* out: number of roots kept, after dr_walk returns 0      */
+  double v[DR_WALK_MAXROOTS]; /* out: the roots [m/s], ascending          */
+  int overflow; /* out: 1 if there were more than DR_WALK_MAXROOTS roots  */
+  long segments; /* out: number of pieces the line was cut into          */
+  /* internal */
+  double vi, vin[3], u[3], c0[3], c1[3], gmin[3], gstep[3], lo, hi, x, b, f[4];
+  int k;
+} dr_walk_state;
+
+#pragma acc routine seq
+void dr_walk_start (dr_walk_state* W, double wmax, const double vin[3], const double u[3], const double R[3][3], const double gmin[3], const double gstep[3]);
+#pragma acc routine seq
+int dr_walk (dr_walk_state* W);
 
 #endif
