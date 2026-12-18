@@ -175,7 +175,7 @@ int mccode_main(int argc, char *argv[])
 #else
   MPI_MASTER(
   // "funneled" version in which propagation is more parallelizable
-  printf("\nNOTE: CPU COMPONENT grammar activated:\n 1) \"FUNNEL\" raytrace algorithm enabled.\n 2) Any SPLIT's are dynamically allocated based on available buffer size. \n");
+  printf("\nNOTE: CPU COMPONENT grammar activated:\n 1) \"FUNNEL\" raytrace algorithm enabled.\n 2) SPLITs run in rounds that fit the buffer. \n");
 	     );
   raytrace_all_funnel(mcncount, mcseed);
 #endif
