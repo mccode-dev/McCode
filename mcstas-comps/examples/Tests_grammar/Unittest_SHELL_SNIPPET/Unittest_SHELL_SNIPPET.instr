@@ -1,0 +1,55 @@
+/*******************************************************************************
+* Instrument: Unittest_SHELL_SNIPPET
+*
+* %I
+* Written by: Peter Willendrup
+* Date: Dec 12th, 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_grammar
+*
+* SHELL %{ %} code snippet in TRACE
+*
+* %D
+* Unit test for a SHELL code snippet in TRACE, see
+* docs/GRAMMAR/ADR-records/ADR_20261212_SHELL_SNIPPET.md
+* At code generation, the snippet is written to the file Mons.py and run;
+* its output (three PSD_monitor components M0, M1, M2) is included in TRACE.
+* One unit of intensity is emitted from a 1x1 m square, so each monitor
+* reads 1.
+*
+* %Test: Detector: M2_I=1
+*
+* %P
+* Pp0: [1] Dummy input parameter used internally
+*
+* %L
+* docs/GRAMMAR/ADR-records/ADR_20261212_SHELL_SNIPPET.md
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Unittest_SHELL_SNIPPET(Pp0=0)
+
+INITIALIZE
+%{
+  Pp0 = 1.0 / mcget_ncount ();
+%}
+
+TRACE
+
+COMPONENT Src = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  x = rand01()-0.5;
+  y = rand01()-0.5;
+  p = INSTRUMENT_GETPAR(Pp0);
+  vz = 1000;
+%}
+
+SHELL "Mons.py" %{
+#!/usr/bin/env python3
+for i in range(3):
+    print(f'COMPONENT M{i} = PSD_monitor(xwidth=2.0, yheight=2.0, filename="M{i}", nx=10, ny=10)')
+    print(f'  AT (0,0,0.1) RELATIVE PREVIOUS')
+%}
+
+END
