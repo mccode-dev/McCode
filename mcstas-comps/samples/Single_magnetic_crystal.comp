@@ -73,7 +73,8 @@
 *                    parameterization j(s) = A*exp(-a*s^2) + B*exp(-b*s^2)
 *                    + C*exp(-c*s^2) + D with s = q/(4*pi) in AA^-1. When
 *                    present, the magnetic form factor is
-*                    f = <j0> + (1 - 2/g) <j2> (Brown, International Tables
+*                    f = <j0> + (1 - 2/g) s^2 j2, where the tabulated j2
+*                    coefficients give <j2>/s^2 (Brown, International Tables
 *                    for Crystallography Vol. C, sec. 6.1.2.4, eq. 6.1.2.17).
 *                    Without these columns the form factor is 1.
 *
@@ -470,7 +471,8 @@ SHARE
 
                 M = fabs (r0) / 2 * 1e12; /*2nd factor to end up with x-sections in barns*/
                 /* Brown magnetic form factor, ITC Vol. C 6.1.2.4 eq. 6.1.2.17:
-                   f = <j0> + (1-2/g)<j2>, s = q/(4*pi) in AA^-1 */
+                   f = <j0> + (1-2/g) s^2 j2, s = q/(4*pi) in AA^-1; the
+                   tabulated j2 coefficients give <j2>/s^2, hence the s^2 */
                 if (info->m_formfactor && atoms.columns > 20) {
                   double s2 = q * q / (16 * M_PI * M_PI);
                   double j0 = Table_Index (atoms, m, 14) * exp (-Table_Index (atoms, m, 15) * s2)
@@ -480,7 +482,7 @@ SHARE
                   if (atoms.columns > 26)
                     j2 = Table_Index (atoms, m, 21) * exp (-Table_Index (atoms, m, 22) * s2) + Table_Index (atoms, m, 23) * exp (-Table_Index (atoms, m, 24) * s2)
                          + Table_Index (atoms, m, 25) * exp (-Table_Index (atoms, m, 26) * s2) + Table_Index (atoms, m, 27);
-                  M *= j0 + (1 - 2 / g_lande) * j2;
+                  M *= j0 + (1 - 2 / g_lande) * s2 * j2;
                 }
                 if ((S_x != 0 || S_y != 0 || S_z != 0)) {
                   /*S_|_=q_norm x (S x q_norm) */
