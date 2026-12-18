@@ -52,7 +52,10 @@ off by default.
   compaction buffer.
 - JUMP is still ignored in FUNNEL.
 - mccode-antlr is affected: its `translators/c_raytrace.py` generates FUNNEL
-  code that calls `sort_absorb_last()`. Issue: to be opened.
+  code that calls `sort_absorb_last()`. Issue:
+  [mccode-antlr#438](https://github.com/mccode-dev/mccode-antlr/issues/438),
+  port: [mccode-antlr#439](https://github.com/mccode-dev/mccode-antlr/pull/439)
+  (draft, gated on the McCode release that ships this change).
 
 ## Behaviour
 
