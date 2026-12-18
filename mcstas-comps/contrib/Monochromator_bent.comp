@@ -38,7 +38,7 @@
 * radius_y:   [m] Radius of the (very large) circle the monochromator bends on as a side effect of the horizontal bending. The code assumes that it is so small that it does not affect the points of intersection appreciatively of the crystal.
 * plane_of_reflection:     ["Si^400"] The plane of reflection from the material. The list of possible reflections can be seen in the source code.
 * angle_to_cut_horizontal: [degrees] Angle between cut and normal of crystal slab, horizontally
-* mosaicity:                [arcmin] Gaussian mosaicity of the crystal. Always the horizontal mosaicity
+* mosaicity:                [arcmin] Gaussian mosaicity of the crystal. Always the horizontal mosaicity. 0 for none, negative values are rejected
 * mosaic_anisotropy: [1] Anisotropy of the mosaicity, changes vertical mosaicity to be mosaic_anisotropy*mosaicity
 * n_crystals:        [#] Number of crystals in your array.
 * domainthickness:   [&#956;m] Thickness of the crystal domains.
@@ -179,7 +179,7 @@ SHARE
     int* intersection_list; // List of intersected crystals, sorted by intersection time.
   };
 
-  enum mb_crystal_type { mb_flat, mb_bent, mb_mosaic, mb_bent_mosaic };
+  enum mb_crystal_type { mb_bent, mb_bent_mosaic };
 
   ////////////////////////////////////////////////////////////////////////////
   /////////////// Mathematical functions for the component
@@ -1339,7 +1339,11 @@ INITIALIZE
   /////////////// ERROR FUNCTIONS
   ///////////////////////////////////////////////////////////////////////////
   if (radius_x == 0) {
-    fprintf (stderr, "Monochromator_Bent: %s: radius_x=0 (flat crystal) is not supported, use a large radius. Exit.\n", NAME_CURRENT_COMP);
+    fprintf (stderr, "Monochromator_Bent: %s: radius_x=0 (flat crystal) is not supported. Exit.\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  if (mosaicity < 0) {
+    fprintf (stderr, "Monochromator_Bent: %s: negative mosaicity=%g is not supported. Exit.\n", NAME_CURRENT_COMP, mosaicity);
     exit (-1);
   }
   if (xthickness <= 0)
@@ -1474,7 +1478,7 @@ INITIALIZE
     }
 
     // Set the mosaicity if relevant
-    if (mono_arr.crystal[i].type == mb_mosaic || mono_arr.crystal[i].type == mb_bent_mosaic) {
+    if (mono_arr.crystal[i].type == mb_bent_mosaic) {
       // Input mosaicity is in arc min. Convert to Degrees and then to radians
       //  (And multiply with R8LN2 which I don't know what is).
       //  Is it because of input being fwhm instead of sigma?

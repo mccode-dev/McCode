@@ -31,7 +31,7 @@
 * radius_y:   [m] Radius of the (very large) circle the monochromator bends on as a side effect of the horizontal bending. The code assumes that it is so small that it does not affect the points of intersection appreciatively of the crystal.
 * plane_of_reflection:     [string] The plane of reflection from the material. The list of possible reflections can be seen in the source code. Each plane must be separated by a ";", like "Si400;Si111".
 * angle_to_cut_horizontal: [degrees] Angle between cut and normal of crystal slab, horizontally
-* mosaicity:                [arcmin] Gaussian mosaicity of the crystal. Always the horizontal mosaicity
+* mosaicity:                [arcmin] Gaussian mosaicity of the crystal. Always the horizontal mosaicity. 0 for none, negative values are rejected
 * mosaic_anisotropy: [1] Anisotropy of the mosaicity, changes vertical mosaicity to be mosaic_anisotropy*mosaicity
 * n_crystals:        [1] Number of crystals in your array.
 * domainthickness:   [&#956;m] Thickness of the crystal domains.
@@ -126,7 +126,11 @@ INITIALIZE
   }
   for (int i = 0; i < n_crystals; i++) {
     if (radius_x[i] == 0) {
-      fprintf (stderr, "Monochromator_bent_complex: %s: radius_x[%d]=0 (flat crystal) is not supported, use a large radius. Exit.\n", NAME_CURRENT_COMP, i);
+      fprintf (stderr, "Monochromator_bent_complex: %s: radius_x[%d]=0 (flat crystal) is not supported. Exit.\n", NAME_CURRENT_COMP, i);
+      exit (-1);
+    }
+    if (mosaicity[i] < 0) {
+      fprintf (stderr, "Monochromator_bent_complex: %s: negative mosaicity[%d]=%g is not supported. Exit.\n", NAME_CURRENT_COMP, i, mosaicity[i]);
       exit (-1);
     }
   }
@@ -202,18 +206,13 @@ INITIALIZE
     if (radius_x[i] > 0) {
       mono_arr.crystal[i].max_angle = PI + asin (zwidth[i] / (2 * radius_x[i]));
       mono_arr.crystal[i].min_angle = PI - asin (zwidth[i] / (2 * radius_x[i]));
-    } else if (radius_x[i] < 0) {
+    } else {
       mono_arr.crystal[i].max_angle = -asin (zwidth[i] / (2 * radius_x[i]));
       mono_arr.crystal[i].min_angle = asin (zwidth[i] / (2 * radius_x[i]));
     }
     mono_arr.crystal[i].angle_range = mono_arr.crystal[i].max_angle - mono_arr.crystal[i].min_angle;
     // Figure out the type of Monochromator
-    if (radius_x[i])
-      mono_arr.crystal[i].type = mb_bent;
-    if (mosaicity[i])
-      mono_arr.crystal[i].type = mb_mosaic;
-    if ((mosaicity[i] > 0) && (fabs (radius_x[i]) > 0))
-      mono_arr.crystal[i].type = mb_bent_mosaic;
+    mono_arr.crystal[i].type = mosaicity[i] ? mb_bent_mosaic : mb_bent; // radius_x != 0, checked above
     // Read the designated plane of reflection, for use in the Monochromator.
     enum mb_crystal_plane plane = mb_stringToEnum ((const char*)planes[i]);
     // Set Monochromator values
@@ -257,7 +256,7 @@ INITIALIZE
     }
 
     // Set the mosaicity if relevant
-    if (mono_arr.crystal[i].type == mb_mosaic || mono_arr.crystal[i].type == mb_bent_mosaic) {
+    if (mono_arr.crystal[i].type == mb_bent_mosaic) {
       // Input mosaicity is in arc min. Convert to Degrees and then to radians
       //  (And multiply with R8LN2 which I don't know what is).
       //  Is it because of input being fwhm instead of sigma?
@@ -326,7 +325,7 @@ MCDISPLAY
   double y_bottom;
   double z_inner[2];
   double z_outer[2];
-  double points[8][3];
+  double points[8][3] = { { 0 } };
   // We draw the monochromator by drawing lines between chosen points.
   // For this reason we need to move the points,
   // in accordance to their position in the array.
