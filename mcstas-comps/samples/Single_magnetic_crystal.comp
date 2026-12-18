@@ -472,8 +472,10 @@ SHARE
                 M = fabs (r0) / 2 * 1e12; /*2nd factor to end up with x-sections in barns*/
                 /* Brown magnetic form factor, ITC Vol. C 6.1.2.4 eq. 6.1.2.17:
                    f = <j0> + (1-2/g) s^2 j2, s = q/(4*pi) in AA^-1; the
-                   tabulated j2 coefficients give <j2>/s^2, hence the s^2 */
-                if (info->m_formfactor && atoms.columns > 20) {
+                   tabulated j2 coefficients give <j2>/s^2, hence the s^2.
+                   Skipped for g_lande == 0 (non-magnetic atom): 2/g would be
+                   inf and inf*s2*j2 would poison M with nan. */
+                if (info->m_formfactor && atoms.columns > 20 && g_lande != 0) {
                   double s2 = q * q / (16 * M_PI * M_PI);
                   double j0 = Table_Index (atoms, m, 14) * exp (-Table_Index (atoms, m, 15) * s2)
                               + Table_Index (atoms, m, 16) * exp (-Table_Index (atoms, m, 17) * s2)
