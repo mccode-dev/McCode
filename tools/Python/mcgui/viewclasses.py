@@ -19,6 +19,12 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from mccodelib import mccode_config
 from mccodelib.utils import ComponentParser, ComponentParInfo, MCCODE_KEYWORDS
 
+def themed(name):
+    # dark window: lighten config colours (blue -> #9999ff) so they stay readable
+    c = QtGui.QColor(name)
+    dark = QApplication.palette().color(QtGui.QPalette.ColorRole.Window).lightness() < 128
+    return c.lighter(160) if dark else c
+
 '''
 View class containing windows and dialogs as delegates.
 All ui widget updates are handled here.
@@ -82,11 +88,11 @@ class McView(object):
         if clear:
             self.mw.ui.txtbrwMcgui.setText('Cleared messages.')
         if error:
-            self.mw.ui.txtbrwMcgui.setTextColor(QtGui.QColor(mccode_config.configuration["GUIERRCOLOR"]))
+            self.mw.ui.txtbrwMcgui.setTextColor(themed(mccode_config.configuration["GUIERRCOLOR"]))
         elif gui:
-            self.mw.ui.txtbrwMcgui.setTextColor(QtGui.QColor(mccode_config.configuration["GUILOGCOLOR"]))
+            self.mw.ui.txtbrwMcgui.setTextColor(themed(mccode_config.configuration["GUILOGCOLOR"]))
         else:
-            self.mw.ui.txtbrwMcgui.setTextColor(QtGui.QColor(mccode_config.configuration["GUIINFOCOLOR"]))
+            self.mw.ui.txtbrwMcgui.setTextColor(themed(mccode_config.configuration["GUIINFOCOLOR"]))
         self.mw.ui.txtbrwMcgui.append(text)
     
     def disableRunBtn(self):
@@ -113,9 +119,9 @@ class McView(object):
         ui.btnEdit.setEnabled(enableRun)
         ui.btnPlot.setEnabled(enablePlot)
         if enableRun:
-            ui.lblInstrument.setStyleSheet('color: ' + mccode_config.configuration["GUILOGCOLOR"])
+            ui.lblInstrument.setStyleSheet('color: ' + themed(mccode_config.configuration["GUILOGCOLOR"]).name())
         else:
-            ui.lblInstrument.setStyleSheet('color: ' + mccode_config.configuration["GUIERRCOLOR"])
+            ui.lblInstrument.setStyleSheet('color: ' + themed(mccode_config.configuration["GUIERRCOLOR"]).name())
         ui.actionClose_Instrument.setEnabled(enableRun)
         ui.actionPlot.setEnabled(enablePlot)
         ui.actionDisplay.setEnabled(enableRun)

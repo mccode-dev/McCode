@@ -19,6 +19,7 @@ Unit test for the GROUP logic
 
 - **Test: SIGNI=1  Detector: psd00_I=2e-08**
 - **Test: SIGNI=-1 Detector: psd00_I=2e-08**
+- **Test: SIGNI=0  Detector: psd00_I=0**
 
 ## Input parameters
 
@@ -27,7 +28,7 @@ Parameters in **boldface** are required; the others are optional.
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
 | SLITW | m | Width of the GROUP'ed slits | 1e-6 |
-| SIGNI | 1 | Which slit should be hit (left or right) | 1 |
+| SIGNI | 1 | Which slit should be hit (left or right, 0 misses both) | 1 |
 
 ## Links
 
