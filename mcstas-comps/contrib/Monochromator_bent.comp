@@ -34,7 +34,7 @@
 * zwidth:     [m] Width of each crystal without bending.
 * yheight:    [m] Height of each crystal without bending.
 * xthickness: [m] Thickness of each crystal without bending.
-* radius_x:   [m] Radius of the circle the monochromator bends on in the plane. Can be negative.
+* radius_x:   [m] Radius of the circle the monochromator bends on in the plane. Can be negative. 0 (flat crystal) is replaced by 10000 m, with a warning.
 * radius_y:   [m] Radius of the (very large) circle the monochromator bends on as a side effect of the horizontal bending. The code assumes that it is so small that it does not affect the points of intersection appreciatively of the crystal.
 * plane_of_reflection:     ["Si^400"] The plane of reflection from the material. The list of possible reflections can be seen in the source code.
 * angle_to_cut_horizontal: [degrees] Angle between cut and normal of crystal slab, horizontally
@@ -180,6 +180,8 @@ SHARE
   };
 
   enum mb_crystal_type { mb_bent, mb_bent_mosaic };
+
+  #define MB_FLAT_RADIUS 10000 // [m] radius used for a flat crystal, radius_x=0
 
   ////////////////////////////////////////////////////////////////////////////
   /////////////// Mathematical functions for the component
@@ -1339,8 +1341,11 @@ INITIALIZE
   /////////////// ERROR FUNCTIONS
   ///////////////////////////////////////////////////////////////////////////
   if (radius_x == 0) {
-    fprintf (stderr, "Monochromator_Bent: %s: radius_x=0 (flat crystal) is not supported. Exit.\n", NAME_CURRENT_COMP);
-    exit (-1);
+    radius_x = MB_FLAT_RADIUS;
+    MPI_MASTER (fprintf (stderr, "Monochromator_Bent: %s: WARNING: radius_x=0 (flat crystal), using radius_x=%g m instead.\n", NAME_CURRENT_COMP, radius_x););
+    if (mosaicity == 0)
+      MPI_MASTER (fprintf (stderr, "Monochromator_Bent: %s: WARNING: radius_x=0 and mosaicity=0, the reflected intensity depends on the replacement radius.\n",
+                           NAME_CURRENT_COMP););
   }
   if (mosaicity < 0) {
     fprintf (stderr, "Monochromator_Bent: %s: negative mosaicity=%g is not supported. Exit.\n", NAME_CURRENT_COMP, mosaicity);
@@ -1435,7 +1440,7 @@ INITIALIZE
     }
     mono_arr.crystal[i].angle_range = mono_arr.crystal[i].max_angle - mono_arr.crystal[i].min_angle;
     // Figure out the type of Monochromator
-    mono_arr.crystal[i].type = mosaicity ? mb_bent_mosaic : mb_bent; // radius_x != 0, checked above
+    mono_arr.crystal[i].type = mosaicity ? mb_bent_mosaic : mb_bent;
     // Read the designated plane of reflection, for use in the Monochromator.
     enum mb_crystal_plane plane = mb_stringToEnum ((const char*)&plane_of_reflection);
     // Set Monochromator values

@@ -27,7 +27,7 @@
 * zwidth:     [m] Width of each crystal without bending.
 * yheight:    [m] Height of each crystal without bending.
 * xthickness: [m] Thickness of each crystal without bending.
-* radius_x:   [m] Radius of the circle the monochromator bends on in the plane. Can be negative.
+* radius_x:   [m] Radius of the circle the monochromator bends on in the plane. Can be negative. 0 (flat crystal) is replaced by 10000 m, with a warning.
 * radius_y:   [m] Radius of the (very large) circle the monochromator bends on as a side effect of the horizontal bending. The code assumes that it is so small that it does not affect the points of intersection appreciatively of the crystal.
 * plane_of_reflection:     [string] The plane of reflection from the material. The list of possible reflections can be seen in the source code. Each plane must be separated by a ";", like "Si400;Si111".
 * angle_to_cut_horizontal: [degrees] Angle between cut and normal of crystal slab, horizontally
@@ -125,10 +125,6 @@ INITIALIZE
     exit (-1);
   }
   for (int i = 0; i < n_crystals; i++) {
-    if (radius_x[i] == 0) {
-      fprintf (stderr, "Monochromator_bent_complex: %s: radius_x[%d]=0 (flat crystal) is not supported. Exit.\n", NAME_CURRENT_COMP, i);
-      exit (-1);
-    }
     if (mosaicity[i] < 0) {
       fprintf (stderr, "Monochromator_bent_complex: %s: negative mosaicity[%d]=%g is not supported. Exit.\n", NAME_CURRENT_COMP, i, mosaicity[i]);
       exit (-1);
@@ -201,25 +197,33 @@ INITIALIZE
     }
   }
 
+  int n_flat = 0, n_flat_perfect = 0;
   for (int i = 0; i < n_crystals; i++) {
+    double radius = radius_x[i];
+    if (radius == 0) {
+      radius = MB_FLAT_RADIUS;
+      n_flat++;
+      if (mosaicity[i] == 0)
+        n_flat_perfect++;
+    }
     // // Initialize angles of the Monochromator
-    if (radius_x[i] > 0) {
-      mono_arr.crystal[i].max_angle = PI + asin (zwidth[i] / (2 * radius_x[i]));
-      mono_arr.crystal[i].min_angle = PI - asin (zwidth[i] / (2 * radius_x[i]));
+    if (radius > 0) {
+      mono_arr.crystal[i].max_angle = PI + asin (zwidth[i] / (2 * radius));
+      mono_arr.crystal[i].min_angle = PI - asin (zwidth[i] / (2 * radius));
     } else {
-      mono_arr.crystal[i].max_angle = -asin (zwidth[i] / (2 * radius_x[i]));
-      mono_arr.crystal[i].min_angle = asin (zwidth[i] / (2 * radius_x[i]));
+      mono_arr.crystal[i].max_angle = -asin (zwidth[i] / (2 * radius));
+      mono_arr.crystal[i].min_angle = asin (zwidth[i] / (2 * radius));
     }
     mono_arr.crystal[i].angle_range = mono_arr.crystal[i].max_angle - mono_arr.crystal[i].min_angle;
     // Figure out the type of Monochromator
-    mono_arr.crystal[i].type = mosaicity[i] ? mb_bent_mosaic : mb_bent; // radius_x != 0, checked above
+    mono_arr.crystal[i].type = mosaicity[i] ? mb_bent_mosaic : mb_bent;
     // Read the designated plane of reflection, for use in the Monochromator.
     enum mb_crystal_plane plane = mb_stringToEnum ((const char*)planes[i]);
     // Set Monochromator values
     mono_arr.crystal[i].length = zwidth[i];                                                                              // [m]
     mono_arr.crystal[i].height = yheight[i];                                                                             // [m]
     mono_arr.crystal[i].thickness = xthickness[i];                                                                       // [m]
-    mono_arr.crystal[i].radius_horizontal = radius_x[i];                                                                 // [m]
+    mono_arr.crystal[i].radius_horizontal = radius;                                                                      // [m]
     mono_arr.crystal[i].radius_vertical = radius_y[i];                                                                   // [m]
     mono_arr.crystal[i].radius_inner = fabs (mono_arr.crystal[i].radius_horizontal) - mono_arr.crystal[i].thickness / 2; // [m]
     mono_arr.crystal[i].radius_outer = fabs (mono_arr.crystal[i].radius_horizontal) + mono_arr.crystal[i].thickness / 2; // [m]
@@ -291,6 +295,14 @@ INITIALIZE
     mono_arr.crystal[i].lattice_spacing_gradient_field[2][1] = 0;
     mono_arr.crystal[i].lattice_spacing_gradient_field[2][2] = -cos (chi) * tau_size_zero * curvature;
   }
+  if (n_flat)
+    MPI_MASTER (fprintf (stderr, "Monochromator_bent_complex: %s: WARNING: radius_x=0 (flat crystal) for %d of %d crystals, using %g m instead.\n",
+                         NAME_CURRENT_COMP, n_flat, n_crystals, (double)MB_FLAT_RADIUS););
+  if (n_flat_perfect)
+    MPI_MASTER (fprintf (stderr,
+                         "Monochromator_bent_complex: %s: WARNING: radius_x=0 and mosaicity=0 for %d of %d crystals, their reflected intensity depends on the "
+                         "replacement radius.\n",
+                         NAME_CURRENT_COMP, n_flat_perfect, n_crystals););
   free (planes);
   free (input_string);
 
