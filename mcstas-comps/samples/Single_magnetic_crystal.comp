@@ -270,6 +270,15 @@ SHARE
     return 0;
   } /* SM_list_compare */
 
+  /* Brown <j0>/<j2> sum: 3 Gaussians plus constant, table columns c..c+6 */
+  double
+  brown_j (t_Table* t, int m, int c, double s2) {
+    return Table_Index (*t, m, c) * exp (-Table_Index (*t, m, c + 1) * s2)
+         + Table_Index (*t, m, c + 2) * exp (-Table_Index (*t, m, c + 3) * s2)
+         + Table_Index (*t, m, c + 4) * exp (-Table_Index (*t, m, c + 5) * s2)
+         + Table_Index (*t, m, c + 6);
+  }
+
   int
   read_hkl_data (char* atoms_file, struct hkl_info_struct* info, double SC_mosaic, double SC_mosaic_h, double SC_mosaic_v, double SC_mosaic_n,
                  int verbose) { /*{{{*/
@@ -477,14 +486,8 @@ SHARE
                    inf and inf*s2*j2 would poison M with nan. */
                 if (info->m_formfactor && atoms.columns > 20 && g_lande != 0) {
                   double s2 = q * q / (16 * M_PI * M_PI);
-                  double j0 = Table_Index (atoms, m, 14) * exp (-Table_Index (atoms, m, 15) * s2)
-                              + Table_Index (atoms, m, 16) * exp (-Table_Index (atoms, m, 17) * s2)
-                              + Table_Index (atoms, m, 18) * exp (-Table_Index (atoms, m, 19) * s2) + Table_Index (atoms, m, 20);
-                  double j2 = 0.0;
-                  if (atoms.columns > 26)
-                    j2 = Table_Index (atoms, m, 21) * exp (-Table_Index (atoms, m, 22) * s2) + Table_Index (atoms, m, 23) * exp (-Table_Index (atoms, m, 24) * s2)
-                         + Table_Index (atoms, m, 25) * exp (-Table_Index (atoms, m, 26) * s2) + Table_Index (atoms, m, 27);
-                  M *= j0 + (1 - 2 / g_lande) * s2 * j2;
+                  double j2 = atoms.columns > 26 ? brown_j (&atoms, m, 21, s2) : 0.0;
+                  M *= brown_j (&atoms, m, 14, s2) + (1 - 2 / g_lande) * s2 * j2;
                 }
                 if ((S_x != 0 || S_y != 0 || S_z != 0)) {
                   /*S_|_=q_norm x (S x q_norm) */
