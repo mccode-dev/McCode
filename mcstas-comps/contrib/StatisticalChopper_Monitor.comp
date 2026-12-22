@@ -113,14 +113,10 @@ SAVE
     /* copy raw detector as correlation base */
     long correlation_m = detector.m / f; /* new time binning for autocorrelation */
 
-    double* p0 = malloc (correlation_m * detector.n * detector.p * sizeof (double)); /* Arrays to store correlation monitor */
-    double* p1 = malloc (correlation_m * detector.n * detector.p * sizeof (double));
-    double* p2 = malloc (correlation_m * detector.n * detector.p * sizeof (double));
+    double* p0 = calloc (correlation_m * detector.n * detector.p, sizeof (double)); /* Arrays to store correlation monitor */
+    double* p1 = calloc (correlation_m * detector.n * detector.p, sizeof (double));
+    double* p2 = calloc (correlation_m * detector.n * detector.p, sizeof (double));
     if (p0 && p1 && p2) {
-
-      /* initialize arrays to zero */
-      for (i = 0; i < correlation_m * detector.n * detector.p; i++)
-        p0[i] = p1[i] = p2[i] = 0;
 
       /* indices in loops for detector */
       /* p1[i][j] = p1[index] with index= (!detector.istransposed ? i*n*p + j : i+j*m); */
@@ -178,12 +174,12 @@ SAVE
       else if (detector.rank == 2)
         DETECTOR_OUT_2D ("Correlation monitor", detector.xlabel, detector.ylabel, detector.xmin, detector.xmax, detector.ymin, detector.ymax, correlation_m,
                          detector.n, p0, p1, p2, file);
-      free (p0);
-      free (p1);
-      free (p2);
     } else {
       fprintf (stderr, "WARNING: StatisticalChopper_monitor %s: Could not allocate arrays for monitor output. Skipped writing...\n", NAME_CURRENT_COMP);
     }
+    free (p0);
+    free (p1);
+    free (p2);
   }
 %}
 

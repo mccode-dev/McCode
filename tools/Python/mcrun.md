@@ -22,7 +22,7 @@ in help text, and the McStas-only `-g`/`--gravitation` flag, differ).
 | `--write-user-config` | Generate a user config file |
 | `--edit-user-config` | Generate and edit user config file in EDITOR |
 | `--override-config PATH` | Load config file from specific dir |
-| `--showcfg ITEM` | `'Print selected cfg item and exit (paths are resolved and absolute). Allowed values are %s.' % cfg_items_prettyprint` *(dynamic expression - verify by hand)* |
+| `--showcfg ITEM` | Print selected cfg item and exit (paths are resolved and absolute). Allowed values are `bindir`, `libdir`, `resourcedir` and `tooldir` |
 | `--embed` | Store copy of instrument file in output directory |
 
 ## mcrun / mxrun — parameters, scanning & optimisation
