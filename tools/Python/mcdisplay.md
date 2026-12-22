@@ -147,6 +147,7 @@ Writes `INSTR.xml`, a Mantid IDF built from the instrument geometry and its Mant
 | `-y`, `--default` | use instrument default parameter values (forwards `-y` to `mcrun`) |
 | `--dirname DIR` | override output directory name |
 | `--embed FILE.h5` | also embed the IDF in an existing NeXus file from `mcrun --format=NeXus` |
+| `--overwrite` | regenerate and overwrite an existing `INSTR.xml` (default: use it) |
 | `-n`, `--ncount N` / `--mpi N` | accepted, but always forced to 1 |
 | `-t`, `--trace N` | `mcrun --trace` level, only 1 is supported |
 
