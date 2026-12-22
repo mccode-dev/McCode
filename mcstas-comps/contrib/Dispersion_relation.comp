@@ -436,7 +436,7 @@ SHARE
       possible_final_velocity
           = Ridders_method_for_root_finding (lower_final_velocity_limit + range_low * i / steps_low, lower_final_velocity_limit + range_low * (i + 1) / steps_low,
                                              ROOTACC, crystal, neutron, dispersion_relation);
-      if (possible_final_velocity != UNUSED && rand01 () * ++(*number_of_solutions) < 1)
+      if (possible_final_velocity != UNUSED && rand01 () * ++(*number_of_solutions) <= 1)
         *chosen_final_velocity = possible_final_velocity;
     }
     // Then in energy gain for the neutron
@@ -444,7 +444,7 @@ SHARE
       possible_final_velocity
           = Ridders_method_for_root_finding (mid_final_velocity_limit + range_high * i / steps_high, mid_final_velocity_limit + range_high * (i + 1) / steps_high,
                                              ROOTACC, crystal, neutron, dispersion_relation);
-      if (possible_final_velocity != UNUSED && rand01 () * ++(*number_of_solutions) < 1)
+      if (possible_final_velocity != UNUSED && rand01 () * ++(*number_of_solutions) <= 1)
         *chosen_final_velocity = possible_final_velocity;
     }
     return;
@@ -500,19 +500,22 @@ INITIALIZE
   //=============== Importing the numerical dispersion relation ==============
   int file_count = count_modes (folder_path);
   if (file_count == -1) {
-    printf ("ERROR: No files in directory");
+    printf ("ERROR: No files in directory\n");
+    exit (-1);
   }
   n_modes = 0;
   struct dirent* entry;
   DIR* dp = opendir (folder_path);
   if (dp == NULL) {
     perror ("opendir");
-    printf ("Error opening the directory");
+    printf ("Error opening the directory\n");
+    exit (-1);
   }
   dispersion_relations = (struct interpolator_struct**)malloc (file_count * sizeof (struct interpolator_struct*));
   // Check if the dispersion relation is NULL
   if (dispersion_relations == NULL) {
     printf ("Error allocating dispersion relation\n");
+    exit (-1);
   }
   // Loop through all files and assigne a dispersion relation to them
   while ((entry = readdir (dp)) != NULL) {
@@ -636,7 +639,7 @@ TRACE
   double distance_to_reflection, distance_to_exit;
   double solid_angle;
   int number_of_solutions = 0;
-  double final_velocity;
+  double final_velocity = 0;
   // Per neutron, so GPU threads do not share them
   struct neutron_values neutron;
   double aiming_vector[3];
