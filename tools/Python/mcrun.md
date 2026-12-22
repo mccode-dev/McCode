@@ -22,7 +22,7 @@ in help text, and the McStas-only `-g`/`--gravitation` flag, differ).
 | `--write-user-config` | Generate a user config file |
 | `--edit-user-config` | Generate and edit user config file in EDITOR |
 | `--override-config PATH` | Load config file from specific dir |
-| `--showcfg ITEM` | `'Print selected cfg item and exit (paths are resolved and absolute). Allowed values are %s.' % cfg_items_prettyprint` *(dynamic expression - verify by hand)* |
+| `--showcfg ITEM` | Print selected cfg item and exit (paths are resolved and absolute). Allowed values are `bindir`, `libdir`, `resourcedir` and `tooldir` |
 | `--embed` | Store copy of instrument file in output directory |
 
 ## mcrun / mxrun — parameters, scanning & optimisation
@@ -80,6 +80,7 @@ in help text, and the McStas-only `-g`/`--gravitation` flag, differ).
 | `-a`, `--append` | Append data files to those already in directory DIR |
 | `--format FORMAT` | Output data files using format FORMAT, usually McCode or NeXus (format list obtained from <instr>.out -h) |
 | `--IDF` | *(McStas only)* Flag to attempt inclusion of XML-based IDF when --format=NeXus (format list obtained from <instr>.out -h) |
+| `--IDF-overwrite` | *(McStas only)* With `--IDF`, regenerate and overwrite an existing IDF (default: use it) |
 | `--no-output-files` | Do not write any data files |
 | `--bufsiz BUFSIZ` | Monitor_nD list/buffer-size (defaults to 1e7) |
 
