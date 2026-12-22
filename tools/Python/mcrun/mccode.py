@@ -125,6 +125,8 @@ class McStas:
     def prepare(self, options):
         ''' Prepare for simultation run '''
         self.options = options
+        # Decided once, so that an IDF generated here is updated at every scan point
+        self.idf_overwrite = getattr(options, 'IDF_overwrite', False) or not isfile(self.path + '.xml')
 
         def x_path(file):
             ''' Return external path (relative to self.path) for file '''
@@ -467,9 +469,13 @@ class McStas:
                     else:
                         idfargs.append(arg)
 
-                print("Spawning IDF generator:")
-                print(mccode_config.configuration['IDFGEN'] + " " + self.path + " " + " ".join(idfargs))
-                Process(mccode_config.configuration['IDFGEN'] + " " + self.path).run(idfargs, pipe=pipe)
+                if self.idf_overwrite:
+                    idfargs.append('--overwrite')
+                    print("Spawning IDF generator:")
+                    print(mccode_config.configuration['IDFGEN'] + " " + self.path + " " + " ".join(idfargs))
+                    Process(mccode_config.configuration['IDFGEN'] + " " + self.path).run(idfargs, pipe=pipe)
+                else:
+                    LOG.info('Using existing IDF %s.xml (use --IDF-overwrite to regenerate)', self.path)
                 # Forward --IDF request to binary
                 args.append('--IDF')
 
@@ -478,12 +484,18 @@ class McStas:
             LOG.debug('Running via MPI: %s', self.binpath)
             binpath = self.options.mpirun
             if self.options.mpi == "auto":
-                LOG.info('Using system default number of MPI processes')
-                if os.name == 'nt':
-                    mpi_flags = [''] # msmpi mpiexec.exe does not accept --
-                    mpi_flags = ['-n', str(psutil.cpu_count(logical=False))] # probe number of available (non-logical) CPU's
+                try:
+                    openmpi = 'Open MPI' in Process(binpath).run(['--version'], pipe=True)
+                except CalledProcessError:
+                    openmpi = False
+                if openmpi:
+                    # Open MPI picks the number of processes; -- stops it from parsing the binary's options
+                    LOG.info('Using system default number of MPI processes')
+                    mpi_flags = ['--']
                 else:
-                    mpi_flags = ['--'] # ... whereas openmpi mpirun does.
+                    # e.g. MPICH and MS-MPI do not accept --: use the number of physical cores
+                    LOG.info('Using the number of physical cores as MPI processes')
+                    mpi_flags = ['-n', str(psutil.cpu_count(logical=False))]
             elif int(self.options.mpi) >= 1:
                 mpi_flags = ['-n', str(self.options.mpi)] # -n is accepted by mpirun, mpiexec and srun
             else:
@@ -493,7 +505,6 @@ class McStas:
             if self.options.openacc and not os.name == 'nt':
                 mpi_flags = mpi_flags + [mccode_config.directories['bindir'] + '/' + mccode_config.configuration['MCCODE'] + '-acc_gpu_bind']
             args = mpi_flags + [self.binpath] + args
-            from subprocess import CalledProcessError
             try:
                 return Process(binpath).run(args, pipe=pipe)
             except CalledProcessError:
