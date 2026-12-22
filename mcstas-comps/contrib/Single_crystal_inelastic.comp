@@ -258,11 +258,13 @@ SHARE
     if (!flag) {
       Table_Read (&sTable, SC_file, 1); /* read 1st block data from SC_file into sTable*/
       if (sTable.columns < 5) {
-        fprintf (stderr, "Single_crystal_inelastic: Error: The number of columns in %s should be at least %d for [h,k,l,en,S]\n", SC_file, 4);
+        fprintf (stderr, "Single_crystal_inelastic: Error: The number of columns in %s should be at least %d for [h,k,l,en,S]\n", SC_file, 5);
+        Table_Free (&sTable);
         return (0);
       }
       if (!sTable.rows) {
         fprintf (stderr, "Single_crystal_inelastic: Error: The number of rows in %s should be at least %d\n", SC_file, 1);
+        Table_Free (&sTable);
         return (0);
       } else
         size = sTable.rows;
@@ -488,16 +490,16 @@ SHARE
     }
 
     /* allocate hkl_data array */
-    list = (struct hkl_data*)malloc (size * sizeof (struct hkl_data));
+    list = (struct hkl_data*)calloc (size, sizeof (struct hkl_data));
 
     /* Sorts the table, if not sorted by |Q| and energy */
-    int* id = (int*)malloc (size * sizeof (int));
+    int* id = (int*)calloc (size, sizeof (int));
     double en, Qx, Qy, Qz, Qm, *vl;
-    vl = (double*)malloc (size * sizeof (double));
+    vl = (double*)calloc (size, sizeof (double));
 
     if (!list || !id || !vl) {
       fprintf (stderr, "Single_crystal_inelastic: Error allocating reflection / id lists or vl array\n");
-      return (0);
+      exit (-1);
     }
 
     double h, k, l, Emax = 0, Qmax = 0, Emul, Qmul;
@@ -551,7 +553,7 @@ SHARE
     // Re-order the list of S(q,w) points by |Q|+(2m/hbar^2)*E/|Q|, and then by |Q| where these are degenerate
     int isw = 0, **SwQi, *SwQt, *nQ;
     double *Sw, hh, kk, ll, qx, qy, qz; //*CQ, **SqwCDF, **SwQ2; int iswQ=0,
-    Sw = (double*)malloc (size * sizeof (double));
+    Sw = (double*)calloc (size, sizeof (double));
     // Allocates an array of pointers to indices of all the Q's corresponding to a particular |Q|+(2m/hbar^2)*E/|Q|
     SwQi = (int**)malloc (size * sizeof (int*));
     SwQt = (int*)malloc (size * sizeof (int));
@@ -559,13 +561,11 @@ SHARE
 
     if (!Sw || !SwQi || !SwQt || !nQ) {
       fprintf (stderr, "Single_crystal_inelastic: Error allocating Sw/SwQi/SwQt or nQ array\n");
-      return (0);
+      exit (-1);
     }
 
     int ecount = 0, maxecount = 0;
     double oldQ = 0;
-    for (i = 0; i < size; i++)
-      Sw[i] = 0.;
     for (i = 0; i < (size - 1); i++) {
       int ii = info->is_sorted ? i : id[i];
       int iip = info->is_sorted ? i + 1 : id[i + 1];
@@ -588,15 +588,21 @@ SHARE
       }
     }
     printf ("\n");
+    free (SwQt);
+    if (!isw) {
+      fprintf (stderr, "Single_crystal_inelastic: Error: %s has too few points with S(q,w) > 0\n", SC_file);
+      exit (-1);
+    }
     double* SwCDF = (double*)malloc (isw * sizeof (double));
     if (!SwCDF) {
       fprintf (stderr, "Single_crystal_inelastic: Error allocating SwCDF array\n");
-      return (0);
+      exit (-1);
     }
     SwCDF[0] = Sw[0];
     for (i = 1; i < isw; i++) {
       SwCDF[i] = SwCDF[i - 1] + Sw[i];
     }
+    free (Sw);
     info->SwCDF = SwCDF;
     info->nSw = isw;
     FILE* cdf = fopen ("mcdisp_sqw.cdf", "w");
@@ -749,7 +755,7 @@ TRACE
   double t1, t2 = 0;        /* Entry and exit times in sample */
   struct hkl_data* L;       /* Structure factor list */
   int i, i1, i2, i3;        /* Index into structure factor list */
-  int j;                    /* Index into reflection list */
+  int j = 0;                /* Index into reflection list */
   int event_counter;        /* scattering event counter */
   double kix, kiy, kiz, ki; /* Initial wave vector [1/AA] */
   double kfx, kfy, kfz;     /* Final wave vector */
