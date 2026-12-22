@@ -80,6 +80,7 @@ in help text, and the McStas-only `-g`/`--gravitation` flag, differ).
 | `-a`, `--append` | Append data files to those already in directory DIR |
 | `--format FORMAT` | Output data files using format FORMAT, usually McCode or NeXus (format list obtained from <instr>.out -h) |
 | `--IDF` | *(McStas only)* Flag to attempt inclusion of XML-based IDF when --format=NeXus (format list obtained from <instr>.out -h) |
+| `--IDF-overwrite` | *(McStas only)* With `--IDF`, regenerate and overwrite an existing IDF (default: use it) |
 | `--no-output-files` | Do not write any data files |
 | `--bufsiz BUFSIZ` | Monitor_nD list/buffer-size (defaults to 1e7) |
 
