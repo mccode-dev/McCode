@@ -388,6 +388,7 @@ double
 mcvine_expr_eval (const mcvine_expr* e, const double* vars) {
   double st[MCVINE_EXPR_MAXSTACK];
   int sp = 0, i;
+  /* the sp checks never fail for a compiled expression */
   for (i = 0; i < e->n; i++) {
     double a, b;
     switch (e->op[i]) {
@@ -398,12 +399,18 @@ mcvine_expr_eval (const mcvine_expr* e, const double* vars) {
       st[sp++] = vars[(int)e->val[i]];
       break;
     case MCVX_NEG:
+      if (sp < 1)
+        return 0;
       st[sp - 1] = -st[sp - 1];
       break;
     case MCVX_NOT:
+      if (sp < 1)
+        return 0;
       st[sp - 1] = (st[sp - 1] == 0);
       break;
     case MCVX_FN1:
+      if (sp < 1)
+        return 0;
       a = st[sp - 1];
       switch ((int)e->val[i]) {
       case 0:
@@ -485,6 +492,8 @@ mcvine_expr_eval (const mcvine_expr* e, const double* vars) {
       st[sp - 1] = a;
       break;
     case MCVX_FN2:
+      if (sp < 2)
+        return 0;
       b = st[--sp];
       a = st[sp - 1];
       switch ((int)e->val[i]) {
@@ -510,10 +519,14 @@ mcvine_expr_eval (const mcvine_expr* e, const double* vars) {
       st[sp - 1] = a;
       break;
     case MCVX_IF: {
+      if (sp < 3)
+        return 0;
       double c3 = st[--sp], c2 = st[--sp];
       st[sp - 1] = (st[sp - 1] != 0) ? c2 : c3;
     } break;
     default:
+      if (sp < 2)
+        return 0;
       b = st[--sp];
       a = st[sp - 1];
       switch (e->op[i]) {
@@ -1512,7 +1525,7 @@ mcvine_S_SvQ (void* kk, const double* r, double* v, double t, double* p, _class_
 int
 mcvine_S_SQE (void* kk, const double* r, double* v, double t, double* p, _class_particle* _particle) {
   mcvine_kernel_SQE* k = (mcvine_kernel_SQE*)kk;
-  double vi = mcvine_len3 (v), Ei = VS2E * vi * vi, ki = V2K * vi, Emin, Emax, E, Ef, kf, Qmin, Qmax, Q, cost, sint, qe[2];
+  double vi = mcvine_len3 (v), Ei = VS2E * vi * vi, ki = V2K * vi, Emin, Emax, E, Ef, kf, Qmin, Qmax, Q, cost, sint, qe[3] = { 0, 0, 0 };
   double e1[3], e2[3], e3[3], d[3];
   if (k->m_Emin > Ei)
     return 0;
@@ -1804,7 +1817,7 @@ mcvine_dos_load (mcvine_dos* d, const char* file, int ascii_THz, const char* own
   if (fread (magic, 1, 3, f) == 3 && !strncmp (magic, "DOS", 3)) {
     char ft[65];
     double dE;
-    rewind (f);
+    fseek (f, 0, SEEK_SET);
     if (mcvine_idf_header (f, ft, NULL, NULL, NULL) || fread (&n, sizeof (int), 1, f) != 1 || fread (&dE, sizeof (double), 1, f) != 1) {
       fprintf (stderr, "%s: corrupt IDF DOS file '%s'\n", owner, file);
       fclose (f);
@@ -1826,7 +1839,7 @@ mcvine_dos_load (mcvine_dos* d, const char* file, int ascii_THz, const char* own
     mcvine_rows r;
     int thz = ascii_THz;
     char line[4096];
-    rewind (f);
+    fseek (f, 0, SEEK_SET);
     while (fgets (line, sizeof (line), f))
       if (line[0] == '#' && (strstr (line, "TeraHz") || strstr (line, "THz")))
         thz = 1;
