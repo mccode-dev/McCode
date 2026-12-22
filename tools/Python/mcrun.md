@@ -22,7 +22,7 @@ in help text, and the McStas-only `-g`/`--gravitation` flag, differ).
 | `--write-user-config` | Generate a user config file |
 | `--edit-user-config` | Generate and edit user config file in EDITOR |
 | `--override-config PATH` | Load config file from specific dir |
-| `--showcfg ITEM` | `'Print selected cfg item and exit (paths are resolved and absolute). Allowed values are %s.' % cfg_items_prettyprint` *(dynamic expression - verify by hand)* |
+| `--showcfg ITEM` | Print selected cfg item and exit (paths are resolved and absolute). Allowed values are `bindir`, `libdir`, `resourcedir` and `tooldir` |
 | `--embed` | Store copy of instrument file in output directory |
 
 ## mcrun / mxrun — parameters, scanning & optimisation
@@ -54,7 +54,7 @@ in help text, and the McStas-only `-g`/`--gravitation` flag, differ).
 | `--autoplotter AUTOPLOTTER` | Specify the plotter used with --autoplot |
 | `--autodisplay` | Open mcdisplay with the monitor data of the generated dataset |
 | `--autodisplayer AUTODISPLAYER` | Specify the mcdisplay (webgl or webgl-classic) used with --autodisplay, options may follow, e.g. `"mcdisplay-webgl --campath FILE"` |
-| `--mpi NB_CPU` | Spread simulation over NB_CPU machines using MPI. Runs `mpirun -n NB_CPU`; to use another launcher, e.g. `srun` on Slurm, set `MCSTAS_MPIRUN_OVERRIDE` (`MCXTRACE_MPIRUN_OVERRIDE`) or `MPIRUN` in the user configuration |
+| `--mpi NB_CPU` | Spread simulation over NB_CPU machines using MPI. Runs `mpirun -n NB_CPU`. With "auto", Open MPI picks the number of processes, other MPIs (e.g. MPICH) use the number of physical cores; to use another launcher, e.g. `srun` on Slurm, set `MCSTAS_MPIRUN_OVERRIDE` (`MCXTRACE_MPIRUN_OVERRIDE`) or `MPIRUN` in the user configuration |
 | `--no-mpi` | Do NOT compile with MPI |
 | `--machines machines` | Defines path of MPI machinefile to use in parallel mode |
 | `--openacc` | parallelize using openacc |
@@ -74,7 +74,7 @@ in help text, and the McStas-only `-g`/`--gravitation` flag, differ).
 | `--meta-defined META_DEFINED` | Print metadata names for component, or indicate if component:name exists |
 | `--meta-type META_TYPE` | Print metadata type for component:name |
 | `--meta-data META_DATA` | Print metadata for component:name |
-| `-d DIR`, `--dir DIR` | Put all data files in directory DIR. If unspecified INSTRUMENT_TIMESTAMP is used |
+| `-d DIR`, `--dir DIR` | Put all data files in directory DIR, creating missing parent directories. If unspecified INSTRUMENT_TIMESTAMP is used |
 | `--dirprefix dirprefix` | Put all data files in directory PREFIX_TIMESTAMP |
 | `--dirsuffix dirsuffix` | Put all data files in directory INSTRUMENT_DIRSUFFIX |
 | `-a`, `--append` | Append data files to those already in directory DIR |

@@ -104,15 +104,15 @@ SHARE
     double* pv;
     double** pd;
 
-    if (m < 1)
-      return 0;
-    if (n < 1)
-      return 0;
+    if (m < 1 || n < 1) {
+      fprintf (stderr, "ViewModISIS: empty flux table!\n");
+      exit (-1);
+    }
     pv = (double*)malloc (m * n * sizeof (double));
     pd = (double**)malloc (m * sizeof (double*));
-    if (!pd) {
+    if (!pv || !pd) {
       fprintf (stderr, "No room for matrix!\n");
-      exit (1);
+      exit (-1);
     }
     for (i = 0; i < m; i++)
       pd[i] = pv + (i * n);
@@ -498,7 +498,7 @@ SHARE
     char ss[255]; /* BIG space for line */
     int rdumCnt;
     double Ea, Eb;
-    double RPts[12];
+    double RPts[12] = { 0 };
     int timeOffsetFlag;
     int i, j;
     double D;
@@ -621,7 +621,7 @@ SHARE
     // printf("tIndex %d %d %d %d \n",tIndex,eIndex,TS->nEnergy,TS->nTime);
 
     /* SECOND TIME THROUGH:: */
-    rewind (TFile);
+    fseek (TFile, 0, SEEK_SET);
 
     TS->Flux = matrix (TS->nEnergy, TS->nTime);
     TS->EInt = (double*)malloc (TS->nEnergy * sizeof (double));
@@ -894,8 +894,9 @@ SHARE
     fprintf (stderr, "Searching for %s in multiple locations... -- \n", FileName);
 
     /* 1) Is MCTABLES set and file located there? */
-    if (getenv ("MCTABLES")) {
-      strcpy (mct, getenv ("MCTABLES"));
+    char* mctables = getenv ("MCTABLES");
+    if (mctables) {
+      strcpy (mct, mctables);
       sprintf (testFileName, "%s%c%s", mct, MC_PATHSEP_C, FileName);
       efile = fopen (testFileName, "r");
       if (efile) {

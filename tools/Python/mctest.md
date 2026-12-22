@@ -42,7 +42,7 @@ targets, and where that can mislead, is explained in
 
 | Option | Description |
 |---|---|
-| `--ncount N`, `-n N` | ncount sent to `mcrun` (default: `1e6`) |
+| `--ncount N`, `-n N` | ncount sent to `mcrun` (default: `1e6`; `0`: compile only, no test runs) |
 | `--seed S`, `-s S` | seed sent to `mcrun` (default: `1000`; `0`/`NULL` randomises) |
 | `--mpi N` | MPI node count sent to `mcrun` |
 | `--no-mpi` | compile and run without MPI (`--no-mpi` sent to `mcrun`) |
