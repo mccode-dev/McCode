@@ -19,7 +19,8 @@ monitors.
 
 ## Examples
 
-- **Test: Test_single_magnetic_crystal.instr L0=4 Detector: PSD4PImon_I=1.19609e-05**
+- **Test: Test_single_magnetic_crystal.instr L0=4 formfactor=0 Detector: PSD4PImon_I=1.19609e-05**
+- **Test: Test_single_magnetic_crystal.instr L0=4 formfactor=1 Detector: PSD4PImon_I=1.24961e-05**
 
 ## Input parameters
 
@@ -37,6 +38,7 @@ Parameters in **boldface** are required; the others are optional.
 | MOS | arcmin | Isotropic mosaic of the crystal. | 100 |
 | QMIN | AA^-1 | lower boundary of momentum transfer range to generate hkls in | 0.1 |
 | QMAX | AA^-1 | upper boundary of momentum transfer range to generate hkls in | 5 |
+| formfactor | 1 | Passed to Single_magnetic_crystal; 0 disables the Brown magnetic form factor. | 0 |
 
 ## Links
 
