@@ -12,6 +12,6 @@ double Iq(double q, double volfraction_a, double sld_a, double sld_b, double d, 
     double c1 = 2.0 * xi * xi * (1.0 - k * k);
     double c2 = xi * xi * xi * xi;
     double prefactor = 8.0 * PI * volfraction_a * (1.0 - volfraction_a) * drho * drho * c2 / xi;
-    return 1.0e-4 * prefactor / (c2 * q * q + c1 * q + a2);
+    return 1.0e-4 * prefactor / (c2 * q * q * q * q + c1 * q * q + a2);
 }
 

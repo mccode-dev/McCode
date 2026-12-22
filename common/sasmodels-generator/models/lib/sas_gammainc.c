@@ -29,7 +29,7 @@ double gammaincc(double a, double x)
 double gammaln(double x)
 {
     if (isnan(x)) return(x);
-    if (!isfinite(x)) return(INFINITY);
+    if (isinf(x)) return(INFINITY);
     return cephes_lgam(x);
 }
 
@@ -250,7 +250,7 @@ float gammainccf(float a, float x)
 float gammalnf(float x)
 {
     if (isnan(x)) return(x);
-    if (!isfinite(x)) return(INFINITY);
+    if (isinf(x)) return(INFINITY);
     return cephes_lgamf(x);
 }
 

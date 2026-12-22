@@ -145,6 +145,8 @@ parameters = [
 ]
 # pylint: enable=bad-whitespace, line-too-long
 
+source = ["lib/sas_gammainc.c", "polymer_excl_volume.c"]
+
 
 def Iq(q, rg=60.0, porod_exp=3.0):
     """

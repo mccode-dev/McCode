@@ -397,7 +397,7 @@ def add_mcstas_options(parser):
 
     add('-d', '--dir',
         metavar='DIR', type=str,
-        help='Put all data files in directory DIR. If unspecified INSTRUMENT_TIMESTAMP is used')
+        help='Put all data files in directory DIR, creating missing parent directories. If unspecified INSTRUMENT_TIMESTAMP is used')
 
     add('--dirprefix',
         metavar='dirprefix', type=str,
@@ -754,6 +754,8 @@ def main():
         LOG.warning('Existing files in "%s" will be overwritten!' % options.dir)
         LOG.warning(' - and datafiles catenated...')
         options.dir = '';
+    if options.dir:
+        os.makedirs(dirname(os.path.normpath(options.dir)) or '.', exist_ok=True)
 
     # Run McStas
     mcstas = McStas(options.instr)

@@ -14,11 +14,12 @@
 * %Description
 * An unpolarised beam from the focal point of a distal spiral polarising
 * mirror (ESTIA-like coating). The polarisation along x of the reflected and
-* the transmitted beams is measured separately. polTrans depends on the
-* spin update at the coated back face (both_coated=1).
+* the transmitted beams is measured separately, and of the neutrons reflected
+* at the coated back face (both_coated=1), polBack.
 *
 * %Test: Detector: polRefl_I=0.99838
-* %Test: both_coated=1 Detector: polTrans_I=-0.3474
+* %Test: both_coated=1 Detector: polTrans_I=-0.4171
+* %Test: both_coated=1 Detector: polBack_I=0.9429
 *
 * %Parameters
 * lin: [m]          Distance from the focal point to the mirror entrance
@@ -35,6 +36,7 @@ USERVARS
 %{
   int refl;
   int trans;
+  double vy0;
 %}
 
 TRACE
@@ -48,6 +50,7 @@ EXTEND
 %{
   refl = 0;
   trans = 0;
+  vy0 = vy;
 %}
 
 COMPONENT mirror = Pol_spiral_mirror(lin=lin, length=0.2, delta_theta=0.035, h1=0.05, h2=0.14, m_u=5.5, m_d=m_d,
@@ -57,7 +60,7 @@ EXTEND
 %{
   if (SCATTERED) {
     if (nRefracted)
-      trans = 1;
+      trans = fabs (vy - vy0) < 2 ? 1 : 2; /* 2: reflected at the back face */
     else
       refl = 1;
   }
@@ -67,7 +70,10 @@ COMPONENT polRefl = Pol_monitor(xwidth=1, yheight=1, mx=1, restore_neutron=1)
 WHEN (refl) AT (0, 0, lin + 0.25) RELATIVE Origin
 
 COMPONENT polTrans = Pol_monitor(xwidth=1, yheight=1, mx=1, restore_neutron=1)
-WHEN (trans) AT (0, 0, lin + 0.25) RELATIVE Origin
+WHEN (trans == 1) AT (0, 0, lin + 0.25) RELATIVE Origin
+
+COMPONENT polBack = Pol_monitor(xwidth=1, yheight=1, mx=1, restore_neutron=1)
+WHEN (trans == 2) AT (0, 0, lin + 0.25) RELATIVE Origin
 
 COMPONENT psd = PSD_monitor(xwidth=0.2, yheight=0.2, nx=100, ny=100, filename="psd")
 AT (0, 0, lin + 0.25) RELATIVE Origin
