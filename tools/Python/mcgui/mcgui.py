@@ -1118,7 +1118,12 @@ def _set_palette(app):
     palette = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--palette=")), None)
     if palette in ("dark", "light"):
         app.setStyle("Fusion")
-        app.setPalette(QtGui.QPalette(QtGui.QColor("#353535" if palette == "dark" else "#efefef")))
+        pal = QtGui.QPalette(QtGui.QColor("#efefef"))
+        if palette == "dark":
+            # the one-colour constructor gives black menus and near-black disabled text
+            pal = QtGui.QPalette(QtGui.QColor("#353535"), QtGui.QColor("#353535"))
+            pal.setColor(QtGui.QPalette.ColorRole.Base, QtGui.QColor("#2a2a2a"))
+        app.setPalette(pal)
 
 
 ''' Program execution
