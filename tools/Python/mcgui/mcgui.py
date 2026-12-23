@@ -1121,8 +1121,8 @@ def _set_palette(app):
         pal = QtGui.QPalette(QtGui.QColor("#efefef"))
         if palette == "dark":
             # the one-colour constructor gives black menus and near-black disabled text
-            pal = QtGui.QPalette(QtGui.QColor("#353535"), QtGui.QColor("#353535"))
-            pal.setColor(QtGui.QPalette.ColorRole.Base, QtGui.QColor("#2a2a2a"))
+            pal = QtGui.QPalette(QtGui.QColor("#222222"), QtGui.QColor("#222222"))
+            pal.setColor(QtGui.QPalette.ColorRole.Base, QtGui.QColor("#181818"))
         app.setPalette(pal)
 
 
