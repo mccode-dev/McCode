@@ -1,0 +1,161 @@
+/*******************************************************************************
+* McStas, neutron ray-tracing package
+*         Copyright 1997-2026, All rights reserved
+*         DTU Physics, Kgs. Lyngby, Denmark
+*         Institut Laue Langevin, Grenoble, France
+*
+* Component: Elliptic_guide_gravity_capture
+*
+* %I
+* Written by: Peter Willendrup, after R. Kolevatov
+* Date: December 2026
+* Origin: DTU
+*
+* Elliptic_guide_gravity that histograms the Ni and Ti capture in its own coating
+*
+* %D
+* An Elliptic_guide_gravity (it INHERITs it, with all its parameters) that,
+* at each reflection that loses weight, computes the weight captured in the
+* Ni and Ti layers of the coating, with the m-value of the wall and segment
+* that was hit. This is the source of the gamma production in the guide,
+* e.g. for shielding estimates. The capture model is that of
+* Logger_nD_capture (R. Kolevatov et al., see %L), for borosilicate
+* substrates only.
+*
+* Logger_nD_capture only knows one m per wall for a whole component. This
+* component knows the m of each segment (mvaluesleft etc. with seglength),
+* so it is exact where the coating changes along the guide.
+*
+* Two histograms, NAME_Ni and NAME_Ti, use the Monitor_nD options in the frame
+* of the component named frame (default: this guide), e.g. frame="Source"
+* and options="z" for the capture along the distance from the source. The
+* guide itself behaves as Elliptic_guide_gravity.
+*
+* Example: Elliptic_guide_gravity_capture(l=10, xwidth=0.06, yheight=0.09, linxw=5, loutxw=5, linyh=5, loutyh=5, m=2, frame="Origin", options="z bins=100 limits=[0 20]")
+*
+* %P
+* options: [str] Monitor_nD options of the histograms, e.g. "z bins=100 limits=[0 20]"
+* frame:   [str] Component whose frame the histograms use, default this one
+* m1thickness: [AA] Thickness of an m=1 coating, for Ni capture below Qc
+*
+* %L
+* <a href="Elliptic_guide_gravity.html">Elliptic_guide_gravity</a>
+* <a href="Logger_nD_capture.html">Logger_nD_capture</a>
+* <a href="https://doi.org/10.3233/JNR-180088">R. Kolevatov et al., J. Neutron Res. 20 (2018)</a>
+* <a href="https://doi.org/10.1016/j.nima.2018.12.069">R. Kolevatov et al., Nucl. Instr. Meth. A 922 (2019)</a>
+*
+* %E
+*******************************************************************************/
+DEFINE COMPONENT Elliptic_guide_gravity_capture INHERIT Elliptic_guide_gravity
+
+SETTING PARAMETERS (string options = "z", string frame = "", double m1thickness = 1500)
+
+SHARE
+%{
+  /* first: both inherited SHAREs need it, and the right-recursive INHERIT chain loads the last one first */
+  %include "read_table-lib"
+%}
+INHERIT Elliptic_guide_gravity INHERIT Logger_nD_capture EXTEND
+%{
+  #ifndef EGG_CAPTURE
+  #define EGG_CAPTURE
+  /* coating m of side at z, as guide_elliptical_handleReflection picks it */
+  #pragma acc routine seq
+  double
+  EGG_capture_m (struct SGI* sgi, int side, double z0) {
+    if (!sgi->enableSegments)
+      return sgi->mArr[side];
+    double cl = 0;
+    for (int i = 0; i < sgi->numberOfSegments; i++) {
+      cl += sgi->segLength[i];
+      if (z0 < cl)
+        return side == RightSide ? sgi->mValuesright[i] : side == LeftSide ? sgi->mValuesleft[i] : side == TopSide ? sgi->mValuestop[i] : sgi->mValuesbottom[i];
+    }
+    return 0;
+  }
+
+  /* histogram L of component index, in the frame of component kf. A function, as in
+     INITIALIZE the parameter macros (e.g. option) clash with Monitor_nD fields */
+  void
+  EGG_capture_init (struct Logger_nD_data* L, char* name, char* layer, int index, int kf, char* options) {
+    snprintf (L->Vars.compcurname, sizeof (L->Vars.compcurname), "%s_%s", name, layer);
+    L->Vars.compcurindex = index;
+    L->Vars.compcurpos = _instrument_var._position_absolute[kf];
+    rot_copy (L->Vars.compcurrot, _instrument_var._rotation_absolute[kf]);
+    snprintf (L->Vars.option, sizeof (L->Vars.option), "%s previous", options);
+    Monitor_nD_Init (&L->DEFS, &L->Vars, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    L->pos = _instrument_var._position_absolute[kf];
+    rot_copy (L->rot, _instrument_var._rotation_absolute[kf]);
+    L->dir = 0;
+  }
+
+  /* at a SCATTER after a reflection: log the Ni (L[0]) and Ti (L[1]) capture of the weight lost */
+  #pragma acc routine seq
+  void
+  EGG_capture_hit (struct Logger_nD_data* L, double d1, double mhit, int k, _class_particle* _particle) {
+    double lost = _particle->_p0 - _particle->p;
+    if (lost <= 0)
+      return;
+    double vx = _particle->vx, vy = _particle->vy, vz = _particle->vz;
+    double dvx = vx - _particle->_vx0, dvy = vy - _particle->_vy0, dvz = vz - _particle->_vz0;
+    double v = sqrt (vx * vx + vy * vy + vz * vz), q = V2Q * sqrt (dvx * dvx + dvy * dvy + dvz * dvz);
+    for (int i = 0; i < 2; i++) {
+      double w = Logger_nD_capture_weight (i + 1, mhit, d1, v, q, _particle->_p0, lost);
+      if (w > 0)
+        Logger_nD_one (&L[i], _particle, w, k);
+    }
+  }
+  #endif
+%}
+
+DECLARE INHERIT Elliptic_guide_gravity EXTEND
+%{
+  struct Logger_nD_data cap[2]; /* Ni, Ti */
+%}
+
+INITIALIZE INHERIT Elliptic_guide_gravity EXTEND
+%{
+  int kf = INDEX_CURRENT_COMP;
+  if (frame && strlen (frame))
+    kf = _getcomp_index (frame);
+  if (kf < 0) {
+    fprintf (stderr, "Elliptic_guide_gravity_capture: %s: unknown component frame=\"%s\"\n", NAME_CURRENT_COMP, frame);
+    exit (-1);
+  }
+  for (int i = 0; i < 2; i++)
+    EGG_capture_init (&cap[i], NAME_CURRENT_COMP, i ? "Ti" : "Ni", INDEX_CURRENT_COMP, kf, options);
+%}
+
+TRACE
+%{
+  /* every SCATTER of the inherited TRACE below also logs the capture at a reflection:
+     it uses the TRACE variables latestParticleCollision, guideInfo and z */
+  #undef SCATTER
+  #define SCATTER \
+    do { \
+      if (latestParticleCollision.collisionType == Reflex) \
+        EGG_capture_hit (cap, m1thickness, EGG_capture_m (&guideInfo, latestParticleCollision.side, z), INDEX_CURRENT_COMP, _particle); \
+      SCATTER0; \
+    } while (0)
+%}
+INHERIT Elliptic_guide_gravity EXTEND
+%{
+  #undef SCATTER
+  #define SCATTER SCATTER0
+%}
+
+SAVE
+%{
+  Monitor_nD_Save (&cap[0].DEFS, &cap[0].Vars);
+  Monitor_nD_Save (&cap[1].DEFS, &cap[1].Vars);
+%}
+
+FINALLY INHERIT Elliptic_guide_gravity EXTEND
+%{
+  Monitor_nD_Finally (&cap[0].DEFS, &cap[0].Vars);
+  Monitor_nD_Finally (&cap[1].DEFS, &cap[1].Vars);
+%}
+
+MCDISPLAY INHERIT Elliptic_guide_gravity
+
+END
