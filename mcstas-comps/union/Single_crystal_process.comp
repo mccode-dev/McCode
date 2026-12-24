@@ -223,6 +223,7 @@ SHARE
       }
       if (!sTable.rows) {
         fprintf (stderr, "Single_crystal: Error: The number of rows in %s should be at least %d\n", SC_file, 1);
+        Table_Free (&sTable);
         return (0);
       } else
         size = sTable.rows;
@@ -548,6 +549,8 @@ SHARE
         if ((SC_mosaic_AB[2] == 0 && SC_mosaic_AB[3] == 0 && SC_mosaic_AB[4] == 0) || (SC_mosaic_AB[5] == 0 && SC_mosaic_AB[6] == 0 && SC_mosaic_AB[7] == 0)) {
           fprintf (stderr, "Single_crystal: Error: in-plane mosaics are specified but one (or both)\n"
                            "  in-plane reciprocal vector is the zero vector\n");
+          free (list);
+          Table_Free (&sTable);
           return (0);
         }
         fprintf (stderr, "Single_crystal: Warning: you are using an experimental feature: \n"
@@ -614,6 +617,8 @@ SHARE
       } else {
         fprintf (stderr, "Single_crystal: Error: EITHER mosaic OR (mosaic_a, mosaic_b, mosaic_c)\n"
                          "  must be given and be >0.\n");
+        free (list);
+        Table_Free (&sTable);
         return (0);
       }
       list[i].sig123 = sig1 * sig2 * sig3;
@@ -1074,7 +1079,7 @@ INITIALIZE
   /* Read in structure factors, and do some pre-calculations. */
   if (!read_hkl_data_union (reflections, &hkl_info_union, mosaic, mosaic_a, mosaic_b, mosaic_c, mosaic_ABin)) {
     printf ("Single_crystal_process: %s: Error: Aborting.\n", NAME_CURRENT_COMP);
-    exit (0);
+    exit (-1);
   }
 
   if (hkl_info_union.sigma_a < 0)

@@ -194,13 +194,18 @@ SHARE
       ret = system (cmd);
     }
 
-    if (ret == -1 || ret == 127)
+    if (ret == -1 || ret == 127) {
+      free (OUTFILE);
       return (NULL);
+    }
 
     // test if the result file has been created
     FILE* file = fopen (OUTFILE, "r");
-    if (!file)
+    if (!file) {
+      free (OUTFILE);
       return (NULL);
+    }
+    fclose (file);
     MPI_MASTER (printf ("%s: INFO: Converting %s into F2(HKL) list %s\n", __FILE__, infile, OUTFILE); printf ("%s\n", cmd););
     fflush (NULL);
     return (OUTFILE);
@@ -428,6 +433,7 @@ SHARE
     if (!sum_F2) {
       MPI_MASTER (fprintf (stderr, "PowderN: %s: ERROR: all %i structure factors in file '%s' are null. Check the reflection list.\n", info->compname, list_count,
                            SC_file););
+      free (list);
       return (0);
     }
 
