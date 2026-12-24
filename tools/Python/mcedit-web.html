@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>mcedit-web / mxedit-web</title>
+<style>
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+    line-height: 1.6;
+    color: #1a1a1a;
+    background: #fff;
+}
+h1, h2, h3 { line-height: 1.25; }
+h1 { border-bottom: 2px solid #e1e4e8; padding-bottom: 0.4rem; }
+h2 { border-bottom: 1px solid #e1e4e8; padding-bottom: 0.3rem; margin-top: 2.2rem; }
+h3 { margin-top: 1.6rem; }
+a { color: #0969da; text-decoration: none; }
+a:hover { text-decoration: underline; }
+code {
+    background: #f6f8fa;
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.9em;
+}
+pre {
+    background: #f6f8fa;
+    padding: 1rem;
+    border-radius: 6px;
+    overflow-x: auto;
+}
+pre code { background: none; padding: 0; }
+table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0 1.5rem;
+    font-size: 0.95em;
+}
+th, td {
+    border: 1px solid #d0d7de;
+    padding: 0.5rem 0.8rem;
+    text-align: left;
+    vertical-align: top;
+}
+th { background: #f6f8fa; font-weight: 600; }
+tr:nth-child(even) { background: #fbfbfb; }
+hr { border: none; border-top: 1px solid #e1e4e8; margin: 2rem 0; }
+em { color: #57606a; }
+.nav-top, .nav-bottom { margin-bottom: 1.5rem; }
+.nav-bottom { margin-top: 2.5rem; }
+</style>
+</head>
+<body>
+<p><a href="README.html">&larr; back to overview</a></p>
+<h1 id="mcedit-web-mxedit-web">mcedit-web / mxedit-web</h1>
+<p>Edits an instrument file in the web browser:</p>
+<pre><code>mcedit-web [--nobrowse] INSTRUMENT.instr
+mcedit-web [--nobrowse] https://.../INSTRUMENT.instr
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>instr</code></td>
+<td>instrument file to edit, started from a template when missing or empty, or an <code>http(s)://</code> address to start from</td>
+</tr>
+<tr>
+<td><code>--nobrowse</code></td>
+<td>do not open a browser, only print the address</td>
+</tr>
+</tbody>
+</table>
+<p>From an address, the instrument is read once and nothing is written on disk: the <strong>Save</strong> button becomes <strong>Export .instr</strong> and downloads the file in the browser. Components from the instrument's remote folder are not fetched; those in the current folder are listed as <code>local</code>.</p>
+<p>The editor is served on <code>127.0.0.1</code> until Ctrl+C. It needs no extra Python packages.</p>
+<h2 id="the-page">The page</h2>
+<ul>
+<li><strong>Top left:</strong> the McStas / McXtrace logo, and <strong>mcdoc</strong> / <strong>mxdoc</strong>, which opens the documentation overview in a new browser tab, as in mcgui.</li>
+<li><strong>Diagram</strong>, <strong>3D sketch</strong> and <strong>3D view</strong> are drawn by McStasScript, in a new browser tab:</li>
+<li><strong>Diagram:</strong> the components with their <code>AT</code> (blue) and <code>ROTATED</code> (red) references and groups. Drawn from the code as it is, unsaved edits included, without compiling.</li>
+<li><strong>3D sketch</strong> (experimental): the geometry McStasScript guesses from the component parameters of the code as it is, unsaved edits included, without compiling. A note says that not all components may render. Needs <code>pythreejs</code> and internet access, for its JavaScript.</li>
+<li><strong>3D view:</strong> the geometry of the saved instrument, as <code>mcdisplay-webgl</code> writes it, to turn and zoom with the mouse. When the instrument does not compile, it falls back to the sketch, and the page says why. Same needs as the 3D sketch.</li>
+</ul>
+<p>When a package is missing, the tab says how to install it with conda or pip. Neither is needed for the rest of the editor.
+- <strong>mcrun + mcdisplay</strong> / <strong>mxrun + mxdisplay</strong> runs <code>mcrun --mpi=auto -y -n NCOUNT --autodisplayer=mcdisplay-webgl-classic</code> with the default parameters and the <strong>ncount</strong> next to it, in the instrument's folder. The results go to a new dataset folder there, and the 3D view of up to 1000 rays and the monitors opens in a new browser tab. Unsaved edits are saved first, after asking. An instrument from an address runs in a temporary folder.
+- <strong>jupyter</strong> opens the saved instrument as a McStasScript notebook in jupyter lab, as mcgui does: <code>mcstas-jupylab</code> / <code>mcxtrace-jupylab</code> (on Windows <code>mcstas-labenv.bat</code> / <code>mcxtrace-labenv.bat</code>, in a console window of its own) writes <code>&lt;instrument&gt;_generated.ipynb</code> next to it, and jupyter lab opens it in the browser. Unsaved edits are saved first, after asking. Jupyter lab keeps running after the editor stops: close it with File › Shut Down.
+- <strong>Left:</strong> the components of <code>TRACE</code> as blocks, in instrument order. Click to select, drag to reorder. The menu at the end adds a component, grouped by library category, with <code>local</code> for those in the instrument's folder.
+- <strong>Top right:</strong> the instrument code, with syntax highlighting and, as in mcgui, lists at the caret (↑ ↓ to choose, Enter or Tab to insert, Esc to close):
+  - keywords and components, while typing a word;
+  - the component's parameters, with defaults, after <code>(</code> or <code>,</code> in <code>= Type(</code>, leaving out those already given;
+  - the earlier components, <code>PREVIOUS</code> and <code>ABSOLUTE</code>, after <code>RELATIVE</code>.</p>
+<p>The bracket at the caret is shown with its partner, or red when it has none. No lists in comments, strings or <code>%{ %}</code> code.
+- <strong>2D</strong> (experimental) shows a top view in place of the code, z along the beam and x up, as mcdisplay draws the saved instrument; <strong>Code</strong> goes back. Save redraws it.
+  - Click selects a component, as in the list.
+  - Dragging the selected component moves it in the view, along the x and z axes of the component it is placed relative to. Only the parts of its <code>AT</code> that are plain numbers change.
+  - Ctrl-drag or Alt-drag turns it about the vertical y axis: the y angle of <code>ROTATED</code> changes, or a <code>ROTATED (0, angle, 0)</code> is added.
+  - Right-click adds a component at that point of the beam, <code>RELATIVE</code> to the component before it. A following component placed <code>RELATIVE PREVIOUS</code> is given that name instead, so it stays where it is.
+  - Wheel zooms, dragging the background pans, double-click fits.
+  - Components that are new since the last save, or all of them when the instrument does not compile, are dashed boxes placed from numeric <code>AT</code> values; the view says why.
+- <strong>Bottom right:</strong> the selected component: name, <code>SPLIT</code>, <code>WHEN</code>, <code>AT</code>, <code>ROTATED</code>, <code>GROUP</code>, the C code of <code>EXTEND</code> (written as an <code>EXTEND %{ %}</code> block, removed when emptied) and its parameters, with defaults and docs. Required parameters are marked <code>*</code>.
+- <strong>Save</strong> (Ctrl+S) writes the instrument file, or downloads it when started from an address. <strong>Export McStasScript</strong> downloads the McStasScript <code>.py</code>, written by <code>mcstas-pygen</code> / <code>mcxtrace-pygen</code>.</p>
+<p>The code is the only state: an edit in one pane shows in the others. Blocks and fields rewrite only the part of the code they show, so everything else stays as written. Instrument parameters, <code>DECLARE</code>, <code>INITIALIZE</code>, <code>EXTEND</code>, <code>JUMP</code> and the other sections are edited in the code.</p>
+<ul>
+<li><code>SPLIT</code> shows as <code>×n</code> on the block (<code>×10</code> for a plain <code>SPLIT</code>, its default) and a line along the blocks it repeats.</li>
+<li><code>WHEN</code> shows as <code>?</code> on a dashed block, with the condition on hover.</li>
+<li><code>GROUP</code> members are indented under the group name, which is shown red when they are not consecutive. A block dragged into a group joins it, one dragged out leaves it.</li>
+</ul>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li>Reordering sets one empty line between components. A comment between two components moves with the one above it.</li>
+<li>A new component gets <code>AT (0, 0, 0) RELATIVE PREVIOUS</code> and no parameters, also no required ones.</li>
+<li>The guessed 3D geometry fails when <code>AT</code> or <code>ROTATED</code> use a variable set in <code>INITIALIZE</code>, and leaves out components whose shape it can not guess.</li>
+<li>The 2D view ignores <code>ROTATED</code> for components that are not compiled yet, does not draw polygons and polyhedra, and does not move or turn the components placed relative to a dragged one until the next save.</li>
+<li>References are not updated: renaming or moving a component can break <code>RELATIVE</code>, <code>COPY</code> or <code>JUMP</code> to it.</li>
+</ul>
+<hr />
+<p><a href="README.html">&larr; back to overview</a></p>
+</body>
+</html>
