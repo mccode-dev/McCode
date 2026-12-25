@@ -1806,6 +1806,36 @@ void undef_uservars(struct instr_def *instr)
 }
 
 /*******************************************************************************
+* cogen_jump: the JUMPs of a component, for raytrace() and raytrace_all_funnel()
+*******************************************************************************/
+static void cogen_jump(struct comp_inst *comp)
+{
+  if(list_len(comp->jump) > 0) {
+    struct jump_struct *this_jump;
+    List_handle literJ = list_iterate(comp->jump);
+    while((this_jump = list_next(literJ))) {
+      char *exp = exp_tostring(this_jump->condition);
+      /* as there will be a neutron->index++, we subtract 1 to the target */
+      if (this_jump->iterate) {
+        coutf("      if (++_particle->_logic.Jump_%s_%s < %s) { /* test for iteration */",
+          comp->name, this_jump->target, exp);
+        coutf("        _particle->_index = %i;", this_jump->target_index-1);
+        cout( "        _particle->flag_nocoordschange=1; /* pass corrdinate transformations when jumping */");
+        cout( "      } else");
+        coutf("          _particle->_logic.Jump_%s_%s=0; /* reset Jump loop and go forward */",
+          comp->name, this_jump->target);
+      } else {
+        coutf("      if (%s) {/* conditional JUMP to %s */", exp, this_jump->target);
+        coutf("        _particle->_index=%i;", this_jump->target_index-1);
+        cout( "        _particle->flag_nocoordschange=1; /* pass corrdinate transformations when jumping */");
+        cout( "      }");
+      }
+    }
+    list_iterate_end(literJ);
+  }
+} /* cogen_jump */
+
+/*******************************************************************************
 * cogen_trace_functions: Generate the component TRACE functions.
 *******************************************************************************/
 int cogen_trace_functions(struct instr_def *instr)
@@ -2002,29 +2032,7 @@ int cogen_raytrace(struct instr_def *instr)
 
     /* if we have a JUMP, change the index */
     // JUMP
-    if(list_len(comp->jump) > 0) {
-      struct jump_struct *this_jump;
-      List_handle literJ = list_iterate(comp->jump);
-      while((this_jump = list_next(literJ))) {
-        char *exp = exp_tostring(this_jump->condition);
-        /* as there will be a neutron->index++, we subtract 1 to the target */
-        if (this_jump->iterate) {
-          coutf("      if (++_particle->_logic.Jump_%s_%s < %s) { /* test for iteration */",
-            comp->name, this_jump->target, exp);
-          coutf("        _particle->_index = %i;", this_jump->target_index-1);
-          cout( "        _particle->flag_nocoordschange=1; /* pass corrdinate transformations when jumping */");
-          cout( "      } else");
-          coutf("          _particle->_logic.Jump_%s_%s=0; /* reset Jump loop and go forward */",
-            comp->name, this_jump->target);
-        } else {
-          coutf("      if (%s) {/* conditional JUMP to %s */", exp, this_jump->target);
-          coutf("        _particle->_index=%i;", this_jump->target_index-1);
-          cout( "        _particle->flag_nocoordschange=1; /* pass corrdinate transformations when jumping */");
-          cout( "      }");
-        }
-      }
-      list_iterate_end(literJ);
-    }
+    cogen_jump(comp);
     /* if we are in a group:
        if (SCATTERED) index = last comp in group
        if (!SCATTERED && index == last_comp in group) ABSORB; */
@@ -2178,10 +2186,11 @@ int cogen_raytrace(struct instr_def *instr)
 * particles goes through one component at a time. Consecutive components on
 * the same device (GPU, or CPU for NOACC/CPU ones) share one parallel loop;
 * a new loop starts when the device changes or at a SPLIT. A SPLIT here
-* compacts the batch (absorbed particles last) and duplicates live ones into
-* the free slots. JUMP is not supported.
-* GROUP handling deliberately differs from raytrace(): a non-scattering
-* member sets ABSORBED=0 instead of restoring the saved particle.
+* saves the live particles and traces the rest of the instrument in rounds,
+* until all their copies are done.
+* JUMP and GROUP work as in raytrace(). Components that a JUMP back can reach
+* are in a do-while loop inside the parallel loop. This is not possible across
+* a SPLIT or a change of device, which gives an #error.
 *
 *******************************************************************************/
 int cogen_rt_funnel(struct instr_def *instr)
@@ -2220,18 +2229,22 @@ int cogen_rt_funnel(struct instr_def *instr)
   cout("   #undef sprintf");
   cout("   #undef fprintf");
   cout("   #endif");
-  /* Check if instrument uses JUMPS */
+  // jump_back[i]: last component that JUMPs back to component i, or 0
+  int  has_jump = 0;
+  int *jump_back;
+  nalloc(jump_back, list_len(instr->complist)+1);
+  for (i = 0; i <= list_len(instr->complist); i++) jump_back[i] = 0;
   liter = list_iterate(instr->complist);
   while((comp = list_next(liter)) != NULL) {
-    if (list_len(comp->jump) > 0) { // JUMP ITERATE counters
-        printf("\nWARNING:\n --> JUMP found at COMPONENT %i, %s \n", comp->index, comp->name);
-	printf(" --> JUMPS are not supported in FUNNEL mode and are ignored\n");
-	printf(" --> Your instrument may give different output with FUNNEL\n");
-        coutf("printf(\"\\nWARNING:\\n --> JUMP found at COMPONENT %i, %s\\n\");", comp->index, comp->name);
-	coutf("printf(\" --> JUMPS are not supported in FUNNEL mode and are ignored\\n\");");
-	coutf("printf(\" --> Your instrument may give different output with FUNNEL\\n\");");
+    struct jump_struct *this_jump;
+    List_handle literJ = list_iterate(comp->jump);
+    while((this_jump = list_next(literJ))) {
+      has_jump = 1;
+      if (this_jump->target_index <= comp->index) jump_back[this_jump->target_index] = comp->index;
     }
+    list_iterate_end(literJ);
   }
+  list_iterate_end(liter);
   coutf("  #ifdef OPENACC");
   coutf("  loops = ceil((double)ncount/gpu_innerloop);");
   coutf("  if (ncount>gpu_innerloop) {");
@@ -2296,6 +2309,7 @@ int cogen_rt_funnel(struct instr_def *instr)
   int cpuonly_last=-1;
   int first=1;
   int do_split=0;
+  int jump_end=0;     // last component of the open JUMP loop, or 0
   int split_rounds=0; // SPLIT round loops opened, closed at the end of the batch
   liter = list_iterate(instr->complist);
   // iterate component list
@@ -2308,6 +2322,8 @@ int cogen_rt_funnel(struct instr_def *instr)
       
     }
 
+    if (jump_end && ((comp->cpuonly != cpuonly_last) || comp->split))
+      coutf("#error JUMP back over a SPLIT or between CPU and GPU (at %s) is not supported in FUNNEL", comp->name);
     if (!first && ((comp->cpuonly != cpuonly_last) || comp->split)) { // Terminate loop if we are shifting between processing units
       coutf("      particles[pidx] = _particle_local;");
       coutf("    }");
@@ -2347,11 +2363,18 @@ int cogen_rt_funnel(struct instr_def *instr)
       coutf("      _class_particle* _particle = &_particle_local;");
       coutf("      _class_particle _particle_save;");
     }
+    if (jump_back[comp->index] > jump_end) {
+      if (!jump_end) coutf("      do { // until the ray does not JUMP back");
+      jump_end = jump_back[comp->index];
+    }
     coutf("");
     coutf("      // %s", comp->name);
     // coordinate transformations (wrt to PREVIOUS)
     if (comp->skip_transform == 0) {
-      coutf("    if (!ABSORBED) { // also when skipping this comp, e.g. SCATTERED in GROUP");
+      if (has_jump)
+        coutf("    if (!ABSORBED && !_particle->flag_nocoordschange) { // flag activated by JUMP to pass coords change");
+      else
+        coutf("    if (!ABSORBED) { // also when skipping this comp, e.g. SCATTERED in GROUP");
       coutf("#ifndef MULTICORE");
       coutf("        if (_%s_var._rotation_is_identity)", comp->name);
       coutf("          coords_get("
@@ -2363,6 +2386,8 @@ int cogen_rt_funnel(struct instr_def *instr)
       coutf("    }");
     }
     coutf("    if (!ABSORBED && _particle->_index == %i) {", comp->index);
+    if (has_jump)
+      coutf("        _particle->flag_nocoordschange=0; /* Reset if we came here from a JUMP */");
     if (comp->skip_transform == 0)
       cout( "        _particle_save = *_particle;");
     // call the component with TRACE and/or EXTEND lines
@@ -2382,6 +2407,7 @@ int cogen_rt_funnel(struct instr_def *instr)
       cout( "        if (_particle->_restore)");
       coutf("        particle_restore(_particle, &_particle_save);");
     };
+    cogen_jump(comp);
     // GROUP
     if (comp->group) {
       if (comp->group->first_comp_index == comp->group->last_comp_index) {
@@ -2401,7 +2427,11 @@ int cogen_rt_funnel(struct instr_def *instr)
     }
     coutf("        _particle->_index++;");
     coutf("      }");
-    if (!comp->cpuonly) { // -DFUNNEL_KBREAK=N: start a new kernel after every N-th component
+    if (jump_end == comp->index) {
+      coutf("      } while (!ABSORBED && _particle->_index <= %i); // JUMP back", jump_end);
+      jump_end = 0;
+    }
+    if (!comp->cpuonly && !jump_end) { // -DFUNNEL_KBREAK=N: start a new kernel after every N-th component
       coutf("#if defined(FUNNEL_KBREAK) && (%i %% FUNNEL_KBREAK) == 0", comp->index);
       coutf("      particles[pidx] = _particle_local;");
       coutf("    }");
@@ -2424,6 +2454,7 @@ int cogen_rt_funnel(struct instr_def *instr)
 
   coutf("  } // outer loop / particle batches");
   cout( "");
+  memfree(jump_back);
   coutf("  free(particles);");
   liter = list_iterate(instr->complist);
   while((comp = list_next(liter)) != NULL)

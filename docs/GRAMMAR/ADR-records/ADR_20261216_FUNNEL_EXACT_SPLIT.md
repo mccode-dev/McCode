@@ -44,8 +44,8 @@ off by default.
 ## Consequences
 
 - FUNNEL gives the default loop's statistics with SPLIT. **Numerical change:**
-  FUNNEL results for instruments with SPLIT or GROUP change. Without either
-  they are unchanged.
+  FUNNEL results for instruments with SPLIT, GROUP or JUMP change. Without any
+  of these they are unchanged.
 - GROUP in FUNNEL now follows the default loop: rays that skip a member still
   get its coordinate transform, and rays that a member did not scatter are
   restored. Before, both were missing and results could be wrong (RTP_DIF 3.9×
@@ -54,7 +54,10 @@ off by default.
   per batch. SPLIT on the first component is still not handled in FUNNEL.
 - Memory: one ray buffer per SPLIT, of `--gpu_innerloop` rays, instead of one
   compaction buffer.
-- JUMP is still ignored in FUNNEL.
+- JUMP works in FUNNEL, as in the default loop; before, it was ignored with a
+  warning. Components that a JUMP back can reach are in a `do ... while` loop
+  inside the kernel. A JUMP back over a SPLIT, or between CPU and GPU, gives an
+  `#error`.
 - mccode-antlr is affected: its `translators/c_raytrace.py` generates FUNNEL
   code that calls `sort_absorb_last()`. Issue:
   [mccode-antlr#438](https://github.com/mccode-dev/mccode-antlr/issues/438),
