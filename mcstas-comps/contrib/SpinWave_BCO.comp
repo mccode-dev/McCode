@@ -108,113 +108,63 @@ SHARE
     #endif
   }
 
+  /* Magnon energy [meV] at Q [1/AA] and the coherence factor, for the model parameters in
+     parms[8..22] (see TRACE). The coherence factor is NaN where the dispersion is unphysical (R2 < 0) */
   #pragma acc routine
   double
-  disp_SBCO_omega_q (double* parms) {
-    /* dispersion in units of meV */
-    double vi, vf, vv_x, vv_y, vv_z, vi_x, vi_y, vi_z;
-    double qx, qy, qz, Jq, J1q, J0, J10, omega_magnon, omega_neutron;
-    double coherence_factor;
-    double a1, a2, a3;
-    double S, D;
-    double j, ja, jb, jc;
-    double j_110, j_110_prime;
-    double B;
-    double coherence_flag;
-    int branch, FM_TAG, verbose;
-
-    vf = parms[0];
-    vi = parms[1];
-    vv_x = parms[2];
-    vv_y = parms[3];
-    vv_z = parms[4];
-    vi_x = parms[5];
-    vi_y = parms[6];
-    vi_z = parms[7];
-    a1 = parms[8];
-    a2 = parms[9];
-    a3 = parms[10];
-    j = parms[11];
-    ja = parms[12];
-    jb = parms[13];
-    jc = parms[14];
-    S = parms[15];
-    B = parms[16];
-    D = parms[17];
-    branch = parms[18];
-    coherence_flag = parms[19];
-    FM_TAG = parms[20];
-    j_110 = parms[21];
-    j_110_prime = parms[22];
-    verbose = parms[23];
-
-    qx = V2K * (vi_x - vf * vv_x);
-    qy = V2K * (vi_y - vf * vv_y);
-    qz = V2K * (vi_z - vf * vv_z);
-
-    Jq = 8 * j * cos (a1 * qx / 2) * cos (a2 * qy / 2) * cos (a3 * qz / 2);
-    J0 = 8 * j;
-    J1q = 2 * (ja * cos (qx * a1) + jb * cos (qy * a2) + jc * cos (qz * a3)) + 2 * (j_110 + j_110_prime) * cos (qx * a1) * cos (qy * a2);
-    J10 = 2 * (ja + jb + jc) + 2 * (j_110 + j_110_prime);
-
-    if (FM_TAG == 0) {
-      omega_magnon = sqrt ((S * (J0 - J10 + J1q) - 2 * D * (S - 0.5)) * (S * (J0 - J10 + J1q) - 2 * D * (S - 0.5)) - S * S * (Jq) * (Jq))
-                     - (2 * branch - 1) * (B * B2E + 2 * S * (j_110 - j_110_prime) * sin (qx * a1) * sin (qy * a2)); /*AM dispersion*/
-      if ((omega_magnon < 0) || ((S * (J0 - J10 + J1q) - 2 * D * (S - 0.5)) * (S * (J0 - J10 + J1q) - 2 * D * (S - 0.5)) - S * S * (Jq) * (Jq) < 0)) {
-        disp_SBCO_fatalerror ("Unphysical dispersion: Check parameters");
-      }
-    } else {
-      omega_magnon = S * (J1q + Jq - (J10 + J0)) - D * (S - 0.5) + B2E * fabs (B); /*FM dispersion*/
-      if (omega_magnon < 0) {
-        disp_SBCO_fatalerror ("Unphysical dispersion: Check parameters");
-      }
-    }
-    omega_neutron = fabs (VS2E * (vi * vi - vf * vf)); /*Magnitude of energy transfer*/
-    if (coherence_flag == 0) {
-      if ((verbose == 2) && fabs (omega_magnon - omega_neutron) < 1e-3 && (vi > vf)) {
-        printf ("omega_q called with parameters vf= %g, vi=%g (%g %g %g) vv=(%g, %g, %g) q=(%g %g %g)\n", vf, vi, vi_x, vi_y, vi_z, vv_x, vv_y, vv_z, qx, qy, qz);
-        printf ("omega_q gives: J0 = %g , Jq = %g, J10 = %g, J1q = %g, D = %g\n", J0, Jq, J10, J1q, D);
-        printf ("in omega_q: q=(%g %g %g) omega_magnon=%g, omega_neutron=%g\n", qx, qy, qz, omega_magnon, omega_neutron);
-      }
-      return (omega_magnon - omega_neutron);
-    } else { /*calculate coherence factor*/
-      if (FM_TAG == 0) {
-        coherence_factor = 2 * S * ((S * (J0 - Jq) - S * (J10 - J1q) - 2 * D * (S - 0.5)))
-                           / (omega_magnon + (2 * branch - 1) * (B * B2E + 2 * S * (j_110 - j_110_prime) * sin (qx * a1) * sin (qy * a2)));
-        if (verbose == 3) {
-          printf ("Coherence factor = %g\n", coherence_factor);
-        }
-      } else {
-        coherence_factor = 2 * S;
-      }
-      if (coherence_factor < 0) {
-        disp_SBCO_fatalerror ("Negative coherence factor: Check parameters"); /*Stop at negative coherence factor from unphysical parms*/
-      }
-      return coherence_factor;
-    }
-  }
-
-  #pragma acc routine
-  double
-  disp_SBCO_w2 (Coords Q, const double* parms) {
-    /* squared magnon energy [meV^2] at Q [1/AA], the dispersion of disp_SBCO_omega_q, with the
-       parameters in parms[8..22] as there. omega^2 has a bounded second derivative also where
-       the square root reaches zero, as it may only where the field term vanishes too. */
+  disp_SBCO_omega (Coords Q, const double* parms, double* coherence_factor) {
     double a1 = parms[8], a2 = parms[9], a3 = parms[10], j = parms[11], ja = parms[12], jb = parms[13], jc = parms[14];
     double S = parms[15], B = parms[16], D = parms[17], j_110 = parms[21], j_110_prime = parms[22];
     int branch = parms[18], FM_TAG = parms[20];
-    double qx = Q.x, qy = Q.y, qz = Q.z, omega_magnon;
+    double qx, qy, qz;
+    coords_get (Q, &qx, &qy, &qz);
 
     double Jq = 8 * j * cos (a1 * qx / 2) * cos (a2 * qy / 2) * cos (a3 * qz / 2);
     double J0 = 8 * j;
     double J1q = 2 * (ja * cos (qx * a1) + jb * cos (qy * a2) + jc * cos (qz * a3)) + 2 * (j_110 + j_110_prime) * cos (qx * a1) * cos (qy * a2);
     double J10 = 2 * (ja + jb + jc) + 2 * (j_110 + j_110_prime);
-    if (FM_TAG == 0) {
-      double A = S * (J0 - J10 + J1q) - 2 * D * (S - 0.5);
-      omega_magnon = sqrt (fmax (0, A * A - S * S * Jq * Jq)) - (2 * branch - 1) * (B * B2E + 2 * S * (j_110 - j_110_prime) * sin (qx * a1) * sin (qy * a2));
-    } else
-      omega_magnon = S * (J1q + Jq - (J10 + J0)) - D * (S - 0.5) + B2E * fabs (B);
-    return omega_magnon * omega_magnon;
+    if (FM_TAG != 0) { /*FM dispersion*/
+      *coherence_factor = 2 * S;
+      return S * (J1q + Jq - (J10 + J0)) - D * (S - 0.5) + B2E * fabs (B);
+    }
+    /*AM dispersion*/
+    double A = S * (J0 - J10 + J1q) - 2 * D * (S - 0.5);
+    double R2 = A * A - S * S * Jq * Jq;
+    *coherence_factor = 2 * S * (A - S * Jq) / sqrt (R2);
+    return sqrt (fmax (0, R2)) - (2 * branch - 1) * (B * B2E + 2 * S * (j_110 - j_110_prime) * sin (qx * a1) * sin (qy * a2));
+  }
+
+  /* Squared magnon energy [meV^2], for the root search. It has a bounded second derivative also where the
+     square root reaches zero, as it may only where the field term vanishes too. */
+  #pragma acc routine
+  double
+  disp_SBCO_w2 (Coords Q, const double* parms) {
+    double coherence_factor, omega = disp_SBCO_omega (Q, parms, &coherence_factor);
+    return omega * omega;
+  }
+
+  /* Magnon energy minus energy transfer [meV] at final speed parms[0], or the coherence factor if parms[19] is set */
+  #pragma acc routine
+  double
+  disp_SBCO_omega_q (double* parms) {
+    double vf = parms[0], vi = parms[1], coherence_factor;
+    int coherence_flag = parms[19], verbose = parms[23];
+    Coords Q = coords_set (V2K * (parms[5] - vf * parms[2]), V2K * (parms[6] - vf * parms[3]), V2K * (parms[7] - vf * parms[4]));
+
+    double omega_magnon = disp_SBCO_omega (Q, parms, &coherence_factor);
+    if (omega_magnon < 0 || isnan (coherence_factor))
+      disp_SBCO_fatalerror ("Unphysical dispersion: Check parameters");
+    if (coherence_flag) {
+      if (verbose == 3)
+        printf ("Coherence factor = %g\n", coherence_factor);
+      if (coherence_factor < 0)
+        disp_SBCO_fatalerror ("Negative coherence factor: Check parameters"); /*Stop at negative coherence factor from unphysical parms*/
+      return coherence_factor;
+    }
+    double omega_neutron = fabs (VS2E * (vi * vi - vf * vf)); /*Magnitude of energy transfer*/
+    if (verbose == 2 && fabs (omega_magnon - omega_neutron) < 1e-3 && vi > vf)
+      printf ("omega_q: vf=%g, vi=%g, omega_magnon=%g, omega_neutron=%g\n", vf, vi, omega_magnon, omega_neutron);
+    return omega_magnon - omega_neutron;
   }
   #endif
 %}
