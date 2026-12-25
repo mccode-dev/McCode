@@ -88,10 +88,9 @@ DECLARE
 
   // A dispersion on a table over the cell of a cubic lattice, interpolated trilinearly
   enum { TAB_N0 = 6, TAB_N1 = 7, TAB_N2 = 9 };
-  double tab_E[TAB_N0 * TAB_N1 * TAB_N2]; // [meV]
   dispersion_table tab;
-  double flat_E[8] = { 1, 1, 1, 1, 1, 1, 1, 1 }; // [meV]
   dispersion_table flat_tab;
+  #pragma acc declare create(tab, flat_tab)
 
   #pragma acc routine seq
   double
@@ -159,6 +158,13 @@ DECLARE
 INITIALIZE
 %{
   {
+    // Allocated, as managed memory on GPU does not cover static arrays
+    double* tab_E = (double*)malloc (TAB_N0 * TAB_N1 * TAB_N2 * sizeof (double)); // [meV]
+    double* flat_E = (double*)malloc (8 * sizeof (double));                       // [meV]
+    if (!tab_E || !flat_E) {
+      fprintf (stderr, "Test_lib_dispersion_roots_lib: out of memory\n");
+      exit (-1);
+    }
     const int n_points[3] = { TAB_N0, TAB_N1, TAB_N2 }, n_cells[3] = { TAB_N0 - 1, TAB_N1, TAB_N2 };
     const double lattice = 4.0 / (2 * PI); // [AA] lattice constant over 2 pi
     const double axes[3][3] = { { lattice, 0, 0 }, { 0, lattice, 0 }, { 0, 0, lattice } };
@@ -170,7 +176,10 @@ INITIALIZE
         }
     dispersion_table_init (&tab, tab_E, 1, n_points, n_cells, axes);
     const int n_flat[3] = { 2, 2, 2 };
+    for (int i = 0; i < 8; i++)
+      flat_E[i] = 1;
     dispersion_table_init (&flat_tab, flat_E, 1, n_flat, n_flat, axes);
+    #pragma acc update device(tab, flat_tab)
   }
   mcset_ncount (Ncount);
 %}
