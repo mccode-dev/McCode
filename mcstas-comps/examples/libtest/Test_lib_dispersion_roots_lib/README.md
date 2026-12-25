@@ -20,11 +20,18 @@ transfer (a pair of roots 2 to 200 m/s apart, often closer than the intervals
 of a uniform search) or just above it (no root there).
 The roots are compared with those of a scan in steps of 0.005 m/s.
 A ray scores 1 when the library finds the same roots, to 0.01 m/s, else 0.
+
+The second part checks dispersion_table_roots on a table of 6 x 7 x 9 points, whose last
+point lies on the edge of the unit cell on the first axis and one step before it on the
+others, along random final directions. A ray scores 1 when every root of a scan in steps of
+0.002 m/s is found and every root found is one, and when a flat band at 1 meV, below E_i,
+gives its two roots.
 ```
 
 ## Examples
 
 - **Test: Ncount=100 Detector: PSD_I=100**
+- **Test: Ncount=100 Detector: PSD_table_I=100**
 
 ## Input parameters
 

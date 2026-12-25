@@ -17,8 +17,8 @@
 * in Qgridinfo; orient the crystal by rotating the component). For a final
 * direction (4pi, or a cone towards a target when focus_r>0) and a random
 * branch among those with Emin < 1.5 Ei, all final speeds solving
-* <span class="latex">$\omega(Q) = |E_i - E_f|$</span> are found (Ridders' method on nsteps sub-intervals of
-* [0,2vi]); one is chosen and weighted by the delta-function Jacobian,
+* <span class="latex">$\omega(Q) = |E_i - E_f|$</span> are found exactly in [0,2vi] (the trilinear dispersion is a cubic in vf in each
+* grid cell the line crosses); one is chosen and weighted by the delta-function Jacobian,
 * <span class="latex">$\left|\sum_d \frac{b_d}{\sqrt{M_d}}\, e^{i\mathbf{Q}\cdot\mathbf{d}}\,(\mathbf{Q}\cdot\mathbf{e}_d)\right|^2$</span>, Bose and Debye-Waller factors.
 *
 * <b>Transport</b> (same as MCViNE HomogeneousNeutronScatterer): on the first
@@ -52,8 +52,6 @@
 * target_index: [1] Relative index of a component to aim at (overrides target_x/y/z when non-zero)
 * focus_r: [m] Radius of the target disk; 0: scatter into 4pi (MCViNE default)
 * deltaV_Jacobi: [1] Relative velocity step for the numerical Jacobian
-* nsteps: [1] Sub-intervals for the root search in vf
-* xacc: [m/s] Root accuracy in vf
 * unbiased: [1] 0: MCViNE sampling (retries up to 100 direction/branch draws until omega(Q)=|Ei-Ef| has a solution, without correcting the weight: over-estimates when many directions have no solution). 1: single attempt, unbiased
 * radius: [m] Outer radius of a cylinder (with yheight) or of a sphere (yheight=0)
 * xwidth: [m] Width of a box sample
@@ -72,7 +70,7 @@
 
 DEFINE COMPONENT MCViNE_Phonon_CoherentInelastic_SingleXtal
 
-SETTING PARAMETERS (string idf_dir=0, string atoms=0, T=300, dw_core=-1, string dos=0, Vc=0, target_x=0, target_y=0, target_z=0, int target_index=0, focus_r=0, deltaV_Jacobi=0.001, int nsteps=100, xacc=10, int unbiased=0, radius=0, xwidth=0, yheight=0, zdepth=0, thickness=0, pack=1, p_transmit=0, int order=1)
+SETTING PARAMETERS (string idf_dir=0, string atoms=0, T=300, dw_core=-1, string dos=0, Vc=0, target_x=0, target_y=0, target_z=0, int target_index=0, focus_r=0, deltaV_Jacobi=0.0001, int unbiased=0, radius=0, xwidth=0, yheight=0, zdepth=0, thickness=0, pack=1, p_transmit=0, int order=1)
 
 
 SHARE
@@ -150,8 +148,6 @@ INITIALIZE
 
   kernel.m_target_radius = focus_r;
   kernel.m_deltaV_Jacobi = deltaV_Jacobi;
-  kernel.m_nsteps = nsteps > 0 ? nsteps : 100;
-  kernel.m_xacc = xacc;
   kernel.m_unbiased = unbiased;
   if (mcvine_shape_init (&shape, radius, xwidth, yheight, zdepth, thickness, NAME_CURRENT_COMP))
     exit (-1);

@@ -36,8 +36,8 @@
 * Dispersion files:
 * folder_path holds one file per dispersion mode. Each file has the columns
 *   h  k  l  E  I
-* on a regular grid covering one unit cell in reciprocal lattice units: h, k, l
-* are the coordinates of q along the reciprocal lattice vectors a*, b*, c*,
+* on a regular grid covering one unit cell in reciprocal lattice units, from 0 to 1
+* or to one step before 1 (other ranges are refused): h, k, l are the coordinates of q along the reciprocal lattice vectors a*, b*, c*,
 * <span class="latex">$h = \mathbf{a}\cdot\mathbf{q}/2\pi$</span> and so on. For a cell with 90 degree angles and no vectors
 * given, a*, b*, c* lie along the sample x, y, z axes, as a, b, c do in
 * SpinWave_BCO and Phonon_simple. E [meV] is the mode energy and
@@ -95,8 +95,6 @@
 * target_y: [m]       position of target to focus at. Vertical coordinate.
 * target_z: [m]       position of target to focus at. Straight ahead.
 * target_index: [1]   relative index of component to focus at, e.g. next is +1.
-* e_steps_low: [1]    Number of intervals the final velocity is searched in for roots on the energy loss side of the elastic line.
-* e_steps_high: [1]   Number of intervals on the energy gain side. Each interval holds at most one root, so two roots closer than an interval are missed: increase these for steep or crossing modes.
 * verbose: [1]        Prints information about the component if set to 1.
 *
 * OUTPUT PARAMETERS:
@@ -120,7 +118,6 @@ SETTING PARAMETERS (radius,yheight,sigma_abs,sigma_inc,a=0,b=0,c=0,DW,T,
                     focus_r=0,
                     focus_xw=0,focus_yh=0,
                     focus_aw=0,focus_ah=0,
-                    int e_steps_low=100, int e_steps_high=100,
                     verbose=0)
 OUTPUT PARAMETERS()
 /* Neutron parameters: (x,y,z,vx,vy,vz,t,sx,sy,sz,p) */
@@ -130,15 +127,13 @@ SHARE
 %{
   %include "read_table-lib"
   %include "interpolation-lib"
+  %include "dispersion-roots-lib"
   #include <stdio.h>
   #include <stdlib.h>
   #ifndef _MSC_EXTENSIONS
   #include <dirent.h> /* With MSVC the McCode runtime includes its own windirent.h */
   #endif
   #include <string.h>
-  #define UNUSED (-1.11e30) /* Flag for when no roots are found in Ridders_method */
-  #define MAXRIDD 100     /* Maximum iterations for Ridders_method */
-  #define ROOTACC 1e-8    /* Acceptance factor for Ridders_method */
   #define T2E (1/11.605)   /* Kelvin to meV */
   /* Define functions for breaking out of the simulation if something is terribly wrong */
   void
@@ -331,126 +326,6 @@ SHARE
     double n = 1 / (exp (fabs (omega) / (T * T2E)) - 1);
     return omega > 0 ? n + 1 : n;
   }
-  ///////////////////////////////////////////////////////////////////////////
-  /////////////// General function for finding the root of a real valued
-  /////////////// function. Based off of Ridders method for finding the root.
-  ///////////////////////////////////////////////////////////////////////////
-  double
-  Ridders_method_for_root_finding (double x1, double x2, double xacc, struct crystal* crystal, struct neutron_values* neutron,
-                                   struct interpolator_struct* dispersion_relation) {
-    // dEmn stands for delta E magnon minus delta E neutron
-    double dEmn_root, dEmn_low, dEmn_mid, dEmn_high, dEmn_new_guess;
-    double s;
-    double velocity_high, velocity_low, velocity_mid, velocity_new_guess;
-
-    // Initialize the endpoints of the interval
-    neutron->final_size = x1;
-    dEmn_low = get_difference_neutron_dE_and_dispersion_dE (crystal, neutron, dispersion_relation);
-    neutron->final_size = x2;
-    dEmn_high = get_difference_neutron_dE_and_dispersion_dE (crystal, neutron, dispersion_relation);
-
-    // Check if the function values at the endpoints have the same sign
-    if (dEmn_low * dEmn_high >= 0) {
-      if (dEmn_low == 0)
-        return x1; // Return x1 if it is a root
-      if (dEmn_high == 0)
-        return x2;   // Return x2 if it is a root
-      return UNUSED; // Return UNUSED if no root found in the interval
-    } else {
-      // Initialize variables for the iteration
-      velocity_low = x1;
-      velocity_high = x2;
-      dEmn_root = UNUSED;
-
-      // Iterative loop
-      for (int j = 1; j < MAXRIDD; j++) {
-        // Compute the midpoint and the function value at the midpoint
-        velocity_mid = 0.5 * (velocity_low + velocity_high);
-        neutron->final_size = velocity_mid;
-        dEmn_mid = get_difference_neutron_dE_and_dispersion_dE (crystal, neutron, dispersion_relation);
-
-        // Compute the correction term and the new estimate for the root
-        s = sqrt (dEmn_mid * dEmn_mid - dEmn_low * dEmn_high);
-        if (s == 0.0)
-          return dEmn_root;
-        velocity_new_guess = velocity_mid + (velocity_mid - velocity_low) * ((dEmn_low >= dEmn_high ? 1.0 : -1.0) * dEmn_mid / s);
-
-        // Check for convergence
-        if (fabs (velocity_new_guess - dEmn_root) <= xacc)
-          return dEmn_root;
-
-        // Update variables for the next iteration
-        dEmn_root = velocity_new_guess;
-        neutron->final_size = dEmn_root;
-        dEmn_new_guess = get_difference_neutron_dE_and_dispersion_dE (crystal, neutron, dispersion_relation);
-
-        // Check if the new estimate is a root
-        if (dEmn_new_guess == 0.0)
-          return dEmn_root;
-
-        // Update interval based on the signs of function values
-        if (fabs (dEmn_mid) * SIGN (dEmn_new_guess) != dEmn_mid) {
-          velocity_low = velocity_mid;
-          dEmn_low = dEmn_mid;
-          velocity_high = dEmn_root;
-          dEmn_high = dEmn_new_guess;
-        } else if (fabs (dEmn_low) * SIGN (dEmn_new_guess) != dEmn_low) {
-          velocity_high = dEmn_root;
-          dEmn_high = dEmn_new_guess;
-        } else if (fabs (dEmn_high) * SIGN (dEmn_new_guess) != dEmn_high) {
-          velocity_low = dEmn_root;
-          dEmn_low = dEmn_new_guess;
-        } else
-          dispersion_relation_fatalerror ("never get here in zridd");
-
-        // Check for convergence based on the interval size
-        if (fabs (velocity_high - velocity_low) <= xacc)
-          return dEmn_root;
-      }
-
-      // Maximum iterations reached without convergence
-      dispersion_relation_fatalerror ("Ridders method exceeded maximum iterations");
-    }
-
-    return 0.0; // Never get here
-  }
-
-  /* Scan the final velocity in steps_low intervals on the energy loss side and
-      steps_high intervals on the energy gain side, each giving at most one root.
-      Counts the roots and picks one uniformly as they are found (reservoir
-      sampling), so no per-neutron buffer is needed. */
-  void
-  find_possible_final_velocities (double* chosen_final_velocity, int* number_of_solutions, struct crystal* crystal, int steps_low, int steps_high,
-                                  double max_mode_energy, struct neutron_values* neutron, struct interpolator_struct* dispersion_relation,
-                                  _class_particle* _particle) {
-    double possible_final_velocity;
-    // The neutron can at most lose or gain the largest energy in the dispersion relation
-    double initial_speed_squared = square (neutron->initial_size);
-    double lower_final_velocity_limit = sqrt (fmax (0, initial_speed_squared - max_mode_energy / VS2E));
-    double mid_final_velocity_limit = neutron->initial_size;
-    double upper_final_velocity_limit = sqrt (initial_speed_squared + max_mode_energy / VS2E);
-    double range_low = mid_final_velocity_limit - lower_final_velocity_limit;
-    double range_high = upper_final_velocity_limit - mid_final_velocity_limit;
-    // First in energy loss for the neutron
-    for (int i = 0; i < steps_low; i++) {
-      possible_final_velocity
-          = Ridders_method_for_root_finding (lower_final_velocity_limit + range_low * i / steps_low, lower_final_velocity_limit + range_low * (i + 1) / steps_low,
-                                             ROOTACC, crystal, neutron, dispersion_relation);
-      if (possible_final_velocity != UNUSED && rand01 () * ++(*number_of_solutions) <= 1)
-        *chosen_final_velocity = possible_final_velocity;
-    }
-    // Then in energy gain for the neutron
-    for (int i = 0; i < steps_high; i++) {
-      possible_final_velocity
-          = Ridders_method_for_root_finding (mid_final_velocity_limit + range_high * i / steps_high, mid_final_velocity_limit + range_high * (i + 1) / steps_high,
-                                             ROOTACC, crystal, neutron, dispersion_relation);
-      if (possible_final_velocity != UNUSED && rand01 () * ++(*number_of_solutions) <= 1)
-        *chosen_final_velocity = possible_final_velocity;
-    }
-    return;
-  }
-  #undef UNUSED
-  #undef MAXRIDD
 
   // Function to count the given dispersion relations, and assign them
   // to a dispersion relation struct
@@ -485,12 +360,12 @@ DECLARE
 
   double numerical_derivative_resolution;
 
-  double max_mode_energy; // Largest energy found in any of the dispersion relations
-  double V_rho;           // Density of unit cells [AA^-3]
-  double V_my_s;          // Attenuation from incoherent scattering [m^-1]
-  double V_my_a_v;        // Attenuation from absorption times velocity [m^-1 m/s]
-  int n_modes;            // The number of dispersion modes, equal to the number of files
-                          // in the given folder
+  dispersion_table* tables; // One per mode, for the search for final velocities
+  double V_rho;             // Density of unit cells [AA^-3]
+  double V_my_s;            // Attenuation from incoherent scattering [m^-1]
+  double V_my_a_v;          // Attenuation from absorption times velocity [m^-1 m/s]
+  int n_modes;              // The number of dispersion modes, equal to the number of files
+                            // in the given folder
   int neutrons_diffracted;
 %}
 
@@ -534,20 +409,8 @@ INITIALIZE
     n_modes++;
   }
   closedir (dp);
-  // Find the largest energy of all modes, which bounds the root search
-  max_mode_energy = 0;
-  for (int mode = 0; mode < n_modes; mode++) {
-    for (long index = 0; index < dispersion_relations[mode]->prod; index++) {
-      max_mode_energy = fmax (max_mode_energy, fabs (dispersion_relations[mode]->gridx[index]));
-    }
-  }
   //=============== Importing the numerical dispersion relation ==============
   //==========================================================================
-
-  if (e_steps_low < 1 || e_steps_high < 1) {
-    fprintf (stderr, "Dispersion_relation: %s: e_steps_low and e_steps_high must be at least 1.\n", NAME_CURRENT_COMP);
-    exit (1);
-  }
 
   /* Targetting stuff */
   /* If a target is not defined, choose the following component as target */
@@ -615,6 +478,37 @@ INITIALIZE
             lattice[2][2], fabs (cell_volume));
   }
 
+  // Prepare the search for final velocities in each mode
+  tables = (dispersion_table*)malloc (n_modes * sizeof (dispersion_table));
+  if (!tables) {
+    fprintf (stderr, "Dispersion_relation: %s: Out of memory.\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  double axes[3][3]; // (h, k, l) = axes . Q
+  for (int i = 0; i < 3; i++)
+    for (int j = 0; j < 3; j++)
+      axes[i][j] = crystal.vectors[i][j] / (2 * PI);
+  for (int mode = 0; mode < n_modes; mode++) {
+    struct interpolator_struct* grid = dispersion_relations[mode];
+    int n_points[3], n_cells[3];
+    for (int axis = 0; axis < 3; axis++) {
+      double tolerance = 1e-3 * grid->step[axis];
+      n_points[axis] = grid->bin[axis];
+      if (fabs (grid->min[axis]) < tolerance && fabs (grid->max[axis] - crystal.cell_size) < tolerance) {
+        n_cells[axis] = n_points[axis] - 1;
+      } else if (fabs (grid->min[axis]) < tolerance && fabs (grid->max[axis] + grid->step[axis] - crystal.cell_size) < tolerance) {
+        n_cells[axis] = n_points[axis];
+      } else {
+        fprintf (stderr,
+                 "Dispersion_relation: %s: Column %d of '%s' runs from %g to %g in steps of %g. It must cover one unit cell: "
+                 "from 0 to 1, or to one step before 1.\n",
+                 NAME_CURRENT_COMP, axis + 1, grid->filename, grid->min[axis], grid->max[axis], grid->step[axis]);
+        exit (-1);
+      }
+    }
+    dispersion_table_init (&tables[mode], grid->gridx, 1, n_points, n_cells, axes);
+  }
+
   /* Numerical derivative resolution used in jacobian function */
   numerical_derivative_resolution = 0.001;
 
@@ -665,11 +559,17 @@ TRACE
                                focus_r, ROT_A_CURRENT_COMP, _particle);
   // Find the different possible final velocities the neutron can have
   // and choose one of them
-  find_possible_final_velocities (&final_velocity, &number_of_solutions, &crystal, e_steps_low, e_steps_high, max_mode_energy, &neutron,
-                                  dispersion_relations[dispersion_mode], _particle);
+  double final_velocities[DISPERSION_TABLE_MAX_ROOTS];
+  double velocity_in[3] = { neutron.initial_vx, neutron.initial_vy, neutron.initial_vz };
+  double direction_out[3] = { neutron.direction_vx, neutron.direction_vy, neutron.direction_vz };
+  number_of_solutions = dispersion_table_roots (&tables[dispersion_mode], velocity_in, direction_out, final_velocities);
   if (number_of_solutions == 0) {
     ABSORB; // No final velocity satisfies energy and momentum conservation
   }
+  int chosen_solution = (int)floor (rand01 () * number_of_solutions);
+  if (chosen_solution >= number_of_solutions)
+    chosen_solution = number_of_solutions - 1; /* rand01() may return 1.0 */
+  final_velocity = final_velocities[chosen_solution];
   // Set the outgoing speed vector //
   vx = neutron.direction_vx * final_velocity;
   vy = neutron.direction_vy * final_velocity;
