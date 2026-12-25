@@ -228,7 +228,7 @@ DECLARE
   double gamma_n;
   double r_0;
   double g;
-  dispersion_bounds roots_bounds[2]; /* root search bounds of each branch */
+  dispersion_bounds roots_bounds; /* for the search for final velocities, valid for both branches */
 %}
 INITIALIZE
 %{
@@ -271,49 +271,53 @@ INITIALIZE
     }
   }
 
-  /* Bounds for the root search of each branch: the largest magnon energy, and the curvature
-     of omega^2 estimated from second differences at random points |Q| < 20 1/AA and random
-     directions, with a margin */
-  double E_max;
-  if (FM == 0) {
-    E_max = fabs (S * (8 * fabs (j) + 4 * (fabs (ja) + fabs (jb) + fabs (jc)) + 2 * (fabs (j_110) + fabs (j_110_prime))) - 2 * D * (S - 0.5)) + fabs (B2E * B)
-            + 2 * S * fabs (j_110 - j_110_prime);
-  } else {
-    E_max = fabs (S * (2 * (8 * fabs (j) + 2 * (fabs (ja) + fabs (jb) + fabs (jc)))) - D * (S - 0.5)) + fabs (B2E * B);
-  }
-  for (int branch = 0; branch < 2; branch++) {
-    double model[24] = { 0 };
-    model[8] = a1;
-    model[9] = a2;
-    model[10] = a3;
-    model[11] = j;
-    model[12] = ja;
-    model[13] = jb;
-    model[14] = jc;
-    model[15] = S;
-    model[16] = B;
-    model[17] = D;
-    model[18] = branch;
-    model[20] = FM;
-    model[21] = j_110;
-    model[22] = j_110_prime;
-    double w2_max = 0, curvature = 0, step = 1e-2; /* [1/AA] */
-    for (int i = 0; i < 20000; i++) {
-      Coords Q, u;
-      do
-        Q = coords_set (randpm1 (), randpm1 (), randpm1 ());
-      while (coords_len (Q) > 1);
-      Q = coords_scale (Q, 20);
-      randvec_target_circle (&u.x, &u.y, &u.z, NULL, 0, 0, 1, 0);
-      double w2 = disp_SBCO_w2 (Q, model);
-      double w2_up = disp_SBCO_w2 (coords_add (Q, coords_scale (u, step)), model);
-      double w2_down = disp_SBCO_w2 (coords_sub (Q, coords_scale (u, step)), model);
-      w2_max = fmax (w2_max, w2);
-      curvature = fmax (curvature, fabs (w2_up - 2 * w2 + w2_down) / (step * step));
+  // Bounds for the root search, along any unit direction u in Q, with s = j_110 + j_110_prime:
+  //   J1q = sum of w cos(G.Q) with sum |w| = J1q_max, so |J1q'|^2 <= J1q_max sum |w| (G.u)^2
+  //     and |J1q''| <= sum |w| (G.u)^2 = 2 (|ja| a1^2 + |s| a1^2) u_x^2 + 2 (|jb| a2^2 + |s| a2^2) u_y^2 + 2 |jc| a3^2 u_z^2
+  //   Jq: likewise, |Jq''| <= 2 |j| (a1^2 u_x^2 + a2^2 u_y^2 + a3^2 u_z^2)
+  //   Jq^2 = 8 j^2 (1 + cos(a1 Q_x)) (1 + cos(a2 Q_y)) (1 + cos(a3 Q_z)): |(Jq^2)''| <= 32 j^2 (a1^2 u_x^2 + ...)
+  // Every bound is a sum over the axes of a number times u_axis^2, so its largest value is that of one axis.
+  double lattice[3] = { a1, a2, a3 }, j_axis[3] = { ja, jb, jc };
+  double J1q_max = 2 * (fabs (ja) + fabs (jb) + fabs (jc) + fabs (j_110 + j_110_prime));
+  double J10 = 2 * (ja + jb + jc + j_110 + j_110_prime);
+  roots_bounds.curvature = 0;
+  for (int axis = 0; axis < 3; axis++) {
+    double a_squared = lattice[axis] * lattice[axis];
+    double J1q_curvature = 2 * fabs (j_axis[axis]) * a_squared;
+    double field_curvature = 0;
+    if (axis < 2) {
+      J1q_curvature += 2 * fabs (j_110 + j_110_prime) * a_squared;
+      field_curvature = 2 * S * fabs (j_110 - j_110_prime) * a_squared;
     }
-    roots_bounds[branch].omega_max = fmax (1.05 * sqrt (w2_max), E_max);
-    roots_bounds[branch].curvature = 1.5 * curvature;
+    double curvature;
+    if (FM == 0) {
+      // omega = R -+ f with R^2 = A^2 - S^2 Jq^2, A = S (J0 - J10 + J1q) - 2 D (S - 0.5) and
+      // f = B B2E + 2 S (j_110 - j_110_prime) sin(a1 Q_x) sin(a2 Q_y)
+      double A_max = fabs (S * (8 * j - J10) - 2 * D * (S - 0.5)) + S * J1q_max; // also bounds R
+      double R2_curvature = 2 * S * S * J1q_max * J1q_curvature + 2 * A_max * S * J1q_curvature + 32 * S * S * j * j * a_squared;
+      double field_amplitude = 2 * S * fabs (j_110 - j_110_prime);
+      double field_max = B2E * fabs (B) + field_amplitude;
+      roots_bounds.omega_max = A_max + field_max;
+      curvature = R2_curvature;
+      if (field_max > 0) {
+        // (omega^2)'' = (R^2)'' + (f^2)'' -+ 2 (R f)''. R has a cone where it reaches zero, but R f does not:
+        // R^2 >= 0 with |(R^2)''| <= M gives R'^2 <= M/2 and |R R''| <= M, and |f| <= R as omega >= 0 in both
+        // branches, so |(R f)''| <= |R R''| + R'^2 + f'^2 + |R f''| <= 3/2 M + f'^2 + |R f''|
+        curvature += 2 * (field_amplitude + field_max) * field_curvature;
+        curvature += 2 * (1.5 * R2_curvature + (field_amplitude + A_max) * field_curvature);
+      }
+    } else {
+      // omega = S (J1q + Jq - J10 - J0) - D (S - 0.5) + B2E |B|, and (omega^2)'' = 2 (omega'^2 + omega omega'')
+      double omega_amplitude = S * (J1q_max + 8 * fabs (j));
+      double omega_curvature = S * (J1q_curvature + 2 * fabs (j) * a_squared);
+      roots_bounds.omega_max = fabs (-S * (J10 + 8 * j) - D * (S - 0.5) + B2E * fabs (B)) + omega_amplitude;
+      curvature = 2 * (omega_amplitude + roots_bounds.omega_max) * omega_curvature;
+    }
+    roots_bounds.curvature = fmax (roots_bounds.curvature, curvature);
   }
+  // Room for rounding where omega reaches its bound
+  roots_bounds.omega_max *= 1 + 1e-6;
+  roots_bounds.curvature *= 1 + 1e-6;
 %}
 TRACE
 %{
@@ -407,7 +411,7 @@ TRACE
     parms[22] = j_110_prime;
     parms[23] = verbose;
 
-    search_start (&roots, &roots_bounds[mode], coords_set (vx_i, vy_i, vz_i), coords_set (vx, vy, vz));
+    search_start (&roots, &roots_bounds, coords_set (vx_i, vy_i, vz_i), coords_set (vx, vy, vz));
     while (isolate_roots (&roots))
       roots.omega2 = disp_SBCO_w2 (roots.Q, parms);
     nf = roots.n_roots;
