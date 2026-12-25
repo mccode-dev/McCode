@@ -354,155 +354,266 @@ refine_root (dispersion_root_search* search, int root_index) {
   }
 }
 
-/* ---- search through a table interpolated multilinearly (dr_walk) ---- */
+// ---- Search through a table ----
 
-/* The next v after x where h = c0 + c1 v crosses an integer, or a grid plane n + gmin + j gstep
-   of the unit cell [n, n+1) it is in: the table is folded into one cell before it is read */
+// Number of blocks along an axis at a level
 #pragma acc routine seq
-static double
-dr_walk_next (double c0, double c1, double gmin, double gstep, double x) {
-  double best = DBL_MAX, h = c0 + c1 * x;
-  if (c1 == 0)
-    return best;
-  /* the cell the line is moving through; on a cell edge, within rounding, the one ahead */
-  double edge = floor (h + 0.5), cell = fabs (h - edge) < 1e-9 * fmax (1, fabs (h)) ? (c1 > 0 ? edge : edge - 1) : floor (h);
-  for (int pass = 0; pass < 2; pass++) {
-    double origin = pass ? 0 : cell + gmin, step = pass ? 1 : gstep, dir = c1 > 0 ? 1 : -1;
-    double s = (h - origin) / step, j = c1 > 0 ? floor (s) + 1 : ceil (s) - 1;
-    double xb = (origin + j * step - c0) / c1;
-    if (xb <= x) /* rounding put the plane behind x */
-      xb = (origin + (j + dir) * step - c0) / c1;
-    best = fmin (best, xb);
-  }
-  return best;
+static int
+blocks_on_axis (const dispersion_table* table, int level, int axis) {
+  return ((table->n_cells[axis] - 1) >> level) + 1;
 }
 
-/* Roots in [0, 1) of p0 + p1 t + p2 t^2 + p3 t^3, appended to W->v as x + t h */
+// Range of omega in the block that holds a grid cell
+#pragma acc routine seq
+static dispersion_range*
+block_range (const dispersion_table* table, int level, int i, int j, int k) {
+  int block = ((i >> level) * blocks_on_axis (table, level, 1) + (j >> level)) * blocks_on_axis (table, level, 2) + (k >> level);
+  return &table->ranges[table->first_block[level] + block];
+}
+
+// omega at the 8 corners of a grid cell; bit k of the corner number is the side on axis k
 #pragma acc routine seq
 static void
-dr_walk_cubic (dr_walk_state* W, const double* p, double x, double h) {
-  double cut[4], r[2];
-  int nc = 0, nr = 0;
-  double A = 3 * p[3], B = 2 * p[2], C = p[1]; /* critical points: A t^2 + B t + C = 0 */
-  cut[nc++] = 0;
-  if (A != 0) {
-    double D = B * B - 4 * A * C;
-    if (D > 0) {
-      double sq = sqrt (D), q = -0.5 * (B + (B >= 0 ? sq : -sq));
-      r[nr++] = q / A;
-      if (q != 0)
-        r[nr++] = C / q;
+cell_corners (const dispersion_table* table, int i, int j, int k, double corners[8]) {
+  const int* n = table->n_points;
+  for (int corner = 0; corner < 8; corner++) {
+    long i_point = (i + (corner & 1)) % n[0];
+    long j_point = (j + ((corner >> 1) & 1)) % n[1];
+    long k_point = (k + ((corner >> 2) & 1)) % n[2];
+    corners[corner] = table->energies[((i_point * n[1] + j_point) * n[2] + k_point) * table->stride];
+  }
+}
+
+void
+dispersion_table_init (dispersion_table* table, const double* energies, int stride, const int n_points[3], const int n_cells[3], const double axes[3][3]) {
+  table->energies = energies;
+  table->stride = stride;
+  for (int axis = 0; axis < 3; axis++) {
+    if (n_cells[axis] < 1 || n_points[axis] < n_cells[axis] || n_points[axis] > n_cells[axis] + 1) {
+      fprintf (stderr, "dispersion-roots-lib: %d points do not make %d cells on axis %d of the table\n", n_points[axis], n_cells[axis], axis);
+      exit (-1);
     }
-  } else if (B != 0)
-    r[nr++] = -C / B;
-  if (nr == 2 && r[0] > r[1]) {
-    double tmp = r[0];
-    r[0] = r[1];
-    r[1] = tmp;
+    table->n_points[axis] = n_points[axis];
+    table->n_cells[axis] = n_cells[axis];
+    for (int i = 0; i < 3; i++)
+      table->axes[axis][i] = axes[axis][i];
   }
-  for (int j = 0; j < nr; j++)
-    if (r[j] > 0 && r[j] < 1)
-      cut[nc++] = r[j];
-  cut[nc++] = 1;
-  for (int j = 0; j + 1 < nc; j++) { /* the cubic is monotone between cuts */
-    double a = cut[j], c = cut[j + 1];
-    double fa = ((p[3] * a + p[2]) * a + p[1]) * a + p[0], fc = ((p[3] * c + p[2]) * c + p[1]) * c + p[0];
-    if (fa != 0 && fa * fc >= 0)
-      continue;
-    if (fa != 0)
-      for (int it = 0; it < 200 && (c - a) * h > DR_WALK_XACC; it++) {
-        double m = 0.5 * (a + c), fm = ((p[3] * m + p[2]) * m + p[1]) * m + p[0];
-        if ((fm < 0) == (fa < 0)) {
-          a = m;
-          fa = fm;
-        } else
-          c = m;
+
+  // Levels, until one block covers the table
+  long n_blocks = 0, blocks_in_level;
+  table->n_levels = 0;
+  do {
+    int level = table->n_levels;
+    blocks_in_level = (long)blocks_on_axis (table, level, 0) * blocks_on_axis (table, level, 1) * blocks_on_axis (table, level, 2);
+    table->first_block[level] = n_blocks;
+    n_blocks += blocks_in_level;
+    table->n_levels += 1;
+  } while (blocks_in_level > 1);
+
+  table->ranges = (dispersion_range*)malloc (n_blocks * sizeof (dispersion_range));
+  if (!table->ranges) {
+    fprintf (stderr, "dispersion-roots-lib: out of memory for the hierarchy of a table\n");
+    exit (-1);
+  }
+  for (long block = 0; block < n_blocks; block++) {
+    table->ranges[block].low = DBL_MAX;
+    table->ranges[block].high = -DBL_MAX;
+  }
+
+  // Interpolated values lie between the corner values, so these give the range of a cell
+  for (int i = 0; i < n_cells[0]; i++)
+    for (int j = 0; j < n_cells[1]; j++)
+      for (int k = 0; k < n_cells[2]; k++) {
+        double corners[8];
+        cell_corners (table, i, j, k, corners);
+        for (int level = 0; level < table->n_levels; level++) {
+          dispersion_range* range = block_range (table, level, i, j, k);
+          for (int corner = 0; corner < 8; corner++) {
+            range->low = fmin (range->low, corners[corner]);
+            range->high = fmax (range->high, corners[corner]);
+          }
+        }
       }
-    else
-      c = a;
-    if (W->n < DR_WALK_MAXROOTS)
-      W->v[W->n] = x + 0.5 * (a + c) * h;
-    else
-      W->overflow = 1;
-    W->n++;
-  }
 }
 
 #pragma acc routine seq
-void
-dr_walk_start (dr_walk_state* W, double wmax, const double vin[3], const double u[3], const double R[3][3], const double gmin[3], const double gstep[3]) {
-  W->vi = sqrt (vin[0] * vin[0] + vin[1] * vin[1] + vin[2] * vin[2]);
-  for (int k = 0; k < 3; k++) {
-    W->vin[k] = vin[k];
-    W->u[k] = u[k];
-    W->c0[k] = V2K * (R[k][0] * vin[0] + R[k][1] * vin[1] + R[k][2] * vin[2]);
-    W->c1[k] = -V2K * (R[k][0] * u[0] + R[k][1] * u[1] + R[k][2] * u[2]);
-    W->gmin[k] = gmin[k];
-    W->gstep[k] = gstep[k];
-  }
-  W->lo = sqrt (fmax (0, W->vi * W->vi - wmax / VS2E));
-  W->hi = sqrt (W->vi * W->vi + wmax / VS2E);
-  W->x = W->lo;
-  W->n = 0;
-  W->overflow = 0;
-  W->segments = 0;
-  W->k = -1; /* no piece started */
+static double
+cubic (const double p[4], double t) {
+  return ((p[3] * t + p[2]) * t + p[1]) * t + p[0];
 }
 
-/* Returns 1 while it needs W->w = omega(W->Q), then 0 with the W->n roots in W->v. */
+// Appends v_low + t width to roots for each root t in [0, 1) of the cubic p. Returns the new number of roots.
+#pragma acc routine seq
+static int
+add_cubic_roots (const double p[4], double v_low, double width, double roots[DISPERSION_TABLE_MAX_ROOTS], int n_roots) {
+  const double speed_accuracy = 1e-8; // [m/s]
+
+  // Between 0, the turning points A t^2 + B t + C = 0 in (0, 1), and 1 the cubic is monotone
+  double cuts[4] = { 0 };
+  int n_cuts = 1;
+  double A = 3 * p[3], B = 2 * p[2], C = p[1];
+  double discriminant = B * B - 4 * A * C;
+  if (discriminant > 0) {
+    double root_term = sqrt (discriminant);
+    if (B < 0)
+      root_term = -root_term;
+    double q = -0.5 * (B + root_term);
+    double turn_1 = 0, turn_2 = 0;
+    if (A != 0)
+      turn_1 = q / A;
+    if (q != 0)
+      turn_2 = C / q;
+    double first = fmin (turn_1, turn_2), last = fmax (turn_1, turn_2);
+    if (first > 0 && first < 1)
+      cuts[n_cuts++] = first;
+    if (last > 0 && last < 1)
+      cuts[n_cuts++] = last;
+  }
+  cuts[n_cuts++] = 1;
+
+  for (int i_cut = 0; i_cut + 1 < n_cuts; i_cut++) {
+    double low = cuts[i_cut], high = cuts[i_cut + 1];
+    double g_low = cubic (p, low), g_high = cubic (p, high);
+    if (g_low == 0)
+      high = low;
+    else if (g_low * g_high >= 0)
+      continue;
+    const int max_halvings = 200;
+    for (int i = 0; i < max_halvings && (high - low) * width > speed_accuracy; i++) {
+      double mid = 0.5 * (low + high);
+      if ((cubic (p, mid) < 0) == (g_low < 0))
+        low = mid;
+      else
+        high = mid;
+    }
+    if (n_roots >= DISPERSION_TABLE_MAX_ROOTS) {
+      printf ("dispersion-roots-lib: more than %d final speeds along one direction\n", DISPERSION_TABLE_MAX_ROOTS);
+#ifndef OPENACC
+      exit (-1);
+#endif
+      return n_roots;
+    }
+    roots[n_roots] = v_low + 0.5 * (low + high) * width;
+    n_roots += 1;
+  }
+  return n_roots;
+}
+
+// The line is followed from the lowest to the highest speed with |dE| <= omega_max, in grid
+// units: position[k] = start[k] + slope[k] v is n_cells[k] times reduced coordinate k. The
+// grid cell the line is in is kept as integers, with origin[k] the position of the unit cell
+// it belongs to, so that rounding can not make the line skip a cell or get stuck.
 #pragma acc routine seq
 int
-dr_walk (dr_walk_state* W) {
-  /* the four sample points, interior Chebyshev nodes on [0, 1] */
-  const double tn[4] = { 0.038060233744356624, 0.30865828381745508, 0.69134171618254492, 0.96193976625564337 }; /* (1 - cos ((2 i + 1) pi / 8)) / 2 */
+dispersion_table_roots (const dispersion_table* table, const double velocity_in[3], const double direction_out[3], double roots[DISPERSION_TABLE_MAX_ROOTS]) {
+  const int* n_cells = table->n_cells;
+  const int top_level = table->n_levels - 1;
+  // The margin keeps roots at the largest omega, as in a flat band, off the ends of the search
+  const double omega_max = 1.0001 * fmax (0, block_range (table, top_level, 0, 0, 0)->high);
+  const double vi2 = velocity_in[0] * velocity_in[0] + velocity_in[1] * velocity_in[1] + velocity_in[2] * velocity_in[2];
+  const double speed_in = sqrt (vi2);
+  const double v_end = sqrt (vi2 + omega_max / VS2E);
+  double v = sqrt (fmax (0, vi2 - omega_max / VS2E));
 
-  if (W->k >= 0) /* a sample of the current piece has arrived */
-    W->f[W->k++] = W->w;
-
-  for (;;) {
-    if (W->k < 0) { /* start the next piece [x, b] */
-      if (W->x >= W->hi) {
-        if (W->n > DR_WALK_MAXROOTS)
-          W->n = DR_WALK_MAXROOTS;
-        return 0;
-      }
-      double b = W->x < W->vi ? W->vi : W->hi;
-      for (int k = 0; k < 3; k++)
-        b = fmin (b, dr_walk_next (W->c0[k], W->c1[k], W->gmin[k], W->gstep[k], W->x));
-      if (b <= W->x) /* no progress possible in floating point */
-        b = W->x < W->vi ? W->vi : W->hi;
-      W->b = b;
-      W->segments++;
-      W->k = 0;
-    }
-    if (W->k < 4) { /* ask for omega at the next sample */
-      double v = W->x + tn[W->k] * (W->b - W->x);
-      for (int k = 0; k < 3; k++)
-        W->Q[k] = V2K * (W->vin[k] - v * W->u[k]);
-      return 1;
-    }
-    /* omega on the piece is the cubic through the four samples: Newton form, then monomials in t */
-    double h = W->b - W->x, d[4], p[4];
-    for (int j = 0; j < 4; j++)
-      d[j] = W->f[j];
-    for (int lev = 1; lev < 4; lev++)
-      for (int j = 3; j >= lev; j--)
-        d[j] = (d[j] - d[j - 1]) / (tn[j] - tn[j - lev]);
-    p[0] = d[3];
-    p[1] = p[2] = p[3] = 0;
-    for (int j = 2; j >= 0; j--) { /* p <- p (t - tn[j]) + d[j] */
-      p[3] = p[2];
-      p[2] = p[1] - tn[j] * p[2];
-      p[1] = p[0] - tn[j] * p[1];
-      p[0] = d[j] - tn[j] * p[0];
-    }
-    /* minus |dE| = side VS2E (vi^2 - (x + t h)^2), side = +1 below vi (energy loss), -1 above */
-    double side = W->x < W->vi ? 1 : -1, x = W->x, vi2 = W->vi * W->vi;
-    p[0] -= side * VS2E * (vi2 - x * x);
-    p[1] += side * VS2E * 2 * x * h;
-    p[2] += side * VS2E * h * h;
-    dr_walk_cubic (W, p, x, h);
-    W->x = W->b;
-    W->k = -1;
+  double start[3], slope[3], origin[3];
+  int cell[3];
+  for (int axis = 0; axis < 3; axis++) {
+    const double* a = table->axes[axis];
+    start[axis] = n_cells[axis] * V2K * (a[0] * velocity_in[0] + a[1] * velocity_in[1] + a[2] * velocity_in[2]);
+    slope[axis] = -n_cells[axis] * V2K * (a[0] * direction_out[0] + a[1] * direction_out[1] + a[2] * direction_out[2]);
+    double position = start[axis] + slope[axis] * v;
+    origin[axis] = floor (position / n_cells[axis]) * n_cells[axis];
+    cell[axis] = (int)fmin (fmax (floor (position - origin[axis]), 0), n_cells[axis] - 1);
   }
+
+  int n_roots = 0;
+  int level = top_level;
+  while (v < v_end) {
+    // The line leaves the block at v_exit through a face on exit_axis; -1 if it first
+    // comes to v_i, where |dE| has a kink, or to v_end
+    int first[3], last[3]; // grid cells in the block
+    int exit_axis = -1;
+    double v_exit = v_end;
+    if (v < speed_in)
+      v_exit = speed_in;
+    for (int axis = 0; axis < 3; axis++) {
+      first[axis] = (cell[axis] >> level) << level;
+      last[axis] = first[axis] + (1 << level) - 1;
+      if (last[axis] > n_cells[axis] - 1)
+        last[axis] = n_cells[axis] - 1;
+      if (slope[axis] == 0)
+        continue;
+      double face = origin[axis] + first[axis];
+      if (slope[axis] > 0)
+        face = origin[axis] + last[axis] + 1;
+      double v_face = (face - start[axis]) / slope[axis];
+      if (v_face < v_exit) {
+        v_exit = v_face;
+        exit_axis = axis;
+      }
+    }
+    v_exit = fmax (v_exit, v);
+
+    // |dE| is monotone in v on either side of v_i
+    const dispersion_range* range = block_range (table, level, cell[0], cell[1], cell[2]);
+    double transfer_in = VS2E * fabs (vi2 - v * v);
+    double transfer_out = VS2E * fabs (vi2 - v_exit * v_exit);
+    int root_possible = fmax (transfer_in, transfer_out) >= range->low && fmin (transfer_in, transfer_out) <= range->high;
+    if (root_possible && level > 0) {
+      level -= 1;
+      continue;
+    }
+
+    double width = v_exit - v;
+    if (root_possible && width > 0) {
+      // omega = p[0] + p[1] t + p[2] t^2 + p[3] t^3 at v + t width, by linear
+      // interpolation between the corners along one axis after the other
+      double corners[8], p[8][4] = { { 0 } };
+      cell_corners (table, cell[0], cell[1], cell[2], corners);
+      for (int corner = 0; corner < 8; corner++)
+        p[corner][0] = corners[corner];
+      for (int axis = 0; axis < 3; axis++) {
+        double fraction = start[axis] + slope[axis] * v - origin[axis] - cell[axis];
+        double fraction_slope = slope[axis] * width;
+        for (int pair = 0; pair < 4 >> axis; pair++) {
+          const double *lower = p[2 * pair], *upper = p[2 * pair + 1];
+          for (int power = 3; power > 0; power--)
+            p[pair][power] = lower[power] + fraction * (upper[power] - lower[power]) + fraction_slope * (upper[power - 1] - lower[power - 1]);
+          p[pair][0] = lower[0] + fraction * (upper[0] - lower[0]);
+        }
+      }
+      // Minus |dE| = side VS2E (v_i^2 - (v + t width)^2)
+      double side = -1;
+      if (v < speed_in)
+        side = 1;
+      p[0][0] -= side * VS2E * (vi2 - v * v);
+      p[0][1] += side * VS2E * 2 * v * width;
+      p[0][2] += side * VS2E * width * width;
+      n_roots = add_cubic_roots (p[0], v, width, roots, n_roots);
+    }
+
+    // To the grid cell the line is in at v_exit
+    for (int axis = 0; axis < 3; axis++) {
+      if (axis != exit_axis) {
+        double position = floor (start[axis] + slope[axis] * v_exit - origin[axis]);
+        cell[axis] = (int)fmin (fmax (position, first[axis]), last[axis]);
+      } else if (slope[axis] > 0) {
+        cell[axis] = last[axis] + 1;
+        if (cell[axis] == n_cells[axis]) {
+          cell[axis] = 0;
+          origin[axis] += n_cells[axis];
+        }
+      } else {
+        cell[axis] = first[axis] - 1;
+        if (cell[axis] < 0) {
+          cell[axis] = n_cells[axis] - 1;
+          origin[axis] -= n_cells[axis];
+        }
+      }
+    }
+    v = v_exit;
+    if (level < top_level)
+      level += 1;
+  }
+  return n_roots;
 }

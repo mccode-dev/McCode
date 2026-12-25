@@ -20,8 +20,8 @@
 * The component supplies omega^2(Q) [meV^2, Q in 1/AA], which must be bounded
 * and twice differentiable in Q (omega^2 is smooth also where omega has a cone,
 * as for acoustic phonons and antiferromagnetic magnons). A branch with a kink,
-* such as one of several eigenvalues sorted by energy where they cross, or a
-* dispersion interpolated linearly from a table, needs a different search.
+* such as one of several eigenvalues sorted by energy where they cross, needs a
+* different search. So does a dispersion interpolated from a table, see the end.
 *
 * Along the final direction u, Q(v) = V2K (v_i - v u) and the search solves the
 * energy mismatch
@@ -57,16 +57,21 @@
 *                 search.omega2 = my_omega2 (search.Q);
 *               // final speed in search.root_speed; scattering_vector (&search, v) gives Q at any v
 *
-* A dispersion interpolated multilinearly from a table on a regular grid has kinks at
-* the cell faces, so it needs the other search, dr_walk. Give, for each grid axis k,
-* the row R[k] with h_k = R[k] . Q the coordinate the table is indexed by, gmin[k] and
-* gstep[k] its first grid point and spacing, and wmax the largest |omega| in the table.
-* The line is cut where any h_k crosses a grid plane or an integer (where a table over
-* one unit cell is folded) and at v_i; on each piece omega is a polynomial of degree at
-* most 3 in v, fitted from four values, and its roots are found exactly:
-*               dr_walk_state W;
-*               dr_walk_start (&W, wmax, v_i_vector, unit_final_direction, R, gmin, gstep);
-*               while (dr_walk (&W)) W.w = my_interpolated_omega (W.Q);   // W.n roots in W.v
+* A dispersion interpolated trilinearly from a table on a regular grid over one unit
+* cell has kinks at the cell faces, so it needs the other search, dispersion_table_roots.
+* Along the line Q(v) through one grid cell omega is a cubic in v, whose roots are found
+* exactly. Most cells hold no root and are never visited: a bounding hierarchy over the
+* table keeps the smallest and largest omega of every grid cell (level 0) and of blocks of
+* 2x2x2, 4x4x4, ... cells (levels 1, 2, ...), up to one block over the whole table. While
+* the line crosses a block in which |E_i - E_f| stays outside the block's range of omega,
+* there is no root, and the search steps past the block at once; otherwise it looks at the
+* smaller blocks inside.
+*
+* Usage:
+*   DECLARE     dispersion_table table;
+*   INITIALIZE  dispersion_table_init (&table, energies, stride, n_points, n_cells, axes);
+*   TRACE       double roots[DISPERSION_TABLE_MAX_ROOTS];
+*               int n_roots = dispersion_table_roots (&table, velocity_in, direction_out, roots);
 *
 *******************************************************************************/
 
@@ -74,14 +79,14 @@
 #define DISPERSION_ROOTS_LIB_H "$Revision$"
 #include <float.h>
 #include <math.h>
+#include <stdlib.h>
 
 // Sizes of the per-neutron arrays. The subdivision depth stays near
 // log2(speed window / min_width) ~ 30, below the stack size.
 enum { DISPERSION_MAX_ROOTS = 64, DISPERSION_STACK_SIZE = 64 };
 
-// dr_walk: roots kept per neutron, and their accuracy [m/s]
-#define DR_WALK_MAXROOTS 256
-#define DR_WALK_XACC 1e-8
+// Largest number of roots of a table search, and of levels in its hierarchy
+enum { DISPERSION_TABLE_MAX_ROOTS = 256, DISPERSION_TABLE_MAX_LEVELS = 32 };
 
 typedef struct {
   double omega_max; // [meV] largest omega to cover
@@ -155,23 +160,32 @@ int refine_root (dispersion_root_search* search, int root_index);
 #pragma acc routine seq
 Coords scattering_vector (const dispersion_root_search* search, double speed);
 
-/* Search through a dispersion interpolated multilinearly from a table (see the end of the
-   header comment); the roots are exact, so no polishing step follows. */
+// Smallest and largest omega [meV] in a block of grid cells
 typedef struct {
-  double Q[3]; /* out: where omega is needed [1/AA]                      */
-  double w;    /* in:  omega at Q [meV], as the component interpolates it */
-  int n;       /* out: number of roots kept, after dr_walk returns 0      */
-  double v[DR_WALK_MAXROOTS]; /* out: the roots [m/s], ascending          */
-  int overflow; /* out: 1 if there were more than DR_WALK_MAXROOTS roots  */
-  long segments; /* out: number of pieces the line was cut into          */
-  /* internal */
-  double vi, vin[3], u[3], c0[3], c1[3], gmin[3], gstep[3], lo, hi, x, b, f[4];
-  int k;
-} dr_walk_state;
+  double low, high;
+} dispersion_range;
 
+// A dispersion tabulated over one unit cell, and its bounding hierarchy
+typedef struct {
+  const double* energies;                         // [meV] the component's table, not copied
+  int stride;                                     // distance in energies between neighbouring points on axis 2
+  int n_points[3];                                // table points per axis
+  int n_cells[3];                                 // grid cells per axis
+  double axes[3][3];                              // [AA] reduced coordinate k of Q is axes[k] . Q
+  int n_levels;                                   // the block at level n_levels - 1 covers the table
+  dispersion_range* ranges;                       // the blocks of all levels, level 0 first
+  int first_block[DISPERSION_TABLE_MAX_LEVELS];   // where each level starts in ranges
+} dispersion_table;
+
+// Builds the hierarchy. energies[((i n_points[1] + j) n_points[2] + k) stride] is omega at
+// the reduced coordinates (i / n_cells[0], j / n_cells[1], k / n_cells[2]). Per axis,
+// n_cells = n_points - 1 if the last point lies on the far edge of the unit cell, and
+// n_cells = n_points if it lies one step before it (the last cell then wraps to the first point).
+void dispersion_table_init (dispersion_table* table, const double* energies, int stride, const int n_points[3], const int n_cells[3],
+                            const double axes[3][3]);
+// Finds every final speed v along the unit vector direction_out with omega(Q) = |E_i - E_f|.
+// Returns their number, with the speeds [m/s] in roots, ascending.
 #pragma acc routine seq
-void dr_walk_start (dr_walk_state* W, double wmax, const double vin[3], const double u[3], const double R[3][3], const double gmin[3], const double gstep[3]);
-#pragma acc routine seq
-int dr_walk (dr_walk_state* W);
+int dispersion_table_roots (const dispersion_table* table, const double velocity_in[3], const double direction_out[3], double roots[DISPERSION_TABLE_MAX_ROOTS]);
 
 #endif

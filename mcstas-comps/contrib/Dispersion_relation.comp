@@ -36,8 +36,8 @@
 * Dispersion files:
 * folder_path holds one file per dispersion mode. Each file has the columns
 *   h  k  l  E  I
-* on a regular grid covering one unit cell in reciprocal lattice units: h, k, l
-* are the coordinates of q along the reciprocal lattice vectors a*, b*, c*,
+* on a regular grid covering one unit cell in reciprocal lattice units, from 0 to 1
+* or to one step before 1 (other ranges are refused): h, k, l are the coordinates of q along the reciprocal lattice vectors a*, b*, c*,
 * <span class="latex">$h = \mathbf{a}\cdot\mathbf{q}/2\pi$</span> and so on. For a cell with 90 degree angles and no vectors
 * given, a*, b*, c* lie along the sample x, y, z axes, as a, b, c do in
 * SpinWave_BCO and Phonon_simple. E [meV] is the mode energy and
@@ -317,14 +317,6 @@ SHARE
     double delta_E_neutron = fabs (VS2E * (square (neutron->initial_size) - square (neutron->final_size)));
     return delta_E_magnon - delta_E_neutron;
   }
-  /* Mode energy [meV] at the scattering vector Q [1/AA] in the component frame */
-  double
-  dispersion_energy_at (struct crystal* crystal, const double* Q, struct interpolator_struct* dispersion_relation) {
-    double scat_vect[3] = { Q[0], Q[1], Q[2] }, reduced[3], crystal_vect[3], returns[2] = { 0, 0 };
-    get_reduced_coordinates (crystal, scat_vect, reduced, crystal_vect);
-    interpolate_dispersion (dispersion_relation, crystal_vect, crystal->cell_size, returns);
-    return returns[0];
-  }
   /* Bose factor for energy transfer omega [meV] to the sample at temperature T [K]:
       n(omega) + 1 for neutron energy loss (omega > 0) and n(|omega|) for gain. */
   double
@@ -368,12 +360,12 @@ DECLARE
 
   double numerical_derivative_resolution;
 
-  double max_mode_energy; // Largest energy found in any of the dispersion relations
-  double V_rho;           // Density of unit cells [AA^-3]
-  double V_my_s;          // Attenuation from incoherent scattering [m^-1]
-  double V_my_a_v;        // Attenuation from absorption times velocity [m^-1 m/s]
-  int n_modes;            // The number of dispersion modes, equal to the number of files
-                          // in the given folder
+  dispersion_table* tables; // One per mode, for the search for final velocities
+  double V_rho;             // Density of unit cells [AA^-3]
+  double V_my_s;            // Attenuation from incoherent scattering [m^-1]
+  double V_my_a_v;          // Attenuation from absorption times velocity [m^-1 m/s]
+  int n_modes;              // The number of dispersion modes, equal to the number of files
+                            // in the given folder
   int neutrons_diffracted;
 %}
 
@@ -417,13 +409,6 @@ INITIALIZE
     n_modes++;
   }
   closedir (dp);
-  // Find the largest energy of all modes, which bounds the root search
-  max_mode_energy = 0;
-  for (int mode = 0; mode < n_modes; mode++) {
-    for (long index = 0; index < dispersion_relations[mode]->prod; index++) {
-      max_mode_energy = fmax (max_mode_energy, fabs (dispersion_relations[mode]->gridx[index]));
-    }
-  }
   //=============== Importing the numerical dispersion relation ==============
   //==========================================================================
 
@@ -493,6 +478,37 @@ INITIALIZE
             lattice[2][2], fabs (cell_volume));
   }
 
+  // Prepare the search for final velocities in each mode
+  tables = (dispersion_table*)malloc (n_modes * sizeof (dispersion_table));
+  if (!tables) {
+    fprintf (stderr, "Dispersion_relation: %s: Out of memory.\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  double axes[3][3]; // (h, k, l) = axes . Q
+  for (int i = 0; i < 3; i++)
+    for (int j = 0; j < 3; j++)
+      axes[i][j] = crystal.vectors[i][j] / (2 * PI);
+  for (int mode = 0; mode < n_modes; mode++) {
+    struct interpolator_struct* grid = dispersion_relations[mode];
+    int n_points[3], n_cells[3];
+    for (int axis = 0; axis < 3; axis++) {
+      double tolerance = 1e-3 * grid->step[axis];
+      n_points[axis] = grid->bin[axis];
+      if (fabs (grid->min[axis]) < tolerance && fabs (grid->max[axis] - crystal.cell_size) < tolerance) {
+        n_cells[axis] = n_points[axis] - 1;
+      } else if (fabs (grid->min[axis]) < tolerance && fabs (grid->max[axis] + grid->step[axis] - crystal.cell_size) < tolerance) {
+        n_cells[axis] = n_points[axis];
+      } else {
+        fprintf (stderr,
+                 "Dispersion_relation: %s: Column %d of '%s' runs from %g to %g in steps of %g. It must cover one unit cell: "
+                 "from 0 to 1, or to one step before 1.\n",
+                 NAME_CURRENT_COMP, axis + 1, grid->filename, grid->min[axis], grid->max[axis], grid->step[axis]);
+        exit (-1);
+      }
+    }
+    dispersion_table_init (&tables[mode], grid->gridx, 1, n_points, n_cells, axes);
+  }
+
   /* Numerical derivative resolution used in jacobian function */
   numerical_derivative_resolution = 0.001;
 
@@ -543,30 +559,17 @@ TRACE
                                focus_r, ROT_A_CURRENT_COMP, _particle);
   // Find the different possible final velocities the neutron can have
   // and choose one of them
-  {
-    struct interpolator_struct* table = dispersion_relations[dispersion_mode];
-    double R[3][3], gmin[3], gstep[3]; // the table coordinates h = R . Q and their grid
-    for (int i = 0; i < 3; i++) {
-      for (int k = 0; k < 3; k++)
-        R[i][k] = crystal.vectors[i][k] / (2 * PI);
-      gmin[i] = table->min[i];
-      gstep[i] = table->step[i];
-    }
-    double v_in[3] = { neutron.initial_vx, neutron.initial_vy, neutron.initial_vz };
-    double u_out[3] = { neutron.direction_vx, neutron.direction_vy, neutron.direction_vz };
-    dr_walk_state roots;
-    dr_walk_start (&roots, max_mode_energy, v_in, u_out, R, gmin, gstep);
-    while (dr_walk (&roots))
-      roots.w = dispersion_energy_at (&crystal, roots.Q, table);
-    number_of_solutions = roots.n;
-    if (number_of_solutions == 0) {
-      ABSORB; // No final velocity satisfies energy and momentum conservation
-    }
-    int index = (int)floor (rand01 () * number_of_solutions);
-    if (index >= number_of_solutions)
-      index = number_of_solutions - 1; /* rand01() may return 1.0 */
-    final_velocity = roots.v[index];
+  double final_velocities[DISPERSION_TABLE_MAX_ROOTS];
+  double velocity_in[3] = { neutron.initial_vx, neutron.initial_vy, neutron.initial_vz };
+  double direction_out[3] = { neutron.direction_vx, neutron.direction_vy, neutron.direction_vz };
+  number_of_solutions = dispersion_table_roots (&tables[dispersion_mode], velocity_in, direction_out, final_velocities);
+  if (number_of_solutions == 0) {
+    ABSORB; // No final velocity satisfies energy and momentum conservation
   }
+  int chosen_solution = (int)floor (rand01 () * number_of_solutions);
+  if (chosen_solution >= number_of_solutions)
+    chosen_solution = number_of_solutions - 1; /* rand01() may return 1.0 */
+  final_velocity = final_velocities[chosen_solution];
   // Set the outgoing speed vector //
   vx = neutron.direction_vx * final_velocity;
   vy = neutron.direction_vy * final_velocity;
