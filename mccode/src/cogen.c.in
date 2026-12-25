@@ -2347,10 +2347,9 @@ int cogen_rt_funnel(struct instr_def *instr)
     }
     coutf("");
     coutf("      // %s", comp->name);
-    coutf("    if (!ABSORBED && _particle->_index == %i) {", comp->index);
-
     // coordinate transformations (wrt to PREVIOUS)
     if (comp->skip_transform == 0) {
+      coutf("    if (!ABSORBED) { // also when skipping this comp, e.g. SCATTERED in GROUP");
       coutf("#ifndef MULTICORE");
       coutf("        if (_%s_var._rotation_is_identity)", comp->name);
       coutf("          coords_get("
@@ -2359,8 +2358,11 @@ int cogen_rt_funnel(struct instr_def *instr)
       cout( "        else");
       coutf("#endif");
       coutf("          mccoordschange(_%s_var._position_relative, _%s_var._rotation_relative, _particle);", comp->name, comp->name);
-      cout( "        _particle_save = *_particle;");
+      coutf("    }");
     }
+    coutf("    if (!ABSORBED && _particle->_index == %i) {", comp->index);
+    if (comp->skip_transform == 0)
+      cout( "        _particle_save = *_particle;");
     // call the component with TRACE and/or EXTEND lines
     if (list_len(comp->def->trace_code->lines) > 0 || list_len(comp->extend->lines) > 0) {
       // WHEN
@@ -2392,8 +2394,8 @@ int cogen_rt_funnel(struct instr_def *instr)
       // final_absorb_when_all_not_scattered
       if (comp->index == comp->group->last_comp_index)
         coutf("      else ABSORBED=1;     // not SCATTERED at end of GROUP: removes left events", comp->group->last_comp);
-      else // comp_absorb_sends_to_next
-        coutf("      else ABSORBED=0; // not SCATTERED within GROUP: always tries next");
+      else if (comp->skip_transform == 0) // comp_absorb_sends_to_next, an Arm has nothing to restore
+        coutf("      else particle_restore(_particle, &_particle_save); // not SCATTERED in GROUP, restore");
     }
     coutf("        _particle->_index++;");
     coutf("      }");

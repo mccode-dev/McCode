@@ -44,8 +44,12 @@ off by default.
 ## Consequences
 
 - FUNNEL gives the default loop's statistics with SPLIT. **Numerical change:**
-  FUNNEL results for instruments with SPLIT change. Without SPLIT they are
-  unchanged.
+  FUNNEL results for instruments with SPLIT or GROUP change. Without either
+  they are unchanged.
+- GROUP in FUNNEL now follows the default loop: rays that skip a member still
+  get its coordinate transform, and rays that a member did not scatter are
+  restored. Before, both were missing and results could be wrong (RTP_DIF 3.9×
+  too high).
 - A SPLIT expression must not depend on the ray in FUNNEL; it is evaluated once
   per batch. SPLIT on the first component is still not handled in FUNNEL.
 - Memory: one ray buffer per SPLIT, of `--gpu_innerloop` rays, instead of one
