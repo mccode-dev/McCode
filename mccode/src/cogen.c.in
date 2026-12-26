@@ -1805,6 +1805,30 @@ void undef_uservars(struct instr_def *instr)
   list_iterate_end(uservarsiter);
 }
 
+/* set the JUMP ITERATE counters of a new particle to 0 */
+static void cogen_jump_init(struct instr_def *instr)
+{
+  List_handle liter;
+  struct comp_inst *comp;
+
+  liter = list_iterate(instr->complist);
+  while((comp = list_next(liter)) != NULL) {
+    if (list_len(comp->jump) > 0) { // JUMP ITERATE counters
+      struct jump_struct *this_jump;
+      List_handle liter2;
+      liter2 = list_iterate(comp->jump);
+      while((this_jump = list_next(liter2))) {
+        /* create counter for JUMP iteration */
+        if (this_jump->iterate)
+          coutf("  _particle->_logic.Jump_%s_%s=0;", comp->name, this_jump->target);
+        /* target_index is already absolute, see detect_skipable_transforms */
+      }
+      list_iterate_end(liter2);
+    }
+  }
+  list_iterate_end(liter);
+}
+
 /*******************************************************************************
 * cogen_jump: the JUMPs of a component, for raytrace() and raytrace_all_funnel()
 *******************************************************************************/
@@ -1925,22 +1949,7 @@ int cogen_raytrace(struct instr_def *instr)
   printf("\n-----------------------------------------------------------\n");
   printf("\nGenerating single GPU kernel or single CPU section layout: \n");
   /* intialize JUMP counters */
-  liter = list_iterate(instr->complist);
-  while((comp = list_next(liter)) != NULL) {
-    if (list_len(comp->jump) > 0) { // JUMP ITERATE counters
-      struct jump_struct *this_jump;
-      List_handle liter2;
-      liter2 = list_iterate(comp->jump);
-      while((this_jump = list_next(liter2))) {
-        /* create counter for JUMP iteration */
-        if (this_jump->iterate)
-          coutf("  _particle->_logic.Jump_%s_%s=0;", comp->name, this_jump->target);
-        /* target_index is already absolute, see detect_skipable_transforms */
-      }
-      list_iterate_end(liter2);
-    }
-  }
-  list_iterate_end(liter);
+  cogen_jump_init(instr);
 
   cout("  _particle->flag_nocoordschange=0; /* Init */");
   cout("  _class_particle _particle_save=*_particle;");
@@ -2301,6 +2310,8 @@ int cogen_rt_funnel(struct instr_def *instr)
   coutf("      _particle->_uid += mpi_node_rank * loops*gpu_innerloop;");
   coutf("      #endif");
   coutf("      srandom(_hash(_hash(seed) + cloop*gpu_innerloop + pidx)); // _particle->state usage built into srandom macro");
+  cogen_jump_init(instr);
+  if (has_jump) coutf("      _particle->flag_nocoordschange=0;");
   coutf("    }");
   cout( "");
 
