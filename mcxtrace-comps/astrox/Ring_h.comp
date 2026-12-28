@@ -116,8 +116,6 @@ DECLARE
   double wExit[3];
   double nEntry[3];
   double wEntry[3];
-  double nTop[3];
-  double nBottom[3];
   double radius_m;
   double radius_h;
   double e_min[2];
@@ -236,6 +234,9 @@ INITIALIZE
 
 TRACE
 %{
+  /*per-ray variables: must be local, DECLARE variables are shared between GPU threads*/
+  double nTop[3], nBottom[3];
+  double ring_radius_m, ring_radius_h;
   double r_m_min, r_m_max, r2;
   int hit = 0;
   int hit_chamfer = 0;
@@ -257,14 +258,14 @@ TRACE
     int hit_chamfer;
 
     while (!hit && ii < size_table.rows) {
-      radius_m = Table_Index (size_table, ii, 3);
-      radius_h = Table_Index (size_table, ii, 2);
+      ring_radius_m = Table_Index (size_table, ii, 3);
+      ring_radius_h = Table_Index (size_table, ii, 2);
 
-      hit = ((x * x + y * y < radius_m * radius_m) && (x * x + y * y > (radius_m - yheight) * (radius_m - yheight)));
+      hit = ((x * x + y * y < ring_radius_m * ring_radius_m) && (x * x + y * y > (ring_radius_m - yheight) * (ring_radius_m - yheight)));
       ii++;
     }
     /*ii-1 is now the numbeer of the hit plate - unless it is outside all of them,
-      radius_p and radius_m are the relevant radii for this plate.*/
+      ring_radius_m and ring_radius_h are the relevant radii for this plate.*/
 
     /*TODO figure out which pore we are at and set the side walls accordingly*/
     hit_chamfer = 0;
@@ -297,14 +298,15 @@ TRACE
           wall = EXIT;
         }
         /*top surface - the real reflecting surface*/
-        intersections[TOP] = intersect_hyperboloid ((l + TOP), x, y, z, kx, ky, kz, Z0, radius_m, &(nTop[0]), &(nTop[1]), &(nTop[2]));
+        intersections[TOP] = intersect_hyperboloid ((l + TOP), x, y, z, kx, ky, kz, Z0, ring_radius_m, &(nTop[0]), &(nTop[1]), &(nTop[2]));
         if (intersections[TOP] && l[TOP] > 1e-9 && l[TOP] < l_small) {
           l_small = l[TOP];
           i_small = intersections[TOP];
           wall = TOP;
         }
         /*bottom surface*/
-        intersections[BOTTOM] = intersect_hyperboloid ((l + BOTTOM), x, y, z, kx, ky, kz, Z0, radius_m - yheight, &(nBottom[0]), &(nBottom[1]), &(nBottom[2]));
+        intersections[BOTTOM]
+            = intersect_hyperboloid ((l + BOTTOM), x, y, z, kx, ky, kz, Z0, ring_radius_m - yheight, &(nBottom[0]), &(nBottom[1]), &(nBottom[2]));
         if (intersections[BOTTOM] && l[BOTTOM] > 1e-9 && l[BOTTOM] < l_small) {
           l_small = l[BOTTOM];
           i_small = intersections[BOTTOM];
@@ -333,6 +335,9 @@ TRACE
           /*photon will exit pore*/
           exit = 1;
           break;
+        default:
+          /*no wall found: the ray would never leave the loop*/
+          ABSORB;
         }
         if (exit) {
           continue;
