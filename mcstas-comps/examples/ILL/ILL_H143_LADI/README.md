@@ -43,7 +43,7 @@ Sample:      at 2.710 mm from the end of the guide H143.
 
 ## Examples
 
-- **Test: -y Detector: ImagePlate_I=1e6**
+- **Test: -y Detector: ImagePlate_I=8.96e5**
 
 ## Input parameters
 
