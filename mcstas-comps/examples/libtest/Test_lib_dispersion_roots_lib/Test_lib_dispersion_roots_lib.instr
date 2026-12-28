@@ -19,7 +19,14 @@
 * The roots are compared with those of a scan in steps of 0.005 m/s.
 * A ray scores 1 when the library finds the same roots, to 0.01 m/s, else 0.
 *
+* The second part checks dispersion_table_roots on a table of 6 x 7 x 9 points, whose last
+* point lies on the edge of the unit cell on the first axis and one step before it on the
+* others, along random final directions. A ray scores 1 when every root of a scan in steps of
+* 0.002 m/s is found and every root found is one, and when a flat band at 1 meV, below E_i,
+* gives its two roots.
+*
 * %Test: Ncount=100 Detector: PSD_I=100
+* %Test: Ncount=100 Detector: PSD_table_I=100
 *
 * %Parameters
 * Ncount: [1] Number of rays to simulate (overrides -n)
@@ -78,10 +85,102 @@ DECLARE
     }
     return n;
   }
+
+  // A dispersion on a table over the cell of a cubic lattice, interpolated trilinearly
+  enum { TAB_N0 = 6, TAB_N1 = 7, TAB_N2 = 9 };
+  dispersion_table tab;
+  dispersion_table flat_tab;
+  #pragma acc declare create(tab, flat_tab)
+
+  #pragma acc routine seq
+  double
+  tab_w (const dispersion_table* table, const double* Q) {
+    int cell[3];
+    double fraction[3], w = 0;
+    for (int axis = 0; axis < 3; axis++) {
+      double h = table->axes[axis][axis] * Q[axis];
+      double position = (h - floor (h)) * table->n_cells[axis];
+      cell[axis] = (int)fmin (floor (position), table->n_cells[axis] - 1);
+      fraction[axis] = position - cell[axis];
+    }
+    for (int corner = 0; corner < 8; corner++) {
+      double weight = 1;
+      int offset = 0;
+      for (int axis = 0; axis < 3; axis++) {
+        int side = (corner >> axis) & 1;
+        if (side == 1)
+          weight *= fraction[axis];
+        else
+          weight *= 1 - fraction[axis];
+        offset = offset * table->n_points[axis] + (cell[axis] + side) % table->n_points[axis];
+      }
+      w += weight * table->energies[offset];
+    }
+    return w;
+  }
+
+  /* omega - |dE| at final speed v along u, k_i = V2K (0, 0, vi) */
+  #pragma acc routine seq
+  double
+  tab_f (const dispersion_table* table, double vi, const double* u, double v) {
+    double Q[3] = { -V2K * v * u[0], -V2K * v * u[1], V2K * (vi - v * u[2]) };
+    return tab_w (table, Q) - fabs (VS2E * (vi * vi - v * v));
+  }
+
+  /* Roots of tab_f on [a, c] from a scan in steps h, each refined by bisection */
+  #pragma acc routine seq
+  int
+  tab_scan (const dispersion_table* table, double vi, const double* u, double a, double c, double h, double* roots, int n) {
+    double x0 = a, f0 = tab_f (table, vi, u, a);
+    for (double x1 = a + h; x0 < c; x1 += h) {
+      if (x1 > c)
+        x1 = c;
+      double f1 = tab_f (table, vi, u, x1);
+      if (f0 * f1 < 0 && n < DISPERSION_TABLE_MAX_ROOTS) {
+        double lo = x0, hi = x1, flo = f0;
+        for (int i = 0; i < 60; i++) {
+          double m = 0.5 * (lo + hi), fm = tab_f (table, vi, u, m);
+          if ((fm < 0) == (flo < 0)) {
+            lo = m;
+            flo = fm;
+          } else
+            hi = m;
+        }
+        roots[n++] = 0.5 * (lo + hi);
+      }
+      x0 = x1;
+      f0 = f1;
+    }
+    return n;
+  }
 %}
 
 INITIALIZE
 %{
+  {
+    // Allocated, as managed memory on GPU does not cover static arrays
+    double* tab_E = (double*)malloc (TAB_N0 * TAB_N1 * TAB_N2 * sizeof (double)); // [meV]
+    double* flat_E = (double*)malloc (8 * sizeof (double));                       // [meV]
+    if (!tab_E || !flat_E) {
+      fprintf (stderr, "Test_lib_dispersion_roots_lib: out of memory\n");
+      exit (-1);
+    }
+    const int n_points[3] = { TAB_N0, TAB_N1, TAB_N2 }, n_cells[3] = { TAB_N0 - 1, TAB_N1, TAB_N2 };
+    const double lattice = 4.0 / (2 * PI); // [AA] lattice constant over 2 pi
+    const double axes[3][3] = { { lattice, 0, 0 }, { 0, lattice, 0 }, { 0, 0, lattice } };
+    for (int i = 0; i < TAB_N0; i++)
+      for (int j = 0; j < TAB_N1; j++)
+        for (int k = 0; k < TAB_N2; k++) {
+          int i_periodic = i % n_cells[0];
+          tab_E[(i * TAB_N1 + j) * TAB_N2 + k] = 7 + 5 * sin (1.3 * i_periodic + 2.1 * j + 0.7 * k + 0.37 * i_periodic * j + 0.11 * j * k);
+        }
+    dispersion_table_init (&tab, tab_E, 1, n_points, n_cells, axes);
+    const int n_flat[3] = { 2, 2, 2 };
+    for (int i = 0; i < 8; i++)
+      flat_E[i] = 1;
+    dispersion_table_init (&flat_tab, flat_E, 1, n_flat, n_flat, axes);
+    #pragma acc update device(tab, flat_tab)
+  }
   mcset_ncount (Ncount);
 %}
 
@@ -145,6 +244,49 @@ EXTEND %{
 %}
 
 COMPONENT PSD = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib", nx=1, ny=1)
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT Arm_table = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  // Search through the table, along a random final direction
+  double vi = 800 + 2200 * rand01 (), u[3], u2;
+  do {
+    u2 = 0;
+    for (int k = 0; k < 3; k++) {
+      u[k] = 2 * rand01 () - 1;
+      u2 += u[k] * u[k];
+    }
+  } while (u2 > 1 || u2 < 1e-6);
+  for (int k = 0; k < 3; k++)
+    u[k] /= sqrt (u2);
+  double v_in[3] = { 0, 0, vi }, found[DISPERSION_TABLE_MAX_ROOTS];
+  int n_found = dispersion_table_roots (&tab, v_in, u, found);
+
+  /* every root the scan finds is found, and every root found is a root */
+  double expected[DISPERSION_TABLE_MAX_ROOTS];
+  const double tab_max = 12; // [meV] above every table value
+  double lo = sqrt (fmax (0, vi * vi - tab_max / VS2E)), hi = sqrt (vi * vi + tab_max / VS2E);
+  int n = tab_scan (&tab, vi, u, lo, vi, 0.002, expected, 0);
+  n = tab_scan (&tab, vi, u, vi, hi, 0.002, expected, n);
+  int ok = n_found >= n;
+  for (int i = 0; ok && i < n_found; i++)
+    ok = fabs (tab_f (&tab, vi, u, found[i])) < 1e-6;
+  for (int j = 0; ok && j < n; j++) {
+    int match = 0;
+    for (int i = 0; i < n_found; i++)
+      match |= fabs (found[i] - expected[j]) < 0.01;
+    ok = match;
+  }
+  ok = ok && dispersion_table_roots (&flat_tab, v_in, u, found) == 2;
+  ok = ok && fabs (VS2E * (vi * vi - found[0] * found[0]) - 1) < 1e-6 && fabs (VS2E * (found[1] * found[1] - vi * vi) - 1) < 1e-6;
+  x = 0;
+  y = 0;
+  vz = 1000;
+  p = ok;
+%}
+
+COMPONENT PSD_table = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib-table", nx=1, ny=1)
   AT (0,0,0) ABSOLUTE
 
 END
