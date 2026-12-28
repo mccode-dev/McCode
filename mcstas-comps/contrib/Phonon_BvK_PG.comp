@@ -158,15 +158,6 @@ SHARE
 
   double M = 12.011 * Da2kg; // atomic mass of C
 
-  #define K_l1  3.62e+5      // Force constant longitudinal nn1 - in (a,b) plane; here units of dyn
-  #define K_t1  1.99e+5      // Force constant transverse nn1 - in (a,b) plane
-  #define K_l2  1.33e+5      // Force constant longitudinal nn2 - in (a,b) plane
-  #define K_t2 -0.520e+5     // Force constant transverse nn2 - in (a,b) plane
-  #define K_l3 -0.037e+5     // Force constant longitudinal nn3 - in (a,b) plane
-  #define K_t3  0.288e+5     // Force constant transverse nn3 - in (a,b) plane
-  #define K_l4  0.058e+5     // Force constant longitudinal nn4 - along c
-  #define K_t4  0.0077e+5    // Force constant transverse nn4 - along c
-
   // Lattice basis
 
   // PG is hexagonal close packed with 4 atoms per cell
@@ -179,219 +170,99 @@ SHARE
   double astar = 4 * PI / (sqrt3 * a_latt); // length of reciprocal lattice vector a*
   double cstar = 2 * PI / c_latt;           // length of reciprocal lattice vector c*
 
-  // Rotation matrices
-  // m(12*i+j) = M(i,j)
-  double Rot120[3][3] = { { -0.5, sqrt3 / 2, 0 }, { -sqrt3 / 2, -0.5, 0 }, { 0, 0, 1 } };
-  double Rot60[3][3] = { { 0.5, sqrt3 / 2, 0 }, { -sqrt3 / 2, 0.5, 0 }, { 0, 0, 1 } };
-  double Rot120rev[3][3] = { { -0.5, -sqrt3 / 2, 0 }, { sqrt3 / 2, -0.5, 0 }, { 0, 0, 1 } }; // rotate -120
-  double Rot60rev[3][3] = { { 0.5, -sqrt3 / 2, 0 }, { sqrt3 / 2, 0.5, 0 }, { 0, 0, 1 } };    // rotate -60
-  double Rot180[3][3] = { { -1, 0, 0 }, { 0, -1, 0 }, { 0, 0, 1 } };                         // rotate 180 or -180
+  // Neighbour shells. All pairs of atoms at one of these distances are coupled
+  typedef struct {
+    double length;   // [AA] distance between the atoms
+    int n_bonds;     // neighbours per atom (4th shell: only atoms A and C have them)
+    double K_l, K_t; // [dyn/cm] force constants along and across the bond
+  } bvk_shell;
+  bvk_shell bvk_shells[4] = { { a_latt / sqrt3, 3, 3.62e+5, 1.99e+5 },
+                              { a_latt, 6, 1.33e+5, -0.520e+5 },
+                              { 2 * a_latt / sqrt3, 3, -0.037e+5, 0.288e+5 },
+                              { c_latt / 2, 2, 0.058e+5, 0.0077e+5 } }; // along c
 
-  // 1st neighbour
-  double Phi_nn1[3][3] = { { K_l1 * dyn2N, 0, 0 }, { 0, K_t1 * dyn2N, 0 }, { 0, 0, K_t1 * dyn2N } };
-  double Phi1[3][3] = { { K_l1 * dyn2N, 0, 0 }, { 0, K_t1 * dyn2N, 0 }, { 0, 0, K_t1 * dyn2N } }; // Phi1 = Phi_nn1
-  double Phi2[3][3];
-  double Phi3[3][3];
-
-  // 2nd neighbour
-  double Phi_nn2[3][3] = { { K_t2 * dyn2N, 0, 0 }, { 0, K_l2 * dyn2N, 0 }, { 0, 0, K_t2 * dyn2N } };
-  double Phi4[3][3] = { { K_t2 * dyn2N, 0, 0 }, { 0, K_l2 * dyn2N, 0 }, { 0, 0, K_t2 * dyn2N } };
-  double Phi5[3][3];
-  double Phi6[3][3];
-  double Phi7[3][3];
-  double Phi8[3][3];
-  double Phi9[3][3];
-
-  // 3rd neighbour
-  double Phi_nn3[3][3] = { { K_l3 * dyn2N, 0, 0 }, { 0, K_t3 * dyn2N, 0 }, { 0, 0, K_t3 * dyn2N } };
-
-  double Phi10[3][3] = { { K_l3 * dyn2N, 0, 0 }, { 0, K_t3 * dyn2N, 0 }, { 0, 0, K_t3 * dyn2N } }; // Phi_nn3
-  double Phi11[3][3];
-  double Phi12[3][3];
-
-  // 4th neighbour
-  double r_j13[14][3] = { { -a_latt / sqrt3, 0, 0 },
-                          { a_latt * 0.5 / sqrt3, -a_latt * 0.5, 0 },
-                          { a_latt * 0.5 / sqrt3, a_latt * 0.5, 0 },
-                          { 0, a_latt, 0 },
-                          { -a_latt * sqrt3 / 2, a_latt / 2, 0 },
-                          { -a_latt * sqrt3 / 2, -a_latt / 2, 0 },
-                          { 0, -a_latt, 0 },
-                          { a_latt * sqrt3 / 2, -a_latt / 2, 0 },
-                          { a_latt * sqrt3 / 2, a_latt / 2, 0 },
-                          { 2 * a_latt / sqrt3, 0, 0 },
-                          { -a_latt / sqrt3, a_latt, 0 },
-                          { -a_latt / sqrt3, -a_latt, 0 },
-                          { 0, 0, c_latt / 2 },
-                          { 0, 0, -c_latt / 2 } }; // r_j12 + r_add3 Sublattice B and D do not have this coupling
-
-  double Phi_nn4[3][3] = { { K_t4 * dyn2N, 0, 0 }, { 0, K_t4 * dyn2N, 0 }, { 0, 0, K_l4 * dyn2N } };
-
-  double Phi13[3][3] = { { K_t4 * dyn2N, 0, 0 }, { 0, K_t4 * dyn2N, 0 }, { 0, 0, K_l4 * dyn2N } }; // Phi_nn4;
-  double Phi14[3][3] = { { K_t4 * dyn2N, 0, 0 }, { 0, K_t4 * dyn2N, 0 }, { 0, 0, K_l4 * dyn2N } }; // Phi_nn4;
-
-  // Vectors from the old to the new *unit cell* origin (A-atom) for couplings between sublattices
-  // 1st nn: A to B atoms and C to D atoms
-  double r_1ucA[3][3] = { { -a_latt * sqrt3 / 2, -a_latt / 2, 0 }, { 0, -a_latt, 0 }, { 0, 0, 0 } };
-  double r_1ucC[3][3] = { { a_latt * sqrt3 / 2, -a_latt / 2, 0 }, { 0, 0, 0 }, { 0, -a_latt, 0 } };
-  // 3rd nn: A to B atoms and C to D atoms
-  double r_3ucA[3][3] = { { a_latt * sqrt3 / 2, -a_latt / 2, 0 }, { -a_latt * sqrt3 / 2, a_latt / 2, 0 }, { -a_latt * sqrt3 / 2, -a_latt * 3 / 2, 0 } };
-  double r_3ucC[3][3] = { { -a_latt * sqrt3 / 2, -a_latt / 2, 0 }, { a_latt * sqrt3 / 2, -a_latt * 3 / 2, 0 }, { a_latt * sqrt3 / 2, a_latt / 2, 0 } };
-  // 4th nn: A to C atoms
-  double r_4ucA[2][3] = { { 0, 0, 0 }, { 0, 0, -c_latt } };
+  // The coupling between two atoms, each pair once per unit cell
+  typedef struct {
+    int atom_1, atom_2; // 0 to 3 for A to D
+    double R[3];        // [AA] from atom 1 to atom 2
+    double Phi[3][3];   // [meV^2] force constants divided by the atomic mass
+  } bvk_bond;
+  enum { BVK_N_BONDS = 26 };
+  bvk_bond bvk_bonds[BVK_N_BONDS];
 
   // ----------------- END SPECIFIC FOR THE PG COMPONENT --------------------------
 
-  /* TODO: Det er meget langsomt at bruge pointere. Erstat med flad memory. */
-  // m(12*i+j) = M(i,j)
-  // 3*3 matrices multiplication
-  void
-  matrixmultiplication (double matrix1[3][3], double matrix2[3][3], double result[3][3]) {
-    result[0][0] = matrix2[0][0] * matrix1[0][0] + matrix2[1][0] * matrix1[0][1] + matrix2[2][0] * matrix1[0][2];
-    result[0][1] = matrix2[0][1] * matrix1[0][0] + matrix2[1][1] * matrix1[0][1] + matrix2[2][1] * matrix1[0][2];
-    result[0][2] = matrix2[0][2] * matrix1[0][0] + matrix2[1][2] * matrix1[0][1] + matrix2[2][2] * matrix1[0][2];
-    result[1][0] = matrix2[0][0] * matrix1[1][0] + matrix2[1][0] * matrix1[1][1] + matrix2[2][0] * matrix1[1][2];
-    result[1][1] = matrix2[0][1] * matrix1[1][0] + matrix2[1][1] * matrix1[1][1] + matrix2[2][1] * matrix1[1][2];
-    result[1][2] = matrix2[0][2] * matrix1[1][0] + matrix2[1][2] * matrix1[1][1] + matrix2[2][2] * matrix1[1][2];
-    result[2][0] = matrix2[0][0] * matrix1[2][0] + matrix2[1][0] * matrix1[2][1] + matrix2[2][0] * matrix1[2][2];
-    result[2][1] = matrix2[0][1] * matrix1[2][0] + matrix2[1][1] * matrix1[2][1] + matrix2[2][1] * matrix1[2][2];
-    result[2][2] = matrix2[0][2] * matrix1[2][0] + matrix2[1][2] * matrix1[2][1] + matrix2[2][2] * matrix1[2][2];
-    return;
+  // omega^2 [meV^2] per force constant [dyn/cm]
+  double
+  bvk_omega2_unit () {
+    double meV = THz2meV / (2 * PI * 1E12);
+    return meV * meV / M * dyn2N;
   }
 
-  /* TODO: (James Avery) It is slow to use points. Replace with flat memory. */
-  // m(12*i+j) = M(i,j)
-  // Counter argument: (Kim Lefmann) pointers are now only used in the initialization. In the TRACE code, memory is flat
+  // Finds the bonds: every pair of atoms at the distance of one of the shells
   void
-  matrix3multiplication (double matrix1[3][3], double matrix2[3][3], double matrix3[3][3], double result[3][3]) {
-    // Performs the multiplication (matrix1*matrix2)*matrix3 and placed the result in result
-    double temp[3][3];
-    matrixmultiplication (matrix1, matrix2, temp);
-    matrixmultiplication (temp, matrix3, result);
-    return;
+  bvk_find_bonds () {
+    int n_bonds = 0;
+    for (int atom_1 = 0; atom_1 < 4; atom_1++)
+      for (int atom_2 = atom_1; atom_2 < 4; atom_2++)
+        for (int n1 = -2; n1 <= 2; n1++)
+          for (int n2 = -2; n2 <= 2; n2++)
+            for (int n3 = -1; n3 <= 1; n3++) {
+              // R and -R are the same bond if both atoms are on the same site
+              if (atom_1 == atom_2 && (n1 < 0 || (n1 == 0 && n2 < 0)))
+                continue;
+              double R[3];
+              R[0] = Delta[3 * atom_2] - Delta[3 * atom_1] + n1 * a_latt * sqrt3 / 2;
+              R[1] = Delta[3 * atom_2 + 1] - Delta[3 * atom_1 + 1] + n1 * a_latt / 2 + n2 * a_latt;
+              R[2] = Delta[3 * atom_2 + 2] - Delta[3 * atom_1 + 2] + n3 * c_latt;
+              double length = sqrt (R[0] * R[0] + R[1] * R[1] + R[2] * R[2]);
+              for (int shell = 0; shell < 4; shell++) {
+                if (fabs (length - bvk_shells[shell].length) > 1e-6)
+                  continue;
+                if (n_bonds == BVK_N_BONDS)
+                  bvk_fatalerror ("too many bonds");
+                bvk_bond* bond = &bvk_bonds[n_bonds];
+                n_bonds += 1;
+                bond->atom_1 = atom_1;
+                bond->atom_2 = atom_2;
+                // NOTE: the force constants are those of the bond mirrored in y. This leaves the energies
+                // unchanged, but mirrors the polarisation of the modes in y
+                double axis[3] = { R[0] / length, -R[1] / length, R[2] / length };
+                double K_l = bvk_shells[shell].K_l * bvk_omega2_unit (), K_t = bvk_shells[shell].K_t * bvk_omega2_unit ();
+                for (int i = 0; i < 3; i++) {
+                  bond->R[i] = R[i];
+                  for (int j = 0; j < 3; j++)
+                    bond->Phi[i][j] = (K_l - K_t) * axis[i] * axis[j];
+                  bond->Phi[i][i] += K_t;
+                }
+              }
+            }
+    if (n_bonds != BVK_N_BONDS)
+      bvk_fatalerror ("bonds are missing");
   }
 
-  /* Returns e^{i q.r_j} using the wrapper-safe cplx() constructor instead of the I literal. */
-  cdouble
-  complexexp_qdotr (double* q, double* rj) {
-    double qrj = *(q) * *(rj) + *(q + 1) * *(rj + 1) + *(q + 2) * *(rj + 2);
-    return cplx (cos (qrj), sin (qrj));
-  }
-
+  // Dynamical matrix [meV^2] at q [1/AA], with phases from the atomic positions. Its eigenvalues are omega^2
   void
-  initialize_omega_q () {
-    // Make the matrix algebra that finalizes the force constant set-up
-    matrix3multiplication (Rot120, Phi_nn1, Rot120rev, Phi2);  // Phi2=Rot120*Phi_nn1*Rot120^(-1)
-    matrix3multiplication (Rot120rev, Phi_nn1, Rot120, Phi3);  // Phi3=Rot120^{-1}*Phi_nn1*Rot120
-    matrix3multiplication (Rot60, Phi_nn2, Rot60rev, Phi5);    // Phi5=Rot60*Phi_nn2*Rot60^{-1}
-    matrix3multiplication (Rot120, Phi_nn2, Rot120rev, Phi6);  // Phi6=Rot120*Phi_nn2*Rot120^(-1);
-    matrix3multiplication (Rot180, Phi_nn2, Rot180, Phi7);     // Phi7=Rot180*Phi_nn2*Rot180;
-    matrix3multiplication (Rot120rev, Phi_nn2, Rot120, Phi8);  // Phi8=Rot120^{-1}*Phi_nn2*Rot120;
-    matrix3multiplication (Rot60rev, Phi_nn2, Rot60, Phi9);    // Phi9=Rot60^{-1}*Phi_nn2*Rot60;
-    matrix3multiplication (Rot120, Phi_nn3, Rot120rev, Phi11); // Phi11=Rot120*Phi_nn3*Rot120^(-1);
-    matrix3multiplication (Rot120rev, Phi_nn3, Rot120, Phi12); // Phi12=Rot120^{-1}*Phi_nn3*Rot120;
-    return;
-  }
-
-  // Force constant matrix at q [1/AA]; its eigenvalues are M omega^2 [N/m]
-  void
-  bvk_dynamical_matrix (double* qvec, cdouble* Phi_12Dim) {
-    cdouble Phi_diag[3 * 3];
-    int i;
-    int j;
-    if (isnan (qvec[0] + qvec[1] + qvec[2]))
+  bvk_dynamical_matrix (const double* q, cdouble* matrix) {
+    if (isnan (q[0] + q[1] + q[2]))
       bvk_fatalerror ("the scattering vector is NaN");
-    for (i = 0; i < 3; i++) {
-      for (j = 0; j < 3; j++) {
-        /* Each term: Phi_n[i][j] * (1 - e^{iq.r}) or just Phi_n[i][j] (purely real, for diagonal self-terms).
-           The real-valued self-terms are accumulated separately and added via radd() at the end. */
-        double real_sum = Phi1[i][j] + Phi2[i][j] + Phi3[i][j] + Phi10[i][j] + Phi11[i][j] + Phi12[i][j];
-        cdouble csum = rmul (Phi4[i][j], radd (1.0, cneg (complexexp_qdotr (&qvec[0], &r_j13[3][0]))));
-        csum = cadd (csum, rmul (Phi5[i][j], radd (1.0, cneg (complexexp_qdotr (&qvec[0], &r_j13[4][0])))));
-        csum = cadd (csum, rmul (Phi6[i][j], radd (1.0, cneg (complexexp_qdotr (&qvec[0], &r_j13[5][0])))));
-        csum = cadd (csum, rmul (Phi7[i][j], radd (1.0, cneg (complexexp_qdotr (&qvec[0], &r_j13[6][0])))));
-        csum = cadd (csum, rmul (Phi8[i][j], radd (1.0, cneg (complexexp_qdotr (&qvec[0], &r_j13[7][0])))));
-        csum = cadd (csum, rmul (Phi9[i][j], radd (1.0, cneg (complexexp_qdotr (&qvec[0], &r_j13[8][0])))));
-        Phi_diag[i * 3 + j] = radd (real_sum, csum);
-      }
+    for (int i = 0; i < DIM * DIM; i++)
+      matrix[i] = cplx (0, 0);
+    for (int i_bond = 0; i_bond < BVK_N_BONDS; i_bond++) {
+      const bvk_bond* bond = &bvk_bonds[i_bond];
+      double q_dot_R = q[0] * bond->R[0] + q[1] * bond->R[1] + q[2] * bond->R[2];
+      cdouble phase = cplx (cos (q_dot_R), sin (q_dot_R));
+      for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+          double Phi = bond->Phi[i][j];
+          int row_1 = (3 * bond->atom_1 + i) * DIM, row_2 = (3 * bond->atom_2 + i) * DIM;
+          int column_1 = 3 * bond->atom_1 + j, column_2 = 3 * bond->atom_2 + j;
+          matrix[row_1 + column_1] = radd (Phi, matrix[row_1 + column_1]);
+          matrix[row_2 + column_2] = radd (Phi, matrix[row_2 + column_2]);
+          matrix[row_1 + column_2] = cadd (matrix[row_1 + column_2], rmul (-Phi, phase));
+          matrix[row_2 + column_1] = cadd (matrix[row_2 + column_1], rmul (-Phi, conj (phase)));
+        }
     }
-
-    cdouble Phi_diag1[3 * 3];
-    for (i = 0; i < 3; i++) {
-      for (j = 0; j < 3; j++) {
-        Phi_diag1[i * 3 + j] = cplx (Phi13[i][j] + Phi14[i][j], 0.0);
-      }
-    }
-
-    // Couplings within a layer use unit-cell origin phases (Lefmann, Sept 27 2026). The A/B and C/D
-    // layers are mirror images (see Delta), so each gets its own 6x6 block.
-    // Name mapping to the original equations: Phi_1a,b,c = Phi1,2,3; Phi_3a,b,c = Phi10,11,12; Phi_4 = Phi13 = Phi14
-    cdouble Phi_offdiagAB[3 * 3];
-    cdouble Phi_offdiagCD[3 * 3];
-    for (i = 0; i < 3; i++) {
-      for (j = 0; j < 3; j++) {
-        cdouble od = rmul (-Phi1[i][j], complexexp_qdotr (&qvec[0], &r_1ucA[0][0]));
-        od = cadd (od, rmul (-Phi2[i][j], complexexp_qdotr (&qvec[0], &r_1ucA[1][0])));
-        od = cadd (od, rmul (-Phi3[i][j], complexexp_qdotr (&qvec[0], &r_1ucA[2][0])));
-        od = cadd (od, rmul (-Phi10[i][j], complexexp_qdotr (&qvec[0], &r_3ucA[0][0])));
-        od = cadd (od, rmul (-Phi11[i][j], complexexp_qdotr (&qvec[0], &r_3ucA[1][0])));
-        od = cadd (od, rmul (-Phi12[i][j], complexexp_qdotr (&qvec[0], &r_3ucA[2][0])));
-        Phi_offdiagAB[i * 3 + j] = od;
-        od = rmul (-Phi1[i][j], complexexp_qdotr (&qvec[0], &r_1ucC[0][0]));
-        od = cadd (od, rmul (-Phi2[i][j], complexexp_qdotr (&qvec[0], &r_1ucC[1][0])));
-        od = cadd (od, rmul (-Phi3[i][j], complexexp_qdotr (&qvec[0], &r_1ucC[2][0])));
-        od = cadd (od, rmul (-Phi10[i][j], complexexp_qdotr (&qvec[0], &r_3ucC[0][0])));
-        od = cadd (od, rmul (-Phi11[i][j], complexexp_qdotr (&qvec[0], &r_3ucC[1][0])));
-        od = cadd (od, rmul (-Phi12[i][j], complexexp_qdotr (&qvec[0], &r_3ucC[2][0])));
-        Phi_offdiagCD[i * 3 + j] = od;
-      }
-    }
-
-    cdouble Phi_6DimAB[6 * 6];
-    cdouble Phi_6DimCD[6 * 6];
-    for (i = 0; i < 3; i++) {
-      for (j = 0; j < 3; j++) {
-        Phi_6DimAB[i * 6 + j] = cadd (Phi_diag[i * 3 + j], Phi_diag1[i * 3 + j]); // Phi_diag1 only for the A and C sublattices
-        Phi_6DimAB[i * 6 + j + 3] = Phi_offdiagAB[i * 3 + j];
-        Phi_6DimAB[(i + 3) * 6 + j] = conj (Phi_offdiagAB[i * 3 + j]);
-        Phi_6DimAB[(i + 3) * 6 + j + 3] = Phi_diag[i * 3 + j];
-        Phi_6DimCD[i * 6 + j] = cadd (Phi_diag[i * 3 + j], Phi_diag1[i * 3 + j]);
-        Phi_6DimCD[i * 6 + j + 3] = Phi_offdiagCD[i * 3 + j];
-        Phi_6DimCD[(i + 3) * 6 + j] = conj (Phi_offdiagCD[i * 3 + j]);
-        Phi_6DimCD[(i + 3) * 6 + j + 3] = Phi_diag[i * 3 + j];
-      }
-    }
-
-    cdouble Phi_AC[3 * 3];
-    for (i = 0; i < 3; i++) {
-      for (j = 0; j < 3; j++) {
-        Phi_AC[i * 3 + j]
-            = cadd (rmul (-Phi13[i][j], complexexp_qdotr (&qvec[0], &r_4ucA[0][0])), rmul (-Phi14[i][j], complexexp_qdotr (&qvec[0], &r_4ucA[1][0])));
-      }
-    }
-
-    cdouble Phi_6Dim_offdiag[6 * 6];
-    for (i = 0; i < 3; i++) {
-      for (j = 0; j < 3; j++) {
-        Phi_6Dim_offdiag[i * 6 + j] = Phi_AC[i * 3 + j];
-        Phi_6Dim_offdiag[i * 6 + j + 3] = cplx (0.0, 0.0);
-        Phi_6Dim_offdiag[(i + 3) * 6 + j] = cplx (0.0, 0.0);
-        Phi_6Dim_offdiag[(i + 3) * 6 + j + 3] = cplx (0.0, 0.0);
-      }
-    }
-
-    for (i = 0; i < 6; i++) {
-      for (j = 0; j < 6; j++) {
-        Phi_12Dim[i * DIM + j] = Phi_6DimAB[i * 6 + j];
-        Phi_12Dim[i * DIM + j + 6] = Phi_6Dim_offdiag[i * 6 + j];
-        Phi_12Dim[(i + 6) * DIM + j] = conj (Phi_6Dim_offdiag[i * 6 + j]);
-        Phi_12Dim[(i + 6) * DIM + j + 6] = Phi_6DimCD[i * 6 + j];
-      }
-    }
-    // Make it exactly Hermitian
-    for (i = 0; i < DIM; i++)
-      for (j = i; j < DIM; j++)
-        Phi_12Dim[j * DIM + i] = conj (Phi_12Dim[i * DIM + j]);
   }
 
   // Eigenvalues of a Hermitian matrix, smallest first. Row i of eigenvectors is the complex conjugate
@@ -436,7 +307,7 @@ SHARE
     bvk_dynamical_matrix (q, matrix);
     bvk_eigensystem (matrix, DIM, eigenvalues, eigenvectors);
     for (i = 0; i < DIM; i++)
-      energies[i] = sqrt (fmax (eigenvalues[i], 0)) / sqrt (M) / (2 * PI * 1E12) * THz2meV;
+      energies[i] = sqrt (fmax (eigenvalues[i], 0));
     for (j = 0; j < DIM; j++)
       eigenvector[j] = eigenvectors[mode * DIM + j];
 
@@ -630,13 +501,6 @@ SHARE
 
   // ------------------ FINAL SPEEDS, WITH dispersion-roots-lib --------------------
 
-  // omega^2 [meV^2] per eigenvalue of the force constant matrix [N/m]
-  double
-  bvk_omega2_unit () {
-    double meV = THz2meV / (2 * PI * 1E12);
-    return meV * meV / M;
-  }
-
   // Upper bounds for the search, from |2 Re(x^H Phi y)| <= x^H |Phi| x + y^H |Phi| y for each bond
   // between two atoms, with Phi its force constants and |Phi| their absolute values:
   // omega^2 is at most twice the largest eigenvalue of the sum of |Phi| over the bonds of an atom, and
@@ -646,27 +510,28 @@ SHARE
   dispersion_bounds
   bvk_search_bounds () {
     dispersion_bounds bounds;
-    // The four shells: bonds per atom, bond length squared, force constants
-    double n_bonds[4] = { 3, 6, 3, 2 };
-    double length2[4] = { a_latt * a_latt / 3, a_latt * a_latt, 4 * a_latt * a_latt / 3, c_latt * c_latt / 4 };
-    double K_l[4] = { fabs (K_l1), fabs (K_l2), fabs (K_l3), fabs (K_l4) };
-    double K_t[4] = { fabs (K_t1), fabs (K_t2), fabs (K_t3), fabs (K_t4) };
-
-    double sum_in = 2 * K_t[3], sum_out = 2 * K_l[3];                // sum of |Phi| in the layers and along c
-    double curv_l = 0, curv_t = 0, curv_z = 0;                       // u in the layers
-    double curv_c = n_bonds[3] * length2[3] * fmax (K_l[3], K_t[3]); // u along c
-    for (int shell = 0; shell < 3; shell++) {
-      sum_in += n_bonds[shell] * (K_l[shell] + K_t[shell]) / 2;
-      sum_out += n_bonds[shell] * K_t[shell];
-      double weight = n_bonds[shell] * length2[shell] / 8;
-      curv_l += weight * (3 * K_l[shell] + K_t[shell]);
-      curv_t += weight * (K_l[shell] + 3 * K_t[shell]);
-      curv_z += weight * 4 * K_t[shell];
+    // Sums over the bonds of an atom of type A, which has all four shells
+    double sum_in = 0, sum_out = 0;                        // |Phi| in the layers and along c
+    double curv_l = 0, curv_t = 0, curv_z = 0, curv_c = 0; // |Phi| (u . R)^2, for u in the layers and (curv_c) along c
+    for (int shell = 0; shell < 4; shell++) {
+      double K_l = fabs (bvk_shells[shell].K_l) * bvk_omega2_unit (), K_t = fabs (bvk_shells[shell].K_t) * bvk_omega2_unit ();
+      int n_bonds = bvk_shells[shell].n_bonds;
+      double n_length2 = n_bonds * bvk_shells[shell].length * bvk_shells[shell].length;
+      if (shell == 3) { // along c
+        sum_in += n_bonds * K_t;
+        sum_out += n_bonds * K_l;
+        curv_c = n_length2 * fmax (K_l, K_t);
+      } else {
+        sum_in += n_bonds * (K_l + K_t) / 2;
+        sum_out += n_bonds * K_t;
+        curv_l += n_length2 / 8 * (3 * K_l + K_t);
+        curv_t += n_length2 / 8 * (K_l + 3 * K_t);
+        curv_z += n_length2 / 2 * K_t;
+      }
     }
-    double unit = dyn2N * bvk_omega2_unit ();
-    bounds.omega_max = sqrt (2 * fmax (sum_in, sum_out) * unit);
+    bounds.omega_max = sqrt (2 * fmax (sum_in, sum_out));
     // For u between the two directions the bound lies between theirs
-    bounds.curvature = fmax (fmax (curv_l, curv_t), fmax (curv_z, curv_c)) * unit;
+    bounds.curvature = fmax (fmax (curv_l, curv_t), fmax (curv_z, curv_c));
     return bounds;
   }
 
@@ -681,18 +546,9 @@ SHARE
     coords_get (search->Q, &q[0], &q[1], &q[2]);
     bvk_dynamical_matrix (q, matrix);
 
-    // Phases from the atomic positions instead of the unit cell origins: same eigenvalues, but
-    // the matrix varies least with q
-    cdouble phase[4];
-    for (i = 0; i < 4; i++)
-      phase[i] = complexexp_qdotr (q, &Delta[3 * i]);
-    for (i = 0; i < DIM; i++)
-      for (j = 0; j < DIM; j++)
-        matrix[i * DIM + j] = cmul (cmul (conj (phase[i / 3]), matrix[i * DIM + j]), phase[j / 3]);
-
     if (search->restricted == 0) {
       bvk_eigensystem (matrix, DIM, eigenvalues, eigenvectors);
-      return eigenvalues[mode] * bvk_omega2_unit ();
+      return eigenvalues[mode];
     }
 
     int first_mode = 0, n_modes = mode + 1;
@@ -717,11 +573,11 @@ SHARE
       }
     }
     if (n_modes == 1)
-      return creal (restricted[0]) * bvk_omega2_unit ();
+      return creal (restricted[0]);
     bvk_eigensystem (restricted, n_modes, eigenvalues, unused);
     if (search->restricted == 1)
-      return eigenvalues[0] * bvk_omega2_unit ();
-    return eigenvalues[n_modes - 1] * bvk_omega2_unit ();
+      return eigenvalues[0];
+    return eigenvalues[n_modes - 1];
   }
   #endif
 %}
@@ -770,7 +626,7 @@ INITIALIZE
     printf ("Phonon_BvK_PG: %s: The target is not defined. Using direct beam (Z-axis).\n", NAME_CURRENT_COMP);
     target_z = 1;
   }
-  initialize_omega_q ();
+  bvk_find_bonds ();
   roots_bounds = bvk_search_bounds ();
   verbose = verbose_input;
 %}
@@ -798,7 +654,6 @@ TRACE
   double p_att, p_MC, p_ph1, p_ph2, p_ph3, p_J, p_tot; /* Temporary multipliers */
   cdouble Gn;                                          /* Phonon structure factor */
   cdouble q_dot_e;                                     /* q dot e */
-  double q_dot_r;                                      /* q dot r */
   int i, j, intersect, mode;
   double q[3], q_x, q_y, q_z; /* Scattering vector */
   cdouble eigenvectormode[DIM];
@@ -934,20 +789,12 @@ TRACE
     for (i = 0; i < 4; i++) // Calculate phonon structure factor; loop over atoms in unit cell
     {
       q_dot_e = cplx (0.0, 0.0);
-      q_dot_r = 0;
       for (j = 0; j < 3; j++) // loop over x,y,z
-      {
         q_dot_e = cadd (q_dot_e, rmul (q[j], eigenvectormode[3 * i + j]));
-        // q_dot_r += q[j]*Delta[3*i+j];
-        q_dot_r += q[j] * Delta[3 * i + j]; // full q: matches the unit-cell origin phases in omega_q
-      }
-      if (verbose >= 7) {
-        cdouble contrib = rmul (b_length, cmul (q_dot_e, cexp (cplx (0.0, q_dot_r))));
-        printf ("i = %i , q dot r = %g , q dot e = (%g + i %g) Fn contrib = (%g + i %g)", i, q_dot_r, creal (q_dot_e), cimag (q_dot_e), creal (contrib),
-                cimag (contrib));
-      }
-      /* Gn += b_length * q_dot_e * e^{i q . Delta_i} */
-      Gn = cadd (Gn, rmul (b_length, cmul (q_dot_e, cexp (cplx (0.0, q_dot_r)))));
+      if (verbose >= 7)
+        printf ("i = %i , q dot e = (%g + i %g) ", i, creal (q_dot_e), cimag (q_dot_e));
+      // The phase e^{i q . Delta_i} is already in the eigenvector
+      Gn = cadd (Gn, rmul (b_length, q_dot_e));
     }
     if (verbose >= 7)
       printf ("\n");
