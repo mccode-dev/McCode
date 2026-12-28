@@ -223,6 +223,14 @@ def main():
                     self.reply({'saved': str(instr)})
                 elif url.path == '/api/export':
                     self.write(export_py(text), query, '.py')
+                elif url.path == '/api/open':  # an editor of its own, in a new browser tab
+                    path = full_path(text)
+                    if path.suffix != '.instr':
+                        path = path.with_name(path.name + '.instr')
+                    if not path.parent.is_dir():
+                        raise FileNotFoundError(f'No such folder: {path.parent}')
+                    subprocess.Popen([sys.executable, __file__, str(path)] + ['--nobrowse'] * args.nobrowse, stdin=subprocess.DEVNULL)
+                    self.reply({'opened': str(path)})
                 elif url.path == '/api/ls':  # the folder of a path being chosen
                     p = full_path(text)
                     d = (p if text.endswith(('/', os.sep)) else p.parent).resolve()

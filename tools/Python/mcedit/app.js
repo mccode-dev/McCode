@@ -171,13 +171,18 @@ if (typeof document !== 'undefined') (async () => {
   const ta = $('src'), hl = $('hl'), nav = $('blocks'), info = $('info');
   const init = await (await fetch('api/init')).json();
   const kws = new Set(init.keywords), comps = new Set(Object.keys(init.comps)), compInfo = {};
-  let doc = scan(''), docLen = 0, sel = 0, saved = init.saved, timer;
+  let doc = scan(''), docLen = 0, sel = 0, saved = init.saved, timer, entered = null;
   const fileName = init.name;
 
   $('logo').alt = init.flavour === 'mcxtrace' ? 'McXtrace' : 'McStas';
   $('file').textContent = fileName;
-  $('file').title = init.remote || init.file;
-  $('mcdoc').textContent = init.flavour === 'mcxtrace' ? 'mxdoc' : 'mcdoc';
+  const where = init.remote || init.file;
+  $('file').title = where + '\n(click to copy)';
+  $('file').addEventListener('click', async () => {
+    await navigator.clipboard.writeText(where);
+    $('file').textContent = 'copied';
+    setTimeout(() => { $('file').textContent = fileName; }, 1000);
+  });
   const order = ['local', 'sources', 'optics', 'samples', 'monitors', 'misc', 'contrib', 'union', 'sasmodels', 'astrox', 'obsolete'];
   ta.value = init.text;
 
@@ -215,21 +220,22 @@ if (typeof document !== 'undefined') (async () => {
     el.style.width = hl.scrollWidth + 'px';
   }
 
-  function refresh() {
+  // rescan after a change; typing: from a field, which is then left alone
+  function refresh(typing) {
     post('api/text', ta.value); // what the diagram draws
-    doc = scan(ta.value);
+    const next = scan(ta.value);
     docLen = ta.value.length;
+    // a half-typed value, as an open bracket, can hide components: keep the list until it is complete
+    if (typing && next.blocks.length !== doc.blocks.length) return paint();
+    doc = next;
     sel = Math.min(sel, Math.max(doc.blocks.length - 1, 0));
     paint();
     renderBlocks();
-    renderInfo();
+    if (!typing) renderInfo();
   }
 
-  // rewrite src[s..e) and rescan
-  function edit(s, e, text) {
-    ta.setRangeText(text, s, e);
-    refresh();
-  }
+  // rewrite src[s..e), to be followed by refresh()
+  const edit = (s, e, text) => ta.setRangeText(text, s, e);
 
   // replace an existing clause, insert a missing one at `at`, or drop it when text is empty
   function setClause(cl, at, sep, text) {
@@ -268,6 +274,7 @@ if (typeof document !== 'undefined') (async () => {
   }
 
   async function renderInfo() {
+    entered = null;
     const b = doc.blocks[sel];
     if (!b) { info.innerHTML = ''; return; }
     const type = b.type;
@@ -350,7 +357,7 @@ if (typeof document !== 'undefined') (async () => {
     const nb = doc.blocks, b = nb[sel], g = c => (c && c.group ? c.group.name : '');
     const own = g(b), p = g(nb[sel - 1]), n = g(nb[sel + 1]);
     const want = p && p === n ? p : own && (own === p || own === n) ? own : '';
-    if (want !== own) setClause(b.group, b.groupAt, '\n', want && `GROUP ${want}`);
+    if (want !== own) { setClause(b.group, b.groupAt, '\n', want && `GROUP ${want}`); refresh(); }
   }
 
   // a new component after the last one
@@ -362,6 +369,7 @@ if (typeof document !== 'undefined') (async () => {
     const at = last ? last.start + ta.value.slice(last.start, last.end).trimEnd().length : doc.traceStart;
     sel = bs.length;
     edit(at, at, `\n\nCOMPONENT ${name} = ${type}()\nAT (0, 0, 0) RELATIVE PREVIOUS`);
+    refresh();
     select(sel, true);
     nav.querySelector('.sel').scrollIntoView({ block: 'nearest' });
   }
@@ -544,7 +552,23 @@ if (typeof document !== 'undefined') (async () => {
   bar('belowbar', e => $('right').style.setProperty('--below', within(innerHeight - e.clientY, $('right').clientHeight)));
 
   // component pane
-  info.addEventListener('change', e => e.target.dataset.k && applyField(e.target.dataset.k, e.target));
+  // each key rewrites the code as it was when the field was entered, so half-typed values do no harm
+  info.addEventListener('input', ({ target: el }) => {
+    if (!el.dataset.k) return;
+    clearTimeout(timer);
+    if (!entered || entered.el !== el) entered = { el, text: ta.value, doc: scan(ta.value) };
+    edit(0, ta.value.length, entered.text);
+    doc = entered.doc;
+    applyField(el.dataset.k, el);
+    refresh(true);
+  });
+  info.addEventListener('change', ({ target: el }) => {
+    if (el.dataset.k === '@name' && !el.value.trim()) el.value = doc.blocks[sel].name; // can not be empty
+    if (!entered || doc !== entered.doc) return;
+    edit(0, ta.value.length, entered.text); // left half-typed, which would hide components
+    refresh(true);
+    alert(`Not written to the code, a bracket or quote is missing: ${el.value}`);
+  });
 
   // ---- save / export: the server writes the file ----
   const failed = async r => { alert((await r.json()).error); return false; };
@@ -558,8 +582,9 @@ if (typeof document !== 'undefined') (async () => {
     return r.ok || failed(r);
   }
   let onPath;
-  function choose(title, path, done) {
+  function choose(title, ok, path, done) {
     $('filetitle').textContent = title;
+    $('fileok').textContent = ok;
     $('path').value = path;
     onPath = done;
     $('filedlg').showModal();
@@ -591,12 +616,16 @@ if (typeof document !== 'undefined') (async () => {
   for (const b of document.querySelectorAll('dialog .close')) b.addEventListener('click', () => b.closest('dialog').close());
 
   function saveAs() {
-    choose('Save instrument as', init.file, async path => {
+    choose('Save instrument as', 'Save', init.file, async path => {
       if (!await write('api/save', path, ta.value)) return false;
       location.reload(); // the new file, with the local components of its folder
       return true;
     });
   }
+  $('open').addEventListener('click', () => choose('Open an instrument, or name a new one', 'Open', split(init.file)[0], async path => {
+    const r = await post('api/open', path);
+    return r.ok || failed(r);
+  }));
   async function save() {
     if (init.remote) return saveAs();
     const text = ta.value, r = await post('api/save', text);
@@ -606,7 +635,7 @@ if (typeof document !== 'undefined') (async () => {
   }
   $('save').addEventListener('click', save);
   $('saveas').addEventListener('click', saveAs);
-  $('export').addEventListener('click', () => choose('Export McStasScript as', init.file.replace(/\.instr$/, '') + '.py',
+  $('export').addEventListener('click', () => choose('Export McStasScript as', 'Export', init.file.replace(/\.instr$/, '') + '.py',
     path => write('api/export', path, ta.value)));
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); }
@@ -657,10 +686,17 @@ if (typeof document !== 'undefined') (async () => {
     $('rundlg').showModal();
   });
   const log = t => { $('runlog').textContent = t; $('runlog').hidden = false; $('runlog').scrollTop = $('runlog').scrollHeight; };
+  function results() { // what can be shown now
+    const no = $('run').disabled ? 'Available after the run' : result ? '' : 'Available after a run';
+    const no3d = no || (result.scan ? 'Not available for a scan' : '');
+    $('plot').disabled = no; $('display').disabled = no3d;
+    $('plot').title = no || 'Monitors of this run in a new browser tab';
+    $('display').title = no3d || 'The instrument in 3D with rays and the monitors of this run, in a new browser tab';
+  }
+  results();
   function busy(on) {
     $('run').disabled = on; $('stop').hidden = !on;
-    $('plot').hidden = on || !result;
-    $('display').hidden = on || !result || result.scan; // a scan gives no single dataset
+    results();
     $('runopen').textContent = on ? 'running…' : 'Run…';
   }
   $('rundlg').addEventListener('submit', async e => {
@@ -697,7 +733,7 @@ if (typeof document !== 'undefined') (async () => {
     try {
       const r = await post('api/' + id, JSON.stringify(result));
       if (!r.ok) failed(r);
-    } finally { $(id).disabled = false; }
+    } finally { results(); }
   });
 
   if (init.flavour === 'mcxtrace') $('webgl').textContent = 'mxdisplay-webgl-classic';
