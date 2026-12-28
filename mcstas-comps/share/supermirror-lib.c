@@ -3177,7 +3177,7 @@ int sm_internal_reflections(SimState *state, Supermirror *sm, double ws_target)
 	
 //////Check if ws_target reaches end of sm?
 	int sm_ir_n, m, sm_ir_r;
-	double ws_n_equals_2,ir_w[2];
+	double ws_n_equals_2,ir_w[2] = {0, 0};
 
 	//calculate the weight after maximum possible internal reflection n_max
 	sm_internal_reflection_w(state, n_max, ir_w);
@@ -3467,7 +3467,7 @@ int InitialiseStdSupermirrorFlat(
 			strcpy(abs_name, absorber_material_name);
 		}
 	}
-	to_lower_case(abs_side, &lc);
+	if (to_lower_case(abs_side, &lc) == 0) return 0;
 	if (strcmp(lc,"bothcoated") == 0) {
 		strcpy(top_absorber_material, abs_name); absorber_top_thickness_in_micron = absorber_thickness_in_micron;
 		strcpy(bottom_absorber_material, abs_name); absorber_bottom_thickness_in_micron = absorber_thickness_in_micron;

@@ -1,7 +1,7 @@
 \section{The \texttt{Elliptic\_guide\_gravity} McStas Component}
-Perfect elliptic guide which allows for simulations with gravity.
-The guide mirrors can be divided into segments with individual m-values.
-Parabolic guide components can also be simulated.
+Waviness version received from Artur Glavic, PSI
+
+Elliptic guide with gravity, optional mirror waviness and segmented m-values.
 
 \subsection*{Identification}
 \begin{itemize}
@@ -13,9 +13,11 @@ Parabolic guide components can also be simulated.
 \subsection*{Description}
 The Elliptic\_guide\_gravity component models a true elliptic guide, with separate ellipses in the vertical (top/bottom) and horizontal (left/right) directions, allowing gravity to be simulated.
 
-The guide is centered along the z-axis, with entry and exit planes parallel to the xy-plane. The guide entry is at z=0 (in line with other guide components). By default, the ellipses are defined by specifying their focal points as distances from the guide entry (linxw, loutxw, linyh, loutyh). In addition, it is possible to directly define the ellipse through the parameter set: majorAxisxw, minorAxisxw, majorAxisyh, minorAxisyh, together with majorAxisoffsetxw and majorAxisoffsetyh, where the offset parameters place the ellipse centers respectively. Further, it is possible to approximate the ellipses through parabolas, or as half ellipses.
+The guide is centered along the z-axis, with entry and exit planes parallel to the xy-plane. The guide entry is at z=0 (in line with other guide components). By default, the ellipses are defined by specifying their focal points as distances from the guide entry (linxw, loutxw, linyh, loutyh). In addition, it is possible to directly define the ellipse through the parameter set: majorAxisxw, minorAxisxw, majorAxisyh, minorAxisyh, together with majorAxisoffsetxw and majorAxisoffsetyh, where the offset parameters place the ellipse centers respectively. A parabolic guide is approximated by placing one focal point far away.
 
-m-values for the guides may be specified independently for each of the four walls, as a scalar value for the entire wall, or as a vector distributing the m-values evenly (seglength left unset) or according to the vector seglength.
+m-values for the guides may be specified independently for each of the four walls, as a scalar value for the entire wall, or as a vector distributing the m-values evenly (seglength left unset) or according to the vector seglength. A wall without an m-value vector uses its scalar m-value.
+
+Waviness: at each reflection the normal of the ideal ellipse is tilted by two Gaussian random angles, along the guide (wavy\_z\_*) and transverse to it (wavy\_xy\_*), given as FWHM like in Guide\_wavy. Tilts that would send the neutron into the back of the facet or into the wall are redrawn, at most 100 times before the neutron is absorbed. All wavy\_* zero gives the ideal guide.
 
 \textbf{Example 1, Elliptical definition using focal points:}
 
@@ -27,17 +29,7 @@ R0=0.99,Qc=0.0219,alpha=6.07,m=1.0,W=0.003
 
 )
 
-\textbf{Example 2: Half elliptical definition:}
-
-Elliptic\_guide\_gravity( l=50, linxw=5,linyh=5,loutxw=10,loutyh=10, xwidth=0.1,yheight=0.1,
-
-\begin{verbatim}
-R0=0.99,Qc=0.0219,alpha=6.07,m=1.0,W=0.003,
-\end{verbatim}
-
-option = "halfEllipse", dimensionsAt = "entrance" )
-
-\textbf{Example 3: Parabolic approximation:}
+\textbf{Example 2: Parabolic approximation:}
 
 Elliptic\_guide\_gravity( l=50, linxw=5,linyh=5,loutxw=1e6,loutyh=1e6, // values larger than 1e8 may cause erroneous results xwidth=0.1,yheight=0.1,
 
@@ -47,7 +39,7 @@ R0 = 0.99,Qc=0.0219,alpha=6.07,m=1.0,W=0.003,
 
 dimensionsAt = "exit" )
 
-\textbf{Example 4: Elliptical definition with varying m-values:}
+\textbf{Example 3: Elliptical definition with varying m-values:}
 
 Elliptic\_guide\_gravity( l=50, linxw=5,linyh=5,loutxw=10,loutyh=10, xwidth=0.1,yheight=0.1,
 
@@ -55,9 +47,13 @@ Elliptic\_guide\_gravity( l=50, linxw=5,linyh=5,loutxw=10,loutyh=10, xwidth=0.1,
 R0 = 0.99,Qc=0.0219,alpha=6.07,m=1.0,W=0.003,
 \end{verbatim}
 
-mvaluesright=marray,mvaluesleft=marray,mvaluestop=marray,mvaluesbottom=marray )
+nSegments=50, mvaluesright=marray,mvaluesleft=marray,mvaluestop=marray,mvaluesbottom=marray )
 
-where marray is initialized as for(iter=0; iter \textless{} 50; iter++)\{ marray[iter] = 2; \} And Declared as double mValues[50]; If you are using the array-based coating-specification, you **must** give nSegments a compatible value.
+where marray is declared as double marray[50] and filled in INITIALIZE. With m-value vectors, nSegments must be given as their length.
+
+\textbf{Example 4: Wavy mirrors:}
+
+Elliptic\_guide\_gravity( l=50, linxw=5,linyh=5,loutxw=10,loutyh=10, xwidth=0.05,yheight=0.05,m=3, wavy\_z\_left=0.01,wavy\_z\_right=0.01,wavy\_z\_top=0.01,wavy\_z\_bottom=0.01 )
 
 \subsection*{Input parameters}
 Parameters in \textbf{boldface} are required; the others are optional.
@@ -80,8 +76,8 @@ majorAxisyh & m & Direct definition of the guide geometry, will ignore linxw, lo
 minorAxisyh & m & Direct definition of the guide geometry, will ignore linxw, loutxw, linyh, and loutyh if this is nonzero. Length of the axis perpendicular to z for the vertical ellipse. & 0 \\
 majorAxisoffsetxw & m & Direct definition of the guide geometry, distance between the center of the horizontal ellipse and the guide entrance. & 0 \\
 majorAxisoffsetyh & m & Direct definition of the guide geometry, distance between the center of the vertical ellipse and the guide entrance. & 0 \\
-dimensionsAt & string & Define whether xwidth and yheight sets the size of the opening, minor axis or the end of the guide. & "entrance" \\
-option & string & Options are 'ellipse' and 'halfEllipse'. Ellipse is defined by both the focal points, while halfEllipse locked the center of the ellipse either the entrance or exit of the guide, and use the focal point of the other end to define the ellipse & "ellipse" \\
+dimensionsAt & string & Where xwidth and yheight apply: 'entrance', 'mid' (minor axis) or 'exit' & "entrance" \\
+option & string & Only 'ellipse' is supported, the ellipse is defined by both focal points & "ellipse" \\
 R0 & 1 & Low-angle reflectivity & 0.99 \\
 Qc & \AA{}$^{-1}$ & Critical scattering vector & 0.0218 \\
 alpha & \AA{} & Slope of reflectivity & 6.07 \\
@@ -95,15 +91,23 @@ alphatop & \AA{} & Slope of reflectivity for top horizontal mirror, overwrites a
 mtop & 1 & m-value of material for top horizontal mirror, overwrites m & -1 \\
 alphabottom & \AA{} & Slope of reflectivity for bottom horizontal mirror & -1 \\
 mbottom & 1 & m-value of material for bottom horizontal mirror & -1 \\
-verbose & bool & Give extra information about calculations & "on" \\
-enableGravity & m & Flag to select propagation with gravity. & 1.0 \\
+verbose & string & 'on' gives extra information about calculations & "on" \\
+enableGravity & 1 & Gravity scale factor, 0 disables gravity & 1.0 \\
 curvature & m & Simulate horizontal radius of curvature by centripetal force added to the gravity. Note: Does not curve the guide in mcdisplay but "curves the neutron". Has opposite sign definition of Guide\_curved. & 0 \\
-nSegments & m & Must be used to specify number of guide segments, i.e. when giving inputs mvaluesright ... etc. & -1 \\
+nSegments & 1 & Number of guide segments, required with mvaluesright etc. & -1 \\
 mvaluesright & pointer & Pointer to array of m-values, right mirror & NULL \\
 mvaluesleft & pointer & - same, left mirror & NULL \\
 mvaluestop & pointer & - same, top mirror & NULL \\
 mvaluesbottom & pointer & - same, bottom mirror & NULL \\
 seglength & pointer & Pointer to array of segment lengths for discrete mirror description & NULL \\
+wavy\_z\_right & deg & Waviness FWHM along the guide, right mirror & 0 \\
+wavy\_xy\_right & deg & Waviness FWHM transverse to the guide, right mirror & 0 \\
+wavy\_z\_left & deg & - same, left mirror & 0 \\
+wavy\_xy\_left & deg & - same, left mirror & 0 \\
+wavy\_z\_top & deg & - same, top mirror & 0 \\
+wavy\_xy\_top & deg & - same, top mirror & 0 \\
+wavy\_z\_bottom & deg & - same, bottom mirror & 0 \\
+wavy\_xy\_bottom & deg & - same, bottom mirror & 0 \\
 \bottomrule
 \end{longtable}
 

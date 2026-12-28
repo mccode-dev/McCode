@@ -320,7 +320,7 @@ SHARE
     int ret = 0;
     int found = 0;
     char* OUTFILE;
-    char* inpath;
+    char inpath[1024];
 
     // get filename extension
     char* ext = strrchr (infile, '.');
@@ -335,23 +335,13 @@ SHARE
       return infile;
 
     OUTFILE = malloc (1024);
-    if (!OUTFILE) {
-      free (OUTFILE);
+    if (!OUTFILE)
       return infile;
-    }
-    inpath = malloc (1024);
-    if (!inpath) {
-      free (OUTFILE);
-      free (inpath);
-      return infile;
-    }
 
     // get input file path from read-table:Open_File
     FILE* f_infile = Open_File (infile, "r", inpath);
     if (!f_infile) {
       free (OUTFILE);
-      free (inpath);
-      free (f_infile);
       return infile;
     }
     fclose (f_infile);
@@ -367,7 +357,7 @@ SHARE
     }
     if (!found) {
       // try with cif2hkl command from the system PATH
-      snprintf (cmd, 1024, "%s -o %s %s %s", "cif2hkl", OUTFILE, options, infile);
+      snprintf (cmd, 1024, "%s -o %s %s %s", "cif2hkl", OUTFILE, options, inpath);
       ret = system (cmd);
       if (ret != -1 && ret != 127)
         found = 1;
@@ -1070,11 +1060,11 @@ INITIALIZE
 %}
 TRACE
 %{
-  double t0, t1, t2, t3, v, v1, l_full, l, l_1, dt, alpha0, alpha, theta, my_s, my_s_n, sg;
+  double t0, t1, t2, t3, v, v1, l_full, l, l_1, dt, alpha0, alpha = 0, theta, my_s, my_s_n, sg;
   double solid_angle;
   double neutrontype = 0;
   double ntype = 0;
-  double arg, tmp_vx, tmp_vy, tmp_vz, vout_x, vout_y, vout_z, nx, ny, nz, pmul = 1;
+  double arg, tmp_vx = 0, tmp_vy = 0, tmp_vz = 0, vout_x, vout_y, vout_z, nx, ny, nz, pmul = 1;
   int line;
   char intersect = 0;
   char intersecti = 0;

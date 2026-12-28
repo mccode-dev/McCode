@@ -57,8 +57,12 @@ If you cannot test a platform, say so explicitly rather than assuming it works.
    A requested code-generator or grammar change also adds a record in
    `docs/GRAMMAR/ADR-records` (copy `template.md`) and, where keywords or syntax
    change, updates `docs/GRAMMAR/Instrument` / `docs/GRAMMAR/Component`.
-2. **Minimal, targeted changes.** No new flags, options, abstraction layers or
-   refactors beyond what the task needs. Prefer the simplest direct fix.
+   Every ADR also checks the impact on `mccode-dev/mccode-antlr`: at minimum open
+   an issue there and link it from the ADR (a PR is welcome), or state in the ADR
+   that mccode-antlr is not affected.
+2. **Minimal, targeted changes: DRY, KISS, YAGNI.** Reuse existing code, prefer
+   the simplest direct fix, and add no flags, options, abstraction layers or
+   refactors beyond what the task needs.
 3. **Propose, then apply.** For non-trivial edits, describe the change and wait for
    confirmation unless told to edit in place. Once told to fix something, just fix
    it — no preamble.
@@ -69,15 +73,12 @@ If you cannot test a platform, say so explicitly rather than assuming it works.
    simulation results (RNG use, physics, precision, ordering) must be called out.
 6. **Do not add dependencies** without discussion — the stack is packaged on
    conda-forge for three OSes.
-7. **Follow DRY, KISS and YAGNI.** Reuse existing code instead of duplicating it,
-   keep solutions simple, and do not build for needs that do not exist yet.
-8. **Do not commit anything without explicit go-ahead.** This includes commit
-   messages, changelog entries, comments, help items and docstrings.
-9. **Keep commit messages, changelog entries, comments, help items and docstrings
+7. **Do not commit anything without explicit go-ahead.**
+8. **Keep commit messages, changelog entries, comments, help items and docstrings
    simple, concise and readable.**
-10. **Exit on error with `exit(-1)`.** Not `exit(1)`, `exit(0)` or
-    `exit(fprintf(...))`. Existing code is not fully converted yet; use it in new
-    and touched code.
+9. **Exit on error with `exit(-1)`.** Not `exit(1)`, `exit(0)` or
+   `exit(fprintf(...))`. Existing code is not fully converted yet; use it in new
+   and touched code.
 
 ---
 
@@ -136,14 +137,6 @@ MSVC does not implement C99 `_Complex` arithmetic. Use the McCode complex wrappe
   `open(newunit=…, iostat=…, iomsg=…)`.
 - Validate inputs before opening files.
 
-### Windows / macOS environment
-- On ARM64 Windows, prefer `PROCESSOR_ARCHITEW6432` over `PROCESSOR_ARCHITECTURE`
-  for architecture detection (emulated shells report `AMD64`).
-- The VS installer ignores standard proxy environment variables (uses WinHTTP).
-- macOS app bundles that contain only scripts need `LSRequiresNativeExecution` in
-  `Info.plist` to avoid spurious Rosetta prompts; micromamba resolves the correct
-  conda platform at runtime.
-
 ---
 
 ## 6. MPI, RNG and reproducibility
@@ -153,8 +146,6 @@ MSVC does not implement C99 `_Complex` arithmetic. Use the McCode complex wrappe
   on the number of ranks** even with a fixed seed. When comparing runs or
   platforms, keep `-n`, `--seed` **and** `-np` identical before suspecting
   compiler/FMA differences.
-- Any proposal to change seeding (e.g. per-particle seeding, counter-based RNGs)
-  is a numerical-behaviour change — flag it.
 
 ---
 
@@ -177,7 +168,6 @@ MSVC does not implement C99 `_Complex` arithmetic. Use the McCode complex wrappe
   included: under nvc it is not a macro but an external symbol, and the link fails
   with `undefined reference to 'isfinite'`. Test with `isnan()` and `isinf()`
   instead, e.g. `if (isnan(x) || isinf(x))`; these build under nvc.
-  If a reviewer or tool suggests `isfinite`, use this equivalent.
 
 ---
 
@@ -236,6 +226,12 @@ MSVC does not implement C99 `_Complex` arithmetic. Use the McCode complex wrappe
   add the package, or state that it is left out on purpose.
 - Windows compilers come from VS Build Tools (VS2022, toolsets v142/v143) for
   conda-forge compatibility.
+- On ARM64 Windows, prefer `PROCESSOR_ARCHITEW6432` over `PROCESSOR_ARCHITECTURE`
+  for architecture detection (emulated shells report `AMD64`).
+- The VS installer ignores standard proxy environment variables (uses WinHTTP).
+- macOS app bundles that contain only scripts need `LSRequiresNativeExecution` in
+  `Info.plist` to avoid spurious Rosetta prompts; micromamba resolves the correct
+  conda platform at runtime.
 - CI runs on Linux, macOS and Windows — a change is not done until it is green on
   all three.
 - Guard against **silent CI failures**: verify downloads (e.g. check the file type
