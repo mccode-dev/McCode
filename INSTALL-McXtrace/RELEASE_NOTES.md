@@ -1,76 +1,65 @@
-Changes in McStas/McXtrace 3.11.2
+Changes in McStas/McXtrace 3.11.3
 
 ## Highlights
 
-* **Physics and unit fixes**: `focus_aw`/`focus_ah` are now converted from degrees to radians in `Magnon_bcc`, `Sans_spheres`, `Phonon_BvK_PG` and all `SasView_*` components (and in McXtrace `Fluorescence`, `FluoPowder`, `FluoCrystal`, `Saxs_spheres` and `SasView_*`). `Magnon_bcc` weights were 629.6 times too large, `Single_magnetic_crystal` could not reach most reflections, and `KDSource` weights from `MCPL_output` files with `weight_mode=1` were about 1e8 too high. *Note: results for these components change, some substantially.* By @henrikjacobsenfys, @ebknudsen and @willend.
-* **Polarizing mirrors in Union**: the new `Pol_mirror_surface` brings the `Pol_mirror` spin-dependent reflection model to Union surface stacks, and Union now carries the neutron spin through magnetic fields and absorption logging. A new `Polarizing_mirror` Union demo shows a coated iron blade splitting an unpolarized beam into two polarized beams. By @mads-bertelsen-agentic.
-* **Spin precession under gravity**: in magnetic fields, the spin now precesses along the gravity parabola, also on backpropagation. Fields are registered once in `INITIALIZE` and pushed by id onto a small stack carried by each neutron, so tracing allocates nothing, and `Pol_tabled_field` uses the shared stack. Rays that never reach a plane under gravity are now absorbed instead of left alive off the plane. *Note: results with gravity and magnetic fields can change.* The field still only turns the spin: the Stern-Gerlach force of a field gradient on the trajectory is not included yet (#3307). By @willend.
-* **Static analysis across the code base**: a five-part sweep with `clang --analyze` fixed leaks, unchecked allocations, uninitialised values, out-of-bounds reads and a use-after-free in the runtime, the Union framework and the McStas and McXtrace libraries. The linter now runs in CI on changed instruments and nightly on all of them, with summary tables. By @willend and @henrikjacobsenfys.
-* **Union particle refactor**: Union processes, surfaces, loggers and conditionals now work on a shared particle state, with less copying during transport. A new `safe_mode=1` on `Union_master` stops a run when a process breaks the callback contract. Union memory is now freed properly, long name lists no longer overflow fixed buffers (fixes #2788), and overlap and containment tests are corrected for cones, boxes, cylinders and meshes (fixes #3216). By @mads-bertelsen-agentic, @henrikjacobsenfys, @lomholy-agentic and @willend.
-* **Compiler errors point at your source again**: the generated C carries `#line` directives once more, also across `%include`, so compiler messages and debuggers show the `.comp`, `.instr` or library line. `--info` and the `.sim` header report whether a binary was built with MPI, OpenACC and NeXus. By @willend.
-* **Faster user variables**: components access `USERVARS` by offset instead of by name, without string comparisons per ray, also on GPUs. `Source_adapt`, `Res_monitor`, `TOFRes_monitor`, `Rotator`/`Derotator` and `Monochromator_curved` use it. By @willend.
-* **Renames and removals**: `geometry-mesh-lib` is renamed `mccode-mesh-lib`, with the `gmesh` prefix now `mccode_mesh`, to avoid a clash with gmsh (#3293). The unused OpenCL support, `r-interoff-lib` and the nlib `intersection` helper are removed. By @willend.
-
-* **3.11.1 replaced by 3.11.2**: in 3.11.1, every instrument using `Union_master` failed to compile, because it still called `PROP_MAGNET` with one argument after the change to four. 3.11.2 fixes this. By @willend.
+* **SasView samples give absolute intensities**: the `SasView_*` components now scatter in absolute units, as sasmodels does: no extra 1/(4π), and I(q) normalised by the particle volume (the generator had written a volume of 1 for every model). The `poly_gauss_coil`, `teubner_strey`, `polymer_excl_volume` and `fcc_paracrystal` kernels are also fixed, and one generator now serves both McStas and McXtrace. *Note: results for all SasView components change, by the factor 4π/V and more for the fixed kernels.* By @MilanKlausz and @willend.
+* **Every final speed found in dispersion samples**: `Phonon_simple`, `Magnon_bcc` and the Union `PhononSimple_process` now use a new `dispersion-roots-lib` that finds every root of the dispersion relation. The old search lost both roots when two fell close together (fixes #3259). *Note: results can change.* By @henrikjacobsenfys.
+* **Guide and source fixes**: neutrons no longer slip through the inner wall of `Guide_curved` or the walls of `Pol_bender` at large radius, `Elliptic_guide_gravity` finds the first wall hit, and `SNS_source` reads its time table without an off-by-one and column shift. *Note: results for these components change.* By @willend.
+* **Magnetic form factor in `Single_magnetic_crystal`**: the magnetic moment now includes the orbital moment (gS·S + gL·L; with gL = 0, S holds the total J and gS is the Landé g). The new `formfactor=1` option applies the Brown magnetic form factor from the atom file's j0/j2 coefficients. It is off by default. *Note: results for atom files with a non-zero orbital moment change.* By @ebknudsen.
+* **New ESTIA components**: `Pol_spiral_mirror`, a polarising supermirror bent as a logarithmic spiral, and `Slit_scanning`, a slit whose opening moves with time, both from the ESS ESTIA instrument model, with test instruments. `Elliptic_guide_gravity` gets per-wall mirror waviness, received from Artur Glavic (PSI). By @willend.
+* **Smoother `mcgui` and `mcrun`**: `mcgui` gets a usable dark mode (with a `--palette=dark|light` switch), context lists of component parameters and `RELATIVE` targets in the editor, and no longer crashes under PyQt6 on a "q" key. `mcrun` gains `--format=Mantid` (McStas), `--mpi=auto` with MPICH, and creates missing parent directories for `-d`. By @willend.
 
 ## What's Changed
 
 ### Common to McStas and McXtrace
 
-#### Runtime and code generator
-* `#line` directives restored in the generated C, also across `%include`, and MPI, OpenACC and NeXus build flags reported by `--info` and in the `.sim` header, with a design note, by @willend in #3284
-* `USERVARS` accessed by offset with `particle_uservar_offset()` and the `PARTICLE_USERVAR` macros, also on GPUs, with a design note and an updated `Unittest_USERVARS_TYPES`, by @willend in #3273 (from #3257)
-* `SPLIT` branch end points drawn in the right frame in `mcdisplay`, by @willend in #3283
-* `clang --analyze` fixes in the runtime and common libraries (`mccode-r`, `read_table-lib`, `interpolation-lib`, `adapt_tree-lib`, `monitor_nd-lib`; #3247, #3286, #3294), the McXtrace libraries (`box_intersect` on grazing rays, `perfect_crystals-lib`, `reflectivity-lib`; #3251) and the McStas libraries (`cov-lib`, `ess_source-lib`, `polyhedron`, `supermirror-lib`, `eigen`; #3250), by @willend
-* `geometry-mesh-lib` renamed `mccode-mesh-lib` and its `gmesh` prefix `mccode_mesh`, by @willend in #3297 (fixes #3293)
-* Unused OpenCL support (#3276), `r-interoff-lib` and the nlib `intersection` helper (#3278) removed, by @willend
-* New library tests `Test_lib_mcvine_lib` (#3277) and `Test_lib_eigen` (#3279), and READMEs for the `mcvine_union_lib` and `union_ncrystal` tests (#3280), by @willend
+#### GUI and running simulations
+* `mcgui`/`mxgui`: readable editor and input fields (#3323) and lighter log and label colours (#3355) in dark mode, and a `--palette=dark|light` switch for desktops whose theme Qt cannot pick up (#3370), by @willend
+* `mcgui`/`mxgui`: the editor lists a component's parameters after `(` or `,`, and earlier instances, `PREVIOUS` and `ABSOLUTE` after `RELATIVE`. The keyword list is completed from the grammar, and the Ctrl-Q check no longer crashes under PyQt6. By @willend in #3324
+* `mcrun`: `--format=Mantid` as shorthand for `--format=NeXus --IDF`, shown as (Mantid) in `mcgui` (McStas only), and more detailed HDF5 messages (#3325); `--mpi=auto` works with MPICH (#3353); `-d` creates missing parent directories (#3351), by @willend
+* `mctest` retries an MPI test once when `mpirun` fails to start (an occasional OpenMPI 5 problem), and OpenMPI is pinned to version 5 in the conda environments, by @willend in #2786
 
-#### Polarisation and gravity
-* Spin precession along the gravity parabola, reversed on backpropagation, with a fixed field transform. The field stack uses a static registry (`mcmagnet_register` in `INITIALIZE`, push by id), with up to 8 fields packed into each neutron, and errors stop the run, also on GPUs. `Pol_tabled_field` pushes onto the stack instead of its own stepper, and `Pol_Bfield` and `Foil_flipper_magnet` are updated. Dead magnet-stack code is removed, the McStas manual's field-stack section is updated, and `Test_lib_pol_lib` checks the precession. `Union_master` calls `PROP_MAGNET` with the four arguments it now takes, fixing the compile failure of all Union instruments in 3.11.1, in #3317. Not yet supported: the Stern-Gerlach force, which would deflect the trajectory in a field gradient depending on the spin (#3307). By @willend in #3253
-* `PROP_X0`/`PROP_Y0`/`PROP_Z0` with gravity absorb a neutron that never reaches the plane, and `PROP_GRAV_DT` absorbs NaN/Inf weights like `PROP_DT`, with a new `Test_lib_mcstas_r`. The interpolator's k-d tree lookup is CPU only, so pol-lib instruments run on GPUs. By @willend in #3253
+#### Visualisation
+* `Text` gets an optional colour setting (empty by default, so the viewer picks the colour as before), by @willend in #3373
 
-#### Union
-* Union particle refactor: callbacks work on a shared particle state with transport snapshots, loggers and conditionals get a `const` particle, and `Union_master` `safe_mode=1` stops on contract violations. New `Test_union_particle` and library smoke tests, by @mads-bertelsen-agentic in #3095, with its test logs limited (#3305)
-* Union memory: `clang --analyze` fixes including a use-after-free and a broken bounding-sphere check (#3248), what `Union_master`, `union-lib` and the 3D loggers allocate is freed (#3265, by @henrikjacobsenfys, fixes #3264), material process arrays freed only after the history file is written (#3256), and name lists no longer overflow fixed buffers (#3166, fixes #2788), by @willend
-* Union geometry: the cone-box overlap test uses a correct bounding sphere (#3298) and cylinder containment no longer leaks (#3299), by @mads-bertelsen-agentic. No volume counts as completely within a mesh parent, since a mesh may be non-convex, and a cylinder parent with a mesh child is handled, with new `Test_lib_union_lib` checks, by @lomholy-agentic in #3306 (fixes #3216)
+#### Code generator
+* `GROUP` boundaries are correct after `REMOVABLE` components are dropped, with a design note and new `Test_GROUP` instruments, by @mads-bertelsen-agentic in #3335
 
-#### Visualisation and GUI
-* `mcdisplay-webgl(-classic)`: the space bar pauses or continues the tour (#3304), and in `mcdisplay-webgl-classic` setting the surface opacity to 0 turns Lines on (#3310), by @willend
+#### SasView samples
+* Absolute intensities as in sasmodels: no 1/(4π) in the scattered weight, and I(q) normalised by the volume from the model's parameter table. The `%Test` values of the SasView examples are scaled by 4π/V. By @MilanKlausz in #3341 (fixes #3338)
+* `SasView_poly_gauss_coil` divides by z² as in sasmodels, by @MilanKlausz in #3342 (fixes #3339)
+* `teubner_strey`, `polymer_excl_volume` (I(q) was 0 at large q·Rg) and `fcc_paracrystal` kernels fixed, by @MilanKlausz in #3346 (fixes #3345)
+* One generator, `sasmodels2mccode.py`, for McStas and McXtrace, writing the components to `<flavour>-comps/sasmodels/`, by @willend in #3343
 
-#### Testing (`mctest`)
-* `mctest` adds monitor data only to a finished display (#3245, fixes #3244), reports lint results once per instrument with warning counts (#3246, #3296), reports instruments skipped by `--skipnontest` as "SKIPPED - NO %Test" (#3292), and writes a `summary.txt` per result folder, linked from `mcviewtest` (#3303). `mcviewtest` has no double slash in plot links (#3289), by @willend
+#### Runtime and libraries
+* Linter warnings fixed in the shared libraries (`union-lib`, `mccode-mesh-lib`, `read_table-lib`, `monitor_nd-lib`, NeXus MPI output) and components, without changes to results (#3334, #3352), by @willend
+* Library tests run 1000 rays instead of 10, so they also pass with MPI, by @willend in #3336
 
 #### Installation, platforms and packaging
-* For contributors: the clang linter runs on changed instruments in basic tests and on all instruments in a nightly job, with summary tables (#3246, #3252, #3255, #3288, #3291, #3294); older CI runs of a pull request are cancelled on a new push (#3281); a simpler PR template, with a full CI run on runtime changes (#3274); `AGENTS.md` rules for `Test_lib` instruments, the clang formatter and `isnan`/`isinf` instead of `isfinite`, which NVIDIA builds cannot link (#3274, #3282, #3311); the v3.10.5 install docs (#3242), and the release docs and install docs for v3.11.1 (#3312, #3316), by @willend
+* `mcdisplay-webgl`: Vite updated to 6.4.6 (security alert; Vite only builds the static viewer), by @willend in #3374
+* Tool documentation: `mcgui --palette`, a new `mcmeshreduce`/`mxmeshreduce` page, the `--trace` levels of the pyqtgraph and Mantid displays, the `mcrun --showcfg` values and `mctest --ncount 0`, by @willend in #3371
+* For contributors: `AGENTS.md` asks every design note to check its impact on `mccode-antlr` (#3340), the nightly sites retry their deployment once (#3348), the ESS nightly survives failed reference runs (#3368), and the v3.11.2 install docs (#3320), by @willend
 
 ### McStas only
 
-#### Union
-* New `Pol_mirror_surface` for Union surface stacks, using the `Pol_mirror` model with a polarization axis set on the owning geometry. Union keeps the spin through magnetic-field precession and absorption logging. New `Polarizing_mirror` demo and `Test_Pol_mirror_surface`, shared per-channel reflectivity lookup in `ref-lib` (fixing spin-down-only table loading), and clearer `Pol_mirror` docs. By @mads-bertelsen-agentic in #3260
-
 #### Samples
-* `focus_aw`/`focus_ah` converted from degrees to radians in `Magnon_bcc`, `Sans_spheres`, `Phonon_BvK_PG` and the `SasView_*` components and their generator, with an updated `Test_Magnon_bcc_2D` target, by @henrikjacobsenfys in #3267 (fixes #3266). *Results change.*
-* `Magnon_bcc`: no `K2V` in the Jacobian of the delta function, which made every weight 629.6 times too large; the two examples' test targets are rescaled, by @henrikjacobsenfys in #3269. *Results change.*
-* `Single_magnetic_crystal`: the reflection list is sorted by τ, so reflections the search skipped are reached (*results change*), the unit cell is checked, memory leaks and error codes are fixed, and the atom file format is documented, by @ebknudsen in #3106
-* `IncoherentPhonon_process` checks its file opens and cache reads (#3285), and `Texture_process` writes its rejection statistics only when it opens (#3271, by @henrikjacobsenfys), by @willend
+* `Phonon_simple`, `Magnon_bcc` and Union `PhononSimple_process` find every final speed with the new `dispersion-roots-lib`, with a `Test_lib_dispersion_roots_lib` instrument, by @henrikjacobsenfys in #3263 (fixes #3259)
+* `PowderN` finds a CIF file in the data folder again, by @willend in #3357
+* `Single_magnetic_crystal`: moment gS·S + gL·L (with gL = 0 for a total J with Landé g), new `formfactor` parameter (default 0) to apply the Brown form factor from j0/j2 coefficients, with the j2 term scaled by s² and no NaN for non-magnetic atoms, clearer atom-file docs, and a fixed coefficient in the example La2CuO4 file, with a form-factor `%Test` in `Test_single_magnetic_crystal`, by @ebknudsen in #3359
 
-#### Sources
-* `KDSource`: weights scaled by `initial_ray_count`, as in `MCPL_input`, so files from `MCPL_output` with `weight_mode=1` give the right intensity (*results change*), and the bandwidth file follows the MCPL file under MPI, also on Windows, by @willend in #3300
-* `ESS_butterfly`: in TBL mode each cold wing is weighted for half the sampling, and the collimated brilliance monitors of the MCPL and `Guide_curved` tests are mirrored for sectors N and S, by @willend in #3301
-* `Source_gen` sets `rf` for angular focusing (#3287), and `Source_gen4` gets a `target_index` (#3261), by @willend
-* `Source_adapt` runs on GPUs, and the `Test_Source_adapt` reference value is updated, by @willend in #3258, #3272
-
-#### Other components and examples
-* `Guide_curved` resets wall-hit times on each pass, and `ESS_butterfly_MCPL_test` smears around the neutron direction (*results change when `thres` is set*), by @willend in #3295
-* `mcvine-lib`: `clang --analyze` fixes, by @willend in #3249
-* `PSI_ICON`: geometry and focusing adapted, with a variable aperture, by @willend in #3261, #3262
-* `Tools_ONION` and `TOF_Reflectometer` display again, by @willend in #3258
-* `SANSNanodiscsWithTags` and the other nanodisc models call the real Bessel J0 on GPUs (CPU results unchanged), by @willend in #3305
+#### Optics and sources
+* `Guide_curved`: neutrons no longer slip through the inner wall, by @willend in #3328
+* `Pol_bender`: no wall leaks at large radius, by @willend in #3329
+* `Elliptic_guide_gravity`: the first wall hit is found and the wall chosen at the hit (#3331), and per-wall mirror waviness (from Artur Glavic, PSI; unchanged results with all `wavy_*` zero), with walls without an m-value array using their scalar m (#3337), by @willend
+* `Test_Guides_Curved` bends all four guides the same way, by @willend in #3330
+* New `Pol_spiral_mirror` and `Slit_scanning` from the ESS ESTIA model (revised from components by Matsinos, Glavic and Stahn), with test instruments, by @willend in #3344. Back-face reflections of `Pol_spiral_mirror` leave through the front coating with the right absorption and spin dependence (#3347)
+* `SNS_source`: off-by-one and column shift fixed when loading the time table, and an error if the file has no time data, by @willend in #3362
+* `Monochromator_bent(_complex)`: negative mosaicity is rejected, and `radius_x=0` is treated as 10000 m with a warning, by @willend in #3369
+* Linter fixes with small robustness changes in `ISIS_moderator`, `ViewModISIS`, `SNS_source`, `FermiChopper`, `Collimator_radial`, `Filter_gen` (#3360, #3365), `Brilliance_monitor` (peak index started at -1), `Pol_Bfield_stop`, `Pol_guide_vmirror`, `Monochromator_bent`, `Vertical_Bender` (#3364), `StatisticalChopper_Monitor` (#3365), `PSD_Detector` (#3356), `PowderN` and `templateTAS` (#3357), by @willend
 
 ### McXtrace only
-* `focus_aw`/`focus_ah` converted from degrees to radians in `Fluorescence`, `FluoPowder`, `FluoCrystal`, `Saxs_spheres` and the `SasView_*` components, by @henrikjacobsenfys in #3267. *Results change.*
-* `SOLEIL`: DIFFABS and SIXS swapped in the beamline sequence, by @farhi in #3243
+* `Source_div` uses `fabs` for the gaussian radial divergence (*results change for `gauss_a=1` with `focus_ar`*), and `Source_gaussian`, `Source_pt` and `Wiggler` get linter fixes, by @willend in #3356
+* `PowderN` linter fixes and memory handling (#3357), `PSD_monitor_coh` and the AstroX optics (#3363), by @willend
 
-**Full Changelog**: https://github.com/mccode-dev/McCode/compare/v3.10.5...v3.11.2
+**Full Changelog**: https://github.com/mccode-dev/McCode/compare/v3.11.2...v3.11.3
 

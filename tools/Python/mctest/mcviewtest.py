@@ -98,6 +98,7 @@ def run_normal_mode(testdir, reflabel, nodiff=False, diffmax=300, diffall=True, 
     coplotter = mcplot_prefix.replace('plot', '') + "coplot-html"        # "mccoplot-html"
 
     def get_col_header(label, meta, ref=""):
+        meta = meta or {}
         summary = ""
         sfile = join(testdir, label, "summary.txt")
         if os.path.exists(sfile):
@@ -116,8 +117,8 @@ def run_normal_mode(testdir, reflabel, nodiff=False, diffmax=300, diffall=True, 
 
     def get_header_lst(meta):
         ''' composes an easily-templatable list fom a "_meta" test header object '''
+        lst = []
         if meta is not None:
-            lst = []
             lst.append(meta["ncount"])
             lst.append(meta["date"])
             lst.append(meta["hostname"])
@@ -276,6 +277,9 @@ def run_normal_mode(testdir, reflabel, nodiff=False, diffmax=300, diffall=True, 
             display=""
             displayurl=""
         
+        if cellobj.get("errmsg"):
+            color = "red" if cellobj.get("failed") else "green"
+            return (4, "<strong><font color=\"%s\">%s</font></strong>" % (color, cellobj["errmsg"]), "", "", "", curl, "", "")
         if not cellobj["compiled"]:
             if cellobj["linted"]:
                 state = 4

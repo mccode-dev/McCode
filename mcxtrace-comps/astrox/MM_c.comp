@@ -141,12 +141,6 @@ DECLARE
   double wExit[3];
   double nEntry[3];
   double wEntry[3];
-  double nTop[3];
-  double nBottom[3];
-  double nRight[3];
-  double wRight[3];
-  double nLeft[3];
-  double wLeft[3];
   double e_min[3];
   double e_step[3];
   double e_max[3];
@@ -172,12 +166,6 @@ DECLARE
   t_Table reflec_bottom_table;
   t_Table reflec_side_table;
   t_Table size_table;
-  // array which stores the pore walls that the ray reflects onto
-  unsigned char reflections[16];
-
-  // index of the latest reflection to occur
-  char ref_index;
-
   t_Table non_specular_table;
 %}
 
@@ -192,7 +180,7 @@ INITIALIZE
   for (i = 0; i < 3; i++) {
     char* reflec = filenames[i];
     t_Table* tp = ref_tables[i];
-    if (reflec && strlen (reflec)) {
+    if (strlen (reflec)) {
       char** header_parsed;
 
       /* read 1st block data from file into tp */
@@ -323,6 +311,11 @@ INITIALIZE
 
 TRACE
 %{
+  /*per-ray variables: must be local, DECLARE variables are shared between GPU threads*/
+  double nTop[3], nBottom[3], nRight[3], wRight[3], nLeft[3], wLeft[3];
+  // pore walls that the ray reflects onto, and index of the latest reflection
+  unsigned char reflections[16];
+  char ref_index;
   ref_index = -1;
   double r_entry_min, r_entry_max, r2;
   int hit = 0;
@@ -541,6 +534,9 @@ TRACE
           /*photon will exit pore*/
           exit = 1;
           break;
+        default:
+          /*no wall found: the ray would never leave the loop*/
+          ABSORB;
         }
 
         ref_index++;

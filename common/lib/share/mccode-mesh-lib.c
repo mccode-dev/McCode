@@ -149,6 +149,12 @@ mccode_mesh_alloc_line (FILE* file, mccode_mesh_raw* raw) {
   raw->line = mccode_mesh_xrealloc (NULL, raw->line_cap);
 }
 
+// true when file can still be read: no fscanf after EOF or a read error
+static int
+mccode_mesh_scan (FILE* file) {
+  return !feof (file) && !ferror (file);
+}
+
 // read the rest of the current line of file into raw->line (without '\n').
 // Returns the line length, -1 at EOF with nothing read.
 static int
@@ -310,11 +316,11 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
   }
   for (i = 0; i < nvertices; i++) {
     double x, y, z;
-    int result = fscanf (file, "%lg %lg %lg", &x, &y, &z);
+    int result = mccode_mesh_scan (file) ? fscanf (file, "%lg %lg %lg", &x, &y, &z) : EOF;
     // fscanf returns 0 on a non-number, i.e. a comment line: skip it
     while (result == 0) {
       mccode_mesh_readline (file, raw);
-      result = fscanf (file, "%lg %lg %lg", &x, &y, &z);
+      result = mccode_mesh_scan (file) ? fscanf (file, "%lg %lg %lg", &x, &y, &z) : EOF;
     }
     if (result != 3) {
       fprintf (stderr, "Error: %s: can not read vertex %ld (mccode-mesh-lib)\n", filename, i);
@@ -329,10 +335,10 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
     int count, j;
     double index;
     Coords** corners;
-    int result = fscanf (file, "%d", &count);
+    int result = mccode_mesh_scan (file) ? fscanf (file, "%d", &count) : EOF;
     while (result == 0) {
       mccode_mesh_readline (file, raw);
-      result = fscanf (file, "%d", &count);
+      result = mccode_mesh_scan (file) ? fscanf (file, "%d", &count) : EOF;
     }
     if (result != 1 || count < 1) {
       fprintf (stderr, "Error: %s: can not read face %ld (mccode-mesh-lib)\n", filename, i);
@@ -340,7 +346,7 @@ mccode_mesh_read_off (FILE* file, char* filename, mccode_mesh_raw* raw) {
     }
     corners = mccode_mesh_raw_face (raw, count);
     for (j = 0; j < count; j++) {
-      int valid = (fscanf (file, "%lg", &index) == 1);
+      int valid = (mccode_mesh_scan (file) && fscanf (file, "%lg", &index) == 1);
       if (valid) {
         valid = mccode_mesh_valid_index (index, nvertices);
       }

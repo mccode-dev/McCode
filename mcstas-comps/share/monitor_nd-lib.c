@@ -977,7 +977,7 @@ void Monitor_nD_Init(MonitornD_Defines_type *DEFS,
 	  
 	  /* Map spatial coordinates only: non-spatial axes (lambda, t, ...) would
 	     multiply the map size without adding geometry (#2484) */
-	  int sp[MONnD_COORD_NMAX+1];
+	  int sp[MONnD_COORD_NMAX+1] = {0};
 	  int ns=0;
 	  numbins=1;
 	  for (i=1; i<=Vars->Coord_Number; i++) {

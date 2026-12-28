@@ -129,8 +129,6 @@ DECLARE
   double wExit[3];
   double nEntry[3];
   double wEntry[3];
-  double nTop[3];
-  double nBottom[3];
   double radius_p;
   double radius_m;
   double e_min[2];
@@ -159,7 +157,7 @@ INITIALIZE
   for (i = 0; i < 2; i++) {
     char* reflec = filenames[i];
     t_Table* tp = ref_tables[i];
-    if (reflec && strlen (reflec)) {
+    if (strlen (reflec)) {
       char** header_parsed;
       /* read 1st block data from file into tp */
       if (Table_Read (tp, reflec, 1) <= 0) {
@@ -246,6 +244,9 @@ INITIALIZE
 
 TRACE
 %{
+  /*per-ray variables: must be local, DECLARE variables are shared between GPU threads*/
+  double nTop[3], nBottom[3];
+  double ring_radius_p, ring_radius_m;
   double r_p_min, r_p_max, r2;
   int hit = 0;
   int hit_chamfer = 0;
@@ -268,14 +269,14 @@ TRACE
     while (!hit && ii < size_table.rows) {
       ALLOW_BACKPROP;
       PROP_Z (zentry_vec[ii]);
-      radius_p = Table_Index (size_table, ii, 4);
-      radius_m = Table_Index (size_table, ii, 3);
+      ring_radius_p = Table_Index (size_table, ii, 4);
+      ring_radius_m = Table_Index (size_table, ii, 3);
 
-      hit = ((x * x + y * y < radius_p * radius_p) && (x * x + y * y > (radius_p - yheight) * (radius_p - yheight)));
+      hit = ((x * x + y * y < ring_radius_p * ring_radius_p) && (x * x + y * y > (ring_radius_p - yheight) * (ring_radius_p - yheight)));
       ii++;
     }
     /*ii-1 is now the numbeer of the hit plate - unless it is outside all of them,
-      radius_p and radius_m are the relevant radii for this plate.*/
+      ring_radius_p and ring_radius_m are the relevant radii for this plate.*/
 
     /*TODO figure out which pore we are at and set the side walls accordingly*/
     hit_chamfer = 0;
@@ -308,14 +309,15 @@ TRACE
           wall = EXIT;
         }
         /*top surface - the real reflecting surface*/
-        intersections[TOP] = intersect_paraboloid ((l + TOP), x, y, z, kx, ky, kz, Z0, radius_m, &(nTop[0]), &(nTop[1]), &(nTop[2]));
+        intersections[TOP] = intersect_paraboloid ((l + TOP), x, y, z, kx, ky, kz, Z0, ring_radius_m, &(nTop[0]), &(nTop[1]), &(nTop[2]));
         if (intersections[TOP] && l[TOP] > 1e-9 && l[TOP] < l_small) {
           l_small = l[TOP];
           i_small = intersections[TOP];
           wall = TOP;
         }
         /*bottom surface*/
-        intersections[BOTTOM] = intersect_paraboloid ((l + BOTTOM), x, y, z, kx, ky, kz, Z0, radius_m - yheight, &(nBottom[0]), &(nBottom[1]), &(nBottom[2]));
+        intersections[BOTTOM]
+            = intersect_paraboloid ((l + BOTTOM), x, y, z, kx, ky, kz, Z0, ring_radius_m - yheight, &(nBottom[0]), &(nBottom[1]), &(nBottom[2]));
         if (intersections[BOTTOM] && l[BOTTOM] > 1e-9 && l[BOTTOM] < l_small) {
           l_small = l[BOTTOM];
           i_small = intersections[BOTTOM];
@@ -344,6 +346,9 @@ TRACE
           /*photon will exit pore*/
           exit = 1;
           break;
+        default:
+          /*no wall found: the ray would never leave the loop*/
+          ABSORB;
         }
         if (exit) {
           continue;
