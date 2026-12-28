@@ -1,6 +1,6 @@
 // Self-check of the mcedit scanner: node test_scan.js
 const assert = require('assert');
-const { scan } = require('./app.js');
+const { scan, instrPars, without, fuzzy } = require('./app.js');
 
 const src = `DEFINE INSTRUMENT t(L=1)
 INITIALIZE %{ COMPONENT fake = X() AT (0,0,0) ABSOLUTE %}
@@ -38,4 +38,20 @@ assert.strictEqual(b[2].when, null);
 assert.strictEqual(b[2].group.name, 'g1');
 assert.strictEqual(b[2].extend, null); // JUMP follows, no EXTEND
 assert.strictEqual(src.slice(b[2].end).trimStart().slice(0, 7), 'FINALLY');
+
+assert.deepStrictEqual(instrPars('/* %P\n * E0: [meV] energy, see docs\n */\nDEFINE INSTRUMENT t(double E0=5, // a, b\n string f="a,b", L/"m"=f(1,2), char *s, int n)').map(p => [p.name, p.unit, p.def, p.doc]),
+  [['E0', '', '5', '[meV] energy, see docs'], ['f', '', '"a,b"', ''], ['L', 'm', 'f(1,2)', ''], ['s', '', null, ''], ['n', '', null, '']]);
+assert.deepStrictEqual(instrPars('DEFINE INSTRUMENT t()'), []);
+
+// removing a component keeps the comment on the next one, and takes its own EXTEND
+const gone = scan(without(src, b[0])).blocks;
+assert.deepStrictEqual(gone.map(x => x.name), ['s', 'c']);
+assert.ok(without(src, b[0]).includes('TRACE\n// a comment with COMPONENT nope'));
+assert.ok(!without(src, b[1]).includes('EXTEND'));
+
+const best = q => ['Monitor_nD', 'PSD_monitor', 'PSDlin_monitor', 'Source_simple', 'Slit'].filter(c => fuzzy(q, c) >= 0)
+  .sort((x, y) => fuzzy(q, x) - fuzzy(q, y));
+assert.strictEqual(best('psdmon')[0], 'PSD_monitor');
+assert.strictEqual(best('srcsim')[0], 'Source_simple');
+assert.deepStrictEqual(best('xyz'), []);
 console.log('scan ok');

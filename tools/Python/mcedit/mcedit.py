@@ -7,6 +7,7 @@ import argparse
 import html
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -24,7 +25,7 @@ from mccodelib.utils import ComponentParser, get_instr_comp_files, get_comp_cate
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('instr', help='instrument file to edit, started from a template when missing or empty, '
-                    'or an http(s):// address to start from, where Save downloads the file in the browser')
+                    'or an http(s):// address to start from, where Save asks for a file')
     ap.add_argument('--nobrowse', action='store_true', help='do not open a browser')
     args = ap.parse_args()
 
@@ -38,12 +39,12 @@ def main():
     url = urlparse(args.instr)
     remote = url.scheme in ('http', 'https')
     if remote:
-        # start from the remote text; nothing is written here, Save downloads in the browser
+        # start from the remote text; nothing is written before Save, which asks for a file
         name = Path(url.path).name
         if not name:
             print(f'ERROR: {args.instr} names no file', file=sys.stderr)
             sys.exit(-1)
-        instr = Path(name).resolve()  # for its name; the current folder gives local comps and runs pygen
+        instr = Path(name).resolve()  # proposed by Save; the current folder gives local comps and runs pygen
         try:
             with urlopen(args.instr, timeout=30) as r:
                 start = r.read().decode('utf-8')
@@ -53,18 +54,23 @@ def main():
 
     # library comps by category, overridden by comps next to the instrument
     comps, category = {}, {}
-    examples = Path(libdir, 'examples')
-    for f in get_instr_comp_files(libdir)[1]:
-        if examples not in Path(f).parents:  # not on the code generator's search path
-            comps[Path(f).stem], category[Path(f).stem] = f, get_comp_category(f)
-    for f in get_instr_comp_files(str(instr.parent), recursive=False)[1]:
-        comps[Path(f).stem], category[Path(f).stem] = f, 'local'
+
+    def load_comps():
+        comps.clear()
+        category.clear()
+        examples = Path(libdir, 'examples')
+        for f in get_instr_comp_files(libdir)[1]:
+            if examples not in Path(f).parents:  # not on the code generator's search path
+                comps[Path(f).stem], category[Path(f).stem] = f, get_comp_category(f)
+        for f in get_instr_comp_files(str(instr.parent), recursive=False)[1]:
+            comps[Path(f).stem], category[Path(f).stem] = f, 'local'
+
+    def saved_text():
+        return instr.read_text(encoding='utf-8') if instr.exists() and not remote else None
 
     def read_instr():
-        if remote:
-            return start
-        text = instr.read_text(encoding='utf-8') if instr.exists() else ''
-        return text if text.strip() else start
+        text = saved_text()
+        return text if text and text.strip() else start
 
     def comp_info(name):
         p = ComponentParser(comps[name])
@@ -88,56 +94,47 @@ def main():
             return pygen(text, d).read_text(encoding='utf-8')
 
     here = Path(__file__).resolve().parent
-    latest = [None]  # editor text as last sent by the page, drawn by the sketch views
+    latest = [None]  # editor text as last sent by the page, drawn by the diagram
+    prefix = mccode_config.get_mccode_prefix()
+    running = set()
 
-    def display_file(text, d=None):
-        # the file mcdisplay compiles: the saved one, in its folder with its comps and data files;
-        # from an address, the text in folder d, or in a new one that is kept
-        if not remote:
-            return instr
-        f = Path(d or tempfile.mkdtemp(prefix='mcedit-'), instr.name)
-        f.write_text(text, encoding='utf-8')
-        return f
+    def run(*args):
+        # a McCode tool in the instrument's folder, as mcgui does; returns what it printed
+        win = sys.platform == 'win32'  # the tools are .bat files there, which need the shell
+        p = subprocess.Popen([str(a) for a in args], shell=win, cwd=instr.parent, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace',
+                             env={**os.environ, 'PYTHONUNBUFFERED': '1'}, start_new_session=not win)
+        running.add(p)
+        try:
+            out = p.communicate()[0].strip()
+        finally:
+            running.discard(p)
+        if p.returncode != 0:
+            raise RuntimeError(f'{args[0]} failed:\n{out[-2000:]}')
+        return out
 
-    def run(tool, f, opts):
-        # tool on instrument file f, in its folder as mcgui does
-        r = subprocess.run(f'{tool} "{f.name}" {opts}', shell=True, cwd=f.parent, capture_output=True, text=True)
-        if r.returncode != 0:
-            # the tool reports on stdout; stderr ends with the exception
-            raise RuntimeError(f'{tool} failed:\n' + r.stdout.strip()[-1500:] + '\n'
-                               + (r.stderr.strip().splitlines() or [''])[-1])
+    def stop(tool=None):
+        # end the running tools, or only `tool`, with the programs they started
+        for p in list(running):
+            if tool in (None, p.args[0]):
+                if sys.platform == 'win32':
+                    subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], capture_output=True)
+                else:
+                    os.killpg(p.pid, signal.SIGTERM)
 
-    def mcdisplay(kind, f, *opts):
-        # as mcgui: compile and trace 100 rays with the default parameters
-        run(mccode_config.get_mccode_prefix() + 'display-' + kind, f, '-n100 -y ' + ' '.join(opts))
-
-    def sketch(kind):
-        text, note, args = latest[0] or read_instr(), '', []
+    def diagram():
+        # McStasScript draws in a subprocess: no plot state here, and a failure can not stop the editor
         with tempfile.TemporaryDirectory() as d:
-            if kind == '3d':  # the geometry mcdisplay writes, else McStasScript's guess
-                try:
-                    mcdisplay('webgl', display_file(text, d), '--nobrowse', f'-d "{Path(d, "view")}"')
-                    args = [str(Path(d, 'view', 'instrument.json'))]
-                    if not remote and text != read_instr():  # McStasScript matches the geometry by component name
-                        text, note = read_instr(), 'The saved file, as compiled by mcdisplay: unsaved edits are not shown.'
-                except Exception as e:
-                    note = f'Geometry guessed by McStasScript from the parameters, as mcdisplay failed:\n{e}'
-            elif kind == 'guess':
-                note = 'Sketch: geometry guessed by McStasScript from the component parameters, without compiling.'
-            # McStasScript draws in a subprocess: no plot state here, and a failure can not stop the editor
-            out = Path(d, 'sketch.svg' if kind == 'diagram' else 'sketch.html')
-            r = subprocess.run([sys.executable, str(here / 'sketch.py'), 'diagram' if kind == 'diagram' else '3d',
-                                str(pygen(text, d)), str(out), *args],
+            out = Path(d, 'diagram.svg')
+            r = subprocess.run([sys.executable, str(here / 'sketch.py'), str(pygen(latest[0] or read_instr(), d)), str(out)],
                                cwd=instr.parent, capture_output=True, text=True, timeout=300,
                                env={**os.environ, 'MPLBACKEND': 'Agg'})
             if r.returncode != 0:
-                raise RuntimeError((note + '\n\n' if note else '') + (r.stderr or r.stdout).strip()[-2000:])
-            page = out.read_text(encoding='utf-8')
-            if kind != 'diagram':
-                page = page.replace('</head>', '<style>canvas { border: 1px solid #888; }</style></head>', 1)
-                if not args:  # a guess, which can be incomplete
-                    note += '\nNot all components may render.'
-            return page.replace('<body>', f'<body><pre style="white-space: pre-wrap">{html.escape(note)}</pre>', 1) if note else page
+                raise RuntimeError((r.stderr or r.stdout).strip()[-2000:])
+            return out.read_text(encoding='utf-8')
+
+    def full_path(name):
+        return Path(instr.parent, Path(name).expanduser())  # as it is when absolute
 
     # flavour logo: installed as logo.png, in a source tree linked to mcgui's
     logo = here / 'logo.png'
@@ -166,68 +163,88 @@ def main():
             url = urlparse(self.path)
             try:
                 if url.path == '/api/init':
-                    self.reply({'flavour': flavour, 'file': args.instr if remote else str(instr), 'name': instr.name, 'remote': remote, 'text': read_instr(),
+                    load_comps()
+                    self.reply({'flavour': flavour, 'file': str(instr), 'name': instr.name, 'remote': args.instr if remote else '',
+                                'text': read_instr(), 'saved': saved_text(),
                                 'keywords': MCCODE_KEYWORDS,
                                 'comps': dict(sorted(category.items()))})
                 elif url.path == '/api/comp':
                     self.reply(comp_info(parse_qs(url.query)['name'][0]))
-                elif url.path == '/api/geometry':  # for the 2D view: what mcdisplay draws, without the rays
-                    with tempfile.TemporaryDirectory() as d:
-                        mcdisplay('webgl', display_file(latest[0] or read_instr(), d), '--nobrowse', f'-d "{Path(d, "view")}"')
-                        geometry = json.loads(Path(d, 'view', 'instrument.json').read_text(encoding='utf-8'))
-                    geometry.pop('rays', None)
-                    self.reply(geometry)
-                elif url.path in ('/sketch/diagram', '/sketch/3d', '/sketch/guess'):  # guess: 3D without compiling
-                    kind = url.path.split('/')[-1]
+                elif url.path == '/diagram':
                     try:
-                        self.reply(sketch(kind), ctype='image/svg+xml' if kind == 'diagram' else 'text/html')
+                        self.reply(diagram(), ctype='image/svg+xml')
                     except Exception as e:
-                        self.reply(f'<!DOCTYPE html><meta name="color-scheme" content="light dark"><title>{html.escape(instr.name)} - {kind}</title><h3>No {kind} for {html.escape(instr.name)}</h3>'
-                                   f'<pre style="white-space: pre-wrap">{html.escape(str(e))}</pre>'
-                                   + ('<p>The <a href="diagram">diagram</a> needs no geometry.</p>' if kind != 'diagram' else ''),
-                                   ctype='text/html', code=500)
+                        self.reply(f'<!DOCTYPE html><meta name="color-scheme" content="light dark"><title>{html.escape(instr.name)} - diagram</title><h3>No diagram for {html.escape(instr.name)}</h3>'
+                                   f'<pre style="white-space: pre-wrap">{html.escape(str(e))}</pre>', ctype='text/html', code=500)
                 else:
                     super().do_GET()
             except Exception as e:
                 self.reply({'error': str(e)}, code=500)
 
+        def write(self, text, query, suffix):
+            # to the file chosen in the page; replaces an existing one only when told to
+            path = full_path(query['to'][0])
+            if path.suffix != suffix:
+                path = path.with_name(path.name + suffix)
+            if path.exists() and 'replace' not in query:
+                self.reply({'exists': str(path)}, code=409)
+                return None
+            path.write_text(text, encoding='utf-8')
+            self.reply({'saved': str(path)})
+            return path
+
         def do_POST(self):
-            # custom header forces a CORS preflight, which is never granted: blocks posts from other sites
-            if self.headers.get('X-McEdit') != '1':
+            nonlocal instr, remote
+            # custom header forces a CORS preflight, which is never granted: blocks posts from other sites;
+            # the host name blocks a site whose own name is made to point at this address
+            if self.headers.get('X-McEdit') != '1' or self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost'):
                 return self.reply({'error': 'forbidden'}, code=403)
             text = self.rfile.read(int(self.headers['Content-Length'])).decode('utf-8')
+            url = urlparse(self.path)
+            query = parse_qs(url.query)
             try:
-                if self.path == '/api/save' and not remote:
+                if url.path == '/api/save' and 'to' in query:  # Save as: goes on with the new file
+                    path = self.write(text, query, '.instr')
+                    if path:
+                        instr, remote = path, False
+                elif url.path == '/api/save' and not remote:
                     instr.write_text(text, encoding='utf-8')
                     self.reply({'saved': str(instr)})
-                elif self.path == '/api/text':
+                elif url.path == '/api/export':
+                    self.write(export_py(text), query, '.py')
+                elif url.path == '/api/ls':  # the folder of a path being chosen
+                    p = full_path(text)
+                    d = (p if text.endswith(('/', os.sep)) else p.parent).resolve()
+                    names = sorted((f for f in d.iterdir() if not f.name.startswith('.')), key=lambda f: f.name.lower())
+                    self.reply({'dir': str(Path(d, 'x'))[:-1], 'dirs': [f.name for f in names if f.is_dir()],
+                                'files': [f.name for f in names if f.suffix in ('.instr', '.py') and f.is_file()]})
+                elif url.path == '/api/text':
                     latest[0] = text
                     self.reply({})
-                elif self.path == '/api/export':
-                    self.reply(export_py(text), ctype='text/x-python')
-                elif urlparse(self.path).path == '/api/mcrun':
-                    # the page saved it first; from an address, kept: the browser reads the view from there
-                    try:
-                        n = float(parse_qs(urlparse(self.path).query)['n'][0])
-                    except (KeyError, ValueError):
-                        n = 0
-                    if not n >= 1:  # also false for nan
-                        raise ValueError('ncount must be a number, at least 1')
-                    p = mccode_config.get_mccode_prefix()
-                    run(p + 'run', display_file(text), f'--mpi=auto -y -n {n!r} --autodisplayer={p}display-webgl-classic')
-                    self.reply({'started': p + 'run'})
-                elif self.path == '/api/jupylab':
+                elif url.path == '/api/mcrun':
+                    self.reply({'out': run(prefix + 'run', instr.name, '-y', *json.loads(text))})
+                elif url.path == '/api/stop':
+                    stop(prefix + 'run')
+                    self.reply({})
+                elif url.path == '/api/plot':
+                    run(prefix + 'plot-html', json.loads(text)['dir'])
+                    self.reply({})
+                elif url.path == '/api/display':  # with the folder of a run, the detectors show its data, as mcrun --autodisplay
+                    q = json.loads(text)
+                    run(prefix + 'display-webgl-classic', instr.name, '-y',
+                        *(['--simdir', q['dir'], '-d', Path(q['dir'], 'mcdisplay')] if q['dir'] else []), *q['pars'])
+                    self.reply({})
+                elif url.path == '/api/jupylab':
                     # as mcgui: McStasScript notebook of the saved file, opened by jupyter lab in the browser
                     # on Windows the same is mcstas-labenv.bat, in its own console as jupyter runs on
-                    f = display_file(text)
                     tool = (f"start {mccode_config.configuration['MCCODE']}-labenv.bat" if sys.platform == 'win32'
                             else mccode_config.configuration['JUPYLAB'])
-                    subprocess.Popen(f'{tool} "{f.name}"', shell=True, cwd=f.parent, stdin=subprocess.DEVNULL,
+                    subprocess.Popen(f'{tool} "{instr.name}"', shell=True, cwd=instr.parent, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     self.reply({'started': tool})
-                elif self.path == '/api/mcdoc':
+                elif url.path == '/api/mcdoc':
                     # as mcgui: mcdoc/mxdoc opens its overview with the configured browser
-                    cmd = mccode_config.get_mccode_prefix() + 'doc'
+                    cmd = prefix + 'doc'
                     subprocess.Popen(f'start {cmd}.bat' if sys.platform == 'win32' else cmd, shell=True,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     self.reply({'started': cmd})
@@ -244,7 +261,7 @@ def main():
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        pass
+        stop()
 
 
 if __name__ == '__main__':
