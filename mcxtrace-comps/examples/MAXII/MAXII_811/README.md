@@ -24,7 +24,7 @@ accommodate the deflected beam.
 
 ## Examples
 
-- **Test: MAXII_811.instr -n1e7 M1=1 M2=1 M1_pitch=1 M2_pitch=1 theta=14.226   Detector: sphere_psd_I=5.13044e+06**
+- **Test: MAXII_811.instr -n1e7 M1=1 M2=1 M1_pitch=1 M2_pitch=1 theta=14.226   Detector: hutch_E_I=2.20e+11**
 - **Test: MAXII_811.instr M1=0 M2=0 theta=14.226    Detector: hutch_E2_I=2.2661e+11**
 
 ## Input parameters
