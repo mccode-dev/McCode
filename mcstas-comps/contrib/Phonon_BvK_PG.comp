@@ -78,7 +78,6 @@
 DEFINE COMPONENT Phonon_BvK_PG
 SETTING PARAMETERS (hh=0,kk=0,ll=0,radius=0, xwidth=0, yheight=0, zdepth=0, sigma_abs=0,sigma_inc=0,DW=1,T=2,
 focus_r=0,focus_xw=0,focus_yh=0,focus_aw=0,focus_ah=0,target_x=0, target_y=0, target_z=0, int target_index=0, int mode_input=12, int e_steps_low=0, int e_steps_high=0, int verbose_input=0, int dispersion=0)
-NOACC
 
 SHARE
 %{
@@ -93,13 +92,14 @@ SHARE
   // ---------------- THINGS THAT COULD BE GENERAL FOR McStas --------------
 
   #define T2E (1/11.605)   // Kelvin to meV converter
-  #define sqrt3 1.73205080756887729352744634150587236694280525381038L
+  #define sqrt3 1.73205080756887729352744634150587236694280525381038 // double: there is no long double on a GPU
   #define THz2meV 4.13566 // THz to meV converter
 
   #define Da2kg 1.66054e-27 //Dalton to kg converter
   #define dyn2N 1e-3 // dyn/cm to N/m converter
   #define BVK_MEV2J 1.6022E-22 // meV to J converter
 
+  #pragma acc routine seq
   double
   bvk_nbose (double omega, double T) /* Give it another name ?? */
   {
@@ -113,30 +113,14 @@ SHARE
   #define UNUSED (-1.11e30)
   #define MAXRIDD 60
 
+  // Stops the simulation. On a GPU it returns
+  #pragma acc routine seq
   void
   bvk_fatalerror (const char* message) {
+    #ifndef OPENACC
     fprintf (stderr, "Phonon_BvK_PG: %s\n", message);
     exit (-1);
-  }
-
-  void
-  bubblesort (int size, double* inputarray, int* index)
-  // this function modifies the inputarray by bubble sorting, and also modifies the index array as the
-  // index after the sorting. The index array should be initialized as index[] = {0,1,2,3,4,5,6,7...}
-  {
-    int tempindex = 0;
-    int i;
-    int j;
-    for (i = 0; i < size - 1; i++) {
-      for (j = 0; j < size - 1; j++) {
-        if (inputarray[index[j]] > inputarray[index[j + 1]]) {
-          tempindex = index[j];
-          index[j] = index[j + 1];
-          index[j + 1] = tempindex;
-        }
-      }
-    }
-    return;
+    #endif
   }
 
   // ---------------- END GENERAL FOR McStas ----------------------------------
@@ -190,6 +174,9 @@ SHARE
   enum { BVK_N_BONDS = 26 };
   bvk_bond bvk_bonds[BVK_N_BONDS];
 
+  // Read in TRACE, copied to the GPU in INITIALIZE
+  #pragma acc declare create(M, astar, cstar, bvk_bonds)
+
   // ----------------- END SPECIFIC FOR THE PG COMPONENT --------------------------
 
   // omega^2 [meV^2] per force constant [dyn/cm]
@@ -242,10 +229,9 @@ SHARE
   }
 
   // Dynamical matrix [meV^2] at q [1/AA], with phases from the atomic positions. Its eigenvalues are omega^2
+  #pragma acc routine seq
   void
   bvk_dynamical_matrix (const double* q, cdouble* matrix) {
-    if (isnan (q[0] + q[1] + q[2]))
-      bvk_fatalerror ("the scattering vector is NaN");
     for (int i = 0; i < DIM * DIM; i++)
       matrix[i] = cplx (0, 0);
     for (int i_bond = 0; i_bond < BVK_N_BONDS; i_bond++) {
@@ -266,22 +252,27 @@ SHARE
   }
 
   // Eigenvalues of a Hermitian matrix, smallest first. Row i of eigenvectors is the complex conjugate
-  // of eigenvector number i
+  // of eigenvector number i. Without them if eigenvectors is NULL
+  #pragma acc routine seq
   void
   bvk_eigensystem (const cdouble* matrix, int size, double* eigenvalues, cdouble* eigenvectors) {
-    double unsorted[DIM];
-    cdouble Q[DIM * DIM];
-    int order[DIM];
-    int i, j;
-    eigensystem_hermitian (matrix, size, unsorted, Q);
-    for (i = 0; i < size; i++)
-      order[i] = i;
-    bubblesort (size, unsorted, order);
-    for (i = 0; i < size; i++) {
-      eigenvalues[i] = unsorted[order[i]];
-      for (j = 0; j < size; j++)
-        eigenvectors[i * size + j] = Q[order[i] * size + j];
-    }
+    eigensystem_hermitian (matrix, size, eigenvalues, eigenvectors);
+    // Bubble sort
+    for (int n_unsorted = size; n_unsorted > 1; n_unsorted--)
+      for (int i = 0; i < n_unsorted - 1; i++) {
+        if (eigenvalues[i] <= eigenvalues[i + 1])
+          continue;
+        double larger = eigenvalues[i];
+        eigenvalues[i] = eigenvalues[i + 1];
+        eigenvalues[i + 1] = larger;
+        if (eigenvectors == NULL)
+          continue;
+        for (int j = i * size; j < (i + 1) * size; j++) {
+          cdouble element = eigenvectors[j];
+          eigenvectors[j] = eigenvectors[j + size];
+          eigenvectors[j + size] = element;
+        }
+      }
   }
 
   // A neutron before scattering, its direction afterwards and the phonon mode
@@ -295,6 +286,7 @@ SHARE
   } bvk_ray;
 
   // Phonon energy [meV] of a mode at q [1/AA], and the complex conjugate of its eigenvector
+  #pragma acc routine seq
   double
   bvk_phonon_energy (double* q, int mode, int verbose, cdouble* eigenvector) {
     cdouble matrix[DIM * DIM], eigenvectors[DIM * DIM];
@@ -336,6 +328,7 @@ SHARE
 
   // Phonon energy minus the size of the neutron energy transfer [meV] at final speed v_f, and the
   // complex conjugate of the phonon eigenvector there
+  #pragma acc routine seq
   double
   bvk_omega_q (const bvk_ray* ray, double v_f, cdouble* eigenvector) {
     double q[3];
@@ -359,6 +352,7 @@ SHARE
 
   // ------------------START OF THE GENERAL ROOT-FINDING CODE--------------------
 
+  #pragma acc routine seq
   double
   bvk_zridd (const bvk_ray* ray, double x1, double x2, cdouble* vector, double xacc, double* last_fh, double* last_x2) {
     int j;
@@ -415,21 +409,27 @@ SHARE
       }
       bvk_fatalerror ("zridd exceeded maximum iterations");
     }
-    return 0.0; /* Never get here */
+    return UNUSED; // only on a GPU
   }
 
   #define ROOTACC 1e-8
   #define BVK_MAX_ROOTS 20 /* size of vf_list in TRACE */
 
+  #pragma acc routine seq
   void
   bvk_addroot (double* list, int* index, double root) {
-    static int warned = 0; // ponytail: benign race under threads, only guards a one-time warning
     if (*index < BVK_MAX_ROOTS)
       list[(*index)++] = root;
-    else if (!warned++)
-      fprintf (stderr, "Phonon_BvK_PG: more than %d roots found, extra roots dropped (intensity biased low)\n", BVK_MAX_ROOTS);
+    #ifndef OPENACC
+    else {
+      static int warned = 0; // ponytail: benign race under threads, only guards a one-time warning
+      if (!warned++)
+        fprintf (stderr, "Phonon_BvK_PG: more than %d roots found, extra roots dropped (intensity biased low)\n", BVK_MAX_ROOTS);
+    }
+    #endif
   }
 
+  #pragma acc routine seq
   void
   bvk_findroots (double brack_low, double brack_mid, double brack_high, double* list, int* index, const bvk_ray* ray, cdouble* vector, int low_steps,
                  int high_steps) {
@@ -537,9 +537,10 @@ SHARE
 
   // Answers the search: omega^2 [meV^2] of a mode at search->Q, where the eigenvectors are kept, or the
   // extreme eigenvalue of the matrix restricted to those of the modes from this one up or down
+  #pragma acc routine seq
   double
   bvk_search_omega2 (dispersion_root_search* search, int mode, cdouble eigenvectors[DIM * DIM]) {
-    cdouble matrix[DIM * DIM], restricted[DIM * DIM], unused[DIM * DIM];
+    cdouble matrix[DIM * DIM], restricted[DIM * DIM];
     double eigenvalues[DIM];
     double q[3];
     int i, j, k;
@@ -574,7 +575,7 @@ SHARE
     }
     if (n_modes == 1)
       return creal (restricted[0]);
-    bvk_eigensystem (restricted, n_modes, eigenvalues, unused);
+    bvk_eigensystem (restricted, n_modes, eigenvalues, NULL);
     if (search->restricted == 1)
       return eigenvalues[0];
     return eigenvalues[n_modes - 1];
@@ -609,6 +610,11 @@ INITIALIZE
     exit (-1);
   }
 
+  if (mode_input < 0 || mode_input > 12) {
+    fprintf (stderr, "Phonon_BvK_PG: %s: mode_input = %d, must be 0 to 11, or 12 for a random mode.\n", NAME_CURRENT_COMP, mode_input);
+    exit (-1);
+  }
+
   V_rho = 1 / (a_latt * a_latt * c_latt * sqrt3 / 2); // (unit: Å^-3)
   V_my_s = (V_rho * 100 * sigma_inc);
   V_my_a_v = (V_rho * 100 * sigma_abs * 2200);
@@ -629,6 +635,7 @@ INITIALIZE
   bvk_find_bonds ();
   roots_bounds = bvk_search_bounds ();
   verbose = verbose_input;
+  #pragma acc update device(M, astar, cstar, bvk_bonds)
 %}
 
 TRACE
@@ -698,11 +705,10 @@ TRACE
       if (mode > 11)
         mode = 11; /* rand01() may return 1.0 */
     } else
-      mode = mode_input;           // Use the given mode
-    if ((mode < 0) || (mode > 11)) // Undefined mode specification
-    {
-      fprintf (stderr, "Phonon_BvK_PG: %s: mode_input = %d, must be 0 to 11, or 12 for a random mode.\n", NAME_CURRENT_COMP, mode);
-      exit (-1);
+      mode = mode_input; // Use the given mode
+    if (isnan (v_i + vx + vy + vz)) {
+      bvk_fatalerror ("the neutron velocity or the direction to the target is NaN");
+      ABSORB; // only on a GPU
     }
 
     ray.v_i = v_i;
@@ -826,7 +832,7 @@ TRACE
     p_ph3 = creal (cmul (Gn, conj (Gn))) * 1E-10 / M;       /* Structure factor |Gn|^2.   (units: kg^-1) */
     p_J = J0 / J_factor;
     p_tot = p_att * p_MC * p_ph1 * p_ph2 * p_ph3 * p_J;
-    if (!isfinite (p_tot))
+    if (isnan (p_tot) || isinf (p_tot))
       ABSORB; /* e.g. omega == 0 */
     p *= p_tot;
 
