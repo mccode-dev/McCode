@@ -125,6 +125,8 @@ class McStas:
     def prepare(self, options):
         ''' Prepare for simultation run '''
         self.options = options
+        # Decided once, so that an IDF generated here is updated at every scan point
+        self.idf_overwrite = getattr(options, 'IDF_overwrite', False) or not isfile(self.path + '.xml')
 
         def x_path(file):
             ''' Return external path (relative to self.path) for file '''
@@ -467,9 +469,13 @@ class McStas:
                     else:
                         idfargs.append(arg)
 
-                print("Spawning IDF generator:")
-                print(mccode_config.configuration['IDFGEN'] + " " + self.path + " " + " ".join(idfargs))
-                Process(mccode_config.configuration['IDFGEN'] + " " + self.path).run(idfargs, pipe=pipe)
+                if self.idf_overwrite:
+                    idfargs.append('--overwrite')
+                    print("Spawning IDF generator:")
+                    print(mccode_config.configuration['IDFGEN'] + " " + self.path + " " + " ".join(idfargs))
+                    Process(mccode_config.configuration['IDFGEN'] + " " + self.path).run(idfargs, pipe=pipe)
+                else:
+                    LOG.info('Using existing IDF %s.xml (use --IDF-overwrite to regenerate)', self.path)
                 # Forward --IDF request to binary
                 args.append('--IDF')
 

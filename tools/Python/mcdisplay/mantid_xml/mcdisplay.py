@@ -555,21 +555,25 @@ def embed_idf(text, h5file, instr):
         g['type'] = np.array([b'text/xml'])
 
 
-def main(instr=None, dirname=None, default=None, embed=None, **kwds):
+def main(instr=None, dirname=None, default=None, embed=None, overwrite=False, **kwds):
     ''' script execution '''
     logging.basicConfig(level=logging.INFO)
 
-    # inspect is required b McDisplayReader
-    reader = McDisplayReader(instr=instr, dir=None, default=default, **kwds)
-    instrument = reader.read_instrument()
-    raybundle = reader.read_particles()
-
-    writer = MantidPixelWriter(instrument.components,instr)
-    print("assembling mantid xml...")
-    text = writer.do_work()
     filename = instr + '.xml'
-    file_save(text, filename)
-    print("saved file %s" % filename)
+    if Path(filename).is_file() and not overwrite:
+        print("using existing IDF %s (use --overwrite to regenerate)" % filename)
+        text = Path(filename).read_text(encoding='utf-8')
+    else:
+        # inspect is required b McDisplayReader
+        reader = McDisplayReader(instr=instr, dir=None, default=default, **kwds)
+        instrument = reader.read_instrument()
+        raybundle = reader.read_particles()
+
+        writer = MantidPixelWriter(instrument.components,instr)
+        print("assembling mantid xml...")
+        text = writer.do_work()
+        file_save(text, filename)
+        print("saved file %s" % filename)
     if embed:
         embed_idf(text, embed, instr)
         print("embedded IDF in %s" % embed)
@@ -582,6 +586,7 @@ if __name__ == '__main__':
 
     parser.add_argument('--dirname', help='output directory name override')
     parser.add_argument('--embed', metavar='FILE.h5', help='embed IDF in existing NeXus file from mcrun --format=NeXus')
+    parser.add_argument('--overwrite', action='store_true', help='regenerate and overwrite an existing IDF (default: use it)')
     parser.add_argument('-n', '--ncount', dest='n', type=float, default=1, help='Number of particles to simulate')
     parser.add_argument('--mpi', dest='nodes', type=int, default=None, help='Number of particles to simulate')
     parser.add_argument('-t', '--trace', dest='trace', type=int, choices=[1], default=1, help='mcrun --trace level, only 1 is supported')
