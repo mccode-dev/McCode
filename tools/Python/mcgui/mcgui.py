@@ -1113,6 +1113,19 @@ class McGuiAppController():
 def handleExceptionMsg(msg):
     print(msg)
 
+def _set_palette(app):
+    """ --palette=dark|light: override the system palette with a Fusion one. """
+    palette = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--palette=")), None)
+    if palette in ("dark", "light"):
+        app.setStyle("Fusion")
+        pal = QtGui.QPalette(QtGui.QColor("#efefef"))
+        if palette == "dark":
+            # the one-colour constructor gives black menus and near-black disabled text
+            pal = QtGui.QPalette(QtGui.QColor("#2b2b2b"), QtGui.QColor("#2b2b2b"))
+            pal.setColor(QtGui.QPalette.ColorRole.Base, QtGui.QColor("#181818"))
+        app.setPalette(pal)
+
+
 ''' Program execution
 '''
 def main():
@@ -1125,6 +1138,7 @@ def main():
         mccode_config.check_env_vars()
 
         mcguiApp = QtWidgets.QApplication(sys.argv)
+        _set_palette(mcguiApp)
         # Window/taskbar icon, and the Dock icon on macOS. ponytail: 115px logo, ship a 256px+ PNG if it looks soft
         mcguiApp.setWindowIcon(QtGui.QIcon(os.path.join(os.path.dirname(os.path.abspath(__file__)), mccode_config.configuration["MCCODE"] + '-py.png')))
         mcguiApp.ctr = McGuiAppController()

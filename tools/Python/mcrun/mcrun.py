@@ -393,7 +393,7 @@ def add_mcstas_options(parser):
 
     add('-d', '--dir',
         metavar='DIR', type=str,
-        help='Put all data files in directory DIR. If unspecified INSTRUMENT_TIMESTAMP is used')
+        help='Put all data files in directory DIR, creating missing parent directories. If unspecified INSTRUMENT_TIMESTAMP is used')
 
     add('--dirprefix',
         metavar='dirprefix', type=str,
@@ -421,6 +421,9 @@ def add_mcstas_options(parser):
             action='store_true', default=False,
             help='Flag to attempt inclusion of XML-based IDF when --format=NeXus '
                  '(format list obtained from <instr>.%s -h)' % mccode_config.platform["EXESUFFIX"])
+        add('--IDF-overwrite',
+            action='store_true', default=False,
+            help='With --IDF, regenerate and overwrite an existing IDF (default: use it)')
 
     add('--no-output-files',
         action='store_true', default=False,
@@ -742,6 +745,8 @@ def main():
         LOG.warning('Existing files in "%s" will be overwritten!' % options.dir)
         LOG.warning(' - and datafiles catenated...')
         options.dir = '';
+    if options.dir:
+        os.makedirs(dirname(os.path.normpath(options.dir)) or '.', exist_ok=True)
 
     # Run McStas
     mcstas = McStas(options.instr)

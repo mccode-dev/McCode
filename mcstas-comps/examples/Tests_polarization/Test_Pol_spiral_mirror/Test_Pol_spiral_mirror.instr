@@ -1,0 +1,81 @@
+/******************************************************************************
+*         McStas instrument definition URL=http://www.mcstas.org
+*
+* Instrument: Test_Pol_spiral_mirror
+*
+* %Identification
+* Written by: Peter Willendrup
+* Date: December 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_polarization
+*
+* Test that Pol_spiral_mirror reflects, transmits and polarises.
+*
+* %Description
+* An unpolarised beam from the focal point of a distal spiral polarising
+* mirror (ESTIA-like coating). The polarisation along x of the reflected and
+* the transmitted beams is measured separately, and of the neutrons reflected
+* at the coated back face (both_coated=1), polBack.
+*
+* %Test: Detector: polRefl_I=0.99838
+* %Test: both_coated=1 Detector: polTrans_I=-0.4171
+* %Test: both_coated=1 Detector: polBack_I=0.9429
+*
+* %Parameters
+* lin: [m]          Distance from the focal point to the mirror entrance
+* both_coated: [1]  If 1, the downstream surface is coated as well
+* m_d: [1]          m-value of the coating for spin down
+*
+* %Link
+*
+* %End
+******************************************************************************/
+DEFINE INSTRUMENT Test_Pol_spiral_mirror(lin=0.2, int both_coated=1, m_d=0.65)
+
+USERVARS
+%{
+  int refl;
+  int trans;
+  double vy0;
+%}
+
+TRACE
+
+COMPONENT Origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT source = Source_simple(radius=0.0005, dist=0.3, focus_xw=0.06, focus_yh=0.03, lambda0=6, dlambda=4)
+AT (0, 0, 0) RELATIVE Origin
+EXTEND
+%{
+  refl = 0;
+  trans = 0;
+  vy0 = vy;
+%}
+
+COMPONENT mirror = Pol_spiral_mirror(lin=lin, length=0.2, delta_theta=0.035, h1=0.05, h2=0.14, m_u=5.5, m_d=m_d,
+                                     alpha=2.3, W=0.0014, both_coated=both_coated, abs_ref=0, abs_out=0)
+AT (0, 0, lin) RELATIVE Origin
+EXTEND
+%{
+  if (SCATTERED) {
+    if (nRefracted)
+      trans = fabs (vy - vy0) < 2 ? 1 : 2; /* 2: reflected at the back face */
+    else
+      refl = 1;
+  }
+%}
+
+COMPONENT polRefl = Pol_monitor(xwidth=1, yheight=1, mx=1, restore_neutron=1)
+WHEN (refl) AT (0, 0, lin + 0.25) RELATIVE Origin
+
+COMPONENT polTrans = Pol_monitor(xwidth=1, yheight=1, mx=1, restore_neutron=1)
+WHEN (trans == 1) AT (0, 0, lin + 0.25) RELATIVE Origin
+
+COMPONENT polBack = Pol_monitor(xwidth=1, yheight=1, mx=1, restore_neutron=1)
+WHEN (trans == 2) AT (0, 0, lin + 0.25) RELATIVE Origin
+
+COMPONENT psd = PSD_monitor(xwidth=0.2, yheight=0.2, nx=100, ny=100, filename="psd")
+AT (0, 0, lin + 0.25) RELATIVE Origin
+
+END

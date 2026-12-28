@@ -1,0 +1,5 @@
+DEFINE INSTRUMENT fallback_section()
+TRACE
+REMOVABLE COMPONENT fallback = Arm()
+AT (0, 0, 0) ABSOLUTE
+END

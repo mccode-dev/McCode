@@ -122,8 +122,9 @@ jobs:
            # Code generator or runtime changed: every instrument that generated
            # code can touch needs testing, not just the users of a changed
            # .comp/.instr (see the instr-test step). Shared library sources
-           # are covered by the libtest instruments instead.
-           CODE=$(echo "$RELEVANT" | grep -E '^(mccode/src/|common/|mccode/nlib/share/mcstas-r\.[ch]$)' || true)
+           # are covered by the libtest instruments instead. The SasView
+           # generator changes no code until its comps are regenerated.
+           CODE=$(echo "$RELEVANT" | grep -vE '^common/sasmodels-generator/' | grep -E '^(mccode/src/|common/|mccode/nlib/share/mcstas-r\.[ch]$)' || true)
            if [ -n "$CODE" ]; then echo "full=true" >> "$GITHUB_OUTPUT"; else echo "full=false" >> "$GITHUB_OUTPUT"; fi
 
   build:
@@ -156,6 +157,10 @@ jobs:
       MCTEST_OACC: ${{ matrix.openacc && '--openacc --no-mpi -n0' || '' }}
       # Compile instruments in parallel, except with mccode-antlr (shared cogen cache)
       MCTEST_JOBS: ${{ matrix.cogen != 'antlr' && '-j auto' || '' }}
+      # OpenMPI 5 defaults to the UCX transport, which fails on some Azure
+      # runners ("uct_iface_open(ud_verbs/mana_0:1) failed"). Tests run on one
+      # node, so use the shared-memory ob1 transport instead.
+      OMPI_MCA_pml: ob1
     defaults:
       run:
         shell: bash -el {0}
