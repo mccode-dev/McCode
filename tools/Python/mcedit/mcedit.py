@@ -7,6 +7,8 @@ import argparse
 import html
 import json
 import os
+import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -20,6 +22,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 from mccodelib import mccode_config
 from mccodelib.utils import ComponentParser, get_instr_comp_files, get_comp_category, MCCODE_KEYWORDS
+
+
+def cmd_safe(*args):
+    # .bat files run through cmd on Windows, which would act on these characters
+    for a in args:
+        if re.search(r'[&|<>^%\r\n]', str(a)):
+            raise ValueError(f'On Windows, & | < > ^ % can not be used in: {a}')
 
 
 def main():
@@ -101,6 +110,8 @@ def main():
     def run(*args):
         # a McCode tool in the instrument's folder, as mcgui does; returns what it printed
         win = sys.platform == 'win32'  # the tools are .bat files there, which need the shell
+        if win:
+            cmd_safe(*args)
         p = subprocess.Popen([str(a) for a in args], shell=win, cwd=instr.parent, stdin=subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace',
                              env={**os.environ, 'PYTHONUNBUFFERED': '1'}, start_new_session=not win)
@@ -237,9 +248,14 @@ def main():
                 elif url.path == '/api/jupylab':
                     # as mcgui: McStasScript notebook of the saved file, opened by jupyter lab in the browser
                     # on Windows the same is mcstas-labenv.bat, in its own console as jupyter runs on
-                    tool = (f"start {mccode_config.configuration['MCCODE']}-labenv.bat" if sys.platform == 'win32'
-                            else mccode_config.configuration['JUPYLAB'])
-                    subprocess.Popen(f'{tool} "{instr.name}"', shell=True, cwd=instr.parent, stdin=subprocess.DEVNULL,
+                    win = sys.platform == 'win32'
+                    if win:
+                        cmd_safe(instr.name)
+                        tool = f"start {mccode_config.configuration['MCCODE']}-labenv.bat"
+                    else:
+                        tool = mccode_config.configuration['JUPYLAB']
+                    subprocess.Popen(f'{tool} "{instr.name}"' if win else [*shlex.split(tool), instr.name], shell=win,
+                                     cwd=instr.parent, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     self.reply({'started': tool})
                 elif url.path == '/api/mcdoc':
