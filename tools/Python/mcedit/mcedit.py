@@ -182,7 +182,7 @@ def main():
                     try:
                         self.reply(sketch(kind), ctype='image/svg+xml' if kind == 'diagram' else 'text/html')
                     except Exception as e:
-                        self.reply(f'<!DOCTYPE html><title>{html.escape(instr.name)} - {kind}</title><h3>No {kind} for {html.escape(instr.name)}</h3>'
+                        self.reply(f'<!DOCTYPE html><meta name="color-scheme" content="light dark"><title>{html.escape(instr.name)} - {kind}</title><h3>No {kind} for {html.escape(instr.name)}</h3>'
                                    f'<pre style="white-space: pre-wrap">{html.escape(str(e))}</pre>'
                                    + ('<p>The <a href="diagram">diagram</a> needs no geometry.</p>' if kind != 'diagram' else ''),
                                    ctype='text/html', code=500)

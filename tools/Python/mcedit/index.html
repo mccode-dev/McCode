@@ -5,55 +5,64 @@
 <title>mcedit-web</title>
 <link rel="icon" href="logo.png">
 <style>
+  /* colours, also read by the 2D view: light, or dark when the OS or browser asks for it */
+  :root { color-scheme: light dark;
+    --bg: #fff; --fg: #333; --dim: #555; --side: #f6f6f6; --line: #ccc; --edge: #999; --badge: #eee; --veil: #fffd;
+    --accent: #2a6ad8; --err: #c00; --kw: #7a1fa2; --cp: #1a6b2a; --cm: #888; --st: #b5440f; --match: #cde4ff; --nomatch: #fcc; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1e1e1e; --fg: #ddd; --dim: #aaa; --side: #262626; --line: #444; --edge: #777; --badge: #3a3a3a; --veil: #1e1e1edd;
+      --accent: #6ea8fe; --err: #ff7b72; --kw: #d2a0f0; --cp: #7fcf8f; --cm: #8a8a8a; --st: #f0a070; --match: #264f78; --nomatch: #7a2a2a; }
+    header #logo { background: #ddd; border-radius: 4px; padding: 2px; } /* black lettering */
+  }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: grid; grid-template-columns: 14rem 1fr; grid-template-rows: auto 1fr;
-         font: 14px system-ui, sans-serif; }
-  header { grid-column: 1 / 3; display: flex; gap: .5rem; align-items: center; padding: .3rem .5rem; border-bottom: 1px solid #ccc; }
+         font: 14px system-ui, sans-serif; background: var(--bg); }
+  header { grid-column: 1 / 3; display: flex; gap: .5rem; align-items: center; padding: .3rem .5rem; border-bottom: 1px solid var(--line); }
   header #logo { height: 2.2rem; }
   header a, header label { white-space: nowrap; }
-  header .file { flex: 1; color: #555; overflow-wrap: anywhere; }
-  #blocks { overflow-y: auto; padding: .4rem; border-right: 1px solid #ccc; background: #f6f6f6; }
+  header .file { flex: 1; color: var(--dim); overflow-wrap: anywhere; }
+  #blocks { overflow-y: auto; padding: .4rem; border-right: 1px solid var(--line); background: var(--side); }
   #right { display: grid; grid-template-rows: 3fr 2fr; min-height: 0; }
 
-  .block { border: 1px solid #999; border-radius: 4px; background: #fff; padding: .25rem .4rem; margin: .25rem 0; cursor: grab; }
-  .block .type { font-size: 11px; color: #666; }
-  .block.sel { outline: 2px solid #2a6ad8; }
+  .block { border: 1px solid var(--edge); border-radius: 4px; background: var(--bg); padding: .25rem .4rem; margin: .25rem 0; cursor: grab; }
+  .block .type { font-size: 11px; color: var(--dim); }
+  .block.sel { outline: 2px solid var(--accent); }
   .block.when { border-style: dashed; }
   .block.split-rail { box-shadow: -4px 0 0 #e8a33d; }
   .block.ingroup { margin-left: 1rem; }
-  .block .badge { float: right; font-size: 11px; padding: 0 .3rem; border-radius: 3px; background: #eee; margin-left: .2rem; }
-  .grouphead { margin: .5rem 0 0 .2rem; font-size: 11px; font-weight: 600; color: #2a6ad8; }
-  .grouphead.split { color: #c00; }
+  .block .badge { float: right; font-size: 11px; padding: 0 .3rem; border-radius: 3px; background: var(--badge); margin-left: .2rem; }
+  .grouphead { margin: .5rem 0 0 .2rem; font-size: 11px; font-weight: 600; color: var(--accent); }
+  .grouphead.split { color: var(--err); }
   #add { width: 100%; margin-top: .4rem; }
   #add optgroup { font-style: normal; }
 
   /* code pane: transparent textarea over a highlighted <pre> */
-  #code { position: relative; min-height: 0; border-bottom: 1px solid #ccc; }
+  #code { position: relative; min-height: 0; border-bottom: 1px solid var(--line); }
   #code pre, #code textarea { position: absolute; inset: 0; margin: 0; padding: .5rem; border: 0; overflow: auto;
          font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre; tab-size: 4; }
-  #code textarea { color: transparent; background: transparent; caret-color: #000; resize: none; outline: none; }
+  #code textarea { color: transparent; background: transparent; caret-color: var(--fg); resize: none; outline: none; }
   /* 2D view, in place of the code */
-  #plan { position: absolute; inset: 0; width: 100%; height: 100%; background: #fff; cursor: grab; }
-  #planbar { position: absolute; left: 0; right: 0; top: 0; padding: .2rem .5rem; font-size: 12px; color: #444;
-             background: #fffd; white-space: pre-wrap; pointer-events: none; }
+  #plan { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--bg); cursor: grab; }
+  #planbar { position: absolute; left: 0; right: 0; top: 0; padding: .2rem .5rem; font-size: 12px; color: var(--dim);
+             background: var(--veil); white-space: pre-wrap; pointer-events: none; }
   #planadd { position: absolute; z-index: 3; max-width: 18rem; }
-  .kw { color: #7a1fa2; font-weight: 600; } .cp { color: #1a6b2a; font-weight: 600; }
-  .cm { color: #888; font-style: italic; } .st { color: #b5440f; } .cb { color: #2a6ad8; }
-  .bm { background: #cde4ff; outline: 1px solid #2a6ad8; } .bx { background: #fcc; } /* matched / unmatched bracket */
+  .kw { color: var(--kw); font-weight: 600; } .cp { color: var(--cp); font-weight: 600; }
+  .cm { color: var(--cm); font-style: italic; } .st { color: var(--st); } .cb { color: var(--accent); }
+  .bm { background: var(--match); outline: 1px solid var(--accent); } .bx { background: var(--nomatch); } /* matched / unmatched bracket */
   #pop { position: absolute; z-index: 2; margin: 0; padding: 0; list-style: none; min-width: 10rem; max-height: 12rem; overflow-y: auto;
-         background: #fff; border: 1px solid #999; box-shadow: 0 2px 6px #0003; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+         background: var(--bg); border: 1px solid var(--edge); box-shadow: 0 2px 6px #0003; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
   #pop li { padding: 0 .4rem; white-space: pre; cursor: pointer; }
-  #pop li.on { background: #2a6ad8; color: #fff; }
+  #pop li.on { background: var(--accent); color: var(--bg); }
 
   #info { overflow-y: auto; padding: .5rem; }
   #info table { border-collapse: collapse; width: 100%; }
-  #info td { padding: .1rem .3rem; vertical-align: top; border-bottom: 1px solid #eee; }
+  #info td { padding: .1rem .3rem; vertical-align: top; border-bottom: 1px solid var(--badge); }
   #info td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; }
   #info input[type=text] { width: 100%; }
   #info textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; }
-  #info .doc { color: #555; font-size: 12px; }
-  #info .req::after { content: " *"; color: #c00; }
-  #info pre.desc { white-space: pre-wrap; font-size: 12px; color: #444; }
+  #info .doc { color: var(--dim); font-size: 12px; }
+  #info .req::after { content: " *"; color: var(--err); }
+  #info pre.desc { white-space: pre-wrap; font-size: 12px; color: var(--dim); }
 </style>
 </head>
 <body>

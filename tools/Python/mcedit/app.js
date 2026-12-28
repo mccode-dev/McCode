@@ -531,30 +531,31 @@ if (typeof document !== 'undefined') (async () => {
     const g = cv.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    g.strokeStyle = '#ddd'; g.beginPath(); g.moveTo(0, view.oy); g.lineTo(W, view.oy); g.stroke(); // z axis
+    const css = getComputedStyle(document.documentElement), color = n => css.getPropertyValue('--' + n).trim();
+    g.strokeStyle = color('line'); g.beginPath(); g.moveTo(0, view.oy); g.lineTo(W, view.oy); g.stroke(); // z axis
     g.font = '11px system-ui, sans-serif';
     const hidden = [], labels = [];
     parts.forEach((q, n) => {
       if (!q.f) return hidden.push(q.name);
       const on = q.i === sel;
-      g.strokeStyle = on ? '#2a6ad8' : q.guess ? '#999' : '#333';
+      g.strokeStyle = color(on ? 'accent' : q.guess ? 'edge' : 'fg');
       g.lineWidth = on ? 2 : 1;
       g.setLineDash(q.guess ? [4, 3] : []);
       for (const l of q.lines) { g.beginPath(); l.forEach((p, k) => g[k ? 'lineTo' : 'moveTo'](...toScreen(tf(p, q)))); g.stroke(); }
       const [sx, sy] = toScreen(tf(q.f.t, q));
       if (q.guess) g.strokeRect(sx - 5, sy - 5, 10, 10); // not in the compiled geometry (yet)
       g.setLineDash([]);
-      g.fillStyle = on ? '#2a6ad8' : '#555';
+      g.fillStyle = color(on ? 'accent' : 'dim');
       const ly = sy + (n % 2 ? 16 + (n % 4 > 1 ? 12 : 0) : -10 - (n % 4 > 1 ? 12 : 0)); // stagger labels
       const w = g.measureText(q.name).width; // skip a label that would cover another, except the selected one
       if (!on && labels.some(([x, y, lw]) => sx + 2 < x + lw && x < sx + 2 + w && Math.abs(y - ly) < 12)) return;
       labels.push([sx + 2, ly, w]);
-      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, ly + (n % 2 ? -10 : 2)); g.strokeStyle = '#ccc'; g.lineWidth = 1; g.stroke();
+      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, ly + (n % 2 ? -10 : 2)); g.strokeStyle = color('line'); g.lineWidth = 1; g.stroke();
       g.fillText(q.name, sx + 2, ly);
     });
     // scale bar
     const m = 10 ** Math.floor(Math.log10(120 / view.s)), len = m * view.s;
-    g.fillStyle = '#333'; g.fillRect(12, H - 14, len, 2); g.fillText(`${m} m`, 12, H - 18);
+    g.fillStyle = color('fg'); g.fillRect(12, H - 14, len, 2); g.fillText(`${m} m`, 12, H - 18);
     bar.textContent = (geo ? 'Top view of the saved instrument, as mcdisplay draws it.' : 'Top view: positions from the code, where they are plain numbers.') +
       ' Click: select · drag the selected: move · Ctrl/Alt-drag: turn · right-click: add here · wheel: zoom · drag: pan · double-click: fit' +
       (geoNote ? '\n' + geoNote : '') + (ta.value !== saved ? '\nUnsaved edits: Save (Ctrl+S) to redraw from the code.' : '') +
@@ -581,6 +582,7 @@ if (typeof document !== 'undefined') (async () => {
     else paint();
   });
   new ResizeObserver(() => drawPlan()).observe(cv);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawPlan);
 
   // the component under the mouse, within 8 px of a line or its origin
   function pick(mx, my) {
