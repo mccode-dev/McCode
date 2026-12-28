@@ -117,8 +117,6 @@ DECLARE
   double wExit[3];
   double nEntry[3];
   double wEntry[3];
-  double nTop[3];
-  double nBottom[3];
   double radius_1;
   double radius_2;
   double e_min[2];
@@ -238,6 +236,8 @@ INITIALIZE
 
 TRACE
 %{
+  /*per-ray variables: must be local, DECLARE variables are shared between GPU threads*/
+  double nTop[3], nBottom[3];
   double r_p_min, r_p_max, r2;
   int hit = 0;
   int hit_chamfer = 0;
@@ -340,6 +340,9 @@ TRACE
           /*photon will exit pore*/
           exit = 1;
           break;
+        default:
+          /*no wall found: the ray would never leave the loop*/
+          ABSORB;
         }
         if (exit) {
           continue;
