@@ -473,7 +473,7 @@ void *Table_File_List_store(t_Table *tab){
       float  *s;
       double *dataf;
       s     = (float*)data;
-      dataf = (double*)malloc(sizeof(double)*nelements);
+      dataf = (double*)calloc(nelements, sizeof(double));
       if (!dataf) {
 	fprintf(stderr, "Could not allocate data block of size %ld\n", nelements);
 	exit(-1);

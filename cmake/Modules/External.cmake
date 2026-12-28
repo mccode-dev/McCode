@@ -197,12 +197,18 @@ function( _mcext_cache out_var label url sha256 origin )
     endif()
     set( source "${cached}.download" )
     message( STATUS "  ${label}: downloading ${url}" )
-    file( DOWNLOAD "${url}" "${source}"
-          TIMEOUT ${MCCODE_EXTERNALS_TIMEOUT}
-          TLS_VERIFY ON
-          STATUS status
-          LOG log )
-    list( GET status 0 code )
+    foreach( delay 5 20 0 ) # retry transient server errors, e.g. HTTP 503
+      file( DOWNLOAD "${url}" "${source}"
+            TIMEOUT ${MCCODE_EXTERNALS_TIMEOUT}
+            TLS_VERIFY ON
+            STATUS status
+            LOG log )
+      list( GET status 0 code )
+      if ( code EQUAL 0 )
+        break()
+      endif()
+      execute_process( COMMAND "${CMAKE_COMMAND}" -E sleep ${delay} )
+    endforeach()
     if ( NOT code EQUAL 0 )
       list( GET status 1 reason )
       file( REMOVE "${source}" )
