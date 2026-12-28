@@ -45,8 +45,6 @@ Parameters in **boldface** are required; the others are optional.
 | width | m | Beam and sample size scale | 0.001 |
 | coll | arcmin | Collimation before the sample | 20 |
 | phononmode | 1 | Phonon mode 0..11, or 12 for random choice | 0 |
-| E_steps_high | 1 | Root-search intervals above the elastic line | 100 |
-| E_steps_low | 1 | Root-search intervals below the elastic line | 100 |
 | Verbose | 1 | Verbosity level of the sample component | 0 |
 | DISP | 1 | Dispersion output mode of the sample component | 0 |
 

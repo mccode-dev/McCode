@@ -33,6 +33,23 @@ scattering_vector (const dispersion_root_search* search, double speed) {
 static void
 request_speed (dispersion_root_search* search, double speed) {
   search->Q = scattering_vector (search, speed);
+  search->restricted = 0;
+  search->eigenvector_speed = speed;
+}
+
+// Asks for the eigenvalue restricted to the eigenvectors at one end of split_interval, at its other end
+#pragma acc routine seq
+static void
+request_restricted (dispersion_root_search* search) {
+  const dispersion_interval* interval = &search->split_interval;
+  double speed = interval->v_low;
+  if (search->eigenvector_speed == interval->v_low)
+    speed = interval->v_high;
+  search->Q = scattering_vector (search, speed);
+  search->restricted = -1;
+  if (interval->g_low > 0)
+    search->restricted = 1;
+  search->state = DISPERSION_RESTRICTED;
 }
 
 // Energy mismatch g = omega^2 - dE^2 at final speed v, from omega^2 there
@@ -70,6 +87,32 @@ root_excluded (double ga, double gc, double K) {
   if (b <= 0 || b >= 2 * K)
     return fmin (ga, gc) > 0;
   return ga - b * b / (4 * K) > 0;
+}
+
+// Asks for omega^2 where split_interval is to be split: at its midpoint, or, if a sorted
+// eigenvalue changes sign on it, near the root estimated from a straight line, so that the root
+// ends up in a narrow interval. The split is a little past the estimate as seen from the nearer end
+// of the interval. Every third split is at the midpoint, so that the width always shrinks.
+#pragma acc routine seq
+static void
+request_split (dispersion_root_search* search) {
+  const dispersion_interval* interval = &search->split_interval;
+  double width = interval->v_high - interval->v_low;
+  search->split_speed = 0.5 * (interval->v_low + interval->v_high);
+  search->n_splits += 1;
+  if (search->sorted_eigenvalue && interval->g_low * interval->g_high < 0 && search->n_splits % 3 != 0) {
+    double from_low = width * interval->g_low / (interval->g_low - interval->g_high);
+    double from_high = width - from_low;
+    double smallest_step = 0.45 * search->min_width;
+    if (from_low < 0.25 * width)
+      search->split_speed = interval->v_low + fmax (1.5 * from_low, smallest_step);
+    else if (from_high < 0.25 * width)
+      search->split_speed = interval->v_high - fmax (1.5 * from_high, smallest_step);
+    else
+      search->split_speed = interval->v_low + from_low;
+  }
+  search->state = DISPERSION_MIDPOINT;
+  request_speed (search, search->split_speed);
 }
 
 #pragma acc routine seq
@@ -110,6 +153,8 @@ search_start (dispersion_root_search* search, const dispersion_bounds* bounds, C
   search->direction_out = direction_out;
   search->speed_in = coords_len (velocity_in);
 
+  search->sorted_eigenvalue = 0;
+  search->n_splits = 0;
   search->n_roots = 0;
   search->roots_truncated = 0;
   search->state = DISPERSION_START;
@@ -121,10 +166,11 @@ search_start (dispersion_root_search* search, const dispersion_bounds* bounds, C
 //   1. omega^2 at the low end of the speed window, at v_i and at the high end;
 //   2. the energy loss [low, v_i] and energy gain [v_i, high] intervals go on a
 //      stack, and each interval taken from it is discarded (no root), kept (one
-//      root) or split at its midpoint, which needs omega^2 there;
+//      root) or split in two, which needs omega^2 at the split;
 //   3. when the stack is empty, search->n_roots intervals with one root each are
 //      in search->root_intervals, in order of increasing speed.
-// Evidence in steps 1 or 2 that a bound is too small stops the simulation.
+// Evidence in steps 1 or 2 that a bound is too small stops the simulation. For a sorted
+// eigenvalue only omega_max is checked, as the curvature seen is unbounded at a kink.
 #pragma acc routine seq
 int
 isolate_roots (dispersion_root_search* search) {
@@ -195,10 +241,21 @@ isolate_roots (dispersion_root_search* search) {
       double ga = interval.g_low, gc = interval.g_high;
 
       int same_sign = ga * gc > 0;
-      if (same_sign && root_excluded (ga, gc, K))
-        break;
+      if (same_sign && root_excluded (ga, gc, K)) {
+        if (!search->sorted_eigenvalue)
+          break;
+        // This holds only if there is no kink on the interval: test the restricted eigenvalue
+        search->split_interval = interval;
+        if (search->eigenvector_speed == interval.v_low || search->eigenvector_speed == interval.v_high) {
+          request_restricted (search);
+        } else {
+          search->state = DISPERSION_EIGENVECTORS;
+          request_speed (search, interval.v_low);
+        }
+        return 1;
+      }
 
-      int monotone = fabs (gc - ga) > K;
+      int monotone = !search->sorted_eigenvalue && fabs (gc - ga) > K;
       int too_narrow = width < search->min_width;
       int stack_full = search->stack_size + 2 > DISPERSION_STACK_SIZE;
       if (monotone || too_narrow || stack_full) {
@@ -212,11 +269,31 @@ isolate_roots (dispersion_root_search* search) {
         break;
       }
 
-      // g may turn on this interval, so it is split at the midpoint
+      // g may turn on this interval, so it is split
       search->split_interval = interval;
-      search->split_speed = 0.5 * (interval.v_low + interval.v_high);
-      search->state = DISPERSION_MIDPOINT;
-      request_speed (search, search->split_speed);
+      request_split (search);
+      return 1;
+    }
+
+    case DISPERSION_EIGENVECTORS:
+      request_restricted (search);
+      return 1;
+
+    case DISPERSION_RESTRICTED: {
+      dispersion_interval interval = search->split_interval;
+      double width = interval.v_high - interval.v_low;
+      double K = curvature_bound (search, &interval) * width * width / 2;
+      if (search->eigenvector_speed == interval.v_low)
+        interval.g_high = mismatch (search, interval.v_high, search->omega2);
+      else
+        interval.g_low = mismatch (search, interval.v_low, search->omega2);
+      int same_sign = interval.g_low * interval.g_high > 0;
+      int stack_full = search->stack_size + 2 > DISPERSION_STACK_SIZE;
+      if ((same_sign && root_excluded (interval.g_low, interval.g_high, K)) || width < search->min_width || stack_full) {
+        search->state = DISPERSION_CLASSIFY;
+        break;
+      }
+      request_split (search);
       return 1;
     }
 
@@ -232,7 +309,7 @@ isolate_roots (dispersion_root_search* search) {
       double e_high = VS2E * search->window_high * search->window_high;
       double rounding = 1600 * DBL_EPSILON * (omega2_max + 2 * search->bounds.omega_max * e_high) / (width * width);
       double limit = curvature_bound (search, &interval) + rounding;
-      if (curvature_seen > limit) {
+      if (curvature_seen > limit && !search->sorted_eigenvalue) {
         fail_search (search, "|g''| above its bound", curvature_seen, limit);
         return 0;
       }
