@@ -257,22 +257,22 @@ SHARE
   void
   bvk_eigensystem (const cdouble* matrix, int size, double* eigenvalues, cdouble* eigenvectors) {
     eigensystem_hermitian (matrix, size, eigenvalues, eigenvectors);
-    // Bubble sort
-    for (int n_unsorted = size; n_unsorted > 1; n_unsorted--)
-      for (int i = 0; i < n_unsorted - 1; i++) {
-        if (eigenvalues[i] <= eigenvalues[i + 1])
-          continue;
-        double larger = eigenvalues[i];
-        eigenvalues[i] = eigenvalues[i + 1];
-        eigenvalues[i + 1] = larger;
-        if (eigenvectors == NULL)
-          continue;
-        for (int j = i * size; j < (i + 1) * size; j++) {
-          cdouble element = eigenvectors[j];
-          eigenvectors[j] = eigenvectors[j + size];
-          eigenvectors[j + size] = element;
+    // Selection sort
+    for (int i = 0; i < size - 1; i++) {
+      int smallest = i;
+      for (int j = i + 1; j < size; j++)
+        if (eigenvalues[j] < eigenvalues[smallest])
+          smallest = j;
+      double eigenvalue = eigenvalues[i];
+      eigenvalues[i] = eigenvalues[smallest];
+      eigenvalues[smallest] = eigenvalue;
+      if (eigenvectors != NULL)
+        for (int j = 0; j < size; j++) {
+          cdouble element = eigenvectors[i * size + j];
+          eigenvectors[i * size + j] = eigenvectors[smallest * size + j];
+          eigenvectors[smallest * size + j] = element;
         }
-      }
+    }
   }
 
   // A neutron before scattering, its direction afterwards and the phonon mode
