@@ -5603,11 +5603,9 @@ int intersect_function(double *t, double *nx, double *ny, double *nz, int *surfa
         case cone:
             output = sample_cone_intersect(t, nx, ny, nz, surface_index, num_solutions, r, v, geometry);
             break;
-        #ifndef OPENACC
         case mesh:
             output = sample_mesh_intersect(t, nx, ny, nz, surface_index, num_solutions, r, v, geometry);
             break;
-        #endif
         default:
             printf("Intersection function: No matching geometry found!");
             break;
@@ -5641,11 +5639,9 @@ int r_within_function(Coords pos,struct geometry_struct *geometry) {
         case cone:
             output = r_within_cone(pos, geometry);
             break;
-        #ifndef OPENACC
         case mesh:
             output = r_within_mesh(pos, geometry);
             break;
-        #endif
         case surroundings:
             output = 1;
             break;
