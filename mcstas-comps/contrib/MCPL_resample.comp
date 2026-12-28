@@ -1,0 +1,342 @@
+/*******************************************************************************
+*
+* McStas, neutron ray-tracing package
+*         Copyright (C) 1997-2026, All rights reserved
+*         DTU Physics, Kgs. Lyngby, Denmark
+*
+* Component: MCPL_resample
+*
+* %I
+* Written by: Peter Willendrup
+* Date: Dec 2026
+* Origin: DTU Physics / European Spallation Source ERIC
+*
+* Endless source synthesised from an MCPL file, preserving phase-space correlations.
+*
+* %D
+* Endless source synthesised from an MCPL file, preserving phase-space correlations.
+* Any ncount can be used, no training or auxiliary files are needed.
+*
+* INITIALIZE thins the file to about ntable neutrons (unbiased: a light neutron survives with
+* probability proportional to its weight) and sorts them into cells of 16 neighbours in
+* (position, direction, log E, log t). This table is all that TRACE uses.
+*
+* TRACE picks a parent neutron by weight. The groups listed in pin are taken together from the
+* parent, so their mutual correlations are those of the file. Every other group is taken from
+* its own random neutron in the same cell, i.e. its correlations are kept to within the cell
+* size. All values are then smeared by a fraction of the spread in the cell, never leaving
+* the range of the file in any of x, y, z, direction, E and t. More smear gives more distinct
+* neutrons, but blurs sharp features.
+*
+* The total intensity is that of the file, with the same normalisation and coordinate system
+* as MCPL_input. Polarisation follows the parent, unsmeared.
+*
+* NB: Resampling does not add information. The statistical error of the file remains, see the
+* effective number of neutrons printed at startup.
+*
+* Example: MCPL_resample(filename="voutput.mcpl.gz", pin="pos dir")
+*
+* %P
+* INPUT PARAMETERS
+*
+* filename: [str] Name of neutron mcpl file to read
+* pin: [str]      Groups that must keep their mutual correlations most tightly, any of "pos dir E t"
+* smear: [1]      Smearing as fraction of the spread in a cell, 0 to 1. 0 only recombines values from the file
+* ntable: [1]     Target number of neutrons in the table, 40 bytes each (52 with polarisation). At most about 2*ntable are kept
+*
+* %L
+* <a href="https://mctools.github.io/mcpl/">MCPL website</a>
+*
+* %E
+*******************************************************************************/
+
+DEFINE COMPONENT MCPL_resample
+
+SETTING PARAMETERS (string filename=0, string pin="pos dir E t", smear=0.3, int ntable=100000)
+
+DEPENDENCY "@MCPLFLAGS@"
+
+SHARE
+%{
+  #include <mcpl.h>
+
+  #ifndef MCPL_RESAMPLE_SHARED
+  #define MCPL_RESAMPLE_SHARED
+  #define MCPLRS_K 16 /* neutrons per cell */
+  #define MCPLRS_D 8  /* x y z ux uy uz logE logt */
+
+  typedef struct {
+    float v[MCPLRS_D];
+    float spin[3];
+    double w;
+  } mcplrs_row;
+
+  static int mcplrs_col; /* sort column, INITIALIZE only */
+
+  int
+  mcplrs_cmp (const void* a, const void* b) {
+    float d = ((const mcplrs_row*)a)->v[mcplrs_col] - ((const mcplrs_row*)b)->v[mcplrs_col];
+    return (d > 0) - (d < 0);
+  }
+
+  /* k-d ordering: split at the median of the widest variable until each cell has MCPLRS_K rows */
+  void
+  mcplrs_cells (mcplrs_row* r, long n, const double* scale) {
+    while (n > MCPLRS_K) {
+      double best = -1;
+      for (int j = 0; j < MCPLRS_D; j++) {
+        double s = 0, q = 0;
+        for (long i = 0; i < n; i++) {
+          double d = (r[i].v[j] - r[0].v[j]) / scale[j];
+          s += d;
+          q += d * d;
+        }
+        q = q / n - s * s / n / n;
+        if (q > best) {
+          best = q;
+          mcplrs_col = j;
+        }
+      }
+      qsort (r, n, sizeof (mcplrs_row), mcplrs_cmp);
+      long m = (n / MCPLRS_K + 1) / 2 * MCPLRS_K;
+      mcplrs_cells (r, m, scale);
+      r += m;
+      n -= m;
+    }
+  }
+  #endif
+%}
+
+DECLARE
+%{
+  float* tab;     /* nrow x MCPLRS_D */
+  float* pol;     /* nrow x 3, only if the file has polarisation */
+  double* cum;    /* cumulative weight, normalised to 1 */
+  double vmin[8]; /* range of the table */
+  double vmax[8];
+  long nrow;
+  double pray; /* weight per ray */
+  int pinned[4];
+  int logtime;
+%}
+
+INITIALIZE
+%{
+  const char* names[4] = { "pos", "dir", "E", "t" };
+  char buf[256];
+  snprintf (buf, sizeof (buf), "%s", pin ? pin : "");
+  for (int g = 0; g < 4; g++)
+    pinned[g] = 0;
+  for (char* tok = strtok (buf, " ,"); tok; tok = strtok (NULL, " ,")) {
+    int g = 0;
+    while (g < 4 && strcmp (tok, names[g]))
+      g++;
+    if (g == 4) {
+      fprintf (stderr, "ERROR(%s): Unknown group '%s' in pin, use any of \"pos dir E t\".\n", NAME_CURRENT_COMP, tok);
+      exit (-1);
+    }
+    pinned[g] = 1;
+  }
+  if (!filename || !filename[0] || smear < 0 || smear > 1 || ntable < MCPLRS_K) {
+    fprintf (stderr, "ERROR(%s): Requires filename, 0 <= smear <= 1 and ntable >= %i.\n", NAME_CURRENT_COMP, MCPLRS_K);
+    exit (-1);
+  }
+
+  /* Pass 1: total weight. Pass 2: thin to ~ntable rows */
+  mcpl_file_t f = mcpl_open_file (filename);
+  const mcpl_particle_t* q;
+  double sum = 0, sum2 = 0, acc = 0.5;
+  long nfile = 0;
+  logtime = 1;
+  while ((q = mcpl_read (f)))
+    if (q->pdgcode == 2112 && q->weight > 0 && q->ekin > 0) {
+      sum += q->weight;
+      sum2 += q->weight * q->weight;
+      nfile++;
+      if (q->time <= 0)
+        logtime = 0;
+    }
+  long nmax = 2 * (long)ntable + 2;
+  if (nmax > nfile)
+    nmax = nfile;
+  mcplrs_row* rows = malloc ((nmax + 1) * sizeof (mcplrs_row));
+  if (!rows) {
+    fprintf (stderr, "ERROR(%s): Could not allocate %ld table rows.\n", NAME_CURRENT_COMP, nmax);
+    exit (-1);
+  }
+  int haspol = mcpl_hdr_has_polarisation (f);
+  double wcut = sum / ntable;
+  nrow = 0;
+  mcpl_rewind (f);
+  while ((q = mcpl_read (f)) && nrow < nmax)
+    if (q->pdgcode == 2112 && q->weight > 0 && q->ekin > 0) {
+      double w = q->weight;
+      if (nfile > ntable && w < wcut) {
+        acc += w / wcut;
+        if (acc < 1)
+          continue;
+        acc -= 1;
+        w = wcut;
+      }
+      mcplrs_row* r = rows + nrow++;
+      for (int j = 0; j < 3; j++) {
+        r->v[j] = q->position[j] / 100;
+        r->v[3 + j] = q->direction[j];
+        r->spin[j] = haspol ? q->polarisation[j] : 0;
+      }
+      r->v[6] = log (q->ekin * 1e9);
+      r->v[7] = logtime ? log (q->time * 1e-3) : q->time * 1e-3;
+      r->w = w;
+    }
+  double raycount = mcpl_hdr_stat_sum (f, "initial_ray_count");
+  mcpl_close_file (f);
+  nrow -= nrow % MCPLRS_K;
+  if (!nrow || (raycount != -2.0 && !(raycount > 0))) {
+    fprintf (stderr, "ERROR(%s): %s has fewer than %i usable neutrons or an invalid initial_ray_count.\n", NAME_CURRENT_COMP, filename, MCPLRS_K);
+    exit (-1);
+  }
+  pray = sum / (raycount > 0 ? raycount : 1) / mcget_ncount (); /* here, as TRACE sees the ncount per MPI process */
+
+  /* Scales: one common for position and one for direction, so that no frame is preferred */
+  double scale[MCPLRS_D];
+  for (int j = 0; j < MCPLRS_D; j++) {
+    double s = 0, s2 = 0;
+    for (long i = 0; i < nrow; i++) {
+      double d = rows[i].v[j] - rows[0].v[j];
+      s += d;
+      s2 += d * d;
+    }
+    scale[j] = s2 / nrow - s * s / nrow / nrow;
+  }
+  for (int j = 0; j < 6; j += 3)
+    scale[j] = scale[j + 1] = scale[j + 2] = (scale[j] + scale[j + 1] + scale[j + 2]) / 2;
+  for (int j = 0; j < MCPLRS_D; j++)
+    scale[j] = scale[j] > 0 ? sqrt (scale[j]) : 1;
+  mcplrs_cells (rows, nrow, scale);
+
+  tab = malloc (nrow * MCPLRS_D * sizeof (float));
+  cum = malloc (nrow * sizeof (double));
+  pol = haspol ? malloc (nrow * 3 * sizeof (float)) : NULL;
+  if (!tab || !cum || (haspol && !pol)) {
+    fprintf (stderr, "ERROR(%s): Could not allocate table.\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  double c = 0;
+  for (int j = 0; j < MCPLRS_D; j++)
+    vmin[j] = vmax[j] = rows[0].v[j];
+  for (long i = 0; i < nrow; i++) {
+    for (int j = 0; j < MCPLRS_D; j++) {
+      tab[i * MCPLRS_D + j] = rows[i].v[j];
+      vmin[j] = fmin (vmin[j], rows[i].v[j]);
+      vmax[j] = fmax (vmax[j], rows[i].v[j]);
+    }
+    for (int j = 0; haspol && j < 3; j++)
+      pol[i * 3 + j] = rows[i].spin[j];
+    cum[i] = c += rows[i].w;
+  }
+  for (long i = 0; i < nrow; i++)
+    cum[i] /= c;
+  free (rows);
+  MPI_MASTER (printf ("Message(%s): %s: %ld neutrons, worth %.0f equally weighted ones. Table: %ld neutrons, %.2f MB.\n", NAME_CURRENT_COMP, filename, nfile,
+                      sum* sum / sum2, nrow, nrow*(MCPLRS_D * sizeof (float) + sizeof (double) + (haspol ? 3 * sizeof (float) : 0)) / 1e6););
+%}
+
+TRACE
+%{
+  /* Parent by weight: first row with cum > u */
+  double u = rand01 ();
+  long lo = 0, hi = nrow - 1;
+  while (lo < hi) {
+    long mid = (lo + hi) / 2;
+    if (cum[mid] > u)
+      hi = mid;
+    else
+      lo = mid + 1;
+  }
+  const long parent = lo, first = parent - parent % MCPLRS_K;
+  const float* cell = tab + first * MCPLRS_D;
+  const double below = first ? cum[first - 1] : 0, inside = cum[first + MCPLRS_K - 1] - below;
+  const double sign[3] = { 1, -1, 0 };
+  double out[MCPLRS_D];
+
+  /* Block 4 is all pinned groups together, blocks 0-3 the unpinned groups one by one */
+  for (int b = 0; b < 5; b++) {
+    if (b < 4 && pinned[b])
+      continue;
+    /* k: neutron giving the values, by weight unless pinned */
+    int k = parent - first;
+    if (b < 4) {
+      u = below + inside * rand01 ();
+      for (k = 0; k < MCPLRS_K - 1 && cum[first + k] <= u; k++)
+        ;
+    }
+
+    double w[MCPLRS_K], g[MCPLRS_K];
+    for (int i = 0; i < MCPLRS_K; i++) {
+      w[i] = (cum[first + i] - (first + i ? cum[first + i - 1] : 0)) / inside;
+      g[i] = smear * sqrt (3 * w[i]) * randpm1 ();
+    }
+
+    /* Smear with the covariance of the cell, symmetrically around neutron k */
+    double step[MCPLRS_D];
+    for (int j = 0; j < MCPLRS_D; j++) {
+      double v0 = cell[k * MCPLRS_D + j], mean = 0;
+      for (int i = 0; i < MCPLRS_K; i++)
+        mean += w[i] * (cell[i * MCPLRS_D + j] - v0);
+      step[j] = 0;
+      for (int i = 0; i < MCPLRS_K; i++)
+        step[j] += g[i] * (cell[i * MCPLRS_D + j] - v0 - mean);
+    }
+    /* Try +step, then -step, then no step: the first that is within the range of the file.
+       The direction is normalised first, or steps towards an axis would be refused */
+    for (int attempt = 0; attempt < 3; attempt++) {
+      double v[MCPLRS_D];
+      int ok = 1;
+      for (int j = 0; j < MCPLRS_D; j++)
+        v[j] = cell[k * MCPLRS_D + j] + sign[attempt] * step[j];
+      double norm = sqrt (v[3] * v[3] + v[4] * v[4] + v[5] * v[5]);
+      for (int j = 0; j < MCPLRS_D; j++) {
+        int group = j < 3 ? 0 : j < 6 ? 1 : j - 4;
+        if (b < 4 ? group != b : !pinned[group])
+          continue;
+        if (group == 1)
+          v[j] /= norm;
+        ok = ok && v[j] >= vmin[j] && v[j] <= vmax[j];
+        out[j] = v[j];
+      }
+      if (ok)
+        break;
+    }
+  }
+
+  double norm = sqrt (exp (out[6]) / VS2E);
+  x = out[0];
+  y = out[1];
+  z = out[2];
+  vx = out[3] * norm;
+  vy = out[4] * norm;
+  vz = out[5] * norm;
+  t = logtime ? exp (out[7]) : out[7];
+  sx = sy = sz = 0;
+  if (pol) {
+    sx = pol[parent * 3];
+    sy = pol[parent * 3 + 1];
+    sz = pol[parent * 3 + 2];
+  }
+  p = pray;
+  SCATTER;
+%}
+
+FINALLY
+%{
+  free (tab);
+  free (cum);
+  free (pol);
+%}
+
+MCDISPLAY
+%{
+  multiline (5, -0.05, -0.05, 0.0, 0.05, -0.05, 0.0, 0.05, 0.05, 0.0, -0.05, 0.05, 0.0, -0.05, -0.05, 0.0);
+%}
+
+END

@@ -1,0 +1,62 @@
+/*******************************************************************************
+*         McStas instrument definition URL=http://www.mcstas.org
+*
+* Instrument: Test_MCPL_resample
+*
+* %Identification
+* Written by: Peter Willendrup
+* Date: Dec 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_MCPL_etc
+*
+* A test instrument for MCPL_resample
+*
+* %Description
+*
+* This is a unit test for the MCPL_resample component. The file is resampled to any
+* requested ncount.
+*
+* The axis monitor is a small aperture around the beam axis, dist from the source. It checks
+* that smearing does not remove neutrons that fly straight ahead. The 1000 neutrons of
+* voutput.mcpl.gz themselves give 2.28e11 +- 0.10e11 in the total and 7.6e9 +- 2.0e9 in axis_I.
+*
+* %Test: -n1e6 MCPLFILE=voutput.mcpl.gz Detector: total_I=2.27516e+11
+* %Test: -n1e6 MCPLFILE=voutput.mcpl.gz Detector: axis_I=7.73e+09
+*
+* %Parameters
+*
+* MCPLFILE: [str] Input MCPL file
+* pin: [str]      Groups that must keep their mutual correlations most tightly, any of "pos dir E t"
+* smear: [1]      Smearing as fraction of the spread in a cell, 0 to 1
+* ntable: [1]     Target number of neutrons in the table
+* dist: [m]       Distance from source to psd and axis monitor
+* width: [m]      Width and height of axis monitor
+*
+* %End
+*******************************************************************************/
+DEFINE INSTRUMENT Test_MCPL_resample(string MCPLFILE="voutput.mcpl.gz", string pin="pos dir E t", smear=0.3, int ntable=100000, dist=2, width=0.04)
+
+TRACE
+
+COMPONENT Origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT src = MCPL_resample(filename=MCPLFILE, pin=pin, smear=smear, ntable=ntable)
+AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT total = Monitor_nD(xwidth=1, yheight=1, options="lambda limits=[0.5 11], parallel, previous", bins=100, restore_neutron=1)
+AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT time = Monitor_nD(xwidth=1, yheight=1, options="t limits=[0 1e-3], parallel, previous", bins=100, restore_neutron=1)
+AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT div = Monitor_nD(xwidth=1, yheight=1, options="dx limits=[-4 4], dy limits=[-4 4], parallel, previous", bins=100, restore_neutron=1)
+AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT psd = Monitor_nD(xwidth=0.2, yheight=0.2, options="x y", bins=100, restore_neutron=1)
+AT (0, 0, dist) RELATIVE Origin
+
+COMPONENT axis = Monitor_nD(xwidth=width, yheight=width, options="lambda limits=[0.5 11]", bins=100, restore_neutron=1)
+AT (0, 0, dist) RELATIVE Origin
+
+END
