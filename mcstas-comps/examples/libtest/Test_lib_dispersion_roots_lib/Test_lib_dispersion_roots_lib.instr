@@ -208,8 +208,9 @@ DECLARE
   // Energy [meV] linear in the reduced coordinates h, k, l, and its cross section 1 + h
   dispersion_modes modes;
   int volume_ok;
-  const double energy_0 = 2;
-  const double energy_slope[3] = { 1, 2, 3 };
+  double energy_0 = 2;
+  double energy_slope[3] = { 1, 2, 3 };
+  #pragma acc declare create(modes, volume_ok, energy_0, energy_slope)
 %}
 
 INITIALIZE
@@ -266,6 +267,7 @@ INITIALIZE
         }
     dispersion_table_init (&modes.tables[0], energies, 1, n_points, n_cells, axes);
     modes.cross_section[0] = intensities;
+    #pragma acc update device(modes, volume_ok, energy_0, energy_slope)
   }
   mcset_ncount (Ncount);
 %}
