@@ -49,7 +49,7 @@ def showCompDoc(label, comp_parser):
     label.setTextFormat(QtCore.Qt.TextFormat.RichText)
     label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
     label.setOpenExternalLinks(True)
-    label.setText('<div style="white-space: pre-wrap">' + text + '</div>')
+    label.setText('<div style="white-space: pre-wrap; line-height: 120%">' + text + '</div>')
 
 '''
 View class containing windows and dialogs as delegates.
@@ -338,6 +338,9 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
         if sheight < 1080:
             self.resize(920, sheight)
 
+        self.__panels = None
+        self.ui.actionComponents.toggled.connect(self.__showPanels)
+
         # dynamically added widgets
         if Qsci:
             self.__scintilla = None
@@ -458,8 +461,10 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
                 action.h = h
                 action.triggered.connect(h.handle)
 
+        self.__comps = dict(comps)
         if Qsci:
             self.__comp_pars = self.setLexerComps(self.__scintilla.__myApi, comps)
+            self.ui.actionComponents.setChecked(True)
 
     def initCodeEditor(self, instr):
         if instr != '':
@@ -468,6 +473,20 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
             self.__scintilla.setText('')
         self.setWindowTitle(mccode_config.configuration["MCCODE"] + ": " + instr)
         self.assumeDataSaved()
+        if self.__panels:
+            self.__panels.load()
+
+    def __showPanels(self, on):
+        ''' component list and fields: optional, as they need mcedit-web and QtQml '''
+        if not self.__panels:
+            try:
+                from comppanels import CompPanels
+                self.__panels = CompPanels(self, self.__scintilla, self.__comps)
+            except Exception as e:
+                self.ui.actionComponents.setText(f'Components (not available: {e})')
+                self.ui.actionComponents.setEnabled(False)
+                return
+        self.__panels.show(on)
 
     def assumeDataSaved(self):
         self.volatileDataTransition.emit(False)
