@@ -84,6 +84,6 @@ Parameters in **boldface** are required; the others are optional.
 ## Links
 
 - [Source code](Test_Dispersion_relation_TAS.instr) for `Test_Dispersion_relation_TAS.instr`.
+- [Additional information](Test_Dispersion_relation_TAS.md)
 
 ---
-- [Additional information](Test_Dispersion_relation_TAS.md)
