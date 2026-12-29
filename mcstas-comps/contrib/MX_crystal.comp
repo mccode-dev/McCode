@@ -24,10 +24,10 @@
 * <b>The stride parameter</b>
 * With stride=n, each neutron tests one in n rows, from a random start, and the
 * weight is multiplied by n. This is much faster, as only one reflection is used
-* per neutron. A good value is about 1/5 of the number of excited reflections per
-* neutron, which is printed at the end of a CPU run. Prefer a prime, to avoid
-* being in step with systematic absences. If stride is too high, many neutrons
-* find no reflection and are absorbed.
+* per neutron. By default (stride=0) n is set for each neutron from its wavelength,
+* so that about 5 excited reflections are found. Use stride=1 to test all rows, or
+* another fixed value, preferably a prime, to avoid being in step with systematic
+* absences. If it is too high, many neutrons find no reflection and are absorbed.
 *
 * <b>Approximations</b>
 * - Single scattering only. Use Single_crystal where multiple scattering matters.
@@ -35,9 +35,9 @@
 *   scattering, but incoherently scattered neutrons by absorption only, as those
 *   scattered again mostly stay in the background. Peaks and background then agree
 *   with Single_crystal(order=1, extra_order=20), see Test_MX_crystal_compare.
-* - For stride > 1 only the reflections found attenuate the beam, so extinction is
-*   underestimated for strong reflections: the intensity was 0.4 % too high for
-*   Rubredoxin (1 mm, 10 arcmin), and 1.4 % for a nearly perfect crystal.
+* - Unless stride=1, only the reflections found attenuate the beam, so extinction is
+*   underestimated for strong reflections. The intensity was 0.4 % too high for
+*   Rubredoxin (1 mm, 10 arcmin). Check with stride=1 for strongly scattering crystals.
 * - The transmitted beam is attenuated by absorption and incoherent scattering,
 *   not by the reflections.
 *
@@ -54,7 +54,7 @@
 *
 * This component benefits from SPLIT when the instrument before it is slow.
 *
-* Example: MX_crystal(reflections="Rubredoxin.lau", xwidth=1e-3, yheight=1e-3, zdepth=1e-3, mosaic=10, stride=101)
+* Example: MX_crystal(reflections="Rubredoxin.lau", xwidth=1e-3, yheight=1e-3, zdepth=1e-3, mosaic=10)
 *
 * %P
 * INPUT PARAMETERS:
@@ -65,7 +65,7 @@
 * radius: [m]           Radius of cylinder (with yheight) or sphere (without)
 * mosaic: [arc minutes] Isotropic mosaic, FWHM
 * delta_d_d: [1]        Lattice spacing spread, FWHM
-* stride: [1]           Test one in 'stride' lattice rows per neutron, 1: all rows
+* stride: [1]           Test one in 'stride' lattice rows per neutron, 0: automatic, 1: all rows
 * ax: [AA]              Coordinates of unit cell vector a
 * ay: [AA]              a on y axis
 * az: [AA]              a on z axis
@@ -89,7 +89,7 @@
 DEFINE COMPONENT MX_crystal
 
 SETTING PARAMETERS(string reflections, xwidth=0, yheight=0, zdepth=0, radius=0,
-mosaic=5, delta_d_d=1e-4, int stride=1,
+mosaic=5, delta_d_d=1e-4, int stride=0,
 ax=0, ay=0, az=0, bx=0, by=0, bz=0, cx=0, cy=0, cz=0,
 sigma_abs=0, sigma_inc=0, int barns=0, p_transmit=0.001, p_inc=0.1)
 
@@ -125,6 +125,7 @@ DECLARE
   int kmax;
   int lmax;
   int nrow;
+  long nrefl;    /* Reflections with F2 != 0 */
   float* F2grid; /* |F|^2 [barn], index (row, l) */
   double n_excited;
   double n_searched;
@@ -142,8 +143,8 @@ INITIALIZE
     fprintf (stderr, "MX_crystal: %s: Error: sample has no volume. Set xwidth, yheight and zdepth, or radius.\n", NAME_CURRENT_COMP);
     exit (-1);
   }
-  if (stride < 1 || mosaic <= 0 || delta_d_d <= 0 || p_transmit < 0 || p_transmit >= 1 || p_inc < 0 || p_inc >= 1) {
-    fprintf (stderr, "MX_crystal: %s: Error: needs stride >= 1, mosaic > 0, delta_d_d > 0, and p_transmit and p_inc in [0,1).\n", NAME_CURRENT_COMP);
+  if (stride < 0 || mosaic <= 0 || delta_d_d <= 0 || p_transmit < 0 || p_transmit >= 1 || p_inc < 0 || p_inc >= 1) {
+    fprintf (stderr, "MX_crystal: %s: Error: needs stride >= 0, mosaic > 0, delta_d_d > 0, and p_transmit and p_inc in [0,1).\n", NAME_CURRENT_COMP);
     exit (-1);
   }
   if (Table_Read (&table, reflections, 1) <= 0 || table.columns < 4) {
@@ -240,11 +241,13 @@ INITIALIZE
     exit (-1);
   }
   tau_max = 0;
+  nrefl = 0;
   for (i = 0; i < table.rows; i++) {
     int h = Table_Index (table, i, col[a]), k = Table_Index (table, i, col[b]), l = Table_Index (table, i, col[c]);
     double F = Table_Index (table, i, cF), tau2 = 0;
-    if (!h && !k && !l)
+    if ((!h && !k && !l) || F == 0)
       continue;
+    nrefl++;
     for (j = 0; j < 3; j++)
       tau2 += pow (h * ra[j] + k * rb[j] + l * rc[j], 2);
     tau_max = fmax (tau_max, sqrt (tau2));
@@ -281,7 +284,7 @@ TRACE
       p *= exp (-mu_ai * path) / p_transmit;
     else {
       double f_inc = mu_inc > 0 ? p_inc : 0; /* Monte Carlo fraction */
-      int incoherent = rand01 () < f_inc;
+      int incoherent = rand01 () < f_inc, step = stride;
       double sum_refl = 0, mu_coh = 0;                                               /* Sums over the reflections found */
       double refl = 0, mu_refl = 0, taux = 0, tauy = 0, tauz = 0, dist = 0, var = 0; /* The one selected */
 
@@ -293,7 +296,15 @@ TRACE
         double len_c = sqrt (rc2);
         int nk = 2 * kmax + 1, row;
 
-        for (row = stride > 1 ? (int)(rand01 () * stride) % stride : 0; row < nrow; row += stride) {
+        if (!step) {
+          /* Expected number of excited reflections: the part of the list in a shell of
+             half width cutoff*tau around the sphere. Aim at 5 of them. Odd, to
+             avoid being in step with systematic absences. */
+          double expected = nrefl * cutoff * pow (fmin (1, 2 * ki / tau_max), 3);
+          step = (int)fmin (expected / 5, nrow) | 1;
+        }
+
+        for (row = (int)(rand01 () * step) % step; row < nrow; row += step) {
           int h = row / nk - hmax, k = row % nk - kmax;
           /* ki - tau = e - l*rc along the row; l0 is the point closest to the sphere centre */
           double ex = kix - h * ra[0] - k * rb[0], ey = kiy - h * ra[1] - k * rb[1], ez = kiz - h * ra[2] - k * rb[2];
@@ -326,7 +337,7 @@ TRACE
             sum_refl += g;
             mu_coh += g * F2;
             #ifndef OPENACC
-            n_excited++;
+            n_excited += step;
             #endif
             /* Keep this reflection with probability g / sum_refl */
             if (rand01 () * sum_refl <= g) {
@@ -365,7 +376,7 @@ TRACE
         p *= mu_inc / f_inc;
         randvec_target_circle (&kfx, &kfy, &kfz, NULL, vx, vy, vz, 0);
       } else {
-        p *= stride * mu_refl * sum_refl / refl / (1 - f_inc);
+        p *= step * mu_refl * sum_refl / refl / (1 - f_inc);
         /* Random point of the 3D Gauss, moved onto the tangent plane along
            (covariance matrix)*(normal), i.e. drawn from the Gauss in the plane. */
         double tau = sqrt (taux * taux + tauy * tauy + tauz * tauz);
@@ -396,7 +407,7 @@ TRACE
 FINALLY
 %{
   if (n_searched > 0) {
-    MPI_MASTER (printf ("MX_crystal: %s: about %.3g reflections excited per neutron, stride=%d\n", NAME_CURRENT_COMP, stride * n_excited / n_searched, stride););
+    MPI_MASTER (printf ("MX_crystal: %s: about %.3g reflections excited per neutron\n", NAME_CURRENT_COMP, n_excited / n_searched););
   }
   free (F2grid);
 %}

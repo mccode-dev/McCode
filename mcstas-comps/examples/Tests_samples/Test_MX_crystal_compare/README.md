@@ -42,7 +42,7 @@ Parameters in **boldface** are required; the others are optional.
 |------|------|-------------|---------|
 | reflections | str | Reflection list | "leucine.lau" |
 | mosaic | arc minutes | Mosaic of the crystal, FWHM | 10 |
-| stride | 1 | Test one in 'stride' lattice rows | 1 |
+| stride | 1 | MX_crystal tests one in 'stride' lattice rows, 0: automatic, 1: all | 1 |
 | lambda | AA | Mean wavelength | 3 |
 | dlambda | AA | Half width of the wavelength band | 1 |
 | sigma_inc | barns | Incoherent cross section of both, 0: from file, -1: none | 0 |
