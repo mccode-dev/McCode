@@ -52,13 +52,24 @@
 * It must hold the full sphere, i.e. all symmetry equivalents and Friedel mates.
 * The unit in the column_F2 (or column_F) header line, "barn" or "fm", overrides barns.
 *
+* <b>Structure files</b>
+* With dmin set, reflections is instead a structure file (PDB, mmCIF or small molecule
+* CIF), and all reflections with d >= dmin are calculated from it with the gemmi library.
+* Neutrons only reach d larger than half their wavelength, so a smaller dmin is of no use.
+* This needs share/mccode-gemmi-lib.cpp to be compiled, see there, and the compiler
+* flags -DUSE_GEMMI -lmccode_gemmi. Note that
+* - only atoms in the file are used: hydrogen is missing from most X-ray structures,
+*   and there is no bulk solvent.
+* - sigma_abs and sigma_inc are not calculated, and must be given.
+*
 * This component benefits from SPLIT when the instrument before it is slow.
 *
 * Example: MX_crystal(reflections="Rubredoxin.lau", xwidth=1e-3, yheight=1e-3, zdepth=1e-3, mosaic=10)
 *
 * %P
 * INPUT PARAMETERS:
-* reflections: [str]    File name of the reflection list
+* reflections: [str]    File name of the reflection list, or structure file if dmin is set
+* dmin: [AA]            Resolution limit for a structure file, 0: reflections is a list
 * xwidth: [m]           Width of box
 * yheight: [m]          Height of box or cylinder
 * zdepth: [m]           Depth of box
@@ -88,7 +99,7 @@
 *******************************************************************************/
 DEFINE COMPONENT MX_crystal
 
-SETTING PARAMETERS(string reflections, xwidth=0, yheight=0, zdepth=0, radius=0,
+SETTING PARAMETERS(string reflections, dmin=0, xwidth=0, yheight=0, zdepth=0, radius=0,
 mosaic=5, delta_d_d=1e-4, int stride=0,
 ax=0, ay=0, az=0, bx=0, by=0, bz=0, cx=0, cy=0, cz=0,
 sigma_abs=0, sigma_inc=0, int barns=0, p_transmit=0.001, p_inc=0.1)
@@ -98,6 +109,10 @@ sigma_abs=0, sigma_inc=0, int barns=0, p_transmit=0.001, p_inc=0.1)
 SHARE
 %{
   %include "read_table-lib"
+
+  #ifdef USE_GEMMI
+  long mccode_gemmi_reflections (const char* file, double dmin, double cell[6], double** rows); /* mccode-gemmi-lib.cpp */
+  #endif
 
   #pragma acc routine
   int
@@ -147,7 +162,29 @@ INITIALIZE
     fprintf (stderr, "MX_crystal: %s: Error: needs stride >= 0, mosaic > 0, delta_d_d > 0, and p_transmit and p_inc in [0,1).\n", NAME_CURRENT_COMP);
     exit (-1);
   }
-  if (Table_Read (&table, reflections, 1) <= 0 || table.columns < 4) {
+  if (dmin > 0) {
+    #ifdef USE_GEMMI
+    char path[1024];
+    double u[6];
+    FILE* f = Open_File (reflections, "r", path);
+    if (f)
+      fclose (f);
+    Table_Init (&table, 0, 0);
+    table.rows = mccode_gemmi_reflections (f ? path : reflections, dmin, u, &table.data);
+    table.columns = 4;
+    for (i = 0; i < 3; i++) {
+      len[i] = u[i];
+      ang[i] = u[3 + i];
+    }
+    col_F2 = 3;
+    barns = 0;
+    #else
+    fprintf (stderr, "MX_crystal: %s: Error: dmin needs gemmi, see share/mccode-gemmi-lib.cpp\n", NAME_CURRENT_COMP);
+    exit (-1);
+    #endif
+  } else
+    Table_Read (&table, reflections, 1);
+  if (table.rows <= 0 || table.columns < 4) {
     fprintf (stderr, "MX_crystal: %s: Error: can not read h,k,l,F2 from file %s\n", NAME_CURRENT_COMP, reflections);
     exit (-1);
   }

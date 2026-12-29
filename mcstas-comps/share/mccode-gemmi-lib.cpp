@@ -1,0 +1,127 @@
+/*******************************************************************************
+*
+* McStas, neutron ray-tracing package
+*         Copyright (C) 1997-2026, All rights reserved
+*         DTU Physics, Kongens Lyngby, Denmark
+*
+* Library: share/mccode-gemmi-lib.cpp
+*
+* %Identification
+* Written by: Peter Willendrup
+* Date: December 2026
+* Origin: DTU
+*
+* C interface to the structure factors of gemmi (https://gemmi.readthedocs.io), for
+* MX_crystal. Optional, to be compiled as a shared library, e.g. in a conda environment:
+*   c++ -O2 -std=c++17 -shared -fPIC mccode-gemmi-lib.cpp -o $CONDA_PREFIX/lib/libmccode_gemmi.so
+*     -I$CONDA_PREFIX/include -L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib -lgemmi_cpp
+* (.dylib on macOS), and used by adding -DUSE_GEMMI -lmccode_gemmi to the compiler flags.
+*
+*******************************************************************************/
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
+#include <string>
+#include <gemmi/dencalc.hpp>
+#include <gemmi/fourier.hpp>
+#include <gemmi/mmcif.hpp>
+#include <gemmi/mmread_gz.hpp>
+#include <gemmi/neutron92.hpp>
+#include <gemmi/read_cif.hpp>
+#include <gemmi/sfcalc.hpp>
+#include <gemmi/smcif.hpp>
+
+typedef gemmi::Neutron92<float> Neutron;
+
+static void check_atom(const std::string& name, gemmi::Element el, double x, double y, double z) {
+  if (!Neutron::has(el.elem))
+    throw std::runtime_error("no neutron scattering length for atom " + name);
+  if (!std::isfinite(x + y + z))
+    throw std::runtime_error("no position for atom " + name);
+}
+
+/* Write all reflections with d >= dmin, both Friedel mates included */
+template <typename FCalc>
+static long fill_rows(const gemmi::UnitCell& u, double dmin, double cell[6], double** rows, FCalc F) {
+  const double c[6] = {u.a, u.b, u.c, u.alpha, u.beta, u.gamma};
+  std::copy(c, c + 6, cell);
+  gemmi::Miller m = u.get_hkl_limits(dmin);
+  size_t size = (size_t)(2 * m[0] + 1) * (2 * m[1] + 1) * (2 * m[2] + 1);
+  double* r = (double*)malloc(size * 4 * sizeof(double));
+  if (!r)
+    throw std::runtime_error("can not allocate the reflections");
+  long n = 0, kept = 0;
+  double F2max = 0;
+  for (int h = -m[0]; h <= m[0]; h++)
+    for (int k = -m[1]; k <= m[1]; k++)
+      for (int l = -m[2]; l <= m[2]; l++) {
+        gemmi::Miller hkl = {{h, k, l}};
+        if ((!h && !k && !l) || u.calculate_1_d2(hkl) > 1 / (dmin * dmin))
+          continue;
+        double* q = r + 4 * n++;
+        q[0] = h;
+        q[1] = k;
+        q[2] = l;
+        q[3] = std::norm(F(hkl));
+        F2max = std::max(F2max, q[3]);
+      }
+  /* Drop systematic absences, which are only zero to rounding */
+  for (long i = 0; i < n; i++)
+    if (r[4 * i + 3] > 1e-10 * F2max) {
+      std::copy(r + 4 * i, r + 4 * i + 4, r + 4 * kept);
+      kept++;
+    }
+  *rows = r;
+  return kept;
+}
+
+/* Calculate |F|^2 [fm^2] from a PDB, mmCIF or small molecule CIF file. Returns the
+   number of reflections, or -1. rows is allocated and holds h,k,l,|F|^2 for each.
+   cell is a,b,c [AA], alpha,beta,gamma [deg]. */
+extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double cell[6], double** rows) {
+  try {
+    gemmi::Structure st;
+    gemmi::SmallStructure sm;
+    if (gemmi::coor_format_from_ext_gz(file) == gemmi::CoorFormat::Mmcif) {
+      gemmi::cif::Document doc = gemmi::read_cif_gz(file, 0); /* 0: accept duplicate tags */
+      if (doc.blocks.empty())
+        throw std::runtime_error("empty file");
+      sm = gemmi::make_small_structure_from_block(doc.blocks[0]);
+      if (sm.sites.empty())
+        st = gemmi::make_structure(std::move(doc));
+    } else
+      st = gemmi::read_structure_gz(file);
+    if (sm.sites.empty()) {
+      if (st.models.empty() || st.models[0].chains.empty())
+        throw std::runtime_error("no atoms");
+      if (!st.cell.is_crystal() || !st.find_spacegroup())
+        throw std::runtime_error("no unit cell or space group");
+      for (const gemmi::Chain& chain : st.models[0].chains)
+        for (const gemmi::Residue& res : chain.residues)
+          for (const gemmi::Atom& a : res.atoms)
+            check_atom(chain.name + "/" + res.str() + "/" + a.name, a.element, a.pos.x, a.pos.y, a.pos.z);
+      gemmi::DensityCalculator<Neutron, float> dc;
+      dc.d_min = dmin;
+      dc.grid.setup_from(st);
+      dc.set_refmac_compatible_blur(st.models[0]);
+      dc.put_model_density_on_grid(st.models[0]);
+      auto F = gemmi::transform_map_to_f_phi(dc.grid, /*half_l=*/true);
+      return fill_rows(st.cell, dmin, cell, rows,
+                       [&](const gemmi::Miller& hkl) { return F.get_value_by_hkl(hkl, dc.blur); });
+    }
+    if (!sm.cell.is_crystal() || (!sm.spacegroup && sm.cell.images.empty()))
+      throw std::runtime_error("no unit cell or space group");
+    for (const gemmi::SmallStructure::Site& s : sm.sites)
+      check_atom(s.label, s.element, s.fract.x, s.fract.y, s.fract.z);
+    sm.change_occupancies_to_crystallographic();
+    gemmi::StructureFactorCalculator<Neutron> calc(sm.cell);
+    return fill_rows(sm.cell, dmin, cell, rows,
+                     [&](const gemmi::Miller& hkl) { return calc.calculate_sf_from_small_structure(sm, hkl); });
+  } catch (std::exception& e) {
+    fprintf(stderr, "mccode-gemmi-lib: %s: %s\n", file, e.what());
+    return -1;
+  }
+}

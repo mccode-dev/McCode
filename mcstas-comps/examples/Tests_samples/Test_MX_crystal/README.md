@@ -29,7 +29,8 @@ Parameters in **boldface** are required; the others are optional.
 
 | Name | Unit | Description | Default |
 |------|------|-------------|---------|
-| reflections | str | Reflection list | "Rubredoxin.lau" |
+| reflections | str | Reflection list, or structure file if dmin is set | "Rubredoxin.lau" |
+| dmin | AA | Resolution limit for a structure file, needs gemmi (see MX_crystal) | 0 |
 | mosaic | arc minutes | Mosaic of the crystal, FWHM | 10 |
 | stride | 1 | Test one in 'stride' lattice rows, 0: automatic, 1: all | 0 |
 | lambda | AA | Mean wavelength | 3 |
