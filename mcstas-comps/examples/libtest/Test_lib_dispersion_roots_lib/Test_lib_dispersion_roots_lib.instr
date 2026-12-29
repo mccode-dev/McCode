@@ -25,8 +25,14 @@
 * 0.002 m/s is found and every root found is one, and when a flat band at 1 meV, below E_i,
 * gives its two roots.
 *
+* The third part checks the search for a sorted eigenvalue, on the lower or upper eigenvalue
+* of a 2 x 2 matrix. The two cross, or nearly so, just above or below the energy transfer, so
+* that the branch has a kink there and often a close pair of roots. A ray scores 1 when the
+* library finds the same roots as a scan in steps of 0.005 m/s, to 0.01 m/s, else 0.
+*
 * %Test: Ncount=100 Detector: PSD_I=100
 * %Test: Ncount=100 Detector: PSD_table_I=100
+* %Test: Ncount=100 Detector: PSD_sorted_I=100
 *
 * %Parameters
 * Ncount: [1] Number of rays to simulate (overrides -n)
@@ -152,6 +158,43 @@ DECLARE
       f0 = f1;
     }
     return n;
+  }
+
+  // Two eigenvalues omega^2 = level -+ sqrt((swing sin(MODEL_B (Q_x - Q_cross)))^2 + coupling^2)
+  // of the symmetric matrix D = [level + s, coupling; coupling, level - s]
+  typedef struct {
+    double level, swing, coupling; // [meV^2]
+    double Q_cross;                // [1/AA]
+  } two_level;
+
+  #pragma acc routine seq
+  double
+  two_level_s (const two_level* model, Coords Q) {
+    return model->swing * sin (MODEL_B * (Q.x - model->Q_cross));
+  }
+
+  // sign -1 for the lower eigenvalue, 1 for the upper one
+  #pragma acc routine seq
+  double
+  two_level_w2 (const two_level* model, Coords Q, int sign) {
+    double s = two_level_s (model, Q);
+    return model->level + sign * sqrt (s * s + model->coupling * model->coupling);
+  }
+
+  // x^T D x for the eigenvector x that belongs to sign at Q_vector
+  #pragma acc routine seq
+  double
+  two_level_restricted (const two_level* model, Coords Q, Coords Q_vector, int sign) {
+    double angle = atan2 (model->coupling, two_level_s (model, Q_vector));
+    return model->level + sign * (two_level_s (model, Q) * cos (angle) + model->coupling * sin (angle));
+  }
+
+  // g = omega^2 - dE^2 at final speed v, k_i along z and k_f along x
+  #pragma acc routine seq
+  double
+  two_level_g (const two_level* model, double vi, double v, int sign) {
+    double dE = VS2E * (vi * vi - v * v);
+    return two_level_w2 (model, coords_set (-V2K * v, 0, V2K * vi), sign) - dE * dE;
   }
 %}
 
@@ -287,6 +330,77 @@ EXTEND %{
 %}
 
 COMPONENT PSD_table = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib-table", nx=1, ny=1)
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT Arm_sorted = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  // The eigenvalues cross at final speed v_cross, at delta from the energy transfer
+  double vi = 1700 + 800 * rand01 (), v_cross = vi * (0.6 + 0.25 * rand01 ());
+  double dE = VS2E * (vi * vi - v_cross * v_cross);
+  double delta = pow (10, -2 + 3 * rand01 ());
+  if (rand01 () < 0.5)
+    delta = -delta;
+  int sign = 1;
+  if (rand01 () < 0.5)
+    sign = -1;
+  two_level model;
+  model.level = dE * dE + delta;
+  model.swing = 100;
+  model.coupling = 0;
+  if (rand01 () < 0.5)
+    model.coupling = 0.5 * fabs (delta);
+  model.Q_cross = -V2K * v_cross;
+
+  dispersion_bounds bounds;
+  bounds.omega_max = sqrt (model.level + model.swing + model.coupling);
+  bounds.curvature = model.swing * MODEL_B * MODEL_B;
+
+  dispersion_root_search search;
+  double found[DISPERSION_MAX_ROOTS];
+  Coords Q_vector = coords_set (0, 0, 0);
+  search_start (&search, &bounds, coords_set (0, 0, vi), coords_set (1, 0, 0));
+  search.sorted_eigenvalue = 1;
+  while (isolate_roots (&search)) {
+    if (search.restricted == 0) {
+      Q_vector = search.Q;
+      search.omega2 = two_level_w2 (&model, search.Q, sign);
+    } else if (search.restricted == sign)
+      // only this eigenvector is on the side asked for
+      search.omega2 = two_level_restricted (&model, search.Q, Q_vector, sign);
+    else
+      // both eigenvectors are, so nothing is restricted
+      search.omega2 = two_level_w2 (&model, search.Q, sign);
+  }
+  for (int root_index = 0; root_index < search.n_roots; root_index++) {
+    while (refine_root (&search, root_index))
+      search.omega2 = two_level_w2 (&model, search.Q, sign);
+    found[root_index] = search.root_speed;
+  }
+
+  // The scan: every step in which g changes sign holds a root
+  double v_end = sqrt (vi * vi + bounds.omega_max / VS2E);
+  double v = sqrt (fmax (0, vi * vi - bounds.omega_max / VS2E));
+  double g = two_level_g (&model, vi, v, sign);
+  const double step = 0.005;
+  int n = 0, ok = 1;
+  while (v < v_end) {
+    double g_next = two_level_g (&model, vi, v + step, sign);
+    if (g * g_next < 0) {
+      ok = ok && n < search.n_roots && fabs (found[n] - v) < 0.01;
+      n += 1;
+    }
+    v += step;
+    g = g_next;
+  }
+  ok = ok && n == search.n_roots;
+  x = 0;
+  y = 0;
+  vz = 1000;
+  p = ok;
+%}
+
+COMPONENT PSD_sorted = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib-sorted", nx=1, ny=1)
   AT (0,0,0) ABSOLUTE
 
 END

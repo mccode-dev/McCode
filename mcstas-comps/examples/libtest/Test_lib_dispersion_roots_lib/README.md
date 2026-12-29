@@ -26,12 +26,18 @@ point lies on the edge of the unit cell on the first axis and one step before it
 others, along random final directions. A ray scores 1 when every root of a scan in steps of
 0.002 m/s is found and every root found is one, and when a flat band at 1 meV, below E_i,
 gives its two roots.
+
+The third part checks the search for a sorted eigenvalue, on the lower or upper eigenvalue
+of a 2 x 2 matrix. The two cross, or nearly so, just above or below the energy transfer, so
+that the branch has a kink there and often a close pair of roots. A ray scores 1 when the
+library finds the same roots as a scan in steps of 0.005 m/s, to 0.01 m/s, else 0.
 ```
 
 ## Examples
 
 - **Test: Ncount=100 Detector: PSD_I=100**
 - **Test: Ncount=100 Detector: PSD_table_I=100**
+- **Test: Ncount=100 Detector: PSD_sorted_I=100**
 
 ## Input parameters
 

@@ -19,9 +19,9 @@
 *
 * The component supplies omega^2(Q) [meV^2, Q in 1/AA], which must be bounded
 * and twice differentiable in Q (omega^2 is smooth also where omega has a cone,
-* as for acoustic phonons and antiferromagnetic magnons). A branch with a kink,
-* such as one of several eigenvalues sorted by energy where they cross, needs a
-* different search. So does a dispersion interpolated from a table, see the end.
+* as for acoustic phonons and antiferromagnetic magnons). Two other kinds of
+* dispersion are described at the end: one of several eigenvalues sorted by energy,
+* which has kinks where they cross, and a dispersion interpolated from a table.
 *
 * Along the final direction u, Q(v) = V2K (v_i - v u) and the search solves the
 * energy mismatch
@@ -56,6 +56,29 @@
 *               while (refine_root (&search, root_index))
 *                 search.omega2 = my_omega2 (search.Q);
 *               // final speed in search.root_speed; scattering_vector (&search, v) gives Q at any v
+*
+* If omega^2 is eigenvalue number m, sorted by size, of a Hermitian matrix D(Q), it has a
+* kink where it meets another eigenvalue, but x^H D x is smooth for every fixed vector x.
+* Let S be the space of the eigenvectors m and above at one end of an interval. The
+* smallest eigenvalue of D restricted to S equals omega^2 at that end, and nowhere on the
+* interval is it above omega^2 (min-max theorem). So the test above proves that omega^2
+* stays above dE^2 if g at the other end is taken from the restricted D. For omega^2
+* below dE^2 the same holds with the eigenvectors m and below and the largest eigenvalue.
+* bounds.curvature then bounds the norm of the second derivative of D along any line in Q.
+* The search can not detect that it is too small, which loses roots.
+* An interval with a sign change is split close to its root until it is narrower than
+* min_width.
+*
+* Usage, as above but with
+*               search_start (&search, &bounds, velocity_in, direction_out);
+*               search.sorted_eigenvalue = 1;
+*               while (isolate_roots (&search))
+*                 if (search.restricted == 0)
+*                   search.omega2 = eigenvalue m of D(search.Q); keep the eigenvectors
+*                 else
+*                   search.omega2 = the smallest eigenvalue of D(search.Q) restricted to the
+*                     kept eigenvectors m and above if search.restricted == 1, or the
+*                     largest one for m and below if search.restricted == -1
 *
 * A dispersion interpolated trilinearly from a table on a regular grid over one unit
 * cell has kinks at the cell faces, so it needs the other search, dispersion_table_roots.
@@ -99,8 +122,8 @@ typedef struct {
   double g_low, g_high; // [meV^2]
 } dispersion_interval;
 
-// Where the search is; the WINDOW_, MIDPOINT and RIDDERS_ states wait for
-// omega^2 at the speed they requested
+// Where the search is; the WINDOW_, MIDPOINT, EIGENVECTORS, RESTRICTED and
+// RIDDERS_ states wait for omega^2 at the speed they requested
 enum dispersion_search_state {
   DISPERSION_START,
   DISPERSION_WINDOW_LOW,
@@ -108,6 +131,8 @@ enum dispersion_search_state {
   DISPERSION_WINDOW_HIGH,
   DISPERSION_CLASSIFY,
   DISPERSION_MIDPOINT,
+  DISPERSION_EIGENVECTORS,
+  DISPERSION_RESTRICTED,
   DISPERSION_ISOLATED,
   DISPERSION_RIDDERS_MID,
   DISPERSION_RIDDERS_ESTIMATE,
@@ -119,9 +144,12 @@ typedef struct {
   // Exchanged with the component
   Coords Q;            // out: where omega^2 is needed [1/AA]
   double omega2;       // in:  omega^2 at Q [meV^2]
+  int restricted;      // out: 0 for omega^2 itself, 1 or -1 for the restricted eigenvalue, see above
   int n_roots;         // out: number of roots, after isolate_roots
   int roots_truncated; // out: 1 if more than DISPERSION_MAX_ROOTS roots were found and only those were kept
   double root_speed;   // out: the refined root [m/s], after refine_root
+
+  int sorted_eigenvalue; // in: 1 if omega^2 is one of several eigenvalues sorted by size; search_start sets 0
 
   // Tolerances, set by search_start
   double min_width;      // [m/s] narrower intervals are not split; a closer root pair counts as no root
@@ -142,6 +170,8 @@ typedef struct {
   dispersion_interval stack[DISPERSION_STACK_SIZE];
   dispersion_interval split_interval;                       // interval waiting for omega^2 at its midpoint
   double split_speed;                                       // [m/s] midpoint of split_interval
+  double eigenvector_speed;                                 // [m/s] where omega^2, and so the eigenvectors, were last evaluated
+  int n_splits;                                             // intervals split so far
   dispersion_interval root_intervals[DISPERSION_MAX_ROOTS]; // one root in each
 
   // Root refinement (Ridders' method)
