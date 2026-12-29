@@ -22,7 +22,7 @@ from mccodelib.utils import ComponentParser, save_instrfile
 GUI = mccode_config.get_mccode_prefix() + 'gui'
 sys.path.append(str(here.parent / GUI))
 mcgui = importlib.import_module(GUI)  # also picks the Qt binding
-from viewclasses import McView, McCodeEditorWindow
+from viewclasses import McView, McCodeEditorWindow, showCompDoc
 from qtpy import QtCore, QtGui, QtWidgets
 from qtpy.QtQml import QJSEngine
 from qtpy.QtWidgets import QMessageBox
@@ -226,8 +226,8 @@ class Editor(McCodeEditorWindow):
             return
         form = QtWidgets.QFormLayout(body, fieldGrowthPolicy=QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
 
-        def label(text, dim=True):
-            w = QtWidgets.QLabel(text, wordWrap=True, textFormat=Qt.TextFormat.PlainText, enabled=not dim)
+        def label(text):
+            w = QtWidgets.QLabel(text, wordWrap=True, textFormat=Qt.TextFormat.PlainText)
             w.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             return w
 
@@ -241,14 +241,18 @@ class Editor(McCodeEditorWindow):
                     w.setCompleter(QtWidgets.QCompleter(choices, w, caseSensitivity=Qt.CaseSensitivity.CaseInsensitive))
             w.textChanged.connect(lambda *_: self.apply(key))
             self.fields[key] = w
-            form.addRow(name, w)
-            if doc:
-                form.addRow('', label(doc))
+            if not doc:
+                return form.addRow(name, w)
+            both = QtWidgets.QVBoxLayout(spacing=2)  # the doc close to its field
+            both.setContentsMargins(0, 0, 0, 8)
+            both.addWidget(w)
+            both.addWidget(label(doc))
+            form.addRow(name, both)
 
         i = self.list.currentRow()
         refs = ['PREVIOUS', 'ABSOLUTE'] + [c['name'] for c in self.blocks[:i] if c['name'].isidentifier()]
         at, rot = b['at'] or {}, b['rot'] or {}
-        form.addRow(label(f"COPY({b['copy']})" if b['copy'] else b['type'], dim=False))
+        form.addRow(label(f"COPY({b['copy']})" if b['copy'] else b['type']))
         field('@name', 'name', b['name'])
         field('@split', 'SPLIT', '' if b['split'] is None else b['split'] or '10', 'no')
         field('@when', 'WHEN', b['when']['expr'] if b['when'] else '', 'always')
@@ -268,7 +272,9 @@ class Editor(McCodeEditorWindow):
         for k, v in given.items():
             field(k, k, v, doc=f"not a parameter of {b['type']}")
         if comp:
-            form.addRow(label(f'{comp.info}\n{comp.description}'))
+            doc = label('')
+            showCompDoc(doc, comp)
+            form.addRow(doc)
 
     # ---- edits ----
     def valid(self, key, v):

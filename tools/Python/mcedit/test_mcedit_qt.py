@@ -4,6 +4,7 @@ Self-check of the edits mcedit_qt.py writes to the code. In a source tree, with 
   QT_QPA_PLATFORM=offscreen PYTHONPATH=<tools>/Python:<tools>/Python/mcgui python test_mcedit_qt.py
 '''
 import mcedit_qt as m
+from viewclasses import richDoc
 from qtpy.QtWidgets import QApplication, QMessageBox
 
 SRC = '''/* Å 😀 */
@@ -79,4 +80,6 @@ assert [b['name'] for b in ed.blocks] == ['origin', 'c'] and '// about s\nCOMPON
 start(0)
 ed.remove()
 assert '/* Å 😀 */' in ed.sci.text() and 'TRACE\n// about s' in ed.sci.text()
+assert richDoc('<b>x</b> <value a> & <li>y <a href="#l">z</a> <A HREF="https://a.b">w</A><script>') == \
+    '<b>x</b> &lt;value a&gt; &amp; y z</a> <A HREF="https://a.b">w</A>&lt;script&gt;'
 print('edits ok')
