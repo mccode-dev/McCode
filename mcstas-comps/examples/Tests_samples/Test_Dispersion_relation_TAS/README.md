@@ -60,9 +60,9 @@ generate_dispersion_files.py (Python with numpy).
 - **Test: h=1.2 l=1 dE=5 sample_choice=0 primitive_cell=1 Detector: detector_I=1.85e-10**
 - **Test: h=1.15 l=0 dE=3 T=2 sample_choice=2 Detector: detector_I=8.91e-10**
 - **Test: h=1.15 l=0 dE=3 T=2 sample_choice=3 Detector: detector_I=9.41e-10**
-- **Test: h=1.2 l=1 dE=5 sample_choice=4 Detector: detector_I=2.36e-11**
-- **Test: h=1.2 l=1 dE=5 sample_choice=4 primitive_cell=1 Detector: detector_I=1.94e-11**
-- **Test: h=1.15 l=0 dE=3 T=2 sample_choice=5 Detector: detector_I=1.89e-10**
+- **Test: h=1.2 l=1 dE=5 sample_choice=4 Detector: detector_I=1.77e-10**
+- **Test: h=1.2 l=1 dE=5 sample_choice=4 primitive_cell=1 Detector: detector_I=1.79e-10**
+- **Test: h=1.15 l=0 dE=3 T=2 sample_choice=5 Detector: detector_I=9.07e-10**
 - **TestScan: mcrun Test_Dispersion_relation_TAS.instr -M -N 5,5 -n 2e5 h=0.8,1.2 l=1.1,1.3 dE=5 sample_choice=0 Detector: detector_I={25 values}**
 
 ## Input parameters

@@ -34,13 +34,15 @@
 * 1. Choose a final direction, with the focusing of the geometry
 * 2. Find every final speed of every mode along it, where the neutron energy
 *    transfer equals the mode energy
-* 3. Sum their cross sections to the inverse penetration depth, and choose one
-*    final speed with a probability proportional to its cross section
+* 3. Choose one of them with a probability proportional to its cross section,
+*    and give the ray the weight of all of them
 *
-* As in PhononSimple_process, the attenuation by this process is that of the
-* chosen final direction, not of the total cross section. It is large when the
-* ray already points at the focusing target, as Q is then close to 0, where the
-* cross section in the dispersion files usually does not vanish.
+* As in Phonon_simple and Dispersion_relation, the beam is not attenuated by the
+* scattering of this process, only by absorption and the other processes. The
+* process therefore reports a negligible inverse penetration depth to
+* Union_master and corrects for it in the weight, so scattering has to be forced:
+* set p_interact in the geometry, and interact_fraction in every process of the
+* material if there are several. Without them almost no rays scatter.
 *
 * Dispersion files:
 * folder_path holds one file per dispersion mode and nothing else. Each file has the columns
@@ -81,7 +83,7 @@
 * DW:                [1]      Debye-Waller factor
 * T:                 [K]      Temperature
 * packing_factor:    [1]      How dense is the material compared to optimal 0-1
-* interact_fraction: [1]      How large a part of the scattering events should use this process 0-1 (sum of all processes in material = 1)
+* interact_fraction: [1]      How large a part of the scattering events should use this process 0-1 (sum of all processes in material = 1). Needed when the material has several processes
 *
 * %L
 * The test instrument <a href="../examples/Tests_samples/Test_Dispersion_relation_TAS/Test_Dispersion_relation_TAS.instr">Test_Dispersion_relation_TAS.instr</a>.
@@ -98,137 +100,57 @@ SETTING PARAMETERS(string folder_path, a=0, b=0, c=0, aa=90, bb=90, cc=90,
 SHARE
 %{
   %include "union-lib"
-  %include "interpolation-lib"
-  %include "dispersion-roots-lib"
-  #ifndef _MSC_EXTENSIONS
-  #include <dirent.h> // With MSVC the McCode runtime includes its own windirent.h
-  #endif
+  %include "dispersion-relation-lib"
 
   struct Dispersion_relation_physics_storage_struct {
-    int n_modes;
-    dispersion_table* tables;     // Energies [meV] of each mode
-    const double** cross_section; // [barn/sr per unit cell] of each mode, on the same grid
-    double kT;                    // [meV]
-    double my_constant;           // 4 pi * unit cell density * DW * packing factor
-    // Set by physics_my for physics_scattering
-    double k_f[3];
-    double solid_angle;
+    dispersion_modes modes;
+    double my_reported; // [1/m] negligible inverse penetration depth given to Union_master
+    double my_constant; // 4 pi * unit cell density * DW * packing factor
   };
 
-  // Trilinear interpolation of values, given on the grid of table, at the scattering
-  // vector for final velocity speed * direction
-  #pragma acc routine seq
-  double
-  Dispersion_relation_interpolate (const dispersion_table* table, const double* values, const double velocity_in[3], const double direction[3], double speed) {
-    int cell[3];
-    double fraction[3];
-    for (int axis = 0; axis < 3; axis++) {
-      double reduced = 0;
-      for (int i = 0; i < 3; i++)
-        reduced += table->axes[axis][i] * V2K * (velocity_in[i] - speed * direction[i]);
-      double position = (reduced - floor (reduced)) * table->n_cells[axis];
-      cell[axis] = (int)fmin (floor (position), table->n_cells[axis] - 1);
-      fraction[axis] = position - cell[axis];
-    }
-    double value = 0;
-    for (int corner = 0; corner < 8; corner++) {
-      double weight = 1;
-      long offset = 0;
-      for (int axis = 0; axis < 3; axis++) {
-        int upper = (corner >> axis) & 1;
-        if (upper)
-          weight *= fraction[axis];
-        else
-          weight *= 1 - fraction[axis];
-        offset = offset * table->n_points[axis] + (cell[axis] + upper) % table->n_points[axis];
-      }
-      value += weight * values[offset];
-    }
-    return value;
-  }
-
-  // Sums v_f * cross section * Bose factor * Jacobian over every final speed of every mode
-  // along direction, and selects one with a probability proportional to its term.
-  // random is uniform in [0, 1].
-  #pragma acc routine seq
-  double
-  Dispersion_relation_sum_speeds (const struct Dispersion_relation_physics_storage_struct* storage, const double velocity_in[3], const double direction[3],
-                                  double random, double* selected_speed) {
-    const double dv = 0.001; // [m/s] step of the numerical derivative
-    double vi2 = velocity_in[0] * velocity_in[0] + velocity_in[1] * velocity_in[1] + velocity_in[2] * velocity_in[2];
-    double sum = 0;
-    for (int mode = 0; mode < storage->n_modes; mode++) {
-      const dispersion_table* table = &storage->tables[mode];
-      double speeds[DISPERSION_TABLE_MAX_ROOTS];
-      int n_speeds = dispersion_table_roots (table, velocity_in, direction, speeds);
-      for (int i_speed = 0; i_speed < n_speeds; i_speed++) {
-        double v_f = speeds[i_speed];
-        double omega = VS2E * (vi2 - v_f * v_f); // Positive for neutron energy loss
-        if (omega == 0)
-          continue; // The Bose factor diverges
-        double bose = 0;
-        if (storage->kT > 0)
-          bose = 1 / expm1 (fabs (omega) / storage->kT);
-        if (omega > 0)
-          bose += 1;
-
-        // Jacobian of the delta function: |dE_f / d(E(q) - |E_i - E_f|)|
-        double v_low = v_f - dv, v_high = v_f + dv;
-        double g_low = Dispersion_relation_interpolate (table, table->energies, velocity_in, direction, v_low) - fabs (VS2E * (vi2 - v_low * v_low));
-        double g_high = Dispersion_relation_interpolate (table, table->energies, velocity_in, direction, v_high) - fabs (VS2E * (vi2 - v_high * v_high));
-        double jacobian = 2 * VS2E * v_f * 2 * dv / fabs (g_high - g_low);
-
-        double term = v_f * Dispersion_relation_interpolate (table, storage->cross_section[mode], velocity_in, direction, v_f) * bose * jacobian;
-        if (term <= 0)
-          continue;
-        // Selecting each term with probability term / sum so far gives term / final sum in the end.
-        // What is left of random is uniform in [0, 1] again.
-        sum += term;
-        double probability = term / sum;
-        if (random <= probability) {
-          *selected_speed = v_f;
-          random /= probability;
-        } else {
-          random = (random - probability) / (1 - probability);
-        }
-      }
-    }
-    return sum;
-  }
-
-  // Inverse penetration depth for a final direction chosen here
   #pragma acc routine
   int
   Dispersion_relation_physics_my (double* my, _class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
-    struct Dispersion_relation_physics_storage_struct* storage = data_transfer.pointer_to_a_Dispersion_relation_physics_storage_struct;
-    double velocity_in[3] = { _particle->vx, _particle->vy, _particle->vz };
-    double speed = sqrt (_particle->vx * _particle->vx + _particle->vy * _particle->vy + _particle->vz * _particle->vz);
-    Coords k_out;
-    focus_data->focusing_function (&k_out, &storage->solid_angle, focus_data, _particle);
-    NORM (k_out.x, k_out.y, k_out.z);
-    double direction[3] = { k_out.x, k_out.y, k_out.z };
-
-    double v_f = 0;
-    *my = storage->my_constant / speed * Dispersion_relation_sum_speeds (storage, velocity_in, direction, rand01 (), &v_f);
-    for (int i = 0; i < 3; i++)
-      storage->k_f[i] = V2K * v_f * direction[i];
+    *my = data_transfer.pointer_to_a_Dispersion_relation_physics_storage_struct->my_reported;
     return 1;
   }
 
-  // Scatters to the final wavevector chosen by the call of physics_my just before
   #pragma acc routine
   int
   Dispersion_relation_physics_scattering (_class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
-    struct Dispersion_relation_physics_storage_struct* storage = data_transfer.pointer_to_a_Dispersion_relation_physics_storage_struct;
-    _particle->p *= storage->solid_angle / (4 * PI);
-    union_particle_set_wavevector (_particle, storage->k_f);
+    const struct Dispersion_relation_physics_storage_struct* storage = data_transfer.pointer_to_a_Dispersion_relation_physics_storage_struct;
+    const dispersion_modes* modes = &storage->modes;
+    double velocity_in[3] = { _particle->vx, _particle->vy, _particle->vz };
+    Coords k_out;
+    double solid_angle;
+    focus_data->focusing_function (&k_out, &solid_angle, focus_data, _particle);
+    NORM (k_out.x, k_out.y, k_out.z);
+    double direction[3] = { k_out.x, k_out.y, k_out.z };
+
+    // Selecting each final speed with probability cross section / sum so far gives
+    // cross section / final sum in the end
+    double sum = 0, v_f = 0;
+    for (int mode = 0; mode < modes->n_modes; mode++) {
+      double speeds[DISPERSION_TABLE_MAX_ROOTS];
+      int n_speeds = dispersion_table_roots (&modes->tables[mode], velocity_in, direction, speeds);
+      for (int i_speed = 0; i_speed < n_speeds; i_speed++) {
+        double cross_section = dispersion_cross_section (modes, mode, velocity_in, direction, speeds[i_speed]);
+        if (cross_section <= 0)
+          continue;
+        sum += cross_section;
+        if (rand01 () * sum <= cross_section)
+          v_f = speeds[i_speed];
+      }
+    }
+    if (sum == 0)
+      return 0; // No final speed in this direction, the ray is absorbed
+
+    // The event was drawn with my_reported, so correct to the cross section of this direction
+    _particle->p *= solid_angle / (4 * PI) * storage->my_constant * sum / storage->my_reported;
+    double k_f[3] = { V2K * v_f * direction[0], V2K * v_f * direction[1], V2K * v_f * direction[2] };
+    union_particle_set_wavevector (_particle, k_f);
     return 1;
   }
-
-  // Tell other Union components that at least one process has been defined
-  #ifndef PROCESS_DETECTOR
-  #define PROCESS_DETECTOR dummy
-  #endif
 
   // Register this process with the Union_master dispatch (see union-lib.h)
   #undef UNION_CASE_PHYSICS_MY_DISPERSION_RELATION
@@ -248,86 +170,15 @@ INITIALIZE
 %{
   struct union_state_struct* union_state_p = union_acquire ();
 
-  // Real-space lattice vectors, from ax ... cz or from the lengths and angles
   double lattice[3][3] = { { ax, ay, az }, { bx, by, bz }, { cx, cy, cz } };
-  if (!(ax || ay || az || bx || by || bz || cx || cy || cz)) {
-    // a along x, b in the x-y plane, c completing a right handed set
-    double c_x = c * cos (bb * DEG2RAD);
-    double c_y = c * (cos (aa * DEG2RAD) - cos (bb * DEG2RAD) * cos (cc * DEG2RAD)) / sin (cc * DEG2RAD);
-    double placed[3][3] = { { a, 0, 0 }, { b * cos (cc * DEG2RAD), b * sin (cc * DEG2RAD), 0 }, { c_x, c_y, sqrt (c * c - c_x * c_x - c_y * c_y) } };
-    memcpy (lattice, placed, sizeof (lattice));
-  }
-  double cell_volume = fabs (lattice[0][0] * (lattice[1][1] * lattice[2][2] - lattice[1][2] * lattice[2][1])
-                             - lattice[0][1] * (lattice[1][0] * lattice[2][2] - lattice[1][2] * lattice[2][0])
-                             + lattice[0][2] * (lattice[1][0] * lattice[2][1] - lattice[1][1] * lattice[2][0]));
-  double box_volume = 1; // |a| |b| |c|
-  for (int i = 0; i < 3; i++)
-    box_volume *= sqrt (lattice[i][0] * lattice[i][0] + lattice[i][1] * lattice[i][1] + lattice[i][2] * lattice[i][2]);
-  // Written so that NaN, from angles that form no cell, also fails
-  if (!(cell_volume > 1e-6 * box_volume)) {
-    fprintf (stderr, "Dispersion_relation_process: %s: The lattice parameters do not form a unit cell.\n", NAME_CURRENT_COMP);
-    exit (-1);
-  }
-  double axes[3][3]; // (h, k, l) = axes . Q
-  for (int i = 0; i < 3; i++)
-    for (int j = 0; j < 3; j++)
-      axes[i][j] = lattice[i][j] / (2 * PI);
-
-  // Load one mode from each file in the folder
-  storage.n_modes = 0;
-  storage.tables = NULL;
-  storage.cross_section = NULL;
-  DIR* folder = opendir (folder_path);
-  if (!folder) {
-    fprintf (stderr, "Dispersion_relation_process: %s: Could not open the folder '%s'.\n", NAME_CURRENT_COMP, folder_path);
-    exit (-1);
-  }
-  struct dirent* entry;
-  while ((entry = readdir (folder)) != NULL) {
-    if (entry->d_name[0] == '.')
-      continue;
-    char full_path[4096];
-    snprintf (full_path, sizeof (full_path), "%s/%s", folder_path, entry->d_name);
-    struct interpolator_struct* grid = interpolator_load (full_path, 3, 2, "regular");
-    if (!grid || !grid->gridx || !grid->gridy) {
-      fprintf (stderr, "Dispersion_relation_process: %s: Could not load '%s' as a regular grid.\n", NAME_CURRENT_COMP, full_path);
-      exit (-1);
-    }
-    int n_points[3], n_cells[3];
-    for (int axis = 0; axis < 3; axis++) {
-      n_points[axis] = grid->bin[axis];
-      n_cells[axis] = (int)floor (1 / grid->step[axis] + 0.5);
-      double tolerance = 1e-3 * grid->step[axis];
-      double last_point = 1 - (n_cells[axis] - n_points[axis] + 1) * grid->step[axis];
-      if (fabs (grid->min[axis]) > tolerance || fabs (grid->max[axis] - last_point) > tolerance || n_points[axis] < n_cells[axis]) {
-        fprintf (stderr, "Dispersion_relation_process: %s: Column %d of '%s' must run from 0 to 1, or to one step before 1.\n", NAME_CURRENT_COMP, axis + 1,
-                 full_path);
-        exit (-1);
-      }
-    }
-    storage.tables = (dispersion_table*)realloc (storage.tables, (storage.n_modes + 1) * sizeof (dispersion_table));
-    storage.cross_section = (const double**)realloc (storage.cross_section, (storage.n_modes + 1) * sizeof (double*));
-    if (!storage.tables || !storage.cross_section) {
-      fprintf (stderr, "Dispersion_relation_process: %s: Out of memory.\n", NAME_CURRENT_COMP);
-      exit (-1);
-    }
-    dispersion_table_init (&storage.tables[storage.n_modes], grid->gridx, 1, n_points, n_cells, axes);
-    storage.cross_section[storage.n_modes] = grid->gridy;
-    storage.n_modes++;
-  }
-  closedir (folder);
-  if (storage.n_modes == 0) {
-    fprintf (stderr, "Dispersion_relation_process: %s: No dispersion files in '%s'.\n", NAME_CURRENT_COMP, folder_path);
-    exit (-1);
-  }
-
-  storage.kT = T / 11.605; // Kelvin to meV
+  double cell_volume = dispersion_lattice (lattice, a, b, c, aa, bb, cc, NAME_CURRENT_COMP);
+  dispersion_modes_load (&storage.modes, folder_path, lattice, T, NAME_CURRENT_COMP);
   // The factor 100 converts AA^-3 * barn into m^-1
   storage.my_constant = 4 * PI * 100 / cell_volume * DW * packing_factor;
+  storage.my_reported = 1e-4;
 
   scattering_process_struct_init (&This_process);
-  This_process.non_isotropic_rot_index = 1;   // Single crystal, depends on the process rotation
-  This_process.needs_cross_section_focus = 1; // physics_my chooses the final direction
+  This_process.non_isotropic_rot_index = 1; // Single crystal, depends on the process rotation
   This_process.eProcess = Dispersion_relation;
   This_process.data_transfer.pointer_to_a_Dispersion_relation_physics_storage_struct = &storage;
   This_process.probability_for_scattering_function = &Dispersion_relation_physics_my;
