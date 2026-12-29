@@ -33,6 +33,7 @@
 #include <gemmi/read_cif.hpp>
 #include <gemmi/sfcalc.hpp>
 #include <gemmi/smcif.hpp>
+#include <gemmi/solmask.hpp>
 #include <NCrystal/ncrystal.h>
 
 typedef gemmi::Neutron92<float> Neutron;
@@ -53,6 +54,27 @@ static void add_atom(double sigma[2], const std::string& name, gemmi::Element el
   ncrystal_unref(&atom);
   sigma[0] += occ * abs;
   sigma[1] += occ * inc;
+}
+
+/* Replace the fraction d2o of the hydrogens bound to N, O and S by deuterium */
+static void exchange_h(gemmi::Residue& res, float d2o) {
+  size_t n = res.atoms.size();
+  for (size_t i = 0; i < n; i++) {
+    gemmi::Atom h = res.atoms[i];
+    if (h.element != gemmi::El::H)
+      continue;
+    const gemmi::Atom* bound = nullptr;
+    for (const gemmi::Atom& a : res.atoms)
+      if (!a.is_hydrogen() && (!a.altloc || !h.altloc || a.altloc == h.altloc)
+          && (!bound || a.pos.dist_sq(h.pos) < bound->pos.dist_sq(h.pos)))
+        bound = &a;
+    if (!bound || (bound->element != gemmi::El::N && bound->element != gemmi::El::O && bound->element != gemmi::El::S))
+      continue;
+    res.atoms[i].occ = h.occ * (1 - d2o);
+    h.element = gemmi::El::D;
+    h.occ *= d2o;
+    res.atoms.push_back(h);
+  }
 }
 
 /* Write all reflections with d >= dmin, both Friedel mates included */
@@ -93,9 +115,12 @@ static long fill_rows(const gemmi::UnitCell& u, double dmin, double cell[6], dou
 /* Calculate |F|^2 [fm^2] from a PDB, mmCIF or small molecule CIF file. Returns the
    number of reflections, or -1. rows is allocated and holds h,k,l,|F|^2 for each.
    cell is a,b,c [AA], alpha,beta,gamma [deg]. sigma is absorption at 2200 m/s and
-   incoherent [barn], per unit cell. */
-extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double cell[6], double sigma[2], double** rows) {
+   incoherent [barn], per unit cell. d2o is the D2O fraction of the solvent, for H/D
+   exchange and bulk solvent, or -1 for none. no_h is set if hydrogen seems to be missing. */
+extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double d2o, double cell[6], double sigma[2],
+                                         int* no_h, double** rows) {
   sigma[0] = sigma[1] = 0;
+  *no_h = 0;
   try {
     gemmi::Structure st;
     gemmi::SmallStructure sm;
@@ -113,6 +138,19 @@ extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double c
         throw std::runtime_error("no atoms");
       if (!st.cell.is_crystal() || !st.find_spacegroup())
         throw std::runtime_error("no unit cell or space group");
+      bool has_c = false, has_h = false, has_d = false;
+      for (const gemmi::Chain& chain : st.models[0].chains)
+        for (const gemmi::Residue& res : chain.residues)
+          for (const gemmi::Atom& a : res.atoms) {
+            has_c |= a.element == gemmi::El::C;
+            has_h |= a.element == gemmi::El::H;
+            has_d |= a.element == gemmi::El::D;
+          }
+      *no_h = has_c && !has_h && !has_d;
+      if (d2o >= 0 && !has_d)
+        for (gemmi::Chain& chain : st.models[0].chains)
+          for (gemmi::Residue& res : chain.residues)
+            exchange_h(res, d2o);
       for (const gemmi::Chain& chain : st.models[0].chains)
         for (const gemmi::Residue& res : chain.residues)
           for (const gemmi::Atom& a : res.atoms)
@@ -125,9 +163,32 @@ extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double c
       dc.set_refmac_compatible_blur(st.models[0]);
       dc.put_model_density_on_grid(st.models[0]);
       auto F = gemmi::transform_map_to_f_phi(dc.grid, /*half_l=*/true);
-      return fill_rows(st.cell, dmin, cell, rows,
-                       [&](const gemmi::Miller& hkl) { return F.get_value_by_hkl(hkl, dc.blur); });
+      if (d2o < 0)
+        return fill_rows(st.cell, dmin, cell, rows,
+                         [&](const gemmi::Miller& hkl) { return F.get_value_by_hkl(hkl, dc.blur); });
+
+      /* Flat bulk solvent, with the usual smoothing of its edge, B = 46 AA^2 */
+      gemmi::Grid<float> mask;
+      mask.setup_from(st, std::min(0.4, dmin / 3)); /* fine enough for the radii of the mask */
+      gemmi::SolventMasker(gemmi::AtomicRadiiSet::Refmac).put_mask_on_grid(mask, st.models[0]);
+      double sum = 0;
+      for (float m : mask.data)
+        sum += m;
+      const double v_water = 29.9; /* AA^3 per molecule */
+      double n_water = sum / mask.data.size() * st.cell.volume / v_water;
+      add_atom(sigma, "solvent", gemmi::El::O, n_water, 0, 0, 0);
+      add_atom(sigma, "solvent", gemmi::El::H, 2 * (1 - d2o) * n_water, 0, 0, 0);
+      add_atom(sigma, "solvent", gemmi::El::D, 2 * d2o * n_water, 0, 0, 0);
+      float rho = (Neutron::get_(gemmi::El::O) + 2 * (1 - d2o) * Neutron::get_(gemmi::El::H)
+                   + 2 * d2o * Neutron::get_(gemmi::El::D)) / v_water;
+      auto M = gemmi::transform_map_to_f_phi(mask, /*half_l=*/true);
+      return fill_rows(st.cell, dmin, cell, rows, [&](const gemmi::Miller& hkl) {
+        float smooth = std::exp(-46 * st.cell.calculate_stol_sq(hkl));
+        return F.get_value_by_hkl(hkl, dc.blur) + rho * smooth * M.get_value_by_hkl(hkl);
+      });
     }
+    if (d2o >= 0)
+      throw std::runtime_error("d2o is only for PDB and mmCIF files");
     if (!sm.cell.is_crystal() || (!sm.spacegroup && sm.cell.images.empty()))
       throw std::runtime_error("no unit cell or space group");
     sm.change_occupancies_to_crystallographic();

@@ -57,9 +57,12 @@
 * CIF), and all reflections with d >= dmin are calculated from it with the gemmi library.
 * Neutrons only reach d larger than half their wavelength, so a smaller dmin is of no use.
 * This needs share/mccode-gemmi-lib.cpp to be compiled, see there, and the compiler
-* flags -DUSE_GEMMI -lmccode_gemmi. Only atoms in the file are used, also for sigma_abs
-* and sigma_inc. Hydrogen is missing from most X-ray structures, and there is no bulk
-* solvent, so the background is then much too low.
+* flags -DUSE_GEMMI -lmccode_gemmi. sigma_abs and sigma_inc are also calculated.
+* - Hydrogen is missing from most X-ray structures, which makes F2 wrong and the background
+*   much too low. Add it first, e.g. with "gemmi h --water".
+* - With d2o set, H bound to N, O and S is replaced by D in this fraction, unless the file
+*   has D already, and the space between the molecules is filled with water of this D2O
+*   fraction. Otherwise only the atoms in the file are used.
 *
 * This component benefits from SPLIT when the instrument before it is slow.
 *
@@ -69,6 +72,7 @@
 * INPUT PARAMETERS:
 * reflections: [str]    File name of the reflection list, or structure file if dmin is set
 * dmin: [AA]            Resolution limit for a structure file, 0: reflections is a list
+* d2o: [1]              D2O fraction of the solvent in a structure file, 0 to 1, or -1: no solvent and no H/D exchange
 * xwidth: [m]           Width of box
 * yheight: [m]          Height of box or cylinder
 * zdepth: [m]           Depth of box
@@ -98,7 +102,7 @@
 *******************************************************************************/
 DEFINE COMPONENT MX_crystal
 
-SETTING PARAMETERS(string reflections, dmin=0, xwidth=0, yheight=0, zdepth=0, radius=0,
+SETTING PARAMETERS(string reflections, dmin=0, d2o=-1, xwidth=0, yheight=0, zdepth=0, radius=0,
 mosaic=5, delta_d_d=1e-4, int stride=0,
 ax=0, ay=0, az=0, bx=0, by=0, bz=0, cx=0, cy=0, cz=0,
 sigma_abs=0, sigma_inc=0, int barns=0, p_transmit=0.001, p_inc=0.1)
@@ -110,7 +114,7 @@ SHARE
   %include "read_table-lib"
 
   #ifdef USE_GEMMI
-  long mccode_gemmi_reflections (const char* file, double dmin, double cell[6], double sigma[2], double** rows); /* mccode-gemmi-lib.cpp */
+  long mccode_gemmi_reflections (const char* file, double dmin, double d2o, double cell[6], double sigma[2], int* no_h, double** rows); /* mccode-gemmi-lib.cpp */
   #endif
 
   #pragma acc routine
@@ -161,15 +165,22 @@ INITIALIZE
     fprintf (stderr, "MX_crystal: %s: Error: needs stride >= 0, mosaic > 0, delta_d_d > 0, and p_transmit and p_inc in [0,1).\n", NAME_CURRENT_COMP);
     exit (-1);
   }
+  if (d2o > 1 || (d2o >= 0 && dmin <= 0)) {
+    fprintf (stderr, "MX_crystal: %s: Error: d2o must be at most 1, and needs a structure file with dmin.\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
   if (dmin > 0) {
     #ifdef USE_GEMMI
     char path[1024];
     double u[6], sigma[2];
+    int no_h;
     FILE* f = Open_File (reflections, "r", path);
     if (f)
       fclose (f);
     Table_Init (&table, 0, 0);
-    table.rows = mccode_gemmi_reflections (f ? path : reflections, dmin, u, sigma, &table.data);
+    table.rows = mccode_gemmi_reflections (f ? path : reflections, dmin, d2o, u, sigma, &no_h, &table.data);
+    if (no_h)
+      MPI_MASTER (printf ("MX_crystal: %s: Warning: no hydrogen in %s, F2 and background will be wrong\n", NAME_CURRENT_COMP, reflections););
     table.columns = 4;
     for (i = 0; i < 3; i++) {
       len[i] = u[i];
