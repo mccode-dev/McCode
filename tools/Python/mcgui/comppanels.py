@@ -6,7 +6,7 @@ the code is the only state: the panels rewrite only the text they show.
 import re
 from pathlib import Path
 
-from viewclasses import ComponentParser, showCompDoc
+from viewclasses import ComponentParser, richDoc, showCompDoc
 from qtpy import QtCore, QtGui, QtWidgets
 from qtpy.QtQml import QJSEngine
 from qtpy.QtWidgets import QMessageBox
@@ -60,6 +60,7 @@ class CompPanels(QtCore.QObject):
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
         self.adder = QtWidgets.QLineEdit(placeholderText='+ add component')
+        self.adder.setMinimumHeight(self.adder.fontMetrics().height() + 14)
         self.adder.returnPressed.connect(lambda: self.add(self.adder.text()))
         left = QtWidgets.QWidget()
         box = QtWidgets.QVBoxLayout(left)
@@ -75,6 +76,8 @@ class CompPanels(QtCore.QObject):
 
         self.timer = QtCore.QTimer(self, singleShot=True, interval=250, timeout=self.refresh)
         self.on = False
+        # sizes are not final before the pane is shown
+        self.docks[1].visibilityChanged.connect(lambda on: on and QtCore.QTimer.singleShot(0, self.refresh))
         self.sci.textChanged.connect(lambda: self.on and self.timer.start())
         self.sci.cursorPositionChanged.connect(self.follow)
 
@@ -211,16 +214,20 @@ class CompPanels(QtCore.QObject):
             return
         self.fields = {}
         body = QtWidgets.QWidget()
+        if b:
+            self.fill(body, b)
         old = self.pane.takeWidget()
-        self.pane.setWidget(body)
+        self.pane.setWidget(body)  # when filled: text added later may get too little height
         if old:
             old.deleteLater()  # may be the sender
-        if not b:
-            return
+
+    def fill(self, body, b):
+        ''' the fields of block b '''
         form = QtWidgets.QFormLayout(body, fieldGrowthPolicy=QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setVerticalSpacing(10)
 
         def label(text):
-            w = QtWidgets.QLabel(text, wordWrap=True, textFormat=Qt.TextFormat.PlainText)
+            w = QtWidgets.QLabel(f'<div style="line-height: 120%">{richDoc(text)}</div>', wordWrap=True)
             w.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             return w
 
@@ -230,14 +237,16 @@ class CompPanels(QtCore.QObject):
                 w.setFixedHeight(w.fontMetrics().lineSpacing() * min(10, value.count('\n') + 3))
             else:
                 w = QtWidgets.QLineEdit(value, placeholderText=hint)
+                w.setMinimumHeight(w.fontMetrics().height() + 14)  # the macOS style ignores vertical text margins
+                w.setTextMargins(3, 0, 3, 0)
                 if choices:
                     w.setCompleter(QtWidgets.QCompleter(choices, w, caseSensitivity=Qt.CaseSensitivity.CaseInsensitive))
             w.textChanged.connect(lambda *_: self.apply(key))
             self.fields[key] = w
             if not doc:
                 return form.addRow(name, w)
-            both = QtWidgets.QVBoxLayout(spacing=2)  # the doc close to its field
-            both.setContentsMargins(0, 0, 0, 8)
+            both = QtWidgets.QVBoxLayout(spacing=5)  # the doc close to its field
+            both.setContentsMargins(0, 0, 0, 10)
             both.addWidget(w)
             both.addWidget(label(doc))
             form.addRow(name, both)

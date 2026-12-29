@@ -49,7 +49,7 @@ def showCompDoc(label, comp_parser):
     label.setTextFormat(QtCore.Qt.TextFormat.RichText)
     label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
     label.setOpenExternalLinks(True)
-    label.setText('<div style="white-space: pre-wrap">' + text + '</div>')
+    label.setText('<div style="white-space: pre-wrap; line-height: 120%">' + text + '</div>')
 
 '''
 View class containing windows and dialogs as delegates.
