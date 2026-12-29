@@ -30,9 +30,17 @@
 * that the branch has a kink there and often a close pair of roots. A ray scores 1 when the
 * library finds the same roots as a scan in steps of 0.005 m/s, to 0.01 m/s, else 0.
 *
+* The fourth part checks the lattice, interpolation and cross section. For a triclinic unit
+* cell, tables of the energy and the cross section are filled with functions linear in the
+* reduced coordinates, which trilinear interpolation reproduces exactly. A ray scores 1 when
+* the volume of the cell, and the energy and the cross section at every final speed, agree
+* with the analytic results, else 0. The reading of dispersion files is checked by
+* Test_Dispersion_relation_TAS.
+*
 * %Test: Ncount=100 Detector: PSD_I=100
 * %Test: Ncount=100 Detector: PSD_table_I=100
 * %Test: Ncount=100 Detector: PSD_sorted_I=100
+* %Test: Ncount=100 Detector: PSD_cross_section_I=100
 *
 * %Parameters
 * Ncount: [1] Number of rays to simulate (overrides -n)
@@ -196,6 +204,12 @@ DECLARE
     double dE = VS2E * (vi * vi - v * v);
     return two_level_w2 (model, coords_set (-V2K * v, 0, V2K * vi), sign) - dE * dE;
   }
+
+  // Energy [meV] linear in the reduced coordinates h, k, l, and its cross section 1 + h
+  dispersion_modes modes;
+  int volume_ok;
+  const double energy_0 = 2;
+  const double energy_slope[3] = { 1, 2, 3 };
 %}
 
 INITIALIZE
@@ -223,6 +237,35 @@ INITIALIZE
       flat_E[i] = 1;
     dispersion_table_init (&flat_tab, flat_E, 1, n_flat, n_flat, axes);
     #pragma acc update device(tab, flat_tab)
+  }
+  {
+    double vectors[3][3] = { { 0 } }, axes[3][3];
+    double volume = dispersion_lattice (vectors, 3, 4, 5, 80, 95, 110, "Test_lib_dispersion_roots_lib");
+    double ca = cos (80 * DEG2RAD), cb = cos (95 * DEG2RAD), cg = cos (110 * DEG2RAD);
+    volume_ok = fabs (volume / (60 * sqrt (1 - ca * ca - cb * cb - cg * cg + 2 * ca * cb * cg)) - 1) < 1e-10;
+    for (int i = 0; i < 3; i++)
+      for (int j = 0; j < 3; j++)
+        axes[i][j] = vectors[i][j] / (2 * PI);
+
+    const int n_points[3] = { 6, 5, 4 }, n_cells[3] = { 5, 4, 3 };
+    double* energies = (double*)malloc (6 * 5 * 4 * sizeof (double));
+    double* intensities = (double*)malloc (6 * 5 * 4 * sizeof (double));
+    modes.n_modes = 1;
+    modes.kT = 5;
+    modes.tables = (dispersion_table*)malloc (sizeof (dispersion_table));
+    modes.cross_section = (const double**)malloc (sizeof (double*));
+    if (!energies || !intensities || !modes.tables || !modes.cross_section) {
+      fprintf (stderr, "Test_lib_dispersion_roots_lib: out of memory\n");
+      exit (-1);
+    }
+    for (int i = 0; i < 6; i++)
+      for (int j = 0; j < 5; j++)
+        for (int k = 0; k < 4; k++) {
+          energies[(i * 5 + j) * 4 + k] = energy_0 + energy_slope[0] * i / 5 + energy_slope[1] * j / 4 + energy_slope[2] * k / 3;
+          intensities[(i * 5 + j) * 4 + k] = 1 + i / 5.0;
+        }
+    dispersion_table_init (&modes.tables[0], energies, 1, n_points, n_cells, axes);
+    modes.cross_section[0] = intensities;
   }
   mcset_ncount (Ncount);
 %}
@@ -401,6 +444,63 @@ EXTEND %{
 %}
 
 COMPONENT PSD_sorted = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib-sorted", nx=1, ny=1)
+  AT (0,0,0) ABSOLUTE
+
+COMPONENT Arm_cross_section = Arm()
+  AT (0,0,0) ABSOLUTE
+EXTEND %{
+  double velocity_in[3], direction[3], speeds[DISPERSION_TABLE_MAX_ROOTS];
+  double vi = 500 + 1500 * rand01 ();
+  randvec_target_circle (&velocity_in[0], &velocity_in[1], &velocity_in[2], NULL, 0, 0, 1, 0);
+  randvec_target_circle (&direction[0], &direction[1], &direction[2], NULL, 0, 0, 1, 0);
+  double length_in = sqrt (velocity_in[0] * velocity_in[0] + velocity_in[1] * velocity_in[1] + velocity_in[2] * velocity_in[2]);
+  double length_out = sqrt (direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2]);
+  for (int i = 0; i < 3; i++) {
+    velocity_in[i] *= vi / length_in;
+    direction[i] /= length_out;
+  }
+
+  const dispersion_table* table = &modes.tables[0];
+  int ok = volume_ok;
+  int n = dispersion_table_roots (table, velocity_in, direction, speeds);
+  for (int i_speed = 0; i_speed < n; i_speed++) {
+    double vf = speeds[i_speed];
+    double energy = energy_0, slope = 0, h = 0;
+    int near_face = 0; // The numerical derivative is wrong across the kink there
+    for (int axis = 0; axis < 3; axis++) {
+      double reduced = 0, reduced_slope = 0;
+      for (int i = 0; i < 3; i++) {
+        reduced += V2K * table->axes[axis][i] * (velocity_in[i] - vf * direction[i]);
+        reduced_slope -= V2K * table->axes[axis][i] * direction[i];
+      }
+      double folded = reduced - floor (reduced);
+      near_face = near_face || folded < 1e-3 || folded > 1 - 1e-3;
+      if (axis == 0)
+        h = folded;
+      energy += energy_slope[axis] * folded;
+      slope += energy_slope[axis] * reduced_slope;
+    }
+    if (near_face)
+      continue;
+    double omega = VS2E * (vi * vi - vf * vf);
+    double bose = 1 / (exp (fabs (omega) / modes.kT) - 1);
+    if (omega > 0) {
+      bose += 1;
+      slope += 2 * VS2E * vf;
+    } else {
+      slope -= 2 * VS2E * vf;
+    }
+    double expected = vf / vi * (1 + h) * bose * 2 * VS2E * vf / fabs (slope);
+    ok = ok && fabs (dispersion_interpolate (table, table->energies, velocity_in, direction, vf) - energy) < 1e-9;
+    ok = ok && fabs (dispersion_cross_section (&modes, 0, velocity_in, direction, vf) / expected - 1) < 1e-4;
+  }
+  x = 0;
+  y = 0;
+  vz = 1000;
+  p = ok;
+%}
+
+COMPONENT PSD_cross_section = PSD_monitor(xwidth=0.1, yheight=0.1, filename="dispersion-roots-lib-cross-section", nx=1, ny=1)
   AT (0,0,0) ABSOLUTE
 
 END
