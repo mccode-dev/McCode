@@ -1,0 +1,414 @@
+/*******************************************************************************
+*
+* McStas, neutron ray-tracing package
+*         Copyright (C) 1997-2026, All rights reserved
+*         DTU Physics, Kongens Lyngby, Denmark
+*
+* Component: MX_crystal
+*
+* %I
+* Written by: Peter Willendrup
+* Date: December 2026
+* Origin: DTU
+*
+* Fast single-scattering single crystal for large unit cells (macromolecules).
+*
+* %D
+* Mosaic single crystal for unit cells with 1e5 to 1e7 reflections, on CPU and
+* GPU. The cross section is that of Single_crystal with isotropic mosaic, but the
+* reflections near the Ewald sphere are calculated, not searched for in a list:
+* a lattice row (h,k,*) crosses the sphere at most twice, so only the rows are
+* tested. Their number grows as N^(2/3) with the number of reflections N.
+* There is no limit on the number of excited reflections.
+*
+* <b>The stride parameter</b>
+* With stride=n, each neutron tests one in n rows, from a random start, and the
+* weight is multiplied by n. This is much faster, as only one reflection is used
+* per neutron. A good value is about 1/5 of the number of excited reflections per
+* neutron, which is printed at the end of a CPU run. Prefer a prime, to avoid
+* being in step with systematic absences. If stride is too high, many neutrons
+* find no reflection and are absorbed.
+*
+* <b>Approximations</b>
+* - Single scattering only. Use Single_crystal where multiple scattering matters.
+* - On the way out, reflections are attenuated by absorption and incoherent
+*   scattering, but incoherently scattered neutrons by absorption only, as those
+*   scattered again mostly stay in the background. Peaks and background then agree
+*   with Single_crystal(order=1, extra_order=20), see Test_MX_crystal_compare.
+* - For stride > 1 only the reflections found attenuate the beam, so extinction is
+*   underestimated for strong reflections: the intensity was 0.4 % too high for
+*   Rubredoxin (1 mm, 10 arcmin), and 1.4 % for a nearly perfect crystal.
+* - The transmitted beam is attenuated by absorption and incoherent scattering,
+*   not by the reflections.
+*
+* The crystal is a box (xwidth, yheight, zdepth), a cylinder (radius, yheight) or
+* a sphere (radius). Its orientation is given by the vectors a, b and c. If a is not
+* given, lengths and angles are read from the file header, and b is along z, with a
+* in the yz plane, as in Single_crystal.
+*
+* <b>Reflection list</b>
+* The file has the .lau format of Single_crystal, with columns h, k, l and F2 (or F)
+* located by column_h, column_k, column_l and column_F2 (or column_F) in the header.
+* It must hold the full sphere, i.e. all symmetry equivalents and Friedel mates.
+* The unit in the column_F2 (or column_F) header line, "barn" or "fm", overrides barns.
+*
+* This component benefits from SPLIT when the instrument before it is slow.
+*
+* Example: MX_crystal(reflections="Rubredoxin.lau", xwidth=1e-3, yheight=1e-3, zdepth=1e-3, mosaic=10, stride=101)
+*
+* %P
+* INPUT PARAMETERS:
+* reflections: [str]    File name of the reflection list
+* xwidth: [m]           Width of box
+* yheight: [m]          Height of box or cylinder
+* zdepth: [m]           Depth of box
+* radius: [m]           Radius of cylinder (with yheight) or sphere (without)
+* mosaic: [arc minutes] Isotropic mosaic, FWHM
+* delta_d_d: [1]        Lattice spacing spread, FWHM
+* stride: [1]           Test one in 'stride' lattice rows per neutron, 1: all rows
+* ax: [AA]              Coordinates of unit cell vector a
+* ay: [AA]              a on y axis
+* az: [AA]              a on z axis
+* bx: [AA]              Coordinates of unit cell vector b
+* by: [AA]              b on y axis
+* bz: [AA]              b on z axis
+* cx: [AA]              Coordinates of unit cell vector c
+* cy: [AA]              c on y axis
+* cz: [AA]              c on z axis
+* sigma_abs: [barns]    Absorption cross section per unit cell at 2200 m/s, 0: from file, -1: none
+* sigma_inc: [barns]    Incoherent cross section per unit cell, 0: from file, -1: none
+* barns: [1]            Unit of F2, 1: barns, 0: fm^2
+* p_transmit: [1]       Fraction of the neutrons used for the transmitted beam
+* p_inc: [1]            Fraction of the scattered neutrons used for incoherent scattering
+*
+* %L
+* <a href="https://github.com/mccode-dev/McCode/pull/3350">Reservoir draw in Single_crystal</a>
+*
+* %E
+*******************************************************************************/
+DEFINE COMPONENT MX_crystal
+
+SETTING PARAMETERS(string reflections, xwidth=0, yheight=0, zdepth=0, radius=0,
+mosaic=5, delta_d_d=1e-4, int stride=1,
+ax=0, ay=0, az=0, bx=0, by=0, bz=0, cx=0, cy=0, cz=0,
+sigma_abs=0, sigma_inc=0, int barns=0, p_transmit=0.001, p_inc=0.1)
+
+/* Neutron parameters: (x,y,z,vx,vy,vz,t,sx,sy,sz,p) */
+
+SHARE
+%{
+  %include "read_table-lib"
+
+  #pragma acc routine
+  int
+  MX_crystal_intersect (double* t0, double* t1, double x, double y, double z, double vx, double vy, double vz, double radius, double xw, double yh, double zd) {
+    if (radius > 0 && yh > 0)
+      return cylinder_intersect (t0, t1, x, y, z, vx, vy, vz, radius, yh);
+    if (radius > 0)
+      return sphere_intersect (t0, t1, x, y, z, vx, vy, vz, radius);
+    return box_intersect (t0, t1, x, y, z, vx, vy, vz, xw, yh, zd);
+  }
+%}
+
+DECLARE
+%{
+  double ra[3]; /* Reciprocal axes [1/AA], the lattice rows run along rc */
+  double rb[3];
+  double rc[3];
+  double rc2;     /* |rc|^2 */
+  double V0;      /* Unit cell volume [AA^3] */
+  double tau_max; /* Longest tau in the list */
+  double sig_r;   /* Gaussian RMS along tau, relative to |tau| */
+  double sig_t;   /* Gaussian RMS across tau, relative to |tau| */
+  double cutoff;  /* Gaussian cutoff, relative to |tau| */
+  int hmax;
+  int kmax;
+  int lmax;
+  int nrow;
+  float* F2grid; /* |F|^2 [barn], index (row, l) */
+  double n_excited;
+  double n_searched;
+%}
+
+INITIALIZE
+%{
+  t_Table table;
+  double cell[3][3] = { { ax, ay, az }, { bx, by, bz }, { cx, cy, cz } };
+  double rec[3][3], len[3] = { 0, 0, 0 }, ang[3] = { 90, 90, 90 }, n_cell = 1;
+  int col[3] = { 0, 1, 2 }, col_F = -1, col_F2 = 6, max[3] = { 0, 0, 0 };
+  int i, j;
+
+  if (!(xwidth > 0 && yheight > 0 && zdepth > 0) && !(radius > 0)) {
+    fprintf (stderr, "MX_crystal: %s: Error: sample has no volume. Set xwidth, yheight and zdepth, or radius.\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  if (stride < 1 || mosaic <= 0 || delta_d_d <= 0 || p_transmit < 0 || p_transmit >= 1 || p_inc < 0 || p_inc >= 1) {
+    fprintf (stderr, "MX_crystal: %s: Error: needs stride >= 1, mosaic > 0, delta_d_d > 0, and p_transmit and p_inc in [0,1).\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  if (Table_Read (&table, reflections, 1) <= 0 || table.columns < 4) {
+    fprintf (stderr, "MX_crystal: %s: Error: can not read h,k,l,F2 from file %s\n", NAME_CURRENT_COMP, reflections);
+    exit (-1);
+  }
+
+  char** head = Table_ParseHeader (table.header, "lattice_a ", "lattice_b ", "lattice_c ", "lattice_aa", "lattice_bb", "lattice_cc", "column_h", "column_k",
+                                   "column_l", "column_F ", "column_F2", "sigma_abs", "sigma_inc", "multiplicity", "nb_atoms", NULL);
+  if (head) {
+    for (i = 0; i < 3; i++) {
+      if (head[i])
+        len[i] = atof (head[i]);
+      if (head[3 + i])
+        ang[i] = atof (head[3 + i]);
+      if (head[6 + i])
+        col[i] = atoi (head[6 + i]) - 1;
+    }
+    if (head[9])
+      col_F = atoi (head[9]) - 1;
+    if (head[10])
+      col_F2 = atoi (head[10]) - 1;
+    for (i = 9; i <= 10; i++) {
+      if (head[i] && strstr (head[i], "barn"))
+        barns = 1;
+      else if (head[i] && strstr (head[i], "fm"))
+        barns = 0;
+    }
+    for (i = 13; i <= 14; i++)
+      if (head[i] && atof (head[i]) > 1)
+        n_cell = atof (head[i]);
+    if (head[11] && !sigma_abs)
+      sigma_abs = atof (head[11]) * n_cell;
+    if (head[12] && !sigma_inc)
+      sigma_inc = atof (head[12]) * n_cell;
+    for (i = 0; i < 15; i++)
+      free (head[i]);
+    free (head);
+  }
+  if (sigma_abs < 0)
+    sigma_abs = 0;
+  if (sigma_inc < 0)
+    sigma_inc = 0;
+  int cF = col_F >= 0 ? col_F : col_F2;
+  if (col[0] < 0 || col[1] < 0 || col[2] < 0 || cF < 0 || col[0] >= table.columns || col[1] >= table.columns || col[2] >= table.columns || cF >= table.columns) {
+    fprintf (stderr, "MX_crystal: %s: Error: wrong h,k,l,F2 column definition in %s\n", NAME_CURRENT_COMP, reflections);
+    exit (-1);
+  }
+
+  if (!ax && !ay && !az) {
+    double ca = cos (ang[0] * DEG2RAD), cb = cos (ang[1] * DEG2RAD), cg = cos (ang[2] * DEG2RAD), sg = sin (ang[2] * DEG2RAD);
+    double cy1 = (cb - cg * ca) / sg;
+    double dir[3][3] = { { 0, sg, cg }, { 0, 0, 1 }, { sqrt (fmax (0, 1 - ca * ca - cy1 * cy1)), cy1, ca } };
+    for (i = 0; i < 3; i++)
+      for (j = 0; j < 3; j++)
+        cell[i][j] = len[i] * dir[i][j];
+  }
+
+  /* Reciprocal axes */
+  for (i = 0; i < 3; i++) {
+    double *u = cell[(i + 1) % 3], *w = cell[(i + 2) % 3];
+    vec_prod (rec[i][0], rec[i][1], rec[i][2], u[0], u[1], u[2], w[0], w[1], w[2]);
+  }
+  V0 = scalar_prod (cell[0][0], cell[0][1], cell[0][2], rec[0][0], rec[0][1], rec[0][2]);
+  if (!(fabs (V0) > 0)) {
+    fprintf (stderr, "MX_crystal: %s: Error: the unit cell has no volume. Set a, b and c, or lattice_a etc. in %s\n", NAME_CURRENT_COMP, reflections);
+    exit (-1);
+  }
+  for (i = 0; i < 3; i++)
+    for (j = 0; j < 3; j++)
+      rec[i][j] *= 2 * PI / V0;
+  V0 = fabs (V0);
+
+  /* Let the rows run along the axis with most points. */
+  for (i = 0; i < table.rows; i++)
+    for (j = 0; j < 3; j++)
+      max[j] = fmax (max[j], fabs (Table_Index (table, i, col[j])));
+  int c = max[0] > max[1] && max[0] > max[2] ? 0 : (max[1] > max[2] ? 1 : 2);
+  int a = (c + 1) % 3, b = (c + 2) % 3;
+  for (j = 0; j < 3; j++) {
+    ra[j] = rec[a][j];
+    rb[j] = rec[b][j];
+    rc[j] = rec[c][j];
+  }
+  rc2 = scalar_prod (rc[0], rc[1], rc[2], rc[0], rc[1], rc[2]);
+  hmax = max[a];
+  kmax = max[b];
+  lmax = max[c];
+  nrow = (2 * hmax + 1) * (2 * kmax + 1);
+
+  F2grid = (float*)calloc ((size_t)nrow * (2 * lmax + 1), sizeof (float));
+  if (!F2grid) {
+    fprintf (stderr, "MX_crystal: %s: Error: can not allocate the reflection grid\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  tau_max = 0;
+  for (i = 0; i < table.rows; i++) {
+    int h = Table_Index (table, i, col[a]), k = Table_Index (table, i, col[b]), l = Table_Index (table, i, col[c]);
+    double F = Table_Index (table, i, cF), tau2 = 0;
+    if (!h && !k && !l)
+      continue;
+    for (j = 0; j < 3; j++)
+      tau2 += pow (h * ra[j] + k * rb[j] + l * rc[j], 2);
+    tau_max = fmax (tau_max, sqrt (tau2));
+    F2grid[(size_t)((h + hmax) * (2 * kmax + 1) + k + kmax) * (2 * lmax + 1) + l + lmax] += (col_F >= 0 ? F * F : F) * (barns ? 1 : 0.01);
+  }
+
+  sig_r = FWHM2RMS * delta_d_d;
+  sig_t = FWHM2RMS * MIN2RAD * mosaic;
+  cutoff = 5 * fmax (sig_r, sig_t);
+  n_excited = n_searched = 0;
+  MPI_MASTER (printf ("MX_crystal: %s: %ld reflections in %d lattice rows from %s\n"
+                      "MX_crystal: %s: V0=%g [AA^3] sigma_abs=%g [barn] sigma_inc=%g [barn]\n",
+                      NAME_CURRENT_COMP, (long)table.rows, nrow, reflections, NAME_CURRENT_COMP, V0, sigma_abs, sigma_inc););
+  Table_Free (&table);
+%}
+
+TRACE
+%{
+  double t0, t1;
+
+  if (MX_crystal_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, xwidth, yheight, zdepth) && t1 > 0) {
+    if (t0 > 0) {
+      PROP_DT (t0);
+      t1 -= t0;
+    }
+    double v = sqrt (vx * vx + vy * vy + vz * vz), ki = V2K * v;
+    double kix = V2K * vx, kiy = V2K * vy, kiz = V2K * vz;
+    double path = t1 * v;
+    /* Cross sections in barns, V0 in AA^3: the factor 100 gives 1/m */
+    double mu_inc = 100 * sigma_inc / V0;
+    double mu_ai = 100 * sigma_abs * 2200 / v / V0 + mu_inc;
+
+    if (rand01 () < p_transmit)
+      p *= exp (-mu_ai * path) / p_transmit;
+    else {
+      double f_inc = mu_inc > 0 ? p_inc : 0; /* Monte Carlo fraction */
+      int incoherent = rand01 () < f_inc;
+      double sum_refl = 0, mu_coh = 0;                                               /* Sums over the reflections found */
+      double refl = 0, mu_refl = 0, taux = 0, tauy = 0, tauz = 0, dist = 0, var = 0; /* The one selected */
+
+      if (!incoherent) {
+        /* The Ewald sphere has a shell of half width w, for the longest tau in reach */
+        double w = cutoff * fmin (tau_max, 2 * ki * (1 + 2 * cutoff));
+        double r2out = (ki + w) * (ki + w), r2in = ki > w ? (ki - w) * (ki - w) : 0;
+        double factor = 100 * pow (2 * PI, 2.5) / (V0 * V0 * ki * ki);
+        double len_c = sqrt (rc2);
+        int nk = 2 * kmax + 1, row;
+
+        for (row = stride > 1 ? (int)(rand01 () * stride) % stride : 0; row < nrow; row += stride) {
+          int h = row / nk - hmax, k = row % nk - kmax;
+          /* ki - tau = e - l*rc along the row; l0 is the point closest to the sphere centre */
+          double ex = kix - h * ra[0] - k * rb[0], ey = kiy - h * ra[1] - k * rb[1], ez = kiz - h * ra[2] - k * rb[2];
+          double l0 = (ex * rc[0] + ey * rc[1] + ez * rc[2]) / rc2;
+          double d2 = ex * ex + ey * ey + ez * ez - l0 * l0 * rc2;
+          if (d2 > r2out)
+            continue;
+          double l_out = sqrt (r2out - d2) / len_c, l_in = r2in > d2 ? sqrt (r2in - d2) / len_c : 0;
+          int l = ceil (fmax (l0 - l_out, -lmax)), l_end = floor (fmin (l0 + l_out, lmax));
+          for (; l <= l_end; l++) {
+            if (fabs (l - l0) < l_in) { /* inside the shell: jump to the other crossing */
+              l = ceil (l0 + l_in);
+              if (l > l_end)
+                break;
+            }
+            double rx = ex - l * rc[0], ry = ey - l * rc[1], rz = ez - l * rc[2];
+            double tx = kix - rx, ty = kiy - ry, tz = kiz - rz;
+            double rho = sqrt (rx * rx + ry * ry + rz * rz), tau2 = tx * tx + ty * ty + tz * tz;
+            double d = ki - rho;
+            if (d * d > cutoff * cutoff * tau2)
+              continue;
+            double F2 = F2grid[(size_t)row * (2 * lmax + 1) + l + lmax];
+            if (F2 <= 0)
+              continue;
+            /* The 3D Gauss integrated over the tangent plane of the sphere is a 1D
+               Gauss in d, with the variance along the normal of the plane. */
+            double tn = (rx * tx + ry * ty + rz * tz) / rho;
+            double s2 = sig_t * sig_t * tau2 + (sig_r * sig_r - sig_t * sig_t) * tn * tn;
+            double g = factor * exp (-d * d / (2 * s2)) / sqrt (s2);
+            sum_refl += g;
+            mu_coh += g * F2;
+            #ifndef OPENACC
+            n_excited++;
+            #endif
+            /* Keep this reflection with probability g / sum_refl */
+            if (rand01 () * sum_refl <= g) {
+              refl = g;
+              mu_refl = g * F2;
+              taux = tx;
+              tauy = ty;
+              tauz = tz;
+              dist = d;
+              var = s2;
+            }
+          }
+        }
+        #ifndef OPENACC
+        n_searched++;
+        #endif
+        if (refl <= 0)
+          ABSORB;
+      }
+
+      /* Scattering point, with attenuation on the way in */
+      double mu = mu_ai + mu_coh, l_scatt;
+      if (mu * path < 1e-6) {
+        l_scatt = rand01 () * path;
+        p *= path;
+      } else {
+        double p_int = 1 - exp (-mu * path);
+        l_scatt = fmin (path, -log (1 - rand01 () * p_int) / mu);
+        p *= p_int / mu;
+      }
+      p /= 1 - p_transmit;
+      PROP_DT (l_scatt / v);
+
+      double kfx, kfy, kfz;
+      if (incoherent) {
+        p *= mu_inc / f_inc;
+        randvec_target_circle (&kfx, &kfy, &kfz, NULL, vx, vy, vz, 0);
+      } else {
+        p *= stride * mu_refl * sum_refl / refl / (1 - f_inc);
+        /* Random point of the 3D Gauss, moved onto the tangent plane along
+           (covariance matrix)*(normal), i.e. drawn from the Gauss in the plane. */
+        double tau = sqrt (taux * taux + tauy * tauy + tauz * tauz);
+        double ux = taux / tau, uy = tauy / tau, uz = tauz / tau;
+        double nx = kix - taux, ny = kiy - tauy, nz = kiz - tauz;
+        NORM (nx, ny, nz);
+        double sr = sig_r * tau, st = sig_t * tau;
+        double g1 = randnorm (), g2 = randnorm (), g3 = randnorm ();
+        double gu = (sr - st) * (g1 * ux + g2 * uy + g3 * uz);
+        double gx = st * g1 + gu * ux, gy = st * g2 + gu * uy, gz = st * g3 + gu * uz;
+        double q = (dist - gx * nx - gy * ny - gz * nz) / var;
+        double qu = q * (sr * sr - st * st) * (nx * ux + ny * uy + nz * uz);
+        kfx = kix - taux + gx + q * st * st * nx + qu * ux;
+        kfy = kiy - tauy + gy + q * st * st * ny + qu * uy;
+        kfz = kiz - tauz + gz + q * st * st * nz + qu * uz;
+      }
+      NORM (kfx, kfy, kfz);
+      vx = v * kfx;
+      vy = v * kfy;
+      vz = v * kfz;
+      SCATTER;
+      if (MX_crystal_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, xwidth, yheight, zdepth) && t1 > 0)
+        p *= exp (-(incoherent ? mu_ai - mu_inc : mu_ai) * t1 * v); /* see %D */
+    }
+  }
+%}
+
+FINALLY
+%{
+  if (n_searched > 0) {
+    MPI_MASTER (printf ("MX_crystal: %s: about %.3g reflections excited per neutron, stride=%d\n", NAME_CURRENT_COMP, stride * n_excited / n_searched, stride););
+  }
+  free (F2grid);
+%}
+
+MCDISPLAY
+%{
+  if (radius > 0 && yheight > 0)
+    cylinder (0, 0, 0, radius, yheight, 0, 0, 1, 0);
+  else if (radius > 0)
+    sphere (0, 0, 0, radius);
+  else
+    box (0, 0, 0, xwidth, yheight, zdepth, 0, 0, 1, 0);
+%}
+
+END
