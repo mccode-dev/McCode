@@ -20,10 +20,12 @@ incoherent scattering, Debye-Waller factor and temperature (`T`, `sigma_abs`,
 | 4 | `Dispersion_relation_process` (Union) reading the Pb phonon | phonon |
 | 5 | `Dispersion_relation_process` (Union) reading the MnF2 magnon | magnon |
 
-The Union samples give a lower intensity than samples 0 and 3 with the same
-files, because `Union_master` also attenuates the beam by the scattering of the
-process itself, which `Dispersion_relation` neglects. For a thin sample
-(`packing_factor = 0.01` in the process) the two agree within the statistics.
+The Union samples give 7 to 20 % of the intensity of samples 0 and 3 with the same
+files, because the process attenuates the beam, as `PhononSimple_process` does,
+with the cross section toward the focusing target. After the scattering the ray
+points at the target, so Q is close to 0, where the cross section in the files
+does not vanish. `Dispersion_relation` neglects this attenuation. For a very thin
+sample (`packing_factor = 0.0001` in the process) the two agree within 3 %.
 
 The shared functions of `SpinWave_BCO` are prefixed with `disp_SBCO_`, so that
 it can be in the same instrument as `Phonon_simple`, which defines functions
