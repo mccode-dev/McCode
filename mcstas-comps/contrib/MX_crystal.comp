@@ -57,10 +57,9 @@
 * CIF), and all reflections with d >= dmin are calculated from it with the gemmi library.
 * Neutrons only reach d larger than half their wavelength, so a smaller dmin is of no use.
 * This needs share/mccode-gemmi-lib.cpp to be compiled, see there, and the compiler
-* flags -DUSE_GEMMI -lmccode_gemmi. Note that
-* - only atoms in the file are used: hydrogen is missing from most X-ray structures,
-*   and there is no bulk solvent.
-* - sigma_abs and sigma_inc are not calculated, and must be given.
+* flags -DUSE_GEMMI -lmccode_gemmi. Only atoms in the file are used, also for sigma_abs
+* and sigma_inc. Hydrogen is missing from most X-ray structures, and there is no bulk
+* solvent, so the background is then much too low.
 *
 * This component benefits from SPLIT when the instrument before it is slow.
 *
@@ -111,7 +110,7 @@ SHARE
   %include "read_table-lib"
 
   #ifdef USE_GEMMI
-  long mccode_gemmi_reflections (const char* file, double dmin, double cell[6], double** rows); /* mccode-gemmi-lib.cpp */
+  long mccode_gemmi_reflections (const char* file, double dmin, double cell[6], double sigma[2], double** rows); /* mccode-gemmi-lib.cpp */
   #endif
 
   #pragma acc routine
@@ -165,17 +164,21 @@ INITIALIZE
   if (dmin > 0) {
     #ifdef USE_GEMMI
     char path[1024];
-    double u[6];
+    double u[6], sigma[2];
     FILE* f = Open_File (reflections, "r", path);
     if (f)
       fclose (f);
     Table_Init (&table, 0, 0);
-    table.rows = mccode_gemmi_reflections (f ? path : reflections, dmin, u, &table.data);
+    table.rows = mccode_gemmi_reflections (f ? path : reflections, dmin, u, sigma, &table.data);
     table.columns = 4;
     for (i = 0; i < 3; i++) {
       len[i] = u[i];
       ang[i] = u[3 + i];
     }
+    if (!sigma_abs)
+      sigma_abs = sigma[0];
+    if (!sigma_inc)
+      sigma_inc = sigma[1];
     col_F2 = 3;
     barns = 0;
     #else

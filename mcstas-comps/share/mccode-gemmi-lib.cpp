@@ -12,9 +12,9 @@
 * Origin: DTU
 *
 * C interface to the structure factors of gemmi (https://gemmi.readthedocs.io), for
-* MX_crystal. Optional, to be compiled as a shared library, e.g. in a conda environment:
+* MX_crystal. Other cross sections are taken from NCrystal. Optional, to be compiled as a shared library, e.g. in a conda environment:
 *   c++ -O2 -std=c++17 -shared -fPIC mccode-gemmi-lib.cpp -o $CONDA_PREFIX/lib/libmccode_gemmi.so
-*     -I$CONDA_PREFIX/include -L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib -lgemmi_cpp
+*     -I$CONDA_PREFIX/include -L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib -lgemmi_cpp -lNCrystal
 * (.dylib on macOS), and used by adding -DUSE_GEMMI -lmccode_gemmi to the compiler flags.
 *
 *******************************************************************************/
@@ -33,14 +33,26 @@
 #include <gemmi/read_cif.hpp>
 #include <gemmi/sfcalc.hpp>
 #include <gemmi/smcif.hpp>
+#include <NCrystal/ncrystal.h>
 
 typedef gemmi::Neutron92<float> Neutron;
 
-static void check_atom(const std::string& name, gemmi::Element el, double x, double y, double z) {
+/* Check an atom, and add its absorption (2200 m/s) and incoherent cross sections [barn] */
+static void add_atom(double sigma[2], const std::string& name, gemmi::Element el, double occ, double x, double y, double z) {
   if (!Neutron::has(el.elem))
     throw std::runtime_error("no neutron scattering length for atom " + name);
   if (!std::isfinite(x + y + z))
     throw std::runtime_error("no position for atom " + name);
+  ncrystal_atomdata_t atom = ncrystal_create_atomdata_fromdb(el.atomic_number(), el == gemmi::El::D ? 2 : 0);
+  if (!ncrystal_valid(&atom))
+    throw std::runtime_error("no neutron cross sections for atom " + name);
+  const char *label, *descr;
+  double mass, inc, coh, abs;
+  unsigned ncomp, Z, A;
+  ncrystal_atomdata_getfields(atom, &label, &descr, &mass, &inc, &coh, &abs, &ncomp, &Z, &A);
+  ncrystal_unref(&atom);
+  sigma[0] += occ * abs;
+  sigma[1] += occ * inc;
 }
 
 /* Write all reflections with d >= dmin, both Friedel mates included */
@@ -80,8 +92,10 @@ static long fill_rows(const gemmi::UnitCell& u, double dmin, double cell[6], dou
 
 /* Calculate |F|^2 [fm^2] from a PDB, mmCIF or small molecule CIF file. Returns the
    number of reflections, or -1. rows is allocated and holds h,k,l,|F|^2 for each.
-   cell is a,b,c [AA], alpha,beta,gamma [deg]. */
-extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double cell[6], double** rows) {
+   cell is a,b,c [AA], alpha,beta,gamma [deg]. sigma is absorption at 2200 m/s and
+   incoherent [barn], per unit cell. */
+extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double cell[6], double sigma[2], double** rows) {
+  sigma[0] = sigma[1] = 0;
   try {
     gemmi::Structure st;
     gemmi::SmallStructure sm;
@@ -102,7 +116,9 @@ extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double c
       for (const gemmi::Chain& chain : st.models[0].chains)
         for (const gemmi::Residue& res : chain.residues)
           for (const gemmi::Atom& a : res.atoms)
-            check_atom(chain.name + "/" + res.str() + "/" + a.name, a.element, a.pos.x, a.pos.y, a.pos.z);
+            add_atom(sigma, chain.name + "/" + res.str() + "/" + a.name, a.element, a.occ, a.pos.x, a.pos.y, a.pos.z);
+      for (int i = 0; i < 2; i++)
+        sigma[i] *= st.find_spacegroup()->operations().order();
       gemmi::DensityCalculator<Neutron, float> dc;
       dc.d_min = dmin;
       dc.grid.setup_from(st);
@@ -114,9 +130,11 @@ extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double c
     }
     if (!sm.cell.is_crystal() || (!sm.spacegroup && sm.cell.images.empty()))
       throw std::runtime_error("no unit cell or space group");
-    for (const gemmi::SmallStructure::Site& s : sm.sites)
-      check_atom(s.label, s.element, s.fract.x, s.fract.y, s.fract.z);
     sm.change_occupancies_to_crystallographic();
+    for (const gemmi::SmallStructure::Site& s : sm.sites)
+      add_atom(sigma, s.label, s.element, s.occ, s.fract.x, s.fract.y, s.fract.z);
+    for (int i = 0; i < 2; i++)
+      sigma[i] *= sm.cell.images.size() + 1;
     gemmi::StructureFactorCalculator<Neutron> calc(sm.cell);
     return fill_rows(sm.cell, dmin, cell, rows,
                      [&](const gemmi::Miller& hkl) { return calc.calculate_sf_from_small_structure(sm, hkl); });
