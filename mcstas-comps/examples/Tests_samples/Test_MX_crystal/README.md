@@ -20,8 +20,8 @@ See Test_MX_crystal_compare for a comparison with Single_crystal.
 ## Examples
 
 - **Test: stride=1 Detector: detector_I=10440**
-- **Test: stride=101 Detector: detector_I=10470**
-- **Test: reflections=PPase_D_P1.lau stride=1009 Detector: detector_I=2.30**
+- **Test: stride=0 Detector: detector_I=10460**
+- **Test: reflections=PPase_D_P1.lau stride=0 Detector: detector_I=2.30**
 
 ## Input parameters
 
@@ -31,7 +31,7 @@ Parameters in **boldface** are required; the others are optional.
 |------|------|-------------|---------|
 | reflections | str | Reflection list | "Rubredoxin.lau" |
 | mosaic | arc minutes | Mosaic of the crystal, FWHM | 10 |
-| stride | 1 | Test one in 'stride' lattice rows | 101 |
+| stride | 1 | Test one in 'stride' lattice rows, 0: automatic, 1: all | 0 |
 | lambda | AA | Mean wavelength | 3 |
 | dlambda | AA | Half width of the wavelength band | 1 |
 | SPLITS | 1 | SPLIT before the sample | 1 |
