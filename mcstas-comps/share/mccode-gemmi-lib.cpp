@@ -56,8 +56,10 @@ static void add_atom(double sigma[2], const std::string& name, gemmi::Element el
   sigma[1] += occ * inc;
 }
 
-/* Replace the fraction d2o of the hydrogens bound to N, O and S by deuterium */
-static void exchange_h(gemmi::Residue& res, float d2o) {
+/* Give hydrogens with zero occupancy that of the atom they are bound to: "gemmi h" writes
+   zero where the position is not unique. Then, for d2o >= 0, replace this fraction of the
+   hydrogens bound to N, O and S by deuterium. */
+static void prepare_h(gemmi::Residue& res, float d2o) {
   size_t n = res.atoms.size();
   for (size_t i = 0; i < n; i++) {
     gemmi::Atom h = res.atoms[i];
@@ -68,7 +70,9 @@ static void exchange_h(gemmi::Residue& res, float d2o) {
       if (!a.is_hydrogen() && (!a.altloc || !h.altloc || a.altloc == h.altloc)
           && (!bound || a.pos.dist_sq(h.pos) < bound->pos.dist_sq(h.pos)))
         bound = &a;
-    if (!bound || (bound->element != gemmi::El::N && bound->element != gemmi::El::O && bound->element != gemmi::El::S))
+    if (bound && h.occ == 0)
+      res.atoms[i].occ = h.occ = bound->occ;
+    if (d2o < 0 || !bound || (bound->element != gemmi::El::N && bound->element != gemmi::El::O && bound->element != gemmi::El::S))
       continue;
     res.atoms[i].occ = h.occ * (1 - d2o);
     h.element = gemmi::El::D;
@@ -147,10 +151,10 @@ extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double d
             has_d |= a.element == gemmi::El::D;
           }
       *no_h = has_c && !has_h && !has_d;
-      if (d2o >= 0 && !has_d)
+      if (!has_d)
         for (gemmi::Chain& chain : st.models[0].chains)
           for (gemmi::Residue& res : chain.residues)
-            exchange_h(res, d2o);
+            prepare_h(res, d2o);
       for (const gemmi::Chain& chain : st.models[0].chains)
         for (const gemmi::Residue& res : chain.residues)
           for (const gemmi::Atom& a : res.atoms)
