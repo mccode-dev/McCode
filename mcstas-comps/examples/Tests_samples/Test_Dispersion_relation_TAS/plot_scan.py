@@ -42,7 +42,7 @@ SEQUENTIAL = ["#fcfcfb", "#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", 
 
 UNITS = {"h": "r.l.u.", "k": "r.l.u.", "l": "r.l.u.", "dE": "meV", "Ef": "meV", "T": "K"}
 PHONON_SAMPLES = (0, 1, 4)
-MAGNON_SAMPLES = (2, 3)
+MAGNON_SAMPLES = (2, 3, 5)
 
 
 def read_scan_points(folder, monitor="detector"):

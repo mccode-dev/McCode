@@ -17,6 +17,13 @@ incoherent scattering, Debye-Waller factor and temperature (`T`, `sigma_abs`,
 | 1 | `Phonon_simple` (Pb), the phonon reference | phonon |
 | 2 | `SpinWave_BCO` (MnF2), the magnon reference | magnon |
 | 3 | `Dispersion_relation` reading the MnF2 magnon | magnon |
+| 4 | `Dispersion_relation_process` (Union) reading the Pb phonon | phonon |
+| 5 | `Dispersion_relation_process` (Union) reading the MnF2 magnon | magnon |
+
+The Union samples give a lower intensity than samples 0 and 3 with the same
+files, because `Union_master` also attenuates the beam by the scattering of the
+process itself, which `Dispersion_relation` neglects. For a thin sample
+(`packing_factor = 0.01` in the process) the two agree within the statistics.
 
 The shared functions of `SpinWave_BCO` are prefixed with `disp_SBCO_`, so that
 it can be in the same instrument as `Phonon_simple`, which defines functions
@@ -26,13 +33,13 @@ The samples take h, k, l along the sample x, y, z axes, so the horizontal
 scattering plane holds h and l. The instrument picks the lattice from
 `sample_choice`:
 
-- Phonon (0, 1): Pb, fcc with a = 4.95 Å and c = 10 meV Å in
+- Phonon (0, 1, 4): Pb, fcc with a = 4.95 Å and c = 10 meV Å in
   `Phonon_simple`. The fcc dispersion repeats every 4π/a along the cubic axes,
   so `Dispersion_relation` gets the cube of side a/2 = 2.475 Å, and h, l are in units of 4π/a: h = 1 is the fcc (2 0 0)
   reciprocal lattice vector. With `primitive_cell=1`, `Dispersion_relation`
   instead gets the primitive fcc lattice vectors (see below).
-- Magnon (2, 3): MnF2 with a = b = 4.873 Å and c = 3.130 Å, given in the same
-  order to both components, so h, k, l are the MnF2 indices.
+- Magnon (2, 3, 5): MnF2 with a = b = 4.873 Å and c = 3.130 Å, given in the same
+  order to all components, so h, k, l are the MnF2 indices.
 
 ## Dispersion files
 

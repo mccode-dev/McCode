@@ -1,0 +1,70 @@
+\section{The \texttt{Dispersion\_relation\_process} McStas Component}
+Magnon or phonon scattering from tabulated dispersion relations, for the Union components
+
+\subsection*{Identification}
+\begin{itemize}
+  \item \textbf{Author:} Daniel Lomholt Christensen
+  \item \textbf{Origin:} NBI
+  \item \textbf{Date:} December 2026
+\end{itemize}
+
+\subsection*{Description}
+Union version of Dispersion\_relation. It reads the same dispersion files, so any single crystal excitation that can be tabulated as energy and cross section over one unit cell in reciprocal space can be simulated.
+
+Part of the Union components, a set of components that work together and thus separates geometry and physics within McStas. The use of this component requires other components to be used.
+
+1) One specifies a number of processes using process components like this one 2) These are gathered into material definitions using Union\_make\_material 3) Geometries are placed using Union\_box / Union\_cylinder, assigned a material 4) A Union\_master component placed after all of the above
+
+Only in step 4 will any simulation happen, and per default all geometries defined before the master, but after the previous will be simulated here.
+
+Algorithm: 1. The inverse penetration depth is the total cross section, averaged over the directions of k\_i and k\_f and tabulated against the neutron speed in INITIALIZE. Its dependence on the crystal orientation is neglected. 2. In a scattering event, choose a final direction with the focusing of the geometry, and find every final speed of every mode along it, where the neutron energy transfer equals the mode energy 3. Choose one of them with a probability proportional to its cross section, and give the ray the weight of all of them. The orientation of the crystal is exact here.
+
+Dispersion files: folder\_path holds one file per dispersion mode and nothing else. Each file has the columns
+
+\begin{verbatim}
+h  k  l  E  I
+\end{verbatim}
+
+on a regular grid covering one unit cell in reciprocal lattice units, from 0 to 1 or to one step before 1. E [meV] is the mode energy and I [barn/sr per unit cell of the given lattice] the cross section in $\frac{d^2\sigma}{d\Omega\,dE_f} = \frac{k_f}{k_i}\,\mathrm{DW}\, I(q)\, n_B\, \delta(\hbar\omega - E(q))$ The process adds k\_f/k\_i, the Debye-Waller factor DW and the Bose factor n\_B, so I should not include them. See Dispersion\_relation for details.
+
+The rotation of this component (relative to ABSOLUTE) is applied on top of that of the geometry: leave it unrotated for a crystal that follows the geometry.
+
+Absorption and incoherent scattering are not part of this process: set my\_absorption in Union\_make\_material and add an Incoherent\_process.
+
+\subsection*{Input parameters}
+Parameters in \textbf{boldface} are required; the others are optional.
+
+\begin{longtable}{p{0.22\textwidth}p{0.12\textwidth}p{0.46\textwidth}p{0.14\textwidth}}
+\toprule
+\textbf{Name} & \textbf{Unit} & \textbf{Description} & \textbf{Default} \\
+\midrule
+\endhead
+\textbf{folder\_path} & string & Folder with one dispersion file per mode, see above &  \\
+a & \AA{} & Lattice constant, length of the a vector & 0 \\
+b & \AA{} & Lattice constant, length of the b vector & 0 \\
+c & \AA{} & Lattice constant, length of the c vector & 0 \\
+aa & deg & Angle alpha between b and c & 90 \\
+bb & deg & Angle beta between a and c & 90 \\
+cc & deg & Angle gamma between a and b. a lies along x, b in the x-y plane and c completes a right handed set & 90 \\
+ax & \AA{} & x component of the lattice vector a. If any of ax ... cz is non-zero, the vectors are used as given in the process frame and a, b, c, aa, bb, cc are ignored & 0 \\
+ay & \AA{} & y component of a & 0 \\
+az & \AA{} & z component of a & 0 \\
+bx & \AA{} & x component of b & 0 \\
+by & \AA{} & y component of b & 0 \\
+bz & \AA{} & z component of b & 0 \\
+cx & \AA{} & x component of c & 0 \\
+cy & \AA{} & y component of c & 0 \\
+cz & \AA{} & z component of c & 0 \\
+DW & 1 & Debye-Waller factor & 1 \\
+T & K & Temperature & 290 \\
+packing\_factor & 1 & How dense is the material compared to optimal 0-1 & 1 \\
+interact\_fraction & 1 & How large a part of the scattering events should use this process 0-1 (sum of all processes in material = 1) & -1 \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Links}
+\begin{itemize}
+  \item Component source code found in file \texttt{Dispersion\_relation\_process.comp}.
+  \item The test instrument \htmladdnormallink{Test\_Dispersion\_relation\_TAS.instr}{../examples/Tests\_samples/Test\_Dispersion\_relation\_TAS/Test\_Dispersion\_relation\_TAS.instr}.
+\end{itemize}
+\IfFileExists{union/Dispersion_relation_process_static.tex}{\input{union/Dispersion_relation_process_static.tex}}{}
