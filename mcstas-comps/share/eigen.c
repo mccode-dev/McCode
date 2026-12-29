@@ -107,8 +107,8 @@ INLINE void apply_reflection(/*in/out*/cdouble* A, const cdouble *v, int m, int 
     vHA[j] = sum;
   }
 
-  for(size_t i=0;i<m;i++)       /* A += -2*outer(v,vTA) */
-    for(size_t j=0;j<n;j++){
+  for(int i=0;i<m;i++)       /* A += -2*outer(v,vTA) */
+    for(int j=0;j<n;j++){
       A[i*stride[0]+j*stride[1]] = csub(A[i*stride[0]+j*stride[1]],cmul(cmul(conj_sigma,v[i]),vHA[j])); 
     }  
 }
@@ -137,8 +137,8 @@ INLINE void reflect_region(/*in/out*/cdouble* A, int N, int i0, int j0, int m, i
     vHA[j] = sum;
   }
 
-  for(size_t i=0;i<m;i++)       /* A += -2*outer(v,vTA) */
-    for(size_t j=0;j<n;j++){
+  for(int i=0;i<m;i++)       /* A += -2*outer(v,vTA) */
+    for(int j=0;j<n;j++){
       size_t IJ = (i+i0)*stride[0] + (j+j0)*stride[1];
       A[IJ] = csub(A[IJ],cmul(conj_sigma,cmul(v[i],vHA[j]))); 
     }  
@@ -190,7 +190,7 @@ INLINE void reflection_vector(/*in*/cdouble* a, const real_t anorm,
   *sigma = rmul(1/nu,radd(nu,x1));
   v[0] = radd(nu,v[0]);
   
-  for(size_t i=0;i<n;i++) v[i] = cmul(v[i],norm_inv);
+  for(int i=0;i<n;i++) v[i] = cmul(v[i],norm_inv);
 }
 
 
@@ -253,10 +253,9 @@ void T_QTQ(const int n, const real_t *Din, const real_t *Lin, real_t *Dout, real
   // Unrolled
   //  real_t numerical_zero = T.max_norm()*10*machine_precision;
   // specialized max_norm = max(sum(abs(A),axis=1)) for tridiagonal matrix. 
-  real_t max_norm = 0, numerical_zero = 0;
   //  for(int i=0;i<n;i++) max_norm = max(max_norm, fabs(Din[i]) + 2*fabs(Lin[i]));
   //  numerical_zero = 10*max_norm*machine_precision;//TODO: max_norm for symmetric tridiagonal
-  numerical_zero = 100*machine_precision;
+  real_t numerical_zero = 100*machine_precision;
 
   if(n < 2){ // 1x1: the QR step is the identity
     if(n == 1) Dout[0] = Din[0];
@@ -268,7 +267,7 @@ void T_QTQ(const int n, const real_t *Din, const real_t *Lin, real_t *Dout, real
   real_t L[EIGEN_MAXN+1];
   real_t U[2*(EIGEN_MAXN+1)];
 
-  for(int i=0;i<n+1;i++){
+  for(int i=0;i<=n;i++){
     D[i] = i<n ? Din[i]-shift : 0;	// Diagonal (Din has n elements)
     L[i] = 0;			// Zero padding to avoid branching in inner loop
     U[i] = 0;                   // Zero padding to avoid branching in inner loop

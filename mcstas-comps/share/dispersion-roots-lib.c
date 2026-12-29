@@ -157,6 +157,7 @@ search_start (dispersion_root_search* search, const dispersion_bounds* bounds, C
   search->n_splits = 0;
   search->n_roots = 0;
   search->roots_truncated = 0;
+  search->root_speed = 0;
   search->state = DISPERSION_START;
 }
 
