@@ -12,10 +12,11 @@
 * Origin: DTU
 *
 * C interface to the structure factors of gemmi (https://gemmi.readthedocs.io), for
-* MX_crystal. Other cross sections are taken from NCrystal. Optional, to be compiled as a shared library, e.g. in a conda environment:
-*   c++ -O2 -std=c++17 -shared -fPIC mccode-gemmi-lib.cpp -o $CONDA_PREFIX/lib/libmccode_gemmi.so
+* MX_crystal, which loads this library at run time. Other cross sections are taken from
+* NCrystal. Optional, built by CMake with -DENABLE_GEMMI=ON, or by hand in this folder,
+* e.g. in a conda environment with gemmi (.dylib on macOS):
+*   c++ -O2 -std=c++17 -shared -fPIC mccode-gemmi-lib.cpp -o libmccode_gemmi.so
 *     -I$CONDA_PREFIX/include -L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib -lgemmi_cpp -lNCrystal
-* (.dylib on macOS), and used by adding -DUSE_GEMMI -lmccode_gemmi to the compiler flags.
 *
 *******************************************************************************/
 #include <algorithm>
@@ -121,7 +122,11 @@ static long fill_rows(const gemmi::UnitCell& u, double dmin, double cell[6], dou
    cell is a,b,c [AA], alpha,beta,gamma [deg]. sigma is absorption at 2200 m/s and
    incoherent [barn], per unit cell. d2o is the D2O fraction of the solvent, for H/D
    exchange and bulk solvent, or -1 for none. no_h is set if hydrogen seems to be missing. */
-extern "C" long mccode_gemmi_reflections(const char* file, double dmin, double d2o, double cell[6], double sigma[2],
+extern "C"
+#ifdef _WIN32
+__declspec(dllexport)
+#endif
+long mccode_gemmi_reflections(const char* file, double dmin, double d2o, double cell[6], double sigma[2],
                                          int* no_h, double** rows) {
   sigma[0] = sigma[1] = 0;
   *no_h = 0;

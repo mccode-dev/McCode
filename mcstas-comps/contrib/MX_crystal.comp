@@ -56,8 +56,8 @@
 * With dmin set, reflections is instead a structure file (PDB, mmCIF or small molecule
 * CIF), and all reflections with d >= dmin are calculated from it with the gemmi library.
 * Neutrons only reach d larger than half their wavelength, so a smaller dmin is of no use.
-* This needs share/mccode-gemmi-lib.cpp to be compiled, see there, and the compiler
-* flags -DUSE_GEMMI -lmccode_gemmi. sigma_abs and sigma_inc are also calculated.
+* This needs the library mccode_gemmi in the share folder of McStas, which is built from
+* share/mccode-gemmi-lib.cpp, see there. sigma_abs and sigma_inc are also calculated.
 * - Hydrogen is missing from most X-ray structures, which makes F2 wrong and the background
 *   much too low. Add it first, e.g. with "gemmi h --water".
 *   H with zero occupancy, which gemmi writes where the position is not unique, counts like
@@ -115,9 +115,40 @@ SHARE
 %{
   %include "read_table-lib"
 
-  #ifdef USE_GEMMI
-  long mccode_gemmi_reflections (const char* file, double dmin, double d2o, double cell[6], double sigma[2], int* no_h, double** rows); /* mccode-gemmi-lib.cpp */
+  #ifdef _WIN32
+  #include <windows.h>
+  #define MX_CRYSTAL_GEMMI "mccode_gemmi.dll"
+  #else
+  #include <dlfcn.h>
+  #ifdef __APPLE__
+  #define MX_CRYSTAL_GEMMI "libmccode_gemmi.dylib"
+  #else
+  #define MX_CRYSTAL_GEMMI "libmccode_gemmi.so"
   #endif
+  #endif
+
+  /* mccode_gemmi_reflections in mccode-gemmi-lib.cpp */
+  typedef long (*MX_crystal_gemmi_t) (const char* file, double dmin, double d2o, double cell[6], double sigma[2], int* no_h, double** rows);
+
+  /* Load the function at run time, so only users of structure files need gemmi */
+  MX_crystal_gemmi_t
+  MX_crystal_load_gemmi (void) {
+    char path[1024];
+    char* env = getenv (FLAVOR_UPPER);
+    snprintf (path, sizeof (path), "%s%cshare%c%s", env ? env : MCSTAS, MC_PATHSEP_C, MC_PATHSEP_C, MX_CRYSTAL_GEMMI);
+    #ifdef _WIN32
+    HMODULE lib = LoadLibraryA (path);
+    if (lib)
+      return (MX_crystal_gemmi_t)GetProcAddress (lib, "mccode_gemmi_reflections");
+    fprintf (stderr, "MX_crystal: can not load %s, error %lu\n", path, GetLastError ());
+    #else
+    void* lib = dlopen (path, RTLD_NOW);
+    if (lib)
+      return (MX_crystal_gemmi_t)dlsym (lib, "mccode_gemmi_reflections");
+    fprintf (stderr, "MX_crystal: can not load the library: %s\n", dlerror ());
+    #endif
+    return NULL;
+  }
 
   #pragma acc routine
   int
@@ -172,15 +203,19 @@ INITIALIZE
     exit (-1);
   }
   if (dmin > 0) {
-    #ifdef USE_GEMMI
     char path[1024];
     double u[6], sigma[2];
     int no_h;
+    MX_crystal_gemmi_t gemmi_reflections = MX_crystal_load_gemmi ();
+    if (!gemmi_reflections) {
+      fprintf (stderr, "MX_crystal: %s: Error: dmin needs gemmi, see share/mccode-gemmi-lib.cpp\n", NAME_CURRENT_COMP);
+      exit (-1);
+    }
     FILE* f = Open_File (reflections, "r", path);
     if (f)
       fclose (f);
     Table_Init (&table, 0, 0);
-    table.rows = mccode_gemmi_reflections (f ? path : reflections, dmin, d2o, u, sigma, &no_h, &table.data);
+    table.rows = gemmi_reflections (f ? path : reflections, dmin, d2o, u, sigma, &no_h, &table.data);
     if (no_h)
       MPI_MASTER (printf ("MX_crystal: %s: Warning: no hydrogen in %s, F2 and background will be wrong\n", NAME_CURRENT_COMP, reflections););
     table.columns = 4;
@@ -194,10 +229,6 @@ INITIALIZE
       sigma_inc = sigma[1];
     col_F2 = 3;
     barns = 0;
-    #else
-    fprintf (stderr, "MX_crystal: %s: Error: dmin needs gemmi, see share/mccode-gemmi-lib.cpp\n", NAME_CURRENT_COMP);
-    exit (-1);
-    #endif
   } else
     Table_Read (&table, reflections, 1);
   if (table.rows <= 0 || table.columns < 4) {
