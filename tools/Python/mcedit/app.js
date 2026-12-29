@@ -47,18 +47,19 @@ function scan(src) {
   endRe.lastIndex = traceStart;
   const traceEnd = (endRe.exec(m) || { index: m.length }).index;
 
-  const re = /\b(?:(REMOVABLE)\s+)?(?:(CPU)\s+)?(?:(SPLIT)(?:\s+(?!COMPONENT\b)(\w+))?\s+)?COMPONENT\s+(\w+)\s*=\s*(?:COPY\s*\(\s*(\w+)\s*\)|(\w+))\s*\(/gi;
+  const re = /\b(?:(REMOVABLE)\s+)?(?:(CPU)\s+)?(?:(SPLIT)(?:\s+(?!COMPONENT\b)(\w+))?\s+)?COMPONENT\s+(COPY\s*\(\s*\w+\s*\)|\w+)\s*=\s*(?:COPY\s*\(\s*(\w+(?:\s*\(\s*\d+\s*\))?)\s*\)(\s*\()?|(\w+)\s*\()/gi;
   re.lastIndex = traceStart;
   const blocks = [];
   let x;
   while ((x = re.exec(m)) && x.index < traceEnd) {
-    const open = re.lastIndex - 1, close = closing(m, open);
+    // COPY(c) without a parameter list: open and close are both its ')'
+    const bare = !!x[6] && !x[7], open = re.lastIndex - 1, close = bare ? open : closing(m, open);
     if (close < 0) break; // unbalanced while typing
     const kw = x.index + x[0].search(/COMPONENT/i);
     blocks.push({
       start: x.index, kw, nameStart: m.indexOf(x[5], kw + 9),
       removable: !!x[1], cpu: !!x[2], split: x[3] ? (x[4] || '') : null,
-      name: x[5], copy: x[6] || null, type: x[7] || null, open, close,
+      name: x[5], copy: x[6] || null, type: x[8] || null, bare, open, close,
       params: splitTop(m, open + 1, close).map(([a, b]) => src.slice(a, b)).filter(s => s.trim())
         .map(s => { const k = s.indexOf('='); return k < 0 ? [s.trim(), ''] : [s.slice(0, k).trim(), s.slice(k + 1).trim()]; }),
     });
@@ -66,7 +67,8 @@ function scan(src) {
   }
   blocks.forEach((b, i) => {
     b.end = i + 1 < blocks.length ? blocks[i + 1].start : traceEnd;
-    if (b.copy) b.type = ((/^PREVIOUS$/i.test(b.copy) ? blocks[i - 1] : blocks.find(c => c.name === b.copy)) || {}).type || null;
+    const prev = b.copy && /^PREVIOUS\b\D*(\d*)/i.exec(b.copy);
+    if (b.copy) b.type = ((prev ? blocks[i - (prev[1] || 1)] : blocks.find(c => c.name === b.copy)) || {}).type || null;
     clauses(b, src, m);
   });
   return { blocks, traceStart, traceEnd };
@@ -288,7 +290,7 @@ if (typeof document !== 'undefined') (async () => {
     const extra = b.params.filter(([k]) => !known.has(k));
     const focus = document.activeElement && document.activeElement.dataset.k;
     const field = (k, v, ph = '') => `<input type="text" data-k="${esc(k)}" value="${esc(v)}" placeholder="${esc(ph)}">`;
-    $('reflist').innerHTML = ['PREVIOUS', 'ABSOLUTE', ...doc.blocks.slice(0, sel).map(c => c.name)].map(n => `<option value="${esc(n)}">`).join('');
+    $('reflist').innerHTML = ['PREVIOUS', 'ABSOLUTE', ...doc.blocks.slice(0, sel).map(c => c.name).filter(n => /^\w+$/.test(n))].map(n => `<option value="${esc(n)}">`).join('');
     $('grouplist').innerHTML = [...new Set(doc.blocks.map(c => c.group && c.group.name).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
     info.innerHTML = `
       <h3>${esc(b.copy ? `COPY(${b.copy})` : type)}</h3>
@@ -339,6 +341,7 @@ if (typeof document !== 'undefined') (async () => {
     const list = [...info.querySelectorAll('input[type=text]:not([data-k^="@"])')]
       .map(f => [f.dataset.k, f.value.trim()]).filter(([, val]) => val).map(([n, val]) => `${n}=${val}`);
     const one = list.join(', ');
+    if (b.bare) return one && edit(b.close + 1, b.close + 1, `(${one})`);
     edit(b.open + 1, b.close, one.length > 60 ? '\n    ' + list.join(',\n    ') + '\n' : one);
   }
 

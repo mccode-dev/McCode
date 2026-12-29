@@ -43,6 +43,14 @@ assert.deepStrictEqual(instrPars('/* %P\n * E0: [meV] energy, see docs\n */\nDEF
   [['E0', '', '5', '[meV] energy, see docs'], ['f', '', '"a,b"', ''], ['L', 'm', 'f(1,2)', ''], ['s', '', null, ''], ['n', '', null, '']]);
 assert.deepStrictEqual(instrPars('DEFINE INSTRUMENT t()'), []);
 
+// COPY without a parameter list, and as the name
+const cp = scan('TRACE COMPONENT a = Arm() AT (0,0,0) ABSOLUTE\nCOMPONENT b = COPY(a)\nAT (0,0,1) RELATIVE a\n' +
+  'COMPONENT COPY(a) = COPY(PREVIOUS(2)) WHEN (1) AT (0,0,2) RELATIVE a\nCOMPONENT COPY = COPY(b)(x=1) AT (0,0,3) RELATIVE a\nEND').blocks;
+assert.deepStrictEqual(cp.map(x => [x.name, x.copy, x.type, x.bare, x.params.length, x.at.vec]),
+  [['a', null, 'Arm', false, 0, '0,0,0'], ['b', 'a', 'Arm', true, 0, '0,0,1'],
+   ['COPY(a)', 'PREVIOUS(2)', 'Arm', true, 0, '0,0,2'], ['COPY', 'b', 'Arm', false, 1, '0,0,3']]);
+assert.strictEqual(cp[2].when.expr, '1');
+
 // removing a component keeps the comment on the next one, and takes its own EXTEND
 const gone = scan(without(src, b[0])).blocks;
 assert.deepStrictEqual(gone.map(x => x.name), ['s', 'c']);
