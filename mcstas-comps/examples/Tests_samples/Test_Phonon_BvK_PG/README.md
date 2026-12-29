@@ -28,7 +28,7 @@ Simple TAS to test the Phonon_BvK_PG component
 - **Test: h=0.4 l=6   E=44.95 Temp=2   phononmode=0  Detector: e_mon_beforeana_zoom_I=8.81e-11**
 - **Test: h=0   l=2.1 E=15.8  Temp=2   phononmode=5  Detector: e_mon_beforeana_zoom_I=4.02e-18**
 - **Test: h=0   l=2.9 E=15.8  Temp=2   phononmode=5  Detector: e_mon_beforeana_zoom_I=1.86e-10**
-- **Test: h=2   l=0   E=5.78  Temp=2   phononmode=12 Detector: e_mon_beforeana_zoom_I=7.8e-10**
+- **Test: h=2   l=0   E=5.78  Temp=2   phononmode=12 Detector: e_mon_beforeana_zoom_I=9.1e-10**
 
 ## Input parameters
 
