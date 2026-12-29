@@ -97,6 +97,7 @@ sigma_abs=0, sigma_inc=0, int barns=0, p_transmit=0.001, p_inc=0.1)
 
 SHARE
 %{
+  #define MCGPU_PORTED_MX_crystal
   %include "read_table-lib"
 
   #pragma acc routine
@@ -127,6 +128,7 @@ DECLARE
   int nrow;
   long nrefl;    /* Reflections with F2 != 0 */
   float* F2grid; /* |F|^2 [barn], index (row, l) */
+  float* F2grid_d;
   double n_excited;
   double n_searched;
 %}
@@ -262,6 +264,10 @@ INITIALIZE
                       "MX_crystal: %s: V0=%g [AA^3] sigma_abs=%g [barn] sigma_inc=%g [barn]\n",
                       NAME_CURRENT_COMP, (long)table.rows, nrow, reflections, NAME_CURRENT_COMP, V0, sigma_abs, sigma_inc););
   Table_Free (&table);
+
+  #ifdef OMPTARGET
+  F2grid_d = mcgpu_to_device (NAME_CURRENT_COMP, "F2grid", F2grid, (size_t)nrow * (2 * lmax + 1) * sizeof (float));
+  #endif
 %}
 
 TRACE
@@ -326,7 +332,7 @@ TRACE
             double d = ki - rho;
             if (d * d > cutoff * cutoff * tau2)
               continue;
-            double F2 = F2grid[(size_t)row * (2 * lmax + 1) + l + lmax];
+            double F2 = MC1D (F2grid, (size_t)row * (2 * lmax + 1) + l + lmax);
             if (F2 <= 0)
               continue;
             /* The 3D Gauss integrated over the tangent plane of the sphere is a 1D
@@ -336,7 +342,7 @@ TRACE
             double g = factor * exp (-d * d / (2 * s2)) / sqrt (s2);
             sum_refl += g;
             mu_coh += g * F2;
-            #ifndef OPENACC
+            #ifndef MCGPU
             n_excited += step;
             #endif
             /* Keep this reflection with probability g / sum_refl */
@@ -351,7 +357,7 @@ TRACE
             }
           }
         }
-        #ifndef OPENACC
+        #ifndef MCGPU
         n_searched++;
         #endif
         if (refl <= 0)
@@ -409,6 +415,9 @@ FINALLY
   if (n_searched > 0) {
     MPI_MASTER (printf ("MX_crystal: %s: about %.3g reflections excited per neutron\n", NAME_CURRENT_COMP, n_excited / n_searched););
   }
+  #ifdef OMPTARGET
+  mcgpu_free (F2grid_d);
+  #endif
   free (F2grid);
 %}
 
