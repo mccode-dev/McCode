@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.19)
 cmake_policy(VERSION 3.17.0)
 
-# This will install McStas or McXtrace mc/mxedit-web and mc/mxedit-qt
+# This will install McStas or McXtrace mc/mxedit-web
 project(python-tools-mcedit-web C)
 
 message(STATUS "Configure ${CMAKE_PROJECT_NAME} ${FLAVOR} ${PROJECT_NAME}")
@@ -51,29 +51,20 @@ set(CPACK_NSIS_DISPLAY_NAME "${NSIS_NAME}")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${NSIS_NAME}")
 
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "${FLAVOR}, ${FLAVOR}-tools-python-mccodelib, ${FLAVOR}-comps")
-# only for mc/mxedit-qt
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "${FLAVOR}-tools-python-${P}gui, python3-pyqt6.qtqml")
 set(CPACK_RPM_PACKAGE_REQUIRES "${FLAVOR}-${MCCODE_VERSION}")
 
 include(CPack)
 
 set(WORK "${PROJECT_BINARY_DIR}/work")
 
-# Configure fallback scripts
-foreach(TOOL ${P}edit-web ${P}edit-qt)
-  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/mcedit.in" "${WORK}/${TOOL}" @ONLY)
-endforeach()
+# Configure fallback script
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/mcedit.in" "${WORK}/${P}edit-web" @ONLY)
 
 # Main script, including rename mcedit-web/mxedit-web, and the page it serves
 install(
   PROGRAMS "${PROJECT_SOURCE_DIR}/mcedit.py"
   DESTINATION "${DEST_TOOLDIR}/${TOOLS_NAME}"
   RENAME "${P}edit-web.py"
-  )
-install(
-  PROGRAMS "${PROJECT_SOURCE_DIR}/mcedit_qt.py"
-  DESTINATION "${DEST_TOOLDIR}/${TOOLS_NAME}"
-  RENAME "${P}edit-qt.py"
   )
 install(
   FILES "${PROJECT_SOURCE_DIR}/index.html" "${PROJECT_SOURCE_DIR}/app.js" "${PROJECT_SOURCE_DIR}/sketch.py"
@@ -89,14 +80,14 @@ install(
 # cmake Modules/InstallMCCODE
 if(NOT WINDOWS)
   add_custom_target(
-    "CREATE_${PROJECT_NAME}_SYMLINK" ALL DEPENDS "${WORK}/${P}edit-web" "${WORK}/${P}edit-qt"
+    "CREATE_${PROJECT_NAME}_SYMLINK" ALL DEPENDS "${WORK}/${P}edit-web"
     )
   install(
-    PROGRAMS "${WORK}/${P}edit-web" "${WORK}/${P}edit-qt"
+    PROGRAMS "${WORK}/${P}edit-web"
     DESTINATION "${DEST_TOOLDIR}/${TOOLS_NAME}"
   )
   install(
-    PROGRAMS "${WORK}/${P}edit-web" "${WORK}/${P}edit-qt"
+    PROGRAMS "${WORK}/${P}edit-web"
     DESTINATION ${DEST_BINDIR}
   )
 endif()

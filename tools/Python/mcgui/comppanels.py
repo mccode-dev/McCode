@@ -1,28 +1,12 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 '''
-mcedit-qt / mxedit-qt: mcedit-web as a Qt window.
-
-The code editor, run dialogue, configuration (mccode_config) and log are mcgui's,
-the instrument scanner is the one in mcedit-web's app.js. As there, the code is the
-only state: the block list and the component pane rewrite only the text they show.
-
-  mcedit-qt [--palette=dark|light] [INSTRUMENT.instr]
+Component panels for mcgui's code editor: a list of the instrument's components, and the
+fields of the selected one. As in mcedit-web, whose instrument scanner (app.js) is used,
+the code is the only state: the panels rewrite only the text they show.
 '''
-import importlib
 import re
-import sys
 from pathlib import Path
 
-here = Path(__file__).resolve().parent
-sys.path.append(str(here.parent))
-from mccodelib import mccode_config
-from mccodelib.utils import ComponentParser, save_instrfile
-
-GUI = mccode_config.get_mccode_prefix() + 'gui'
-sys.path.append(str(here.parent / GUI))
-mcgui = importlib.import_module(GUI)  # also picks the Qt binding
-from viewclasses import McView, McCodeEditorWindow, showCompDoc
+from viewclasses import ComponentParser, showCompDoc
 from qtpy import QtCore, QtGui, QtWidgets
 from qtpy.QtQml import QJSEngine
 from qtpy.QtWidgets import QMessageBox
@@ -35,7 +19,10 @@ class Scanner:
         self.engine = QJSEngine()
         self.engine.evaluate(r"String.prototype.trimEnd = function () { return this.replace(/\s+$/, ''); }")  # missing there
         # without the page part: QJSEngine has no async functions
-        r = self.engine.evaluate((here / 'app.js').read_text(encoding='utf-8').split('// ---- page ----')[0])
+        js = next(Path(__file__).resolve().parent.parent.glob('m[cx]edit*/app.js'), None)
+        if not js:
+            raise ImportError('mcedit-web is not installed')
+        r = self.engine.evaluate(js.read_text(encoding='utf-8').split('// ---- page ----')[0])
         if r.isError():
             raise RuntimeError('app.js: ' + r.toString())
 
@@ -48,14 +35,14 @@ class Scanner:
         return call
 
 
-class Editor(McCodeEditorWindow):
-    ''' mcgui's code editor, with the components as blocks and a pane for the selected one '''
-    def __init__(self):
-        super().__init__()
-        self.js, self.comps, self.blocks, self.fields = Scanner(), {}, [], {}
-        self.sci = self.findChild(mcgui.Qsci.QsciScintilla)
+class CompPanels(QtCore.QObject):
+    ''' adds the panels to the editor window ew, with code editor sci; comps: {name: ComponentParser} '''
+    def __init__(self, ew, sci, comps):
+        super().__init__(ew)
+        self.ew, self.sci, self.comps = ew, sci, comps
+        self.js, self.blocks, self.fields = Scanner(), [], {}
         self.sci.markerDefine(self.sci.MarkerSymbol.Background, 0)
-        tint, base = (self.palette().color(r) for r in (QtGui.QPalette.ColorRole.Highlight, QtGui.QPalette.ColorRole.Base))
+        tint, base = (ew.palette().color(r) for r in (QtGui.QPalette.ColorRole.Highlight, QtGui.QPalette.ColorRole.Base))
         self.sci.setMarkerBackgroundColor(QtGui.QColor(*((t + 4 * b) // 5 for t, b in zip(tint.getRgb()[:3], base.getRgb()))), 0)
 
         self.list = QtWidgets.QListWidget()
@@ -81,35 +68,41 @@ class Editor(McCodeEditorWindow):
         box.addWidget(self.adder)
         self.pane = QtWidgets.QScrollArea(widgetResizable=True)
 
-        self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
-        self.dock('Components', left, Qt.DockWidgetArea.LeftDockWidgetArea)
-        self.pane_dock = self.dock('Component', self.pane, Qt.DockWidgetArea.BottomDockWidgetArea)
+        ew.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.docks = [self.dock('Components', left, Qt.DockWidgetArea.LeftDockWidgetArea),
+                      self.dock('Component', self.pane, Qt.DockWidgetArea.BottomDockWidgetArea)]
+        ew.resizeDocks(self.docks[1:], [ew.height() * 2 // 5], Qt.Orientation.Vertical)
 
         self.timer = QtCore.QTimer(self, singleShot=True, interval=250, timeout=self.refresh)
-        self.sci.textChanged.connect(self.timer.start)
+        self.on = False
+        self.sci.textChanged.connect(lambda: self.on and self.timer.start())
         self.sci.cursorPositionChanged.connect(self.follow)
-        self.ui.actionQuit.triggered.connect(self.close)
 
     def dock(self, title, widget, area):
-        d = QtWidgets.QDockWidget(title, self)
+        d = QtWidgets.QDockWidget(title, self.ew)
         d.setFeatures(d.DockWidgetFeature.DockWidgetMovable)
         d.setWidget(widget)
-        self.addDockWidget(area, d)
+        self.ew.addDockWidget(area, d)
         return d
 
-    def initComponentMenu(self, args):
-        super().initComponentMenu(args)
-        self.comps = {n: p for _, names, parsers in args for n, p in zip(names, parsers)}
+    def show(self, on):
+        self.on = on
+        for d in self.docks:
+            d.setVisible(on)
+        if on:
+            self.load()
+        else:
+            self.timer.stop()
+            self.sci.markerDeleteAll(0)
 
-    def initCodeEditor(self, instr):
-        super().initCodeEditor(instr)
-        self.sci.setReadOnly(not instr)  # nowhere to save to
-        self.adder.setEnabled(bool(instr))
+    def load(self):
+        ''' another instrument in the editor '''
+        if not self.on:
+            return
         # mcgui works in the instrument's folder: its components come first
         names = sorted(p.stem for p in Path().glob('*.comp')) + sorted(self.comps, key=str.lower)
-        comp = QtWidgets.QCompleter(list(dict.fromkeys(names)), self.adder, filterMode=Qt.MatchFlag.MatchContains,
-                                    caseSensitivity=Qt.CaseSensitivity.CaseInsensitive)
-        self.adder.setCompleter(comp)
+        self.adder.setCompleter(QtWidgets.QCompleter(list(dict.fromkeys(names)), self.adder, filterMode=Qt.MatchFlag.MatchContains,
+                                                     caseSensitivity=Qt.CaseSensitivity.CaseInsensitive))
         self.refresh()
 
     def comp(self, name):
@@ -201,7 +194,7 @@ class Editor(McCodeEditorWindow):
 
     def follow(self, *_):
         ''' select the block at the caret '''
-        if not self.sci.hasFocus() or self.timer.isActive():
+        if not self.on or not self.sci.hasFocus() or self.timer.isActive():
             return
         c = len(self.text.encode()[:self.sci.SendScintilla(self.sci.SCI_GETCURRENTPOS)].decode(errors='ignore'))
         for i, b in enumerate(self.blocks):
@@ -377,7 +370,7 @@ class Editor(McCodeEditorWindow):
         self.adder.clear()
         self.scan()
         if not self.blocks and self.found['traceStart'] == len(self.src):
-            QMessageBox.warning(self, 'No TRACE', 'The instrument has no TRACE section to add a component to.')
+            QMessageBox.warning(self.ew, 'No TRACE', 'The instrument has no TRACE section to add a component to.')
             return
         names, name, k = {b['name'] for b in self.blocks}, kind.lower(), 1
         while name in names:
@@ -399,102 +392,6 @@ class Editor(McCodeEditorWindow):
             r and (r == b['name'] or k == i + 1 and r.upper() == 'PREVIOUS')
             for r in ((c['at'] or {}).get('ref'), (c['rot'] or {}).get('ref'), c['copy']))]
         text = f"Remove {b['name']}?" + (f"\n\nPlaced relative to it or copied from it: {', '.join(users)}" if users else '')
-        if QMessageBox.question(self, 'Remove component', text) == QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self.ew, 'Remove component', text) == QMessageBox.StandardButton.Yes:
             self.edit(b['start'], b['start'] + len(self.src) - len(self.js.without(self.src, b)), '')
             self.refresh(i)
-
-
-class View(McView):
-    ''' mcgui's view with the editor as the only window '''
-    def __init__(self):
-        super().__init__()
-        self.ew = self.mw.ew = Editor()
-
-    def showMainWindow(self):
-        self.ew.show()
-        self.ew.raise_()
-
-    def closeCodeEditorWindow(self):
-        # only the question about unsaved changes: the window stays for the next instrument
-        e = QtGui.QCloseEvent()
-        self.ew.closeEvent(e)
-        return e.isAccepted()
-
-
-class Controller(mcgui.McGuiAppController):
-    def connectCallbacks(self):
-        super().connectCallbacks()
-        ew, mw = self.view.ew, self.view.mw.ui
-        self.log = ew.dock('Log', mw.txtbrwMcgui, Qt.DockWidgetArea.BottomDockWidgetArea)
-        ew.tabifyDockWidget(ew.pane_dock, self.log)
-        ew.pane_dock.raise_()
-        self.emitter.statusUpdate.connect(ew.statusBar().showMessage)
-
-        bar = ew.addToolBar('Tools')
-        bar.setMovable(False)
-        logo = QtWidgets.QLabel()
-        logo.setPixmap(mw.lblIcon.pixmap().scaledToHeight(32, Qt.TransformationMode.SmoothTransformation))
-        bar.addWidget(logo)
-        bar.addAction('Documentation', self.handleMcdoc)
-        run = bar.addAction('Run…', self.run)
-        plot = bar.addAction('Plot', self.handlePlotResults)
-        needs = [run, bar.addAction('3D display', self.display),
-                 bar.addAction('jupyter', lambda: self.saved() and self.handleJuPyInstrument())]
-        bar.addAction('Configuration…', self.handleConfiguration)
-        bar.addSeparator()
-        bar.addAction('New…', self.handleNewInstrument)
-        bar.addAction('Open…', self.handleOpenInstrument)
-        bar.addAction(ew.ui.actionSave)
-        bar.addAction(ew.ui.actionSave_As)
-        needs.append(ew.ui.actionSave_As)
-        ew.ui.actionSave_As.triggered.disconnect()  # mcgui's copies the file, without unsaved edits
-        ew.ui.actionSave_As.triggered.connect(self.save_as)
-
-        def update(state):
-            can_run, can_plot, running = (s == 'True' for s in state)
-            for a in needs:
-                a.setEnabled(can_run)
-            plot.setEnabled(can_plot and bool(self.state.getDataDir()))
-            run.setText('Halt' if running else 'Run…')
-        self.state.simStateUpdated.connect(update)
-
-    def saved(self):
-        ''' the tools run the saved file: False when it is not saved '''
-        ew = self.view.ew
-        if ew.volatileDataExists and QMessageBox.question(ew, 'Unsaved changes', 'Save the instrument first?') == QMessageBox.StandardButton.Yes:
-            ew.save()
-        return not ew.volatileDataExists
-
-    def run(self):
-        if self.state.isSimRunning() or self.saved():
-            self.log.raise_()
-            self.handleRunOrInterruptSim()
-
-    def display(self):
-        if self.saved():
-            self.state.vis_run(tool=mccode_config.configuration['MCDISPLAY'])
-
-    def save_as(self):
-        name = self.view.showSaveAsDialog(self.state.getInstrumentFile())
-        if name and not name.endswith('.instr'):
-            name += '.instr'  # not the file the dialogue asked about
-            if Path(name).exists() and QMessageBox.question(self.view.ew, 'Save as', f'{name} exists. Replace it?') != QMessageBox.StandardButton.Yes:
-                return
-        if name and self.displayNotSavedWhitespaceError(lambda: self.state.checkInstrFileCandidate(name)) is not False:
-            save_instrfile(name, self.view.ew.sci.text())
-            self.state.loadInstrument(name)
-
-
-def error(kind, e, tb):
-    # PyQt ends the program on an exception nobody handles, and with it unsaved edits
-    sys.__excepthook__(kind, e, tb)
-    QMessageBox.critical(None, kind.__name__, str(e))
-
-
-if __name__ == '__main__':
-    if not mcgui.Qsci:
-        print('ERROR: QScintilla is needed, conda package qscintilla2', file=sys.stderr)
-        sys.exit(-1)
-    sys.excepthook = error
-    mcgui.McView, mcgui.McGuiAppController = View, Controller
-    mcgui.main()

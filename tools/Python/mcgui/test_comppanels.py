@@ -1,11 +1,11 @@
 '''
-Self-check of the edits mcedit_qt.py writes to the code. In a source tree, with an installed McStas:
+Self-check of the edits comppanels.py writes to the code. In a source tree, with an installed McStas:
 
-  QT_QPA_PLATFORM=offscreen PYTHONPATH=<tools>/Python:<tools>/Python/mcgui python test_mcedit_qt.py
+  QT_QPA_PLATFORM=offscreen PYTHONPATH=<tools>/Python python test_comppanels.py
 '''
-import mcedit_qt as m
-from viewclasses import richDoc
 from qtpy.QtWidgets import QApplication, QMessageBox
+from viewclasses import ComponentParser, McCodeEditorWindow, Qsci, richDoc
+from comppanels import CompPanels
 
 SRC = '''/* Å 😀 */
 DEFINE INSTRUMENT t(L=1)
@@ -25,7 +25,8 @@ END
 '''
 app = QApplication([])
 QMessageBox.question = lambda *a: QMessageBox.StandardButton.Yes
-ed = m.Editor()
+ew = McCodeEditorWindow()
+ed = CompPanels(ew, ew.findChild(Qsci.QsciScintilla), {})
 
 
 def start(row):
@@ -62,7 +63,7 @@ ed.set_param(ed.blocks[2], 'xwidth', '1')
 assert ed.sci.text() == SRC.replace('COPY(s)', 'COPY(s)(xwidth=1)')
 SRC = old
 
-ed.comps['Slit'] = object.__new__(m.ComponentParser)  # known, without a file: no parameters
+ed.comps['Slit'] = object.__new__(ComponentParser)  # known, without a file: no parameters
 start(0)
 ed.comp = lambda n: None if n != 'Slit' else type('P', (), {'pars': [], 'info': '', 'description': ''})
 ed.add('Slit')

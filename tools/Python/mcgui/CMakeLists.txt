@@ -53,6 +53,8 @@ set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${NSIS_NAME}")
 
 # Debian
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "${FLAVOR}, ${FLAVOR}-tools-python-${P}doc, ${FLAVOR}-tools-python-mccodelib, python3, python3-pyqt6.qsci")
+# for the component panels
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "${FLAVOR}-tools-python-${P}edit-web, python3-pyqt6.qtqml")
 set(CPACK_DEBIAN_PACKAGE_REPLACES "${FLAVOR}-tools-python-${P}gui-3.5.1")
 
 # RPM
@@ -87,7 +89,7 @@ install(
   )
 
 # Other .py infrastructure
-foreach(NAME viewclasses.py run-icon.png compile-icon.png widgets.py ${FLAVOR}-py.png)
+foreach(NAME viewclasses.py comppanels.py run-icon.png compile-icon.png widgets.py ${FLAVOR}-py.png)
   install(
     FILES "${PROJECT_SOURCE_DIR}/${NAME}"
     DESTINATION "${DEST_TOOLDIR}/${TOOLS_NAME}"
