@@ -16,11 +16,11 @@ Each neutron goes at random to one of two identical 1 mm crystals: MX_crystal or
 Single_crystal. Each has its own spherical detector, and the weight is
 doubled, so that psd_MX and psd_SX can be compared pixel by pixel.
 
-With the default order=1 and extra_order=20, Single_crystal allows one coherent
+With the default order=1 and extra_order=2, Single_crystal allows one coherent
 scattering and follows the incoherent scattering after it. This is what MX_crystal
 approximates, so peaks and background agree. With extra_order=0 the peaks of
 Single_crystal are too high, as they are not attenuated by incoherent scattering on
-the way out.
+the way out. More than 2 makes no visible difference for leucine.
 ```
 
 ## Examples
@@ -42,7 +42,7 @@ Parameters in **boldface** are required; the others are optional.
 | dlambda | AA | Half width of the wavelength band | 1 |
 | sigma_inc | barns | Incoherent cross section of both, 0: from file, -1: none | 0 |
 | order | 1 | Single_crystal order of multiple scattering, 0: all, 1: single | 1 |
-| extra_order | 1 | Single_crystal further scattering, incoherent only, after 'order' | 20 |
+| extra_order | 1 | Single_crystal further scattering, incoherent only, after 'order' | 2 |
 | SPLITS | 1 | SPLIT before the sample | 1 |
 
 ## Links

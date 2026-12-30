@@ -34,7 +34,7 @@
 * - On the way out, reflections are attenuated by absorption and incoherent
 *   scattering, but incoherently scattered neutrons by absorption only, as those
 *   scattered again mostly stay in the background. Peaks and background then agree
-*   with Single_crystal(order=1, extra_order=20), see Test_MX_crystal_compare.
+*   with Single_crystal(order=1, extra_order=2), see Test_MX_crystal_compare.
 * - Unless stride=1, only the reflections found attenuate the beam, so extinction is
 *   underestimated for strong reflections. The intensity was 0.4 % too high for
 *   Rubredoxin (1 mm, 10 arcmin). Check with stride=1 for strongly scattering crystals.
@@ -52,13 +52,29 @@
 * It must hold the full sphere, i.e. all symmetry equivalents and Friedel mates.
 * The unit in the column_F2 (or column_F) header line, "barn" or "fm", overrides barns.
 *
+* <b>Structure files</b>
+* With dmin set, reflections is instead a structure file (PDB, mmCIF or small molecule
+* CIF), and all reflections with d >= dmin are calculated from it with the gemmi library.
+* Neutrons only reach d larger than half their wavelength, so a smaller dmin is of no use.
+* This needs the library mccode_gemmi in the share folder of McStas, which is built from
+* share/mccode-gemmi-lib.cpp, see there. sigma_abs and sigma_inc are also calculated.
+* - Hydrogen is missing from most X-ray structures, which makes F2 wrong and the background
+*   much too low. Add it first, e.g. with "gemmi h --water".
+*   H with zero occupancy, which gemmi writes where the position is not unique, counts like
+*   the atom it is bound to, unless the file has D.
+* - With d2o set, H bound to N, O and S is replaced by D in this fraction, unless the file
+*   has D already, and the space between the molecules is filled with water of this D2O
+*   fraction. Otherwise only the atoms in the file are used.
+*
 * This component benefits from SPLIT when the instrument before it is slow.
 *
 * Example: MX_crystal(reflections="Rubredoxin.lau", xwidth=1e-3, yheight=1e-3, zdepth=1e-3, mosaic=10)
 *
 * %P
 * INPUT PARAMETERS:
-* reflections: [str]    File name of the reflection list
+* reflections: [str]    File name of the reflection list, or structure file if dmin is set
+* dmin: [AA]            Resolution limit for a structure file, 0: reflections is a list
+* d2o: [1]              D2O fraction of the solvent in a structure file, 0 to 1, or -1: no solvent and no H/D exchange
 * xwidth: [m]           Width of box
 * yheight: [m]          Height of box or cylinder
 * zdepth: [m]           Depth of box
@@ -88,7 +104,7 @@
 *******************************************************************************/
 DEFINE COMPONENT MX_crystal
 
-SETTING PARAMETERS(string reflections, xwidth=0, yheight=0, zdepth=0, radius=0,
+SETTING PARAMETERS(string reflections, dmin=0, d2o=-1, xwidth=0, yheight=0, zdepth=0, radius=0,
 mosaic=5, delta_d_d=1e-4, int stride=0,
 ax=0, ay=0, az=0, bx=0, by=0, bz=0, cx=0, cy=0, cz=0,
 sigma_abs=0, sigma_inc=0, int barns=0, p_transmit=0.001, p_inc=0.1)
@@ -99,6 +115,41 @@ SHARE
 %{
   #define MCGPU_PORTED_MX_crystal
   %include "read_table-lib"
+
+  #ifdef _WIN32
+  #include <windows.h>
+  #define MX_CRYSTAL_GEMMI "mccode_gemmi.dll"
+  #else
+  #include <dlfcn.h>
+  #ifdef __APPLE__
+  #define MX_CRYSTAL_GEMMI "libmccode_gemmi.dylib"
+  #else
+  #define MX_CRYSTAL_GEMMI "libmccode_gemmi.so"
+  #endif
+  #endif
+
+  /* mccode_gemmi_reflections in mccode-gemmi-lib.cpp */
+  typedef long (*MX_crystal_gemmi_t) (const char* file, double dmin, double d2o, double cell[6], double sigma[2], int* no_h, double** rows);
+
+  /* Load the function at run time, so only users of structure files need gemmi */
+  MX_crystal_gemmi_t
+  MX_crystal_load_gemmi (void) {
+    char path[1024];
+    char* env = getenv (FLAVOR_UPPER);
+    snprintf (path, sizeof (path), "%s%cshare%c%s", env ? env : MCSTAS, MC_PATHSEP_C, MC_PATHSEP_C, MX_CRYSTAL_GEMMI);
+    #ifdef _WIN32
+    HMODULE lib = LoadLibraryA (path);
+    if (lib)
+      return (MX_crystal_gemmi_t)GetProcAddress (lib, "mccode_gemmi_reflections");
+    fprintf (stderr, "MX_crystal: can not load %s, error %lu\n", path, GetLastError ());
+    #else
+    void* lib = dlopen (path, RTLD_NOW);
+    if (lib)
+      return (MX_crystal_gemmi_t)dlsym (lib, "mccode_gemmi_reflections");
+    fprintf (stderr, "MX_crystal: can not load the library: %s\n", dlerror ());
+    #endif
+    return NULL;
+  }
 
   #pragma acc routine
   int
@@ -149,7 +200,40 @@ INITIALIZE
     fprintf (stderr, "MX_crystal: %s: Error: needs stride >= 0, mosaic > 0, delta_d_d > 0, and p_transmit and p_inc in [0,1).\n", NAME_CURRENT_COMP);
     exit (-1);
   }
-  if (Table_Read (&table, reflections, 1) <= 0 || table.columns < 4) {
+  if (d2o > 1 || (d2o >= 0 && dmin <= 0)) {
+    fprintf (stderr, "MX_crystal: %s: Error: d2o must be at most 1, and needs a structure file with dmin.\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  if (dmin > 0) {
+    char path[1024];
+    double u[6], sigma[2];
+    int no_h;
+    MX_crystal_gemmi_t gemmi_reflections = MX_crystal_load_gemmi ();
+    if (!gemmi_reflections) {
+      fprintf (stderr, "MX_crystal: %s: Error: dmin needs gemmi, see share/mccode-gemmi-lib.cpp\n", NAME_CURRENT_COMP);
+      exit (-1);
+    }
+    FILE* f = Open_File (reflections, "r", path);
+    if (f)
+      fclose (f);
+    Table_Init (&table, 0, 0);
+    table.rows = gemmi_reflections (f ? path : reflections, dmin, d2o, u, sigma, &no_h, &table.data);
+    if (no_h)
+      MPI_MASTER (printf ("MX_crystal: %s: Warning: no hydrogen in %s, F2 and background will be wrong\n", NAME_CURRENT_COMP, reflections););
+    table.columns = 4;
+    for (i = 0; i < 3; i++) {
+      len[i] = u[i];
+      ang[i] = u[3 + i];
+    }
+    if (!sigma_abs)
+      sigma_abs = sigma[0];
+    if (!sigma_inc)
+      sigma_inc = sigma[1];
+    col_F2 = 3;
+    barns = 0;
+  } else
+    Table_Read (&table, reflections, 1);
+  if (table.rows <= 0 || table.columns < 4) {
     fprintf (stderr, "MX_crystal: %s: Error: can not read h,k,l,F2 from file %s\n", NAME_CURRENT_COMP, reflections);
     exit (-1);
   }
