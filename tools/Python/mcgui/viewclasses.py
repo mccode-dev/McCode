@@ -4,6 +4,7 @@ mcgui UI.
 import sys
 import os
 import re
+import html
 import pathlib
 from widgets import *
 from qtpy import QtGui, QtWidgets, QtCore
@@ -17,13 +18,38 @@ except ImportError:
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from mccodelib import mccode_config
-from mccodelib.utils import ComponentParser, ComponentParInfo
+from mccodelib.utils import ComponentParser, ComponentParInfo, MCCODE_KEYWORDS
 
 def themed(name):
     # dark window: lighten config colours (blue -> #9999ff) so they stay readable
     c = QtGui.QColor(name)
     dark = QApplication.palette().color(QtGui.QPalette.ColorRole.Window).lightness() < 128
     return c.lighter(160) if dark else c
+
+def richDoc(text):
+    ''' component header text as rich text: bold, italic and web links are kept, other html tags dropped, <any other text> shown '''
+    def tag(m):
+        keep = m[2].lower() in 'bi' or m[1] or re.match(r'\s+href="?https?:', m[3], re.I)
+        return f'<{m[1]}{m[2]}{m[3]}>' if keep and m[2].lower() in 'abi' else ''
+    return re.sub(r'&lt;(/?)(a|b|br|center|code|div|font|h\d|hr|i|img|li|ol|p|pre|span|strong|table|td|th|tr|u|ul)\b(.*?)&gt;',
+                  tag, html.escape(text, quote=False), flags=re.I)
+
+def showCompDoc(label, comp_parser):
+    ''' description and identification of a component in a QLabel, fixed width as the texts have aligned tables '''
+    out = []
+    for title, text in ('Description', comp_parser.description), ('Identification', comp_parser.info):
+        text = re.sub(r'\A\s*(I|D|Identification|Description)\s*\n', '', text or '').strip('\n') # rest of %I or %D
+        if text:
+            out.append('<b>' + title + '</b>\n\n' + richDoc(text))
+    # links in the text colour: the usual blue is hard to read on dark
+    text = re.sub('<a ', '<a style="color: %s" ' % label.palette().windowText().color().name(), '\n\n\n'.join(out), flags=re.I)
+    font = QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont)
+    font.setPointSize(label.font().pointSize())
+    label.setFont(font)
+    label.setTextFormat(QtCore.Qt.TextFormat.RichText)
+    label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
+    label.setOpenExternalLinks(True)
+    label.setText('<div style="white-space: pre-wrap; line-height: 120%">' + text + '</div>')
 
 '''
 View class containing windows and dialogs as delegates.
@@ -312,6 +338,9 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
         if sheight < 1080:
             self.resize(920, sheight)
 
+        self.__panels = None
+        self.ui.actionComponents.toggled.connect(self.__showPanels)
+
         # dynamically added widgets
         if Qsci:
             self.__scintilla = None
@@ -432,8 +461,10 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
                 action.h = h
                 action.triggered.connect(h.handle)
 
+        self.__comps = dict(comps)
         if Qsci:
             self.__comp_pars = self.setLexerComps(self.__scintilla.__myApi, comps)
+            self.ui.actionComponents.setChecked(True)
 
     def initCodeEditor(self, instr):
         if instr != '':
@@ -442,6 +473,20 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
             self.__scintilla.setText('')
         self.setWindowTitle(mccode_config.configuration["MCCODE"] + ": " + instr)
         self.assumeDataSaved()
+        if self.__panels:
+            self.__panels.load()
+
+    def __showPanels(self, on):
+        ''' component list and fields: optional, as they need mcedit-web and QtQml '''
+        if not self.__panels:
+            try:
+                from comppanels import CompPanels
+                self.__panels = CompPanels(self, self.__scintilla, self.__comps)
+            except Exception as e:
+                self.ui.actionComponents.setText(f'Components (not available: {e})')
+                self.ui.actionComponents.setEnabled(False)
+                return
+        self.__panels.show(on)
 
     def assumeDataSaved(self):
         self.volatileDataTransition.emit(False)
@@ -574,11 +619,7 @@ class McCodeEditorWindow(QtWidgets.QMainWindow):
         pars = {}
         api.clear()
 
-        # McCode grammar keywords, see mccode/src/instrument.l
-        for kw in ("ABSOLUTE AT COMPONENT COPY CPU DECLARE DEFINE DEFINITION DEPENDENCY DISPLAY END EXTEND "
-                   "FINALLY GROUP INCLUDE INHERIT INITIALISE INITIALIZE INSTRUMENT ITERATE JUMP MCDISPLAY "
-                   "METADATA MYSELF NEXT NOACC OUTPUT PARAMETERS POLARISATION PREVIOUS PRIVATE RELATIVE "
-                   "REMOVABLE ROTATED SAVE SEARCH SETTING SHARE SHELL SPLIT STATE TRACE USERVARS WHEN").split():
+        for kw in MCCODE_KEYWORDS:
             api.add(kw)
         # components, and their parameters for __showList
         for name, p in comps:
@@ -1078,10 +1119,13 @@ class McInsertComponentDialog(QtWidgets.QDialog):
         # window title
         self.setWindowTitle("Component: " + comp_parser.name)
 
-        # info & description docstrings - make sure newlines work in case doc includes html
-        info_description = comp_parser.info + '\n\n' + comp_parser.description
-        info_description_html = str(info_description).replace('\n', '<br>')
-        self.ui.lblDescr.setText(info_description_html)
+        # info & description docstrings, with room for their usual line length
+        showCompDoc(self.ui.lblDescr, comp_parser)
+        more = self.ui.lblDescr.fontMetrics().horizontalAdvance('0' * 80) + 30 - self.ui.scrlaDescription.minimumWidth()
+        more = min(more, QtGui.QGuiApplication.primaryScreen().availableGeometry().width() - self.width())
+        if more > 0:
+            self.ui.scrlaDescription.setMinimumWidth(self.ui.scrlaDescription.minimumWidth() + more)
+            self.resize(self.width() + more, self.height())
 
         # clear params grd
         grd = self.ui.gridParameters
