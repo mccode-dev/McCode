@@ -5116,132 +5116,52 @@ mcstatic void norm_func(double *x, double *y, double *z) {
 
 
 /*
-*  Divide-and-conquer strategy for parallelizing this task: Sort absorbed
-*  particles last.
+*  FUNNEL SPLIT, in two steps.
 *
-*   particles:  the particle array, required to checking _absorbed
-*   pbuffer:    same-size particle buffer array required for parallel sort
-*   len:        sorting area-of-interest size (e.g. from previous calls)
-*   buffer_len: total array size
-*   flag_split: if set, multiply live particles into absorbed slots, up to buffer_len
-*   multiplier: output arg, becomes the  SPLIT multiplier if flag_split is set
+*  funnel_compact: copy the live rays of particles[0:len] to save, one thread
+*  per ray. Their order in save is not deterministic. Returns their number L.
+*
+*  funnel_split_expand: write copies first, first+1, ... of the L rays in save
+*  to particles, as many as fit in buffer_len and at most up to copy N-1, with
+*  weight p/N. Copy 0 keeps its random state; copy j > 0 is reseeded from that
+*  state and j, so results do not depend on buffer size or ray order.
+*  Returns the number of rays written.
 */
 #ifdef FUNNEL
-long sort_absorb_last(_class_particle* particles, _class_particle* pbuffer, long len, long buffer_len, long flag_split, long* multiplier) {
-  #define SAL_THREADS 1024 // num parallel sections
-  if (multiplier != NULL) *multiplier = -1; // set default out value for multiplier
-  if (len<SAL_THREADS) return sort_absorb_last_serial(particles, len);
-  long newlen = 0;
-  long los[SAL_THREADS]; // target array startidxs
-  long lens[SAL_THREADS]; // target array sublens
-  long l = floor(len/(SAL_THREADS-1)); // subproblem_len
-  long ll = len - l*(SAL_THREADS-1); // last_subproblem_len
-
-  // TODO: The l vs ll is too simplistic, since ll can become much larger
-  // than l, resulting in idling. We should distribute lengths more evenly.
-
-  // step 1: sort sub-arrays
-  #pragma acc parallel loop present(particles[0:buffer_len], pbuffer[0:buffer_len])
-  for (unsigned long tidx=0; tidx<SAL_THREADS; tidx++) {
-    long lo = l*tidx;
-    long loclen = l;
-    if (tidx==(SAL_THREADS-1)) loclen = ll; // last sub-problem special case
-    long i = lo;
-    long j = lo + loclen - 1;
-
-    // write into pbuffer at i and j
-    #pragma acc loop seq
-    while (i < j) {
-      #pragma acc loop seq
-      while (!particles[i]._absorbed && i<j) {
-        pbuffer[i] = particles[i];
-        i++;
-      }
-      #pragma acc loop seq
-      while (particles[j]._absorbed && i<j) {
-        pbuffer[j] = particles[j];
-        j--;
-      }
-      if (i < j) {
-        pbuffer[j] = particles[i];
-        pbuffer[i] = particles[j];
-        i++;
-        j--;
-      }
-    }
-    // transfer edge case
-    if (i==j)
-      pbuffer[i] = particles[i];
-
-    lens[tidx] = i - lo;
-    if (i==j && !particles[i]._absorbed) lens[tidx]++;
-  }
-
-  // determine lo's
-  long accumlen = 0;
-  #pragma acc loop seq
-  for (long idx=0; idx<SAL_THREADS; idx++) {
-    los[idx] = accumlen;
-    accumlen = accumlen + lens[idx];
-  }
-
-  // step 2: write non-absorbed sub-arrays to psorted/output from the left
-  #pragma acc parallel loop present(pbuffer[0:buffer_len])
-  for (unsigned long tidx=0; tidx<SAL_THREADS; tidx++) {
-    long j, k;
-    #pragma acc loop seq
-    for (long i=0; i<lens[tidx]; i++) {
-      j = i + l*tidx;
-      k = i + los[tidx];
-      particles[k] = pbuffer[j];
+long funnel_compact(_class_particle* particles, _class_particle* save, long len, long buffer_len) {
+  long L = 0;
+  #pragma acc parallel loop present(particles[0:buffer_len], save[0:buffer_len]) copy(L)
+  for (long i = 0; i < len; i++) {
+    if (!particles[i]._absorbed) {
+      long k;
+      #pragma acc atomic capture
+      k = L++;
+      save[k] = particles[i];
     }
   }
-  //for (int ii=0;ii<accumlen;ii++) printf("%ld ", (psorted[ii]->_absorbed));
-
-  // return (no SPLIT, or nothing left to split)
-  if (flag_split != 1 || accumlen == 0)
-    return accumlen;
-
-  // SPLIT - repeat the non-absorbed block N-1 times, where len % accumlen = N + R
-  int mult = buffer_len / accumlen; // TODO: possibly use a new arg, bufferlen, rather than len
-
-  // not enough space for full-block split, return
-  if (mult <= 1)
-    return accumlen;
-
-  // copy non-absorbed block
-  #pragma acc parallel loop present(particles[0:buffer_len])
-  for (long tidx = 0; tidx < accumlen; tidx++) { // tidx: thread index
-    _class_particle sourcebuffer;
-    _class_particle targetbuffer;
-    // assign reduced weight to all particles
-    particles[tidx].p=particles[tidx].p/mult;
-    #pragma acc loop seq
-    for (long bidx = 1; bidx < mult; bidx++) { // bidx: block index
-      // preserve absorbed particle (for randstate)
-      sourcebuffer = particles[bidx*accumlen + tidx];
-      // buffer full particle struct
-      targetbuffer = particles[tidx];
-      // reassign previous randstate
-      for (int ridx = 0; ridx < RANDSTATE_LEN; ridx++)
-        targetbuffer.randstate[ridx] = sourcebuffer.randstate[ridx];
-      // apply
-      particles[bidx*accumlen + tidx] = targetbuffer;
-    }
-  }
-
-  // set out split multiplier value
-  *multiplier = mult;
-
-  // return expanded array size
-  return accumlen * mult;
+  return L;
 }
 
+long funnel_split_expand(_class_particle* particles, _class_particle* save, long L, long first, long N, long buffer_len) {
+  long m = buffer_len / L;
+  if (m > N - first) m = N - first;
+  #pragma acc parallel loop present(particles[0:buffer_len], save[0:buffer_len])
+  for (long t = 0; t < m*L; t++) {
+    long j = first + t / L;
+    _class_particle* _particle = &particles[t];
+    *_particle = save[t % L];
+    _particle->p /= N;
+    if (j > 0) {
+      randstate_t s = (randstate_t)j;
+      #pragma acc loop seq
+      for (int r = 0; r < RANDSTATE_LEN; r++) s = _hash(s ^ _particle->randstate[r]);
+      srandom(s);
+    }
+  }
+  return m*L;
+}
 #endif
 
-/*
-*  Fallback serial version of the one above.
-*/
 /* particle_uservar_offset: byte offset of a USERVAR in _class_particle, see
    PARTICLE_USERVAR. Host only, uses the cogen'd particle_getvar_void. */
 long particle_uservar_offset(char *name, char *compname) {
@@ -5258,31 +5178,6 @@ long particle_uservar_offset(char *name, char *compname) {
     exit(-1);
   }
   return ptr - (char*)&tmp;
-}
-
-long sort_absorb_last_serial(_class_particle* particles, long len) {
-  long i = 0;
-  long j = len - 1;
-  _class_particle pbuffer;
-
-  // bubble
-  while (i < j) {
-    while (!particles[i]._absorbed && i<j) i++;
-    while (particles[j]._absorbed && i<j) j--;
-    if (i < j) {
-      pbuffer = particles[j];
-      particles[j] = particles[i];
-      particles[i] = pbuffer;
-      i++;
-      j--;
-    }
-  }
-
-  // return new length
-  if (i==j && !particles[i]._absorbed)
-    return i + 1;
-  else
-    return i;
 }
 
 /*******************************************************************************
