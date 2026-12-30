@@ -211,10 +211,6 @@ are written for the zone around (h, k, l) = (1, 0, 0), the magnetic zone
 centre MnF2 (1 0 0), where the magnon gap is 1.06 meV. The band reaches
 6.73 meV.
 
-`SpinWave_BCO` searches for final speeds in `e_steps_low` and `e_steps_high`
-intervals and misses roots that share an interval. The instrument uses 1000 of
-each: with 200, the total intensity of the (h, l) scan below was 0.85 % lower.
-
 ```sh
 mcrun Test_Dispersion_relation_TAS.instr -M -N 21,21 -n 2e5 -d hk_scan_magnon_dispersion_relation h=0.7,1.3 l=-0.3,0.3 dE=3 T=2 sample_choice=3
 mcrun Test_Dispersion_relation_TAS.instr -M -N 21,21 -n 2e5 -d hk_scan_magnon_spinwave h=0.7,1.3 l=-0.3,0.3 dE=3 T=2 sample_choice=2
