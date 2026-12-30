@@ -37,8 +37,6 @@ Parameters in **boldface** are required; the others are optional.
 | dA3 | deg | Offset from A3 nominal value | -90 |
 | Temp | K | Sample temperature | 2 |
 | width | deg | Width of sample | 0.005 |
-| E_steps_low | 1 | Number of low-energy steps in zrid | 50 |
-| E_steps_high | 1 | Number of high-energy steps in zrid | 50 |
 | mode | 1 | Index of mode(s) to simulate | 2 |
 | verbose | 1 | Verbosity flag | 0 |
 

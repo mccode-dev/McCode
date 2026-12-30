@@ -22,6 +22,7 @@
  * kernels/sample) and https://github.com/mcvine/acc (SANS2D_ongrid).
  *
  *******************************************************************************/
+%include "dispersion-roots-lib"
 #ifndef MCVINE_LIB_H
 #define MCVINE_LIB_H
 
@@ -316,12 +317,15 @@ typedef struct {
   double* E;           /* [n1][n2][n3][nbr]                                */
   double* eps;         /* [n1][n2][n3][nbr][natoms][3][2]                  */
   double *Emin, *Emax; /* per branch                                       */
+  dispersion_table* tables; /* per branch, for the search for final speeds */
   double ucvol;        /* (2 pi)^3/|b1.(b2 x b3)|  [AA^3]                   */
   mcvine_dos m_dos;
   int has_dos;
 } mcvine_dispersion;
 /* read an MCViNE IDF phonon directory: Qgridinfo, Omega2, Polarizations, DOS */
 int mcvine_dispersion_load_idf (mcvine_dispersion* d, const char* dir, const char* owner);
+/* build d->tables from n, nbranches, a and E */
+void mcvine_dispersion_init_tables (mcvine_dispersion* d);
 #pragma acc routine seq
 double mcvine_dispersion_energy (const mcvine_dispersion* d, int branch, const double* Q);
 #pragma acc routine seq
@@ -360,8 +364,6 @@ typedef struct {
   int m_natoms;
   double m_dw_core, m_T, m_xs_coh_tot, m_deltaV_Jacobi;
   double m_target[3], m_target_radius; /* target_radius<=0: 4pi */
-  int m_nsteps;
-  double m_xacc;
   int m_unbiased;
 } mcvine_kernel_Phonon_CoherentInelastic_SingleXtal;
 #pragma acc routine seq

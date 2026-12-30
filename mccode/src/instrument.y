@@ -2326,9 +2326,14 @@ print_usage(void)
 {
   fprintf(stderr, MCCODE_NAME " " GENERATE_LANG " generator version " MCCODE_VERSION " (" MCCODE_DATE ")\n");
   fprintf(stderr, "Compiler of the " MCCODE_NAME " ray-trace simulation package\n");
-  fprintf(stderr, "Usage:\n"
-    "  %s [-o file] [-I dir1 ...] [-t] [-p] [-v] "
+  fprintf(stderr, "Usage:\n");
+#if defined(GENERATE_C)
+  fprintf(stderr, "  %s [-o file] [-I dir1 ...] [-t] [-p] [-v] "
     "[--no-main] [--no-runtime] [--verbose] file\n", executable_name);
+#elif defined(GENERATE_PY)
+  fprintf(stderr, "  %s [-o file] [-v] [--verbose] [--lint] "
+    "[--instrument-name=NAME] [--no-tests] file\n", executable_name);
+#endif
   fprintf(stderr, "      -o FILE --output-file=FILE Place " GENERATE_LANG " output in file FILE.\n");
   fprintf(stderr, "      -v      --version          Prints " MCCODE_NAME " full version header.\n");
   fprintf(stderr, "              --version-num      Prints " MCCODE_NAME " version number only.\n");

@@ -191,7 +191,7 @@
 * cz:      [AA or AA^-1]   c on z axis
 * reflections:  [string] File name containing structure factors of reflections (LAZ LAU CIF, FullProf, ShelX). Use empty ("") or NULL for incoherent scattering only
 * order:             [1] Limit multiple scattering up to given order (0: all, 1: first, 2: second, ...)
-* extra_order:       [1] When using order, allow additional multiple scattering without coherent scattering, sensible with very large unit cells (0: disable, 1: one extra, 2: two extra, ...)
+* extra_order:       [1] When using order, allow additional multiple scattering without coherent scattering, sensible with very large unit cells (0: disable, 1: one extra, 2: two extra, ...). Needs material_datafile or sigma_inc
 *
 * Optional input parameters
 *
@@ -1458,6 +1458,12 @@ INITIALIZE
 
   if (hkl_info.sigma_i < 0)
     hkl_info.sigma_i = 0;
+  if (order && extra_order && !abs_info.muc && !hkl_info.sigma_i) {
+    fprintf (stderr,
+             "Single_crystal: %s: Error: extra_order needs absorption or incoherent scattering. Set material_datafile or sigma_inc, or use extra_order=0.\n",
+             NAME_CURRENT_COMP);
+    exit (-1);
+  }
 
   // final information
   MPI_MASTER (if (hkl_info.count) { printf ("Single_crystal: %s: Read %d reflections from file '%s'\n", NAME_CURRENT_COMP, hkl_info.count, reflections); }
