@@ -18,7 +18,9 @@ offload, `-DOPENACC` OpenACC as before, neither the CPU.
 - Components and libraries keep their `#pragma acc` lines. After each one that
   needs it, the code generator writes the OpenMP counterpart inside
   `#ifdef OMPTARGET`: `atomic`, `update device`, `update host`,
-  `declare create`, `declare copyin` and the launch line of `raytrace_all`.
+  `declare create`, `declare copyin` and the launch lines of `raytrace_all`
+  and `FUNNEL`.
+- `FUNNEL` creates its ray buffers on the device, one plus one per `SPLIT`.
 - The generated header defines `MCGPU` for both GPU builds. `OPENACC` is only
   used for code specific to OpenACC.
 - Heap data is copied explicitly by each component with the `mcgpu_*`
@@ -35,8 +37,11 @@ offload, `-DOPENACC` OpenACC as before, neither the CPU.
 - Instruments run on AMD GPUs, also with MPI.
 - Each component must be ported before it can be used with `-DOMPTARGET`. No
   McXtrace component is ported yet.
-- `FUNNEL`, OFF geometry and some component options are not available with
-  `-DOMPTARGET`.
+- OFF geometry, CPU components in `FUNNEL` and some component options are not
+  available with `-DOMPTARGET`.
+- `FUNNEL` makes `SPLIT` before a slow component much faster: `NMX_simplified`
+  with `Single_crystal` at 1e8 rays on LUMI takes 6.4 s instead of 44 s with
+  100 copies, and 39 s with 11000 copies.
 - The thread limit suits code with many local variables. `Single_crystal` was
   about 20 % slower with it for Rubredoxin on LUMI (one benchmark run each).
 
