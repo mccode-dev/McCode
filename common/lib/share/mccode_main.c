@@ -179,7 +179,7 @@ int mccode_main(int argc, char *argv[])
     mcncount; /* number of rays per node */
 #endif
 
-#ifdef OPENACC
+#ifdef MCGPU
   /* raytrace_all only runs full kernel launches. Fit their size to ncount, as the
      sources have already normalised to it. */
   if (mcncount > gpu_innerloop) {
