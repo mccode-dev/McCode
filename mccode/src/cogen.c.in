@@ -189,8 +189,11 @@ omp_twin(const char *line)
     n = snprintf(omp, sizeof(omp), "omp target update to%s", p + 13);
   else if (!strncmp(p, "update host", 11))
     n = snprintf(omp, sizeof(omp), "omp target update from%s", p + 11);
-  else if (!strncmp(p, "parallel loop num_gangs(numgangs) vector_length(vecsize)", 55))
-    n = snprintf(omp, sizeof(omp), "omp target teams distribute parallel for num_teams(numgangs) thread_limit(vecsize)");
+  else if (!strncmp(p, "parallel loop num_gangs(numgangs) vector_length(vecsize)", 55)) {
+    /* A constant thread_limit: with a variable, compilers for AMD GPUs allow for 1024
+       threads, which leaves too few registers per thread (up to 10 times slower). */
+    n = snprintf(omp, sizeof(omp), "omp target teams distribute parallel for num_teams(numgangs) thread_limit(128)");
+  }
   else if (!strncmp(p, "declare create", 14) || !strncmp(p, "declare copyin", 14)) {
     /* same variable list, without array sections */
     n = snprintf(omp, sizeof(omp), "omp declare target");
