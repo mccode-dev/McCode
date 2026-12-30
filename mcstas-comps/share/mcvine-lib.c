@@ -2096,6 +2096,19 @@ mcvine_inv3 (double m[3][3], double inv[3][3]) {
   inv[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) / det;
 }
 
+void
+mcvine_dispersion_init_tables (mcvine_dispersion* d) {
+  int n_cells[3], i, br;
+  for (i = 0; i < 3; i++) {
+    n_cells[i] = d->n[i] - 1; /* the last grid point is on the edge of the cell */
+    if (n_cells[i] < 1)
+      n_cells[i] = 1; /* a single point: constant along this axis */
+  }
+  d->tables = (dispersion_table*)mcvine_xmalloc (d->nbranches * sizeof (dispersion_table));
+  for (br = 0; br < d->nbranches; br++)
+    dispersion_table_init (&d->tables[br], d->E + br, d->nbranches, d->n, n_cells, d->a);
+}
+
 int
 mcvine_dispersion_load_idf (mcvine_dispersion* d, const char* dir, const char* owner) {
   char path[4096], ft[65];
@@ -2177,6 +2190,7 @@ mcvine_dispersion_load_idf (mcvine_dispersion* d, const char* dir, const char* o
         d->Emax[br] = e;
     }
   }
+  mcvine_dispersion_init_tables (d);
   /* optional DOS */
   snprintf (path, sizeof (path), "%s/DOS", dir);
   f = mcvine_fopen (path, "rb");
@@ -2411,7 +2425,7 @@ mcvine_S_Phonon_CoherentInelastic_SingleXtal (void* kk, const double* r, double*
   mcvine_kernel_Phonon_CoherentInelastic_SingleXtal* k = (mcvine_kernel_Phonon_CoherentInelastic_SingleXtal*)kk;
   const mcvine_dispersion* D = k->m_disp;
   mcvine_omq_ctx c;
-  double vil = mcvine_len3 (v), Ei = VS2E * vil * vil, roots[256], solid = 4 * MCVINE_PI, vf = 0, fac = 1;
+  double vil = mcvine_len3 (v), Ei = VS2E * vil * vil, roots[DISPERSION_TABLE_MAX_ROOTS], solid = 4 * MCVINE_PI, vf = 0, fac = 1;
   int good[1024], ngood = 0, br, iter, nf = 0, i;
   for (br = 0; br < D->nbranches && ngood < 1024; br++)
     if (D->Emin[br] < Ei * 1.5)
@@ -2441,7 +2455,9 @@ mcvine_S_Phonon_CoherentInelastic_SingleXtal (void* kk, const double* r, double*
     if (i >= ngood)
       i = ngood - 1;
     c.branch = good[i];
-    nf = mcvine_find_roots (MCVINE_F1_OMQ, &c, 0, 2 * vil, k->m_nsteps, k->m_xacc, roots, 256);
+    nf = dispersion_table_roots (&D->tables[c.branch], c.vi, c.dir, roots);
+    while (nf > 0 && roots[nf - 1] >= 2 * vil) /* MCViNE's window for the final speed, [0, 2 v_i] */
+      nf--;
     if (nf > 0)
       break;
   }

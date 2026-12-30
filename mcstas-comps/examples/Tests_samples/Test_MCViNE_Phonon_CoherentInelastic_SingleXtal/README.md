@@ -22,8 +22,8 @@ example lines below).
 
 ## Examples
 
-- **Test: comp_select=1 Detector: detector_I=6.61754e-08**
-- **Test: comp_select=2 Detector: detector_I=6.5306e-08**
+- **Test: comp_select=1 Detector: detector_I=6.72e-08**
+- **Test: comp_select=2 Detector: detector_I=6.72e-08**
 
 ## Input parameters
 
