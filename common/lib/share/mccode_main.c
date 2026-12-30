@@ -161,6 +161,15 @@ int mccode_main(int argc, char *argv[])
     mcncount; /* number of rays per node */
 #endif
 
+#ifdef OPENACC
+  /* raytrace_all only runs full kernel launches. Fit their size to ncount, as the
+     sources have already normalised to it. */
+  if (mcncount > gpu_innerloop) {
+    unsigned long long launches = (mcncount + gpu_innerloop - 1) / gpu_innerloop;
+    gpu_innerloop = (mcncount + launches - 1) / launches;
+  }
+#endif
+
 // MT specific init, note that per-ray init is empty
 #if RNG_ALG == 1
   mt_srandom(mcseed);
@@ -175,7 +184,7 @@ int mccode_main(int argc, char *argv[])
 #else
   MPI_MASTER(
   // "funneled" version in which propagation is more parallelizable
-  printf("\nNOTE: CPU COMPONENT grammar activated:\n 1) \"FUNNEL\" raytrace algorithm enabled.\n 2) Any SPLIT's are dynamically allocated based on available buffer size. \n");
+  printf("\nNOTE: CPU COMPONENT grammar activated:\n 1) \"FUNNEL\" raytrace algorithm enabled.\n 2) SPLITs run in rounds that fit the buffer. \n");
 	     );
   raytrace_all_funnel(mcncount, mcseed);
 #endif

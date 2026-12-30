@@ -242,6 +242,9 @@ def plotfunc(node, filename=None, suffix=''):
 
     elif type(node) is PNMultiple:
         data_lst = node.getdata_lst()
+        if not data_lst:
+            print("mcplot: no monitors found, nothing to plot.")
+            exit(-1)
 
         # Each monitor's linear and log-scale pages are fully independent
         # (own numpy arrays, own PIL image, own output file - no shared
