@@ -161,6 +161,15 @@ int mccode_main(int argc, char *argv[])
     mcncount; /* number of rays per node */
 #endif
 
+#ifdef OPENACC
+  /* raytrace_all only runs full kernel launches. Fit their size to ncount, as the
+     sources have already normalised to it. */
+  if (mcncount > gpu_innerloop) {
+    unsigned long long launches = (mcncount + gpu_innerloop - 1) / gpu_innerloop;
+    gpu_innerloop = (mcncount + launches - 1) / launches;
+  }
+#endif
+
 // MT specific init, note that per-ray init is empty
 #if RNG_ALG == 1
   mt_srandom(mcseed);
