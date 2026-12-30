@@ -7,7 +7,7 @@ os.environ['MCCODE_SUPPRESS_LOAD_CONFIG_PRINT_STATEMENT']='1'
 
 from os import mkdir
 from os.path import isfile, isdir, abspath, dirname, basename, join
-from shutil import copyfile
+from shutil import copyfile, which
 from optparse import OptionParser, OptionGroup, OptionValueError
 from decimal import Decimal, InvalidOperation
 from datetime import datetime
@@ -494,6 +494,10 @@ def expand_options(options):
     else:
         options.use_mpi = False
         options.cc = mccode_config.compilation['CC']
+
+    # The OpenMP compiler is the one of the user's shell, e.g. the Cray cc and not the gcc of a conda environment
+    if options.openmp:
+        options.cc = which(options.cc, path=os.environ["MCCODE_USER_PATH"]) or options.cc
 
     # Check if options.cc is a bareword 'command' or a full path
     if not dirname(options.cc) == '':
