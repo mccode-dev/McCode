@@ -1128,6 +1128,12 @@ def _set_palette(app):
 
 ''' Program execution
 '''
+def showError(kind, e, tb):
+    ''' PyQt ends the program on an exception nobody handles, and with it unsaved edits '''
+    sys.__excepthook__(kind, e, tb)
+    QtWidgets.QMessageBox.critical(None, kind.__name__, str(e))
+
+
 def main():
     # ensure keyboardinterrupt ctr-c
     import signal
@@ -1146,6 +1152,7 @@ def main():
         font.setFixedPitch(True)
         font.setPointSize(int(mccode_config.configuration["GUIFONTSIZE"]))
         mcguiApp.setFont(font)
+        sys.excepthook = showError
         sys.exit(mcguiApp.exec())
 
     except Exception as e: 

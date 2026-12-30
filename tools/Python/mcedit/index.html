@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mcedit-web</title>
+<link rel="icon" href="logo.png">
+<style>
+  /* colours: light, or dark when the OS or browser asks for it */
+  :root { color-scheme: light dark;
+    --bg: #fff; --fg: #333; --dim: #555; --side: #f6f6f6; --line: #ccc; --edge: #999; --badge: #eee; --sel: #e3ecfb;
+    --accent: #2a6ad8; --err: #c00; --kw: #7a1fa2; --cp: #1a6b2a; --cm: #888; --st: #b5440f; --match: #cde4ff; --nomatch: #fcc; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1e1e1e; --fg: #ddd; --dim: #aaa; --side: #262626; --line: #444; --edge: #777; --badge: #3a3a3a; --sel: #253450;
+      --accent: #6ea8fe; --err: #ff7b72; --kw: #d2a0f0; --cp: #7fcf8f; --cm: #8a8a8a; --st: #f0a070; --match: #264f78; --nomatch: #7a2a2a; }
+    header #logo { background: #ddd; border-radius: 4px; padding: 2px; } /* black lettering */
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: var(--left, 14rem) 5px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+         font: 14px system-ui, sans-serif; background: var(--bg); }
+  header { grid-column: 1 / -1; display: flex; gap: .5rem; align-items: center; padding: .3rem .5rem; border-bottom: 1px solid var(--line); }
+  header #logo { height: 2.2rem; }
+  header a, header label { white-space: nowrap; }
+  header .file { margin-right: auto; border: 0; background: none; font: inherit; text-align: left; color: var(--dim); overflow-wrap: anywhere; cursor: copy; }
+  #views { position: relative; }
+  #views summary { cursor: pointer; }
+  #views div { position: absolute; z-index: 4; top: 1.5rem; background: var(--bg); border: 1px solid var(--edge); box-shadow: 0 2px 6px #0003; }
+  #views a { display: block; padding: .3rem .8rem; }
+  #views a:hover { background: var(--sel); }
+  #side { display: flex; flex-direction: column; min-height: 0; background: var(--side); }
+  #blocks { overflow-y: auto; padding: .4rem; }
+  #right { display: grid; grid-template-rows: minmax(0, 1fr) 5px var(--below, 40%); min-height: 0; }
+  .bar { background: var(--line); touch-action: none; } /* drag to resize */
+  .bar:hover { background: var(--accent); }
+  #sidebar { cursor: col-resize; } #belowbar { cursor: row-resize; }
+
+  .block { border: 1px solid var(--edge); border-radius: 4px; background: var(--bg); padding: .25rem .4rem; margin: .25rem 0; cursor: grab; }
+  .block .type { font-size: 11px; color: var(--dim); }
+  .block.sel { outline: 2px solid var(--accent); background: var(--sel); }
+  .block .del { float: right; border: 0; padding: 0 .2rem; margin-left: .2rem; background: none; color: var(--dim); cursor: pointer; }
+  .block .del:hover { color: var(--err); }
+  .block.when { border-style: dashed; }
+  .block.split-rail { box-shadow: -4px 0 0 #e8a33d; }
+  .block.ingroup { margin-left: 1rem; }
+  .block .badge { float: right; font-size: 11px; padding: 0 .3rem; border-radius: 3px; background: var(--badge); margin-left: .2rem; }
+  .grouphead { margin: .5rem 0 0 .2rem; font-size: 11px; font-weight: 600; color: var(--accent); }
+  .grouphead.split { color: var(--err); }
+  #adder { padding: .4rem; border-top: 1px solid var(--line); }
+  #add { width: 100%; }
+  .list { margin: 0; padding: 0; list-style: none; overflow-y: auto; background: var(--bg); border: 1px solid var(--edge); }
+  .list li { padding: .1rem .4rem; cursor: pointer; }
+  .list li:hover { background: var(--sel); }
+  .list li.on { background: var(--accent); color: var(--bg); }
+  .list small { float: right; opacity: .7; }
+  #found { max-height: 45vh; }
+
+  /* code pane: transparent textarea over a highlighted <pre> */
+  #code { position: relative; min-height: 0; }
+  #code pre { isolation: isolate; }
+  #lit { position: absolute; z-index: -1; left: 0; background: var(--sel); } /* the selected component */
+  #code pre, #code textarea { position: absolute; inset: 0; margin: 0; padding: .5rem; border: 0; overflow: auto;
+         font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre; tab-size: 4; }
+  #code textarea { color: transparent; background: transparent; caret-color: var(--fg); resize: none; outline: none; }
+  .kw { color: var(--kw); font-weight: 600; } .cp { color: var(--cp); font-weight: 600; }
+  .cm { color: var(--cm); font-style: italic; } .st { color: var(--st); } .cb { color: var(--accent); }
+  .bm { background: var(--match); outline: 1px solid var(--accent); } .bx { background: var(--nomatch); } /* matched / unmatched bracket */
+  #pop { position: absolute; z-index: 2; margin: 0; padding: 0; list-style: none; min-width: 10rem; max-height: 12rem; overflow-y: auto;
+         background: var(--bg); border: 1px solid var(--edge); box-shadow: 0 2px 6px #0003; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  #pop li { padding: 0 .4rem; white-space: pre; cursor: pointer; }
+  #pop li.on { background: var(--accent); color: var(--bg); }
+
+  #info { overflow-y: auto; padding: .5rem; }
+  #info table { border-collapse: collapse; width: 100%; }
+  #info td { padding: .1rem .3rem; vertical-align: top; border-bottom: 1px solid var(--badge); }
+  #info td:first-child { white-space: nowrap; font-family: ui-monospace, monospace; }
+  #info input[type=text], dialog input[type=text] { width: 100%; }
+  #info textarea { width: 100%; font-family: ui-monospace, monospace; }
+  #info .doc { color: var(--dim); font-size: 12px; }
+  #info .req::after { content: " *"; color: var(--err); }
+  dialog { width: min(46rem, 95vw); max-height: 90vh; border: 1px solid var(--edge); border-radius: 6px; }
+  dialog h3 { margin: 0 0 .5rem; }
+  dialog .buttons { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .6rem; }
+  #ls { height: 14rem; margin-top: .4rem; }
+  #runfields { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 0 1rem; max-height: 50vh; overflow-y: auto; }
+  #runfields h4 { grid-column: 1 / -1; margin: .5rem 0 .2rem; }
+  #runfields label { display: grid; grid-template-columns: 8rem 1fr; gap: .4rem; align-items: center; padding: .1rem 0; overflow-wrap: anywhere; }
+  #runfields input[type=checkbox] { justify-self: start; }
+  #runfields input:not([type=checkbox]), #runfields select { width: 100%; }
+  #runlog { max-height: 30vh; overflow: auto; white-space: pre-wrap; font-size: 12px; }
+  #info pre.desc { white-space: pre-wrap; font-size: 12px; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <img id="logo" src="logo.png" alt="mcedit-web">
+  <button id="mcdoc" title="Component and instrument documentation, opens in a new browser tab">Documentation</button>
+  <button id="runopen" title="Parameters and settings for mcrun">Run…</button>
+  <button id="jupylab" title="Saves, then opens the instrument as a McStasScript notebook in jupyter lab, in a new browser tab">jupyter</button>
+  <details id="views"><summary>Views</summary><div>
+    <a href="diagram" target="_blank" title="Connections of the components, drawn by McStasScript without compiling">Diagram</a>
+    <a href="#" id="webgl" title="Saves, compiles and opens the instrument in 3D with rays, for the default parameters, in a new browser tab">mcdisplay-webgl-classic</a>
+  </div></details>
+  <button class="file" id="file"></button>
+  <button id="open" title="Another instrument, existing or new, in a new browser tab">Open…</button>
+  <button id="save" title="Ctrl+S">Save</button>
+  <button id="saveas" title="Choose the file, and go on editing that one">Save as…</button>
+  <button id="export" title="McStasScript .py, written by the code generator">Export McStasScript…</button>
+</header>
+<div id="side">
+  <nav id="blocks"></nav>
+  <div id="adder"><ul id="found" class="list" hidden></ul><input id="add" type="search" autocomplete="off" placeholder="+ add component" aria-label="Add component: search the library"></div>
+</div>
+<div id="sidebar" class="bar"></div>
+<div id="right">
+  <div id="code"><pre id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" aria-label="Instrument code"></textarea><ul id="pop" hidden></ul></div>
+  <div id="belowbar" class="bar"></div>
+  <div id="info"></div>
+</div>
+<dialog id="filedlg"><form>
+  <h3 id="filetitle"></h3>
+  <input id="path" type="text" required aria-label="File, with its folder">
+  <ul id="ls" class="list"></ul>
+  <div class="buttons"><button type="button" class="close">Cancel</button><button id="fileok"></button></div>
+</form></dialog>
+<dialog id="rundlg"><form>
+  <h3 id="runtitle"></h3>
+  <div id="runfields"></div>
+  <pre id="runlog" hidden></pre>
+  <div class="buttons">
+    <button type="button" id="plot">Plot</button>
+    <button type="button" id="display">3D display</button>
+    <button type="button" id="stop" hidden>Stop</button>
+    <button type="button" class="close">Close</button><button id="run">Run</button>
+  </div>
+</form></dialog>
+<datalist id="reflist"></datalist>
+<datalist id="grouplist"></datalist>
+<script src="app.js"></script>
+</body>
+</html>
