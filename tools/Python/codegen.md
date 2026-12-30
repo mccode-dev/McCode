@@ -38,8 +38,6 @@ A binary code-generator tool, sibling to `mcstas`/`mcxtrace` themselves: transla
 | `--instrument-name=NAME` | name of the generated McStasScript instrument (default: instrument name + `_generated`) |
 | `--no-tests` | do not translate `%Test` (or `%Example`) lines into McStasScript tests (`instr.add_test`) |
 
-*(Its usage synopsis also lists `-I dir1 ...`, `-t`, `-p`, `--no-main`, and `--no-runtime`, inherited from sharing the same usage line as `mcstas`/`mcxtrace`. They are C-generator options only: `mcstas-pygen`/`mcxtrace-pygen` rejects them with a usage error.)*
-
 The generated module exposes a `make()` function returning a McStasScript instrument object, e.g.:
 ```python
 import mcstasscript as ms
