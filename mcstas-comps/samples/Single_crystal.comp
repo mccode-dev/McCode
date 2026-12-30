@@ -196,7 +196,7 @@
 * cz: [AA or AA^-1]                                       c on z axis
 * reflections: [string]                                   File name containing structure factors of reflections (LAZ LAU CIF, FullProf, ShelX, NCrystal). Use empty ("") or NULL for incoherent scattering only
 * order: [1]                                              Limit multiple scattering up to given order (0: all, 1: first, 2: second, ...)
-* extra_order: [1]                                        When using order, allow additional multiple scattering without coherent scattering, sensible with very large unit cells (0: disable, 1: one extra, 2: two extra, ...)
+* extra_order: [1]                                        When using order, allow additional multiple scattering without coherent scattering, sensible with very large unit cells (0: disable, 1: one extra, 2: two extra, ...). Needs sigma_abs or sigma_inc
 *
 * Optional input parameters
 *
@@ -1457,6 +1457,11 @@ INITIALIZE
 
   if (order == 0 && extra_order) {
     fprintf (stderr, "Single_crystal: %s: extra_order used while order=0, then this option has no effect\n", NAME_CURRENT_COMP);
+  }
+  if (order && extra_order && !hkl_info.sigma_a && !hkl_info.sigma_i) {
+    fprintf (stderr, "Single_crystal: %s: Error: extra_order needs absorption or incoherent scattering. Set sigma_abs or sigma_inc, or use extra_order=0.\n",
+             NAME_CURRENT_COMP);
+    exit (-1);
   }
   MPI_MASTER (printf ("Direct space lattice orientation:\n"); printf ("  a = [%g %g %g]\n", hkl_info.m_ax, hkl_info.m_ay, hkl_info.m_az);
               printf ("  b = [%g %g %g]\n", hkl_info.m_bx, hkl_info.m_by, hkl_info.m_bz);
