@@ -17,9 +17,9 @@
 * Mosaic single crystal for unit cells with 1e5 to 1e7 reflections, on CPU and
 * GPU. The cross section is that of Single_crystal with isotropic mosaic, but the
 * reflections near the Ewald sphere are calculated, not searched for in a list:
-* a lattice row (h,k,*) crosses the sphere at most twice, so only the rows are
-* tested. Their number grows as N^(2/3) with the number of reflections N.
-* There is no limit on the number of excited reflections.
+* a lattice row (h,k,*) crosses the sphere at most twice, so only the rows in
+* reach of the sphere are tested. Their number grows as N^(2/3) with the number of
+* reflections N. There is no limit on the number of excited reflections.
 *
 * <b>The stride parameter</b>
 * With stride=n, each neutron tests one in n rows, from a random start, and the
@@ -178,6 +178,8 @@ DECLARE
   int kmax;
   int lmax;
   int nrow;
+  double va[3]; /* Cell vectors / (2 PI) for h and k: h = va.tau */
+  double vb[3];
   long nrefl;    /* Reflections with F2 != 0 */
   float* F2grid; /* |F|^2 [barn], index (row, l) */
   double n_excited;
@@ -314,6 +316,8 @@ INITIALIZE
     ra[j] = rec[a][j];
     rb[j] = rec[b][j];
     rc[j] = rec[c][j];
+    va[j] = cell[a][j] / (2 * PI);
+    vb[j] = cell[b][j] / (2 * PI);
   }
   rc2 = scalar_prod (rc[0], rc[1], rc[2], rc[0], rc[1], rc[2]);
   hmax = max[a];
@@ -380,18 +384,22 @@ TRACE
         double r2out = (ki + w) * (ki + w), r2in = ki > w ? (ki - w) * (ki - w) : 0;
         double factor = 100 * pow (2 * PI, 2.5) / (V0 * V0 * ki * ki);
         double len_c = sqrt (rc2);
-        int nk = 2 * kmax + 1, row;
+        /* Only the rows in reach: tau = ki - r with |r| <= ki + w, so h = va.ki - va.r */
+        double hc = scalar_prod (va[0], va[1], va[2], kix, kiy, kiz), dh = (ki + w) * sqrt (scalar_prod (va[0], va[1], va[2], va[0], va[1], va[2]));
+        double kc = scalar_prod (vb[0], vb[1], vb[2], kix, kiy, kiz), dk = (ki + w) * sqrt (scalar_prod (vb[0], vb[1], vb[2], vb[0], vb[1], vb[2]));
+        int h0 = ceil (fmax (hc - dh, -hmax)), k0 = ceil (fmax (kc - dk, -kmax));
+        int nk = floor (fmin (kc + dk, kmax)) - k0 + 1, n = (floor (fmin (hc + dh, hmax)) - h0 + 1) * nk, i;
 
         if (!step) {
           /* Expected number of excited reflections: the part of the list in a shell of
              half width cutoff*tau around the sphere. Aim at 5 of them. Odd, to
              avoid being in step with systematic absences. */
           double expected = nrefl * cutoff * pow (fmin (1, 2 * ki / tau_max), 3);
-          step = (int)fmin (expected / 5, nrow) | 1;
+          step = (int)fmin (expected / 5, n) | 1;
         }
 
-        for (row = (int)(rand01 () * step) % step; row < nrow; row += step) {
-          int h = row / nk - hmax, k = row % nk - kmax;
+        for (i = (int)(rand01 () * step) % step; i < n; i += step) {
+          int h = h0 + i / nk, k = k0 + i % nk, row = (h + hmax) * (2 * kmax + 1) + k + kmax;
           /* ki - tau = e - l*rc along the row; l0 is the point closest to the sphere centre */
           double ex = kix - h * ra[0] - k * rb[0], ey = kiy - h * ra[1] - k * rb[1], ez = kiz - h * ra[2] - k * rb[2];
           double l0 = (ex * rc[0] + ey * rc[1] + ez * rc[2]) / rc2;
