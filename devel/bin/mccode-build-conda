@@ -76,7 +76,7 @@ def mccode_build_conda ( cfg ):
            '-DENSURE_NCRYSTAL=OFF',
            '-DENABLE_CIF2HKL=OFF',
            '-G',GENERATOR]
-    cmd += extra_args
+    cmd += extra_args + [ f'-D{e}' for e in cfg.cmake_defs ]
 
     #configure, build, install:
 
@@ -118,6 +118,10 @@ def parse_args( argv ):
     parser.add_argument('-b','--builddir',
                         default=None,
                         help='Build dir (default: use temporary directory)')
+    parser.add_argument('-D', dest='cmake_defs', metavar='VAR=VALUE',
+                        action='append', default=[],
+                        help='CMake setting, can be repeated. On Cray systems '
+                        'use -DMPIFLAGS=-DUSE_MPI, as cc adds the MPI library')
 
     args = parser.parse_args(argv[1:])
 
@@ -150,6 +154,7 @@ def create_cfg( args ):
         src_dir = ( args.srcdir )
         build_dir = ( args.builddir )
         version = ( args.version )
+        cmake_defs = ( args.cmake_defs )
     return Cfg()
 
 def main():
