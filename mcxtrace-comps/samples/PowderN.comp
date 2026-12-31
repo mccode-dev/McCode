@@ -608,8 +608,10 @@ SHARE
 
     /* check if a line_info element has been recorded already - not on OpenACC */
     #ifndef OPENACC
-    if (k >= line_info->k_min && k <= line_info->k_max && line_info->photon_passed >= CHAR_BUF_LENGTH) {
-      line = (int)floor (k - line_info->k_min) * CHAR_BUF_LENGTH / (line_info->k_max - line_info->k_min);
+    if (k >= line_info->k_min && k <= line_info->k_max && line_info->k_max > line_info->k_min && line_info->photon_passed >= CHAR_BUF_LENGTH) {
+      line = (int)floor ((k - line_info->k_min) * CHAR_BUF_LENGTH / (line_info->k_max - line_info->k_min));
+      if (line >= CHAR_BUF_LENGTH)
+        line = CHAR_BUF_LENGTH - 1; /* k == k_max */
       Nq = line_info->xs_Nq[line];
       *sum = line_info->xs_sum[line];
       if (!Nq && *sum == 0) {
@@ -929,19 +931,8 @@ TRACE
   char type = '\0';
   int itype = 0;
   double d_phi_thread = d_phi;
-  // These ones are injected back to struct at the end of TRACE in non-OpenACC case
-  int nb_reuses = line_info.nb_reuses;
-  int nb_refl = line_info.nb_refl;
-  int nb_refl_count = line_info.nb_refl_count;
-  double kcache = line_info.k;
+  // Reused from the previous ray in non-OpenACC case
   double Nq = line_info.Nq;
-  double k_min = line_info.k_min;
-  double k_max = line_info.k_max;
-  double lfree = line_info.lfree;
-  unsigned int photon_passed = line_info.photon_passed;
-  long xs_compute = line_info.xs_compute;
-  long xs_reuse = line_info.xs_reuse;
-  long xs_calls = line_info.xs_calls;
   // Number of warnings in this specific TRACE run,
   // added to comp struct end of TRACE
   int flag_warning = 0;
@@ -1007,13 +998,15 @@ TRACE
     k = sqrt (kx * kx + ky * ky + kz * kz);
     l_full = l3 - l2 + l1 - l0;
 
+    #ifndef OPENACC
     if (line_info.photon_passed < CHAR_BUF_LENGTH) {
       if (k < line_info.k_min)
         line_info.k_min = k;
       if (k > line_info.k_max)
         line_info.k_max = k;
-      photon_passed++;
+      line_info.photon_passed++;
     }
+    #endif
 
     /* Calculate total scattering cross section at relevant wavevector.
        Reuse calculation if possible (i.e if photon is identical ot preceeding one and not GPU.*/
@@ -1085,9 +1078,11 @@ TRACE
       if (photontype == 3) { /* Make coherent scattering event */
         if (line_info.count > 0) {
           /* choose line */
-          if (Nq > 1)
+          if (Nq > 1) {
             line = floor (Nq * rand01 ()); /* Select between Nq powder lines */
-          else
+            if (line >= Nq)
+              line = Nq - 1; /* rand01() may return 1.0 */
+          } else
             line = 0;
           if (line_info.w[line])
             arg = line_info.q[line] * (1 + line_info.w[line] * randnorm ()) / (2.0 * k);
@@ -1198,7 +1193,7 @@ TRACE
             if (line_info.flag_warning < 10)
               printf ("PowderN: %s: WARNING: Did not hit sample from inside (coh). ABSORB.\n", NAME_CURRENT_COMP);
             flag_warning++;
-            #pragma acc atomic write
+            #pragma acc atomic
             line_info.flag_warning += flag_warning;
             ABSORB;
           }
@@ -1273,7 +1268,7 @@ TRACE
           if (line_info.flag_warning < 10)
             printf ("PowderN: %s: WARNING: Did not hit sample from inside (inc). ABSORB.\n", NAME_CURRENT_COMP);
           flag_warning++;
-          #pragma acc atomic write
+          #pragma acc atomic
           line_info.flag_warning += flag_warning;
           ABSORB;
         }
@@ -1317,25 +1312,13 @@ TRACE
     } /* Photon leaving since it has passed already */
   } /* else transmit non interacting xrays */
 
-  // Inject these back to component struct in non-OpenACC case
+  // Inject this back to component struct in non-OpenACC case
   #ifndef OPENACC
-  line_info.nb_reuses = nb_reuses;
-  line_info.nb_refl = nb_refl;
-  line_info.nb_refl_count = nb_refl_count;
-  line_info.k = kcache;
-  line_info.Nq = Nq;
-  line_info.k_min = k_min;
-  line_info.k_max = k_max;
-  line_info.lfree = lfree;
-  line_info.xs_compute = xs_compute;
-  line_info.xs_reuse = xs_reuse;
-  line_info.xs_calls = xs_calls;
   line_info.dq = dq;
-  line_info.photon_passed = photon_passed;
   #endif
 
   // Add warning status to comp struct (atomic on GPU)
-  #pragma acc atomic write
+  #pragma acc atomic
   line_info.flag_warning += flag_warning;
 %}
 
