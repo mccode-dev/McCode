@@ -471,6 +471,8 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
                 cmd = cmd + " --openacc "
             if openmp:
                 cmd = cmd + " --openmp "
+            if args.funnel:
+                cmd = cmd + " --funnel "
             cmd = cmd + mpiswitch
             if mpi and not no_mpi:
                 cmd = cmd + " --mpi=1 "
@@ -1233,11 +1235,14 @@ def main(args):
     if args.openacc:
         openacc = True
         logging.info("openacc is enabled")
-        suffix = '_openacc' + suffix
-    if args.openmp:
+        suffix = '_openacc' + ('_funnel' if args.funnel else '') + suffix
+    elif args.openmp:
         openmp = True
         logging.info("openmp is enabled")
-        suffix = '_openmp' + suffix
+        suffix = '_openmp' + ('_funnel' if args.funnel else '') + suffix
+    elif args.funnel:
+        logging.error("ERROR: --funnel requires --openacc or --openmp!")
+        exit(-1)
     if args.nexus:
         nexus = True
         suffix = '_NeXus' + suffix
@@ -1316,6 +1321,7 @@ if __name__ == '__main__':
     gpu = parser.add_mutually_exclusive_group()
     gpu.add_argument('--openacc', action='store_true', help='openacc flag sent to %s' % (mccode_config.configuration["MCRUN"]))
     gpu.add_argument('--openmp', action='store_true', help='openmp flag sent to %s' % (mccode_config.configuration["MCRUN"]))
+    parser.add_argument('--funnel', action='store_true', help='compile in FUNNEL mode via %s --funnel (requires --openacc or --openmp)' % (mccode_config.configuration["MCRUN"]))
     parser.add_argument('--config', nargs="?", help='test this specific config only - label name (regex) or absolute path')
     parser.add_argument('--instr', nargs="?", help='test only intruments matching this filter (py regex). Comma-separated list allowed for multiple filters. Combined with --comp, instruments matching either are tested.')
     parser.add_argument('--comp', nargs=1, help='test only intruments utilising COMP (whole-word match). Comma-separated list allowed. Useful for testing the instrument suite after component changes.')
