@@ -468,7 +468,8 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             if configdir:
                 cmd = cmd + " --override-config=" + configdir
             if openacc:
-                cmd = cmd + " --openacc "            if args.funnel:
+                cmd = cmd + " --openacc "
+            if args.funnel:
                 cmd = cmd + " --funnel "
             cmd = cmd + mpiswitch
             if mpi and not no_mpi:
