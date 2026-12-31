@@ -5162,46 +5162,55 @@ mcstatic void norm_func(double *x, double *y, double *z) {
 *  FUNNEL SPLIT, in two steps.
 *
 *  funnel_compact: copy the live rays of particles[0:len] to save, one thread
-*  per ray. Their order in save is not deterministic. Returns their number L.
+*  per ray. Their order in save is not deterministic. Returns their number L, and
+*  the largest _split in N.
 *
 *  funnel_split_expand: write copies first, first+1, ... of the L rays in save
-*  to particles, as many as fit in buffer_len and at most up to copy N-1, with
-*  weight p/N. Copy 0 keeps its random state; copy j > 0 is reseeded from that
-*  state and j, so results do not depend on buffer size or ray order.
+*  to particles, as many as fit in buffer_len and at most up to copy _split-1 of
+*  each ray, with weight p/_split. Copy 0 keeps its random state; copy j > 0 is
+*  reseeded from that state and j, so results do not depend on buffer size or
+*  ray order.
 *  Returns the number of rays written.
 */
 #ifdef FUNNEL
-long funnel_compact(_class_particle* particles, _class_particle* save, long len, long buffer_len) {
-  long L = 0;
-  #pragma acc parallel loop present(particles[0:buffer_len], save[0:buffer_len]) copy(L)
+long funnel_compact(_class_particle* particles, _class_particle* save, long len, long buffer_len, long* N) {
+  long L = 0, Nmax = 0;
+  #pragma acc parallel loop present(particles[0:buffer_len], save[0:buffer_len]) copy(L) reduction(max:Nmax)
   for (long i = 0; i < len; i++) {
     if (!particles[i]._absorbed) {
       long k;
       #pragma acc atomic capture
       k = L++;
       save[k] = particles[i];
+      if (particles[i]._split > Nmax) Nmax = particles[i]._split;
     }
   }
+  *N = Nmax;
   return L;
 }
 
 long funnel_split_expand(_class_particle* particles, _class_particle* save, long L, long first, long N, long buffer_len) {
-  long m = buffer_len / L;
+  long m = buffer_len / L, n = 0;
   if (m > N - first) m = N - first;
-  #pragma acc parallel loop present(particles[0:buffer_len], save[0:buffer_len])
+  #pragma acc parallel loop present(particles[0:buffer_len], save[0:buffer_len]) copy(n)
   for (long t = 0; t < m*L; t++) {
-    long j = first + t / L;
-    _class_particle* _particle = &particles[t];
-    *_particle = save[t % L];
-    _particle->p /= N;
-    if (j > 0) {
-      randstate_t s = (randstate_t)j;
-      #pragma acc loop seq
-      for (int r = 0; r < RANDSTATE_LEN; r++) s = _hash(s ^ _particle->randstate[r]);
-      srandom(s);
+    long j = first + t / L, split = save[t % L]._split;
+    if (j < split) {
+      long k;
+      #pragma acc atomic capture
+      k = n++;
+      _class_particle* _particle = &particles[k];
+      *_particle = save[t % L];
+      _particle->p /= split;
+      if (j > 0) {
+        randstate_t s = (randstate_t)j;
+        #pragma acc loop seq
+        for (int r = 0; r < RANDSTATE_LEN; r++) s = _hash(s ^ _particle->randstate[r]);
+        srandom(s);
+      }
     }
   }
-  return m*L;
+  return n;
 }
 #endif
 
