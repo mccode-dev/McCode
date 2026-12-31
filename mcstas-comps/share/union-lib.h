@@ -52,6 +52,7 @@ enum process {
   NCrystal,
   Non,
   MCViNE,
+  MX_crystal,
   Template
 };
 
@@ -84,6 +85,7 @@ enum surface {
 #define UNION_CASE_PHYSICS_MY_NCRYSTAL(out, ...)
 #define UNION_CASE_PHYSICS_MY_NON(out, ...)
 #define UNION_CASE_PHYSICS_MY_MCVINE(out, ...)
+#define UNION_CASE_PHYSICS_MY_MX_CRYSTAL(out, ...)
 #define UNION_CASE_PHYSICS_MY_TEMPLATE(out, ...)
 
 #define UNION_CASE_PHYSICS_SCATTERING_INHOMOGENOUS_INCOHERENT(out, ...)
@@ -97,6 +99,7 @@ enum surface {
 #define UNION_CASE_PHYSICS_SCATTERING_NCRYSTAL(out, ...)
 #define UNION_CASE_PHYSICS_SCATTERING_NON(out, ...)
 #define UNION_CASE_PHYSICS_SCATTERING_MCVINE(out, ...)
+#define UNION_CASE_PHYSICS_SCATTERING_MX_CRYSTAL(out, ...)
 #define UNION_CASE_PHYSICS_SCATTERING_TEMPLATE(out, ...)
 
 #define UNION_CASE_PHYSICS_SURFACE_MIRROR(out, ...)
@@ -115,6 +118,7 @@ enum surface {
   UNION_CASE_PHYSICS_MY_NCRYSTAL(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_MY_NON(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_MY_MCVINE(out, __VA_ARGS__) \
+  UNION_CASE_PHYSICS_MY_MX_CRYSTAL(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_MY_TEMPLATE(out, __VA_ARGS__)
 
 #define UNION_CASES_PHYSICS_SCATTERING(out, ...) \
@@ -129,6 +133,7 @@ enum surface {
   UNION_CASE_PHYSICS_SCATTERING_NCRYSTAL(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SCATTERING_NON(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SCATTERING_MCVINE(out, __VA_ARGS__) \
+  UNION_CASE_PHYSICS_SCATTERING_MX_CRYSTAL(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SCATTERING_TEMPLATE(out, __VA_ARGS__)
 
 #define UNION_CASES_PHYSICS_SURFACE(out, ...) \
@@ -674,6 +679,7 @@ union data_transfer_union{
     struct NCrystal_physics_storage_struct *pointer_to_a_NCrystal_physics_storage_struct;
     struct Non_physics_storage_struct *pointer_to_a_Non_physics_storage_struct;
     struct MCViNE_physics_storage_struct *pointer_to_a_MCViNE_physics_storage_struct;
+    struct MX_crystal_physics_storage_struct *pointer_to_a_MX_crystal_physics_storage_struct;
     struct Template_physics_storage_struct *pointer_to_a_Template_physics_storage_struct;
     // possible to add as many structs as wanted, without increasing memory footprint.
 };

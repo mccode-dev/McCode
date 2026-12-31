@@ -1,0 +1,104 @@
+/*******************************************************************************
+*         McStas instrument definition URL=http://www.mcstas.org
+*
+* Instrument: Test_MX_crystal_process
+*
+* %Identification
+* Written by: Peter Willendrup
+* Date: December 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_union
+*
+* Test of MX_crystal_process.
+*
+* %Description
+* A Rubredoxin crystal in a white beam, with spherical detectors for neutrons scattered
+* once and more than once. The material also has absorption and incoherent scattering.
+* The result must not depend on stride, and must agree with Single_crystal_process
+* (reference=1), which is much slower.
+*
+* %Test: stride=0 Detector: once_I=14650
+* %Test: stride=1 Detector: once_I=14650
+* %Test: reference=1 -n1e5 Detector: once_I=14640
+*
+* %Parameters
+* reference: [1]           1: use Single_crystal_process instead
+* mosaic: [arc minutes]    Mosaic of the crystal, FWHM
+* stride: [1]              Test one in 'stride' lattice rows, 0: automatic, 1: all
+* lambda: [AA]             Mean wavelength
+* dlambda: [AA]            Half width of the wavelength band
+* thickness: [m]           Side of the cubic crystal
+* incoherent: [1]          1: with absorption and incoherent scattering, 0: without
+*
+* %End
+*******************************************************************************/
+DEFINE INSTRUMENT Test_MX_crystal_process(int reference=0, mosaic=10, int stride=0, lambda=3, dlambda=1, thickness=0.001, int incoherent=1)
+
+USERVARS
+%{
+  int n_scattered;
+%}
+
+TRACE
+
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT init = Union_init()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT mx = MX_crystal_process(reflections="Rubredoxin.lau", mosaic=mosaic, stride=stride)
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT sx = Single_crystal_process(reflections="Rubredoxin.lau", mosaic=mosaic)
+AT (0, 0, 0) ABSOLUTE
+
+/* Cross sections and unit cell volume as printed by MX_crystal_process */
+COMPONENT inc = Incoherent_process(sigma=incoherent * 2652.5, unit_cell_volume=53207)
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT mx_material = Union_make_material(my_absorption=incoherent * 100 * 188.2 / 53207, process_string="mx,inc")
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT sx_material = Union_make_material(my_absorption=incoherent * 100 * 188.2 / 53207, process_string="sx,inc")
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT source = Source_simple(
+    radius=0.02, focus_xw=0.001, focus_yh=0.001, dist=5.1,
+    lambda0=lambda, dlambda=dlambda, flux=1e12)
+AT (0, 0, 0) RELATIVE origin
+
+COMPONENT mx_box = Union_box(
+    xwidth=thickness, yheight=thickness, zdepth=thickness,
+    priority=1, material_string="mx_material", p_interact=0.5)
+AT (0, 0, 5.1) RELATIVE source
+
+COMPONENT mx_sample = Union_master()
+WHEN (!reference) AT (0, 0, 5.1) RELATIVE source
+EXTEND
+%{
+  n_scattered = number_of_scattering_events;
+%}
+
+COMPONENT sx_box = Union_box(
+    xwidth=thickness, yheight=thickness, zdepth=thickness,
+    priority=2, material_string="sx_material", p_interact=0.5)
+AT (0, 0, 5.1) RELATIVE source
+
+COMPONENT sx_sample = Union_master()
+WHEN (reference) AT (0, 0, 5.1) RELATIVE source
+EXTEND
+%{
+  n_scattered = number_of_scattering_events;
+%}
+
+COMPONENT once = PSD_monitor_4PI(radius=1, nx=360, ny=180, filename="once", restore_neutron=1)
+WHEN (n_scattered == 1) AT (0, 0, 5.1) RELATIVE source
+
+COMPONENT more = PSD_monitor_4PI(radius=1, nx=360, ny=180, filename="more", restore_neutron=1)
+WHEN (n_scattered > 1) AT (0, 0, 5.1) RELATIVE source
+
+COMPONENT stop = Union_stop()
+AT (0, 0, 0) ABSOLUTE
+
+END
