@@ -24,9 +24,11 @@ Both were measured in
 At each SPLIT, the generated `raytrace_all_funnel()`:
 - compacts the live rays into a buffer of that SPLIT (`funnel_compact()`, one
   thread per ray, `acc atomic capture`);
-- evaluates the SPLIT expression once per batch, on the host;
+- evaluates the SPLIT expression once per ray, as in the default loop, at the end
+  of the kernel before the SPLIT, and keeps it in the ray (`_split`);
 - runs the rest of the instrument in rounds, each with as many copies as fit
-  in the ray buffer (`funnel_split_expand()`), until all N copies are traced.
+  in the ray buffer (`funnel_split_expand()`), until all N copies of every ray
+  are traced.
 
 Copies have weight `p/N`. Copy 0 keeps its random state; copy j > 0 is reseeded
 from that state and j. A ray's copies are therefore independent of the buffer
@@ -50,8 +52,7 @@ off by default.
   get its coordinate transform, and rays that a member did not scatter are
   restored. Before, both were missing and results could be wrong (RTP_DIF 3.9×
   too high).
-- A SPLIT expression must not depend on the ray in FUNNEL; it is evaluated once
-  per batch. SPLIT on the first component is still not handled in FUNNEL.
+- SPLIT on the first component is still not handled in FUNNEL.
 - Memory: one ray buffer per SPLIT, of `--gpu_innerloop` rays, instead of one
   compaction buffer.
 - JUMP works in FUNNEL, as in the default loop; before, it was ignored with a
