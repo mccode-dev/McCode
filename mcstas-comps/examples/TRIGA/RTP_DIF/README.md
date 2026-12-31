@@ -20,7 +20,7 @@ det_rotation.
 
 ## Examples
 
-- **Test: mcrun RTP_DIF.instr lambda=2.36 Detector: det_big_I=123752**
+- **Test: mcrun RTP_DIF.instr lambda=2.36 Detector: det_big_I=62179**
 
 ## Input parameters
 
