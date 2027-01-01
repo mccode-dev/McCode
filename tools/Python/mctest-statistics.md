@@ -129,7 +129,7 @@ false alarms per run far below one.
 ## Scaling the statistics
 
 `--statfactor f` multiplies the ncount of every test by *f*: the general ncount
-(`-n`, default 10⁶) for single-value tests, and the per-point ncount of each
+(`-n`, default 10⁶) or the test line's own `-n` for single-value tests, and the per-point ncount of each
 scan (the scan line's own `-n`, else at most 10⁵ per point). Small factors give
 quick, rough runs; large factors give runs good enough to record new targets
 with their error bars. Run timeouts grow with *f*, and the factor is part of the
