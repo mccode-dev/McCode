@@ -17,9 +17,9 @@ Very simple test instrument for SasView_ components.
 
 Modified to show a proof of concept method for storing a 'Mantid friendly' type of NeXus file.
 
-Example: model_index=1 Ncount=1e6 par1=4 par2=1 par3=40 par4=20 par5=400 Detector: detector_I=5e6
-Example: model_index=3 Ncount=1e6 par1=220 par2=0.06 par3=40 par4=4 par5=1 Detector: detector_I=3.3e4
-Example: model_index=47 Ncount=1e6 par1=4 par2=2 par3=35 par4=75 par5=400 Detector: detector_I=2.5e6
+Example: model_index=1 -n1e6 par1=4 par2=1 par3=40 par4=20 par5=400 Detector: detector_I=5e6
+Example: model_index=3 -n1e6 par1=220 par2=0.06 par3=40 par4=4 par5=1 Detector: detector_I=3.3e4
+Example: model_index=47 -n1e6 par1=4 par2=2 par3=35 par4=75 par5=400 Detector: detector_I=2.5e6
 
 Needed steps (McStas):
 1) Compile your instrument with NeXus library and ISO c99 support
@@ -53,7 +53,6 @@ Parameters in **boldface** are required; the others are optional.
 | par6 |  | Slot 6 in SASmodel parameter vector | 0 |
 | par7 |  | Slot 7 in SASmodel parameter vector | 0 |
 | par8 |  | Slot 8 in SASmodel parameter vector | 0 |
-| Ncount | 1 | Number of rays to simulate, if > 0 (overrides -n) | 0 |
 
 ## Links
 
