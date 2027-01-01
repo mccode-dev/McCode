@@ -40,6 +40,8 @@ def load(testdir):
         label = (meta["gpu_type"] if mode and mode[1] == "openacc" else meta["cpu_type"]).strip()
         if mode and mode[1] == "openmp":
             label += " OpenMP"
+        if "_openacc_funnel" in os.path.basename(f):
+            label += " FUNNEL"
         if meta["mpi"]:
             label += " MPI x %s" % meta["mpi"]
         if not mode and not meta["mpi"]:
