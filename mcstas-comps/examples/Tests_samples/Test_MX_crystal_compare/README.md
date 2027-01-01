@@ -12,9 +12,11 @@
 ## Description
 
 ```text
-Each neutron goes at random to one of two identical 1 mm crystals: MX_crystal or
-Single_crystal. Each has its own spherical detector, and the weight is
-doubled, so that psd_MX and psd_SX can be compared pixel by pixel.
+Depending on input-parameter 'branch', the neutrons go to either
+of two identical 1 mm crystals: MX_crystal or
+Single_crystal. The resulting output is measured by a spherical detector.
+The two test-scenarios allows to directly compare the simulated diffraction
+patterns pixel by pixel.
 
 With the default order=1 and extra_order=2, Single_crystal allows one coherent
 scattering and follows the incoherent scattering after it. This is what MX_crystal
@@ -31,8 +33,8 @@ On GPU the list is per thread, so there the limit can not be raised this much.
 
 ## Examples
 
-- **Test: reflections=leucine.lau Detector: psd_MX_I=3.01e+05**
-- **Test: reflections=leucine.lau Detector: psd_SX_I=3.01e+05**
+- **Test: reflections=leucine.lau branch=1 Detector: psd_I=3.01e+05**
+- **Test: reflections=leucine.lau branch=2 Detector: psd_I=3.01e+05**
 
 ## Input parameters
 
@@ -49,6 +51,7 @@ Parameters in **boldface** are required; the others are optional.
 | order | 1 | Single_crystal order of multiple scattering, 0: all, 1: single | 1 |
 | extra_order | 1 | Single_crystal further scattering, incoherent only, after 'order' | 2 |
 | SPLITS | 1 | SPLIT before the sample | 1 |
+| branch | 1 | Choice of MX_crystal (=1) or Single_crystal (=2) sample | 1 |
 
 ## Links
 
