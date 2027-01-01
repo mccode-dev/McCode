@@ -24,7 +24,7 @@ a dash, e.g. `mcplot-html` / `mxplot-html`.
 | [mcmerge](mcmerge.md) | `mcmerge` / `mxmerge` |
 | [mcmeshreduce](mcmeshreduce.md) | `mcmeshreduce` / `mxmeshreduce` |
 | [mcdisplay family](mcdisplay.md) | `mcdisplay` / `mxdisplay` — pyqtgraph (default) / matplotlib / webgl / webgl-classic / plopp / cad / mantid / matlab variants |
-| [mctest family](mctest.md) | `mctest` / `mxtest`, `mcviewtest` / `mxviewtest`; [statistical acceptance](mctest-statistics.md) of test values |
+| [mctest family](mctest.md) | `mctest` / `mxtest`, `mcviewtest` / `mxviewtest`, `mcspeedup` / `mxspeedup`; [statistical acceptance](mctest-statistics.md) of test values |
 | [mcdoc](mcdoc.md) | `mcdoc` / `mxdoc` |
 
 ## Quick reference: which tool for which job?
@@ -48,5 +48,6 @@ a dash, e.g. `mcplot-html` / `mxplot-html`.
 | Plot/display results in Matlab, Octave, or iFit instead | [`mcplot-matlab` / `mxplot-matlab`](mcplot.md#mcplot-matlab-mxplot-matlab-legacy-matlaboctaveifit-variant) <br> [`mcdisplay-matlab` / `mxdisplay-matlab`](mcdisplay.md#mcdisplay-matlab-mxdisplay-matlab-legacy-matlaboctaveifit-variant) |
 | Test/benchmark the whole instrument library against a McCode installation | [`mctest` / `mxtest`](mctest.md#mctest-mxtest) |
 | Build a browsable pass/fail + diff report from `mctest` results | [`mcviewtest` / `mxviewtest`](mctest.md#mcviewtest-mxviewtest) |
+| Plot GPU/MPI speedup vs. ncount, relative to one CPU core | [`mcspeedup` / `mxspeedup`](mctest.md#mcspeedup-mxspeedup) |
 | Generate/browse instrument & component documentation | [`mcdoc` / `mxdoc`](mcdoc.md) |
 | Plot the resolution ellipsoid from `Res_monitor` output *(McStas only)* | `mcresplot` (no page: see `mcresplot --help`) |

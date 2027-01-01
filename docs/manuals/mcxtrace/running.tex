@@ -781,6 +781,7 @@ run any tool with \verb+-h+ for its specific help):
        mxdisplay       Instrument geometry viewer (default: pyqtgraph backend)
        mxtest          Self-test / benchmark of the current McXtrace installation
        mxviewtest      Viewer for mxtest results, with mxplotdiff-html comparisons
+       mxspeedup       Plots of speedup vs. ncount from mxtest runs
     Each tool also exists in dedicated *-matplotlib, *-pyqtgraph, *-html,
     *-webgl or *-webgl-classic variants where applicable, see sections below.
     DOC:      Please visit https://www.mcxtrace.org
@@ -1500,10 +1501,11 @@ acceleration information, and migration guides from \MCX~2.x to 3.x.
 
 
 %-------------------------------------------------------------------------------
-\subsection{Self-testing the installation (mxtest, mxviewtest)}
+\subsection{Self-testing the installation (mxtest, mxviewtest, mxspeedup)}
 \label{s:mxtest}
 \indexMCTOOL{mxtest}{textbf}
 \indexMCTOOL{mxviewtest}{textbf}
+\indexMCTOOL{mxspeedup}{textbf}
 
 \MCX ships with a Python self-test/benchmark harness, replacing the earlier
 \verb+mxrun --test+ command. \verb+mxtest+ compiles and runs a selection (or
@@ -1536,8 +1538,8 @@ A test is defined in the instrument header by a \texttt{\%Test:} line (older nam
 using the \verb+mxrun+ scan syntax, followed by a \texttt{\{\}}-enclosed list with one
 target value per scan point (it may span several header lines), \textit{e.g.}\
 \texttt{\%TestScan: dBz=-0.0001,0.0001 -N41 -n1e5 Detector: detector\_I=\{\ldots\}}.
-A \texttt{\%Test:} always runs at the global \verb+--ncount+ (scaled by
-\verb+--statfactor+); a scan uses its own \texttt{-n} if given, otherwise at most
+A \texttt{\%Test:} runs at its own \texttt{-n} if given, otherwise at the global
+\verb+--ncount+ (both scaled by \verb+--statfactor+); a scan uses its own \texttt{-n} if given, otherwise at most
 $10^5$ per point, and runs its points in parallel (\verb+--scan_split=auto+) unless
 MPI is used. By default a value (every point of a scan) passes when it is within
 20\,\% of its target. With \verb+--nsigma N+ or \verb+--pvalue P+ it is instead
@@ -1563,6 +1565,12 @@ re-running \verb+mxviewtest+ is fast (each test, and each scan, is one row of th
 them entirely, or \verb+--diff-errors-only+ to only diff rows that already show
 a discrepancy (by default every valid row is diffed). \verb+--nobrowse+ keeps
 the finished report from being opened in a browser.
+
+\verb+mxspeedup+ runs \verb+mxtest+ for the instruments given by \verb+--instr+ at
+several particle counts (\verb+-n 1e5,1e6,1e7+) and plots the speedup in wall-clock
+time relative to a single CPU core. Options such as \verb+--openacc+ and \verb+--mpi+
+are passed on to \verb+mxtest+. All results in \verb+--testdir+ are plotted together,
+so runs from several machines can be compared by copying their result folders there.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Data formats - Analyzing and visualizing the simulation results}
