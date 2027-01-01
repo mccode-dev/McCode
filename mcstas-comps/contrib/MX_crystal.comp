@@ -22,12 +22,18 @@
 * reflections N. There is no limit on the number of excited reflections.
 *
 * <b>The stride parameter</b>
-* With stride=n, each neutron tests one in n rows, from a random start, and the
-* weight is multiplied by n. This is much faster, as only one reflection is used
-* per neutron. By default (stride=0) n is set for each neutron from its wavelength,
-* so that about 5 excited reflections are found. Use stride=1 to test all rows, or
-* another fixed value, preferably a prime, to avoid being in step with systematic
-* absences. If it is too high, many neutrons find no reflection and are absorbed.
+* With stride=n, each neutron tests one in n rows, from a random start, and the weight of
+* the reflections found is multiplied by n. This is much faster, as only one reflection is
+* used per neutron. By default (stride=0) n is set for each neutron from its wavelength,
+* so that about 5 excited reflections are found, or to 1 (all rows) where fewer than 50
+* are expected. Use stride=1 to test all rows, or another fixed value, preferably a prime, to
+* avoid being in step with systematic absences. If it is too high, many neutrons find no
+* reflection and are absorbed.
+*
+* The 30 strongest reflections are always tested. Where n is larger than 1, the beam is
+* attenuated by those of them that are excited, plus the average over crystal orientations
+* for the other reflections. The intensity was within about 0.5 % of that with stride=1 for
+* Rubredoxin and leucine crystals of 1 to 5 mm.
 *
 * <b>Approximations</b>
 * - Single scattering only. Use MX_crystal_process in Union where multiple scattering matters.
@@ -37,9 +43,6 @@
 *   with Single_crystal(order=1, extra_order=2), see Test_MX_crystal_compare.
 * - Incoherent scattering ignores the reflections: it is not attenuated by them, and does
 *   not gain from them. This makes the background about 0.1 % too high for leucine.
-* - Unless stride=1, only the reflections found attenuate the beam, so extinction is
-*   underestimated for strong reflections. The intensity was 0.4 % too high for
-*   Rubredoxin (1 mm, 10 arcmin). Check with stride=1 for strongly scattering crystals.
 * - The transmitted beam is attenuated by absorption and incoherent scattering,
 *   not by the reflections.
 *
@@ -154,6 +157,43 @@ SHARE
     return NULL;
   }
 
+  #define MX_CRYSTAL_NSTRONG 30
+  #define MX_CRYSTAL_NMEAN 2000
+
+  /* The reflections found: sums, and the one selected */
+  struct MX_crystal_found {
+    double sum_refl, mu_coh, n;
+    double F2, tau[3], dist, var;
+  };
+
+  /* Add reflection t, if excited, and select it with probability g / sum_refl. r = ki - t,
+     and factor includes the weight. Returns its part of mu_coh. */
+  #pragma acc routine
+  double
+  MX_crystal_add (struct MX_crystal_found* f, double ki, double rx, double ry, double rz, double tx, double ty, double tz, double F2, double factor,
+                  double cutoff, double sig_r, double sig_t, _class_particle* _particle) {
+    double rho = sqrt (rx * rx + ry * ry + rz * rz), tau2 = tx * tx + ty * ty + tz * tz;
+    double d = ki - rho;
+    if (F2 <= 0 || d * d > cutoff * cutoff * tau2)
+      return 0;
+    /* The 3D Gauss integrated over the tangent plane of the sphere is a 1D
+       Gauss in d, with the variance along the normal of the plane. */
+    double tn = (rx * tx + ry * ty + rz * tz) / rho;
+    double s2 = sig_t * sig_t * tau2 + (sig_r * sig_r - sig_t * sig_t) * tn * tn;
+    double g = factor * exp (-d * d / (2 * s2)) / sqrt (s2);
+    f->sum_refl += g;
+    f->mu_coh += g * F2;
+    if (rand01 () * f->sum_refl <= g) {
+      f->F2 = F2;
+      f->tau[0] = tx;
+      f->tau[1] = ty;
+      f->tau[2] = tz;
+      f->dist = d;
+      f->var = s2;
+    }
+    return g * F2;
+  }
+
   #pragma acc routine
   int
   MX_crystal_intersect (double* t0, double* t1, double x, double y, double z, double vx, double vy, double vz, double radius, double xw, double yh, double zd) {
@@ -183,8 +223,10 @@ DECLARE
   int nrow;
   double va[3]; /* Cell vectors / (2 PI) for h and k: h = va.tau */
   double vb[3];
-  long nrefl;    /* Reflections with F2 != 0 */
-  float* F2grid; /* |F|^2 [barn], index (row, l) */
+  long nrefl;                           /* Reflections with F2 != 0 */
+  float* F2grid;                        /* |F|^2 [barn], index (row, l) */
+  double strong[MX_CRYSTAL_NSTRONG][4]; /* tau and F2 of the strongest reflections, which are not in F2grid */
+  double mean[2001]; /* MX_CRYSTAL_NMEAN + 1 sums of F2/tau in F2grid, up to tau = tau_max*i/MX_CRYSTAL_NMEAN */
   double n_excited;
   double n_searched;
 %}
@@ -347,6 +389,46 @@ INITIALIZE
     F2grid[(size_t)((h + hmax) * (2 * kmax + 1) + k + kmax) * (2 * lmax + 1) + l + lmax] += (col_F >= 0 ? F * F : F) * (barns ? 1 : 0.01);
   }
 
+  /* Move the reflections with largest F2^2/tau^2, which vary the attenuation most, from
+     the grid to strong[]. The average is for the others. */
+  double weight[MX_CRYSTAL_NSTRONG] = { 0 };
+  long index[MX_CRYSTAL_NSTRONG];
+  int pass, h, k, l, weakest = 0;
+  memset (strong, 0, sizeof (strong));
+  memset (mean, 0, sizeof (mean));
+  for (pass = 0; pass < 2; pass++) {
+    long q = -1;
+    for (h = -hmax; h <= hmax; h++)
+      for (k = -kmax; k <= kmax; k++)
+        for (l = -lmax; l <= lmax; l++) {
+          double F2 = F2grid[++q], tau[3], tau2 = 0;
+          if (F2 <= 0)
+            continue;
+          for (j = 0; j < 3; j++) {
+            tau[j] = h * ra[j] + k * rb[j] + l * rc[j];
+            tau2 += tau[j] * tau[j];
+          }
+          if (pass)
+            mean[(int)fmin (ceil (sqrt (tau2) / tau_max * MX_CRYSTAL_NMEAN), MX_CRYSTAL_NMEAN)] += F2 / sqrt (tau2);
+          else if (F2 * F2 / tau2 > weight[weakest]) {
+            weight[weakest] = F2 * F2 / tau2;
+            index[weakest] = q;
+            for (j = 0; j < 3; j++)
+              strong[weakest][j] = tau[j];
+            strong[weakest][3] = F2;
+            for (i = 0; i < MX_CRYSTAL_NSTRONG; i++)
+              if (weight[i] < weight[weakest])
+                weakest = i;
+          }
+        }
+    if (!pass)
+      for (i = 0; i < MX_CRYSTAL_NSTRONG; i++)
+        if (weight[i] > 0)
+          F2grid[index[i]] = 0;
+  }
+  for (i = 1; i <= MX_CRYSTAL_NMEAN; i++)
+    mean[i] += mean[i - 1];
+
   sig_r = FWHM2RMS * delta_d_d;
   sig_t = FWHM2RMS * MIN2RAD * mosaic;
   cutoff = 5 * fmax (sig_r, sig_t);
@@ -378,8 +460,8 @@ TRACE
     else {
       double f_inc = mu_inc > 0 ? p_inc : 0; /* Monte Carlo fraction */
       int incoherent = rand01 () < f_inc, step = stride;
-      double sum_refl = 0, mu_coh = 0;                                               /* Sums over the reflections found */
-      double refl = 0, mu_refl = 0, taux = 0, tauy = 0, tauz = 0, dist = 0, var = 0; /* The one selected */
+      double mu_att = 0; /* Attenuation by the reflections */
+      struct MX_crystal_found f = { 0 };
 
       if (!incoherent) {
         /* The Ewald sphere has a shell of half width w, for the longest tau in reach */
@@ -395,10 +477,10 @@ TRACE
 
         if (!step) {
           /* Expected number of excited reflections: the part of the list in a shell of
-             half width cutoff*tau around the sphere. Aim at 5 of them. Odd, to
-             avoid being in step with systematic absences. */
+             half width cutoff*tau around the sphere. Aim at 5 of them, or test all
+             rows if there are few. Odd, to avoid being in step with systematic absences. */
           double expected = nrefl * cutoff * pow (fmin (1, 2 * ki / tau_max), 3);
-          step = (int)fmin (expected / 5, n) | 1;
+          step = expected < 50 ? 1 : (int)fmin (expected / 5, n) | 1;
         }
 
         for (i = (int)(rand01 () * step) % step; i < n; i += step) {
@@ -418,45 +500,34 @@ TRACE
                 break;
             }
             double rx = ex - l * rc[0], ry = ey - l * rc[1], rz = ez - l * rc[2];
-            double tx = kix - rx, ty = kiy - ry, tz = kiz - rz;
-            double rho = sqrt (rx * rx + ry * ry + rz * rz), tau2 = tx * tx + ty * ty + tz * tz;
-            double d = ki - rho;
-            if (d * d > cutoff * cutoff * tau2)
-              continue;
             double F2 = F2grid[(size_t)row * (2 * lmax + 1) + l + lmax];
-            if (F2 <= 0)
-              continue;
-            /* The 3D Gauss integrated over the tangent plane of the sphere is a 1D
-               Gauss in d, with the variance along the normal of the plane. */
-            double tn = (rx * tx + ry * ty + rz * tz) / rho;
-            double s2 = sig_t * sig_t * tau2 + (sig_r * sig_r - sig_t * sig_t) * tn * tn;
-            double g = factor * exp (-d * d / (2 * s2)) / sqrt (s2);
-            sum_refl += g;
-            mu_coh += g * F2;
-            #ifndef OPENACC
-            n_excited += step;
-            #endif
-            /* Keep this reflection with probability g / sum_refl */
-            if (rand01 () * sum_refl <= g) {
-              refl = g;
-              mu_refl = g * F2;
-              taux = tx;
-              tauy = ty;
-              tauz = tz;
-              dist = d;
-              var = s2;
-            }
+            if (MX_crystal_add (&f, ki, rx, ry, rz, kix - rx, kiy - ry, kiz - rz, F2, step * factor, cutoff, sig_r, sig_t, _particle) > 0)
+              f.n += step;
           }
         }
+        for (i = 0; i < MX_CRYSTAL_NSTRONG; i++) {
+          double tx = strong[i][0], ty = strong[i][1], tz = strong[i][2];
+          double mu_i = MX_crystal_add (&f, ki, kix - tx, kiy - ty, kiz - tz, tx, ty, tz, strong[i][3], factor, cutoff, sig_r, sig_t, _particle);
+          mu_att += mu_i;
+          f.n += mu_i > 0;
+        }
+        if (step > 1) {
+          /* mu_coh is noisy here, which would bias the attenuation */
+          double b = fmin (1, 2 * ki / tau_max) * MX_CRYSTAL_NMEAN;
+          i = fmin (b, MX_CRYSTAL_NMEAN - 1);
+          mu_att += factor * sqrt (PI / 2) * (mean[i] + (b - i) * (mean[i + 1] - mean[i]));
+        } else
+          mu_att = f.mu_coh;
         #ifndef OPENACC
+        n_excited += f.n;
         n_searched++;
         #endif
-        if (refl <= 0)
+        if (f.F2 <= 0)
           ABSORB;
       }
 
       /* Scattering point, with attenuation on the way in */
-      double mu = mu_ai + mu_coh, l_scatt;
+      double mu = mu_ai + mu_att, l_scatt;
       if (mu * path < 1e-6) {
         l_scatt = rand01 () * path;
         p *= path;
@@ -473,9 +544,10 @@ TRACE
         p *= mu_inc / f_inc;
         randvec_target_circle (&kfx, &kfy, &kfz, NULL, vx, vy, vz, 0);
       } else {
-        p *= step * mu_refl * sum_refl / refl / (1 - f_inc);
+        p *= f.F2 * f.sum_refl / (1 - f_inc);
         /* Random point of the 3D Gauss, moved onto the tangent plane along
            (covariance matrix)*(normal), i.e. drawn from the Gauss in the plane. */
+        double taux = f.tau[0], tauy = f.tau[1], tauz = f.tau[2];
         double tau = sqrt (taux * taux + tauy * tauy + tauz * tauz);
         double ux = taux / tau, uy = tauy / tau, uz = tauz / tau;
         double nx = kix - taux, ny = kiy - tauy, nz = kiz - tauz;
@@ -484,7 +556,7 @@ TRACE
         double g1 = randnorm (), g2 = randnorm (), g3 = randnorm ();
         double gu = (sr - st) * (g1 * ux + g2 * uy + g3 * uz);
         double gx = st * g1 + gu * ux, gy = st * g2 + gu * uy, gz = st * g3 + gu * uz;
-        double q = (dist - gx * nx - gy * ny - gz * nz) / var;
+        double q = (f.dist - gx * nx - gy * ny - gz * nz) / f.var;
         double qu = q * (sr * sr - st * st) * (nx * ux + ny * uy + nz * uz);
         kfx = kix - taux + gx + q * st * st * nx + qu * ux;
         kfy = kiy - tauy + gy + q * st * st * ny + qu * uy;

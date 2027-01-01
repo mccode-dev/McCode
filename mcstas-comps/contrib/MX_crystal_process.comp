@@ -38,12 +38,9 @@
 * - Incoherent_process(sigma=sigma_inc, unit_cell_volume=V0)
 *
 * <b>The stride parameter</b>
-* With stride=1, all lattice rows in reach are tested. By default (stride=0) all rows are
-* tested only where fewer than 100 reflections are expected. Otherwise the 100 strongest
-* reflections are always tested, and one in n rows for the rest, so that about 5 more are
-* found. The attenuation is then that of the strong reflections found, plus the average
-* over crystal orientations for the rest. Another stride sets n.
-* Check with stride=1 for strongly scattering crystals.
+* As in MX_crystal: by default, only a part of the lattice rows is tested where many
+* reflections are expected, and the attenuation by the weaker reflections is then an average.
+* Check with stride=1, which tests all rows, for strongly scattering crystals.
 *
 * Runs on CPU only.
 *
@@ -86,57 +83,27 @@ SHARE INHERIT MX_crystal EXTEND
 %{
   %include "union-lib"
 
-  #define MX_CRYSTAL_NSTRONG 100
-  #define MX_CRYSTAL_NMEAN 2000
-
   struct MX_crystal_physics_storage_struct {
     /* The crystal, as in DECLARE of MX_crystal */
     double Ra[3], Rb[3], Rc[3], Va[3], Vb[3], Rc2, volume, tauM, sr, st, cut;
     int hM, kM, lM, step;
     long N;
-    float* grid;                                       /* without the strong reflections */
-    double strong[MX_CRYSTAL_NSTRONG][4];              /* tau and F2 */
-    double mean[MX_CRYSTAL_NMEAN + 1];                 /* sum of F2/tau on the grid up to tau = tauM*i/MX_CRYSTAL_NMEAN */
-    double refl, mu_refl, sum_refl, mu_coh, dist, var; /* The reflection selected, from physics_my to scattering */
-    double tau[3], mu;
+    float* grid;
+    double (*top)[4], *sumF;
+    /* From physics_my to scattering */
+    struct MX_crystal_found f;
+    double mu;
   };
-
-  /* Add reflection tau to the sums, and keep it with probability g / sum_refl. Returns its part of mu_coh. */
-  double
-  MX_crystal_add (struct MX_crystal_physics_storage_struct* m, double ki, double rx, double ry, double rz, double tx, double ty, double tz, double F2,
-                  double factor) {
-    double rho = sqrt (rx * rx + ry * ry + rz * rz), tau2 = tx * tx + ty * ty + tz * tz;
-    double d = ki - rho;
-    if (F2 <= 0 || d * d > m->cut * m->cut * tau2)
-      return 0;
-    /* The 3D Gauss integrated over the tangent plane of the sphere is a 1D
-       Gauss in d, with the variance along the normal of the plane. */
-    double tn = (rx * tx + ry * ty + rz * tz) / rho;
-    double s2 = m->st * m->st * tau2 + (m->sr * m->sr - m->st * m->st) * tn * tn;
-    double g = factor * exp (-d * d / (2 * s2)) / sqrt (s2);
-    m->sum_refl += g;
-    m->mu_coh += g * F2;
-    if (rand01 () * m->sum_refl <= g) {
-      m->refl = g;
-      m->mu_refl = g * F2;
-      m->tau[0] = tx;
-      m->tau[1] = ty;
-      m->tau[2] = tz;
-      m->dist = d;
-      m->var = s2;
-    }
-    return g * F2;
-  }
 
   int
   MX_crystal_physics_my (double* my, _class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
     struct MX_crystal_physics_storage_struct* m = data_transfer.pointer_to_a_MX_crystal_physics_storage_struct;
     double kix = V2K * _particle->vx, kiy = V2K * _particle->vy, kiz = V2K * _particle->vz;
     double ki = sqrt (kix * kix + kiy * kiy + kiz * kiz), *Ra = m->Ra, *Rb = m->Rb, *Rc = m->Rc, *Va = m->Va, *Vb = m->Vb;
-    double factor = 100 * pow (2 * PI, 2.5) / (m->volume * m->volume * ki * ki), mu_strong = 0;
+    double factor = 100 * pow (2 * PI, 2.5) / (m->volume * m->volume * ki * ki), mu = 0;
     int step = m->step, i;
 
-    m->refl = m->mu_refl = m->sum_refl = m->mu_coh = 0;
+    memset (&m->f, 0, sizeof (m->f));
 
     /* The search is that of MX_crystal, see there */
     double w = m->cut * fmin (m->tauM, 2 * ki * (1 + 2 * m->cut));
@@ -149,7 +116,7 @@ SHARE INHERIT MX_crystal EXTEND
 
     if (!step) {
       double expected = m->N * m->cut * pow (fmin (1, 2 * ki / m->tauM), 3);
-      step = expected < 100 ? 1 : (int)fmin (expected / 5, n) | 1;
+      step = expected < 50 ? 1 : (int)fmin (expected / 5, n) | 1;
     }
 
     for (i = (int)(rand01 () * step) % step; i < n; i += step) {
@@ -169,21 +136,20 @@ SHARE INHERIT MX_crystal EXTEND
             break;
         }
         double rx = ex - l * Rc[0], ry = ey - l * Rc[1], rz = ez - l * Rc[2];
-        MX_crystal_add (m, ki, rx, ry, rz, kix - rx, kiy - ry, kiz - rz, row[l], step * factor);
+        MX_crystal_add (&m->f, ki, rx, ry, rz, kix - rx, kiy - ry, kiz - rz, row[l], step * factor, m->cut, m->sr, m->st, _particle);
       }
     }
     for (i = 0; i < MX_CRYSTAL_NSTRONG; i++) {
-      double* s = m->strong[i];
-      mu_strong += MX_crystal_add (m, ki, kix - s[0], kiy - s[1], kiz - s[2], s[0], s[1], s[2], s[3], factor);
+      double* s = m->top[i];
+      mu += MX_crystal_add (&m->f, ki, kix - s[0], kiy - s[1], kiz - s[2], s[0], s[1], s[2], s[3], factor, m->cut, m->sr, m->st, _particle);
     }
-
-    m->mu = m->mu_coh;
     if (step > 1) {
-      /* mu_coh is noisy here, which would bias exp(-mu*l) in Union_master */
       double b = fmin (1, 2 * ki / m->tauM) * MX_CRYSTAL_NMEAN;
       i = fmin (b, MX_CRYSTAL_NMEAN - 1);
-      m->mu = mu_strong + factor * sqrt (PI / 2) * (m->mean[i] + (b - i) * (m->mean[i + 1] - m->mean[i]));
-    }
+      mu += factor * sqrt (PI / 2) * (m->sumF[i] + (b - i) * (m->sumF[i + 1] - m->sumF[i]));
+    } else
+      mu = m->f.mu_coh;
+    m->mu = mu;
     *my = m->mu;
     return 1;
   }
@@ -191,14 +157,14 @@ SHARE INHERIT MX_crystal EXTEND
   int
   MX_crystal_physics_scattering (_class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
     struct MX_crystal_physics_storage_struct* m = data_transfer.pointer_to_a_MX_crystal_physics_storage_struct;
-    if (m->refl <= 0)
+    if (m->f.F2 <= 0)
       return 0;
-    _particle->p *= m->mu_refl * m->sum_refl / m->refl / m->mu;
+    _particle->p *= m->f.F2 * m->f.sum_refl / m->mu;
 
     /* Direction as in MX_crystal, see there */
     double kix = V2K * _particle->vx, kiy = V2K * _particle->vy, kiz = V2K * _particle->vz;
     double ki = sqrt (kix * kix + kiy * kiy + kiz * kiz);
-    double taux = m->tau[0], tauy = m->tau[1], tauz = m->tau[2];
+    double taux = m->f.tau[0], tauy = m->f.tau[1], tauz = m->f.tau[2];
     double tau = sqrt (taux * taux + tauy * tauy + tauz * tauz);
     double ux = taux / tau, uy = tauy / tau, uz = tauz / tau;
     double nx = kix - taux, ny = kiy - tauy, nz = kiz - tauz;
@@ -207,7 +173,7 @@ SHARE INHERIT MX_crystal EXTEND
     double g1 = randnorm (), g2 = randnorm (), g3 = randnorm ();
     double gu = (sr - st) * (g1 * ux + g2 * uy + g3 * uz);
     double gx = st * g1 + gu * ux, gy = st * g2 + gu * uy, gz = st * g3 + gu * uz;
-    double q = (m->dist - gx * nx - gy * ny - gz * nz) / m->var;
+    double q = (m->f.dist - gx * nx - gy * ny - gz * nz) / m->f.var;
     double qu = q * (sr * sr - st * st) * (nx * ux + ny * uy + nz * uz);
     double kfx = kix - taux + gx + q * st * st * nx + qu * ux;
     double kfy = kiy - tauy + gy + q * st * st * ny + qu * uy;
@@ -265,44 +231,8 @@ INITIALIZE INHERIT MX_crystal EXTEND
   storage.step = stride;
   storage.N = nrefl;
   storage.grid = F2grid;
-
-  /* Move the reflections with largest F2^2/tau^2, which vary the attenuation most, from
-     the grid to strong[]. The average is for the others. */
-  double weight[MX_CRYSTAL_NSTRONG] = { 0 };
-  long index[MX_CRYSTAL_NSTRONG];
-  int pass, h, k, l, weakest = 0;
-  for (pass = 0; pass < 2; pass++) {
-    long q = -1;
-    for (h = -hmax; h <= hmax; h++)
-      for (k = -kmax; k <= kmax; k++)
-        for (l = -lmax; l <= lmax; l++) {
-          double F2 = F2grid[++q], tau[3], tau2 = 0;
-          if (F2 <= 0)
-            continue;
-          for (j = 0; j < 3; j++) {
-            tau[j] = h * ra[j] + k * rb[j] + l * rc[j];
-            tau2 += tau[j] * tau[j];
-          }
-          if (pass)
-            storage.mean[(int)fmin (ceil (sqrt (tau2) / tau_max * MX_CRYSTAL_NMEAN), MX_CRYSTAL_NMEAN)] += F2 / sqrt (tau2);
-          else if (F2 * F2 / tau2 > weight[weakest]) {
-            weight[weakest] = F2 * F2 / tau2;
-            index[weakest] = q;
-            for (j = 0; j < 3; j++)
-              storage.strong[weakest][j] = tau[j];
-            storage.strong[weakest][3] = F2;
-            for (i = 0; i < MX_CRYSTAL_NSTRONG; i++)
-              if (weight[i] < weight[weakest])
-                weakest = i;
-          }
-        }
-    if (!pass)
-      for (i = 0; i < MX_CRYSTAL_NSTRONG; i++)
-        if (weight[i] > 0)
-          F2grid[index[i]] = 0;
-  }
-  for (i = 1; i <= MX_CRYSTAL_NMEAN; i++)
-    storage.mean[i] += storage.mean[i - 1];
+  storage.top = strong;
+  storage.sumF = mean;
 
   scattering_process_struct_init (&This_process);
   This_process.non_isotropic_rot_index = 1;    // Not isotropic

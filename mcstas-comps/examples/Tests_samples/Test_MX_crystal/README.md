@@ -13,14 +13,14 @@
 
 ```text
 A 1 mm protein crystal in a white beam, with a spherical detector. The result must
-not depend on stride, apart from the approximate extinction (see MX_crystal).
+not depend on stride.
 See Test_MX_crystal_compare for a comparison with Single_crystal.
 ```
 
 ## Examples
 
 - **Test: stride=1 Detector: detector_I=10440**
-- **Test: stride=0 Detector: detector_I=10460**
+- **Test: stride=0 Detector: detector_I=10440**
 - **Test: reflections=PPase_D_P1.lau stride=0 Detector: detector_I=2.30**
 
 ## Input parameters
