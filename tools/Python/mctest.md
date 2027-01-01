@@ -101,7 +101,8 @@ Each column header links (**SUCCESS**/**PERMISSIVE**/**FAILED**) to that run's r
 
 Plots the speedup of instruments against a single CPU core, as a function of
 ncount. It runs `mctest` at each given ncount and plots all results found in
-`--testdir`, with one panel per `%Test:` and one curve per CPU, MPI or GPU setup:
+`--testdir`, with one panel per `%Test:` and one curve per CPU, MPI or GPU setup
+(default and `--funnel` GPU runs are separate curves):
 
     mcspeedup --instr PSI_DMC,templateSANS -n 1e5,1e6,1e7                # single-core reference
     mcspeedup --instr PSI_DMC,templateSANS -n 1e6,1e7,1e8,1e9 --openacc  # on a GPU machine
