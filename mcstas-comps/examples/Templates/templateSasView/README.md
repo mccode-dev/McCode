@@ -43,7 +43,6 @@ Parameters in **boldface** are required; the others are optional.
 | par6 |  | Slot 6 in SASmodel parameter vector | 0 |
 | par7 |  | Slot 7 in SASmodel parameter vector | 0 |
 | par8 |  | Slot 8 in SASmodel parameter vector | 0 |
-| Ncount | 1 | Number of rays to simulate, if > 0 (overrides -n) | 0 |
 
 ## Links
 
