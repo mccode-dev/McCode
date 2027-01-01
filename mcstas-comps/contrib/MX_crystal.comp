@@ -226,6 +226,7 @@ DECLARE
   float* F2grid_d;
   double strong[MX_CRYSTAL_NSTRONG][4]; /* tau and F2 of the strongest reflections, which are not in F2grid */
   double mean[2001];                    /* MX_CRYSTAL_NMEAN + 1 sums of F2/tau in F2grid, up to tau = tau_max*i/MX_CRYSTAL_NMEAN */
+  int nstrong;                          /* MX_CRYSTAL_NSTRONG. With a constant in TRACE, nvc gives up to 40 % slower code */
   double n_excited;
   double n_searched;
 %}
@@ -393,6 +394,7 @@ INITIALIZE
   double weight[MX_CRYSTAL_NSTRONG] = { 0 };
   long index[MX_CRYSTAL_NSTRONG];
   int pass, h, k, l, weakest = 0;
+  nstrong = MX_CRYSTAL_NSTRONG;
   memset (strong, 0, sizeof (strong));
   memset (mean, 0, sizeof (mean));
   for (pass = 0; pass < 2; pass++) {
@@ -508,7 +510,7 @@ TRACE
               f.n += step;
           }
         }
-        for (i = 0; i < MX_CRYSTAL_NSTRONG; i++) {
+        for (i = 0; i < nstrong; i++) {
           double tx = strong[i][0], ty = strong[i][1], tz = strong[i][2];
           double mu_i = MX_crystal_add (&f, ki, kix - tx, kiy - ty, kiz - tz, tx, ty, tz, strong[i][3], factor, cutoff, sig_r, sig_t, _particle);
           mu_att += mu_i;
