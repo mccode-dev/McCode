@@ -435,6 +435,10 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             tests = tests + populated
             pass
 
+    if args.force_ncount:
+        for t in tests:
+            t.ncount = None
+
     # Issue counters
     num_compilefail=0
     num_runfail=0
@@ -1302,6 +1306,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ncount', nargs=1, help='ncount sent to %s (0: compile only, no test runs)' % (mccode_config.configuration["MCRUN"]) )
     parser.add_argument('-n', nargs=1, help='ncount sent to %s (0: compile only, no test runs)' % (mccode_config.configuration["MCRUN"]) )
+    parser.add_argument('--force-ncount', action='store_true', help='Use the global ncount also for tests with their own -n')
     parser.add_argument('--seed', nargs=1, help='seed sent to %s (default 1000 - use 0/NULL to "randomize")' % (mccode_config.configuration["MCRUN"]) )
     parser.add_argument('-s', nargs=1, help='seed sent to %s (default 1000 - use 0/NULL to "randomize")' % (mccode_config.configuration["MCRUN"]) )
     parser.add_argument('--mpi', nargs=1, help='mpi nodecount sent to %s' % (mccode_config.configuration["MCRUN"]) )
