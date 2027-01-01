@@ -456,8 +456,10 @@ SHARE
     *sum = 0;
 
     /* check if a line_info element has been recorded already - not on OpenACC */
-    if (k >= line_info->k_min && k <= line_info->k_max && line_info->photon_passed >= CHAR_BUF_LENGTH) {
-      line = (int)floor (k - line_info->k_min) * CHAR_BUF_LENGTH / (line_info->k_max - line_info->k_min);
+    if (k >= line_info->k_min && k <= line_info->k_max && line_info->k_max > line_info->k_min && line_info->photon_passed >= CHAR_BUF_LENGTH) {
+      line = (int)floor ((k - line_info->k_min) * CHAR_BUF_LENGTH / (line_info->k_max - line_info->k_min));
+      if (line >= CHAR_BUF_LENGTH)
+        line = CHAR_BUF_LENGTH - 1; /* k == k_max */
       Nq = line_info->xs_Nq[line];
       *sum = line_info->xs_sum[line];
       if (!Nq && *sum == 0) {
@@ -507,9 +509,6 @@ SHARE
   int
   Powder_physics_my (double* my, _class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
     double k_initial[3] = { _particle->kx, _particle->ky, _particle->kz };
-    int method_switch = 1;
-    // For test
-    int line_v, line0, line, count;
 
     // Should not interfer with the global variables
     double kx = k_initial[0];
@@ -532,62 +531,14 @@ SHARE
       line_info->photon_passed++;
     }
 
-    if (method_switch == 1) {
-      // Here the cross section is calculated and stored
-      if (fabs (k - line_info->k) < 1e-6) {
-        line_info->nb_reuses++;
-      } else {
-        // printf("calling crosssection calculation \n");
-        //  int calc_xsect_union(double v, double *qv, double *my_sv2, int count, double *sum, struct line_info_struct *line_info)
-        line_info->Nq = calc_xsect_union (k, line_info->q, line_info->my_s_k2, line_info->count, &line_info->my_s_k2_sum, line_info);
-        line_info->k = k;
-        line_info->nb_refl += line_info->Nq;
-        line_info->nb_refl_count++;
-      }
+    // Here the cross section is calculated and stored
+    if (fabs (k - line_info->k) < 1e-6) {
+      line_info->nb_reuses++;
     } else {
-      if (fabs (k - line_info->k) < 1e-6) {
-        line_info->nb_reuses++;
-      } else {
-        // printf("calling cross-section calculation \n");
-        if (k >= line_info->k_min && k <= line_info->k_max && line_info->photon_passed >= CHAR_BUF_LENGTH) {
-          line = (int)floor (k - line_info->k_min) * CHAR_BUF_LENGTH / (line_info->k_max - line_info->k_min);
-          line_info->Nq = line_info->xs_Nq[line];
-          line_info->my_s_k2_sum = line_info->xs_sum[line];
-          if (!line_info->Nq && line_info->my_s_k2_sum == 0) {
-            /* not yet set: we compute the sum up to the corresponding wavenumber in the table cache */
-            double line_k = line_info->k_min + line * (line_info->k_max - line_info->k_min) / CHAR_BUF_LENGTH;
-            for (line0 = 0; line0 < count; line0++) {
-              if (line_info->q[line0] <= 2 * line_k) { /* q < 2*kf: restrict structural range */
-                line_info->my_s_k2_sum += line_info->my_s_k2[line0];
-                if (line_info->Nq < line0 + 1)
-                  line_info->Nq = line0 + 1; /* determine maximum line index which can scatter */
-              } else
-                break;
-            }
-            line_info->xs_Nq[line] = line_info->Nq;
-            line_info->xs_sum[line] = line_info->my_s_k2_sum;
-            line_info->xs_compute++;
-            // printf("line_info->xs_Nq[line] = %f, line_info->xs_sum[line] = %f, line_info->xs_compute =
-            // %d\n",line_info->xs_Nq[line],line_info->xs_sum[line],line_info->xs_compute);
-          } else
-            line_info->xs_reuse++;
-          line0 = line_info->Nq;
-        }
-
-        line_info->xs_calls++;
-
-        for (line = line0; line < count; line++) {
-          if (line_info->q[line] <= 2 * k) { /* q < 2*kf: restrict structural range */
-            line_info->my_s_k2_sum += line_info->my_s_k2[line];
-            if (line_info->Nq < line + 1)
-              line_info->Nq = line + 1; /* determine maximum line index which can scatter */
-          } else
-            break;
-        }
-        line_info->k = k;
-        line_info->nb_refl += line_info->Nq;
-        line_info->nb_refl_count++;
-      }
+      line_info->Nq = calc_xsect_union (k, line_info->q, line_info->my_s_k2, line_info->count, &line_info->my_s_k2_sum, line_info);
+      line_info->k = k;
+      line_info->nb_refl += line_info->Nq;
+      line_info->nb_refl_count++;
     }
 
     *my = line_info->my_s_k2_sum / (k * k);
@@ -622,9 +573,11 @@ SHARE
     /* Coherent scattering branch identical to PowderN component*/
     if (line_info->count > 0) {
       /* choose line */
-      if (line_info->Nq > 1)
+      if (line_info->Nq > 1) {
         line = floor (line_info->Nq * rand01 ()); /* Select between Nq powder lines */
-      else
+        if (line >= line_info->Nq)
+          line = line_info->Nq - 1; /* rand01() may return 1.0 */
+      } else
         line = 0;
       if (line_info->w[line])
         arg = line_info->q[line] * (1 + line_info->w[line] * randnorm ()) / (2.0 * k);
