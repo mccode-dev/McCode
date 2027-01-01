@@ -18,8 +18,8 @@ of a sphere and a box
 
 ## Examples
 
-- **Test: E0=12 refs=Al2O3_Corundum_COD_9007634.cif.hkl Detector: fpi_I=6.55324e-10**
-- **Test: E0=12 refs=Pb_Lead_COD_9008477.cif.hkl Detector: fpi_I=3.4529e-10**
+- **Test: E0=12 refs=Al2O3_Corundum_COD_9007634.cif.hkl Detector: fpi_I=4.98269e-10**
+- **Test: E0=12 refs=Pb_Lead_COD_9008477.cif.hkl Detector: fpi_I=2.43583e-10**
 
 ## Input parameters
 
