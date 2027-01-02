@@ -377,6 +377,12 @@ INITIALIZE %{
         );
         flag_sx=0; // The failed read_hkl_data has set hkl_info.count = 0
       } else {
+        /* tau_list is declared in Single_crystal. Room for all reflections, so it can not overflow */
+        tau_list = malloc(hkl_info.count*sizeof(*tau_list));
+        if (!tau_list) {
+          fprintf(stderr,"FluoCrystal: %s: Error: can not allocate the list of excited reflections.\n", NAME_CURRENT_COMP);
+          exit(-1);
+        }
         MPI_MASTER(
           printf("FluoCrystal: %s: Read %d reflections from file '%s'\n",
                           NAME_CURRENT_COMP, hkl_info.count, refl_name);
@@ -717,7 +723,7 @@ do { /* while (intersect) Loop over multiple scattering events */
         /* call hkl_search */
         tau_count = hkl_search(L, T, hkl_info.count, hkl_info.V0,
                                kx, ky, kz, tau_max,
-                               &coh_refl, &coh_xsect);
+                               &coh_refl, &coh_xsect, 1, _particle);
         xs[DIFFRACTION] = packing_factor*coh_xsect/(hkl_info.V0*fluo_rho);
         sigma_barn     += xs[DIFFRACTION];
       } else {
@@ -1000,6 +1006,7 @@ do { /* while (intersect) Loop over multiple scattering events */
 
 FINALLY %{
   FreeCompoundData(compound);
+  free(tau_list);
 
   if (n_fluo || n_Compton || n_Rayleigh || n_diff)
     MPI_MASTER(
