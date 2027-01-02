@@ -1,0 +1,59 @@
+/*******************************************************************************
+*         McXtrace instrument definition URL=http://www.mcxtrace.org
+*
+* Instrument: Template_Laue
+*
+* %Identification
+* Written by: Peter Willendrup
+* Date: January 2nd, 2027
+* Origin: DTU Physics
+* %INSTRUMENT_SITE: Templates
+*
+* A simple X-ray Laue diffractometer
+*
+* %Description
+* A small, fixed single crystal is illuminated with a white X-ray beam. Each
+* reflection picks its own energy from the beam, so many spots are seen at once
+* on the flat detector behind the sample.
+* The default sample is adrenaline, including its Compton background.
+* X-ray counterpart of the McStas instrument templateLaue.
+*
+* %Test: Detector: det_I=7.29e+05
+*
+* %Parameters
+* reflections: [str] Single crystal reflection list, LAU format
+* E0:          [keV] Mean energy of the white beam
+* dE:          [keV] Energy half spread of the white beam
+*
+* %End
+*******************************************************************************/
+
+DEFINE INSTRUMENT Template_Laue(string reflections="adrenaline.lau", E0=12.5, dE=7.5)
+
+TRACE
+
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT source = Source_flat(
+    radius = 5e-5, dist = 10, focus_xw = 1e-4, focus_yh = 1e-4,
+    E0 = E0, dE = dE, flux = 1e20)
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT sample_pos = Arm()
+AT (0, 0, 10) RELATIVE source
+
+COMPONENT sample = Single_crystal(
+    reflections = reflections, material_datafile = "NULL",
+    radius = 5e-5, yheight = 1e-3, mosaic = 1, order = 1)
+AT (0, 0, 0) RELATIVE sample_pos
+ROTATED (10, 20, 0) RELATIVE sample_pos
+EXTEND %{
+  if (!SCATTERED) ABSORB; /* perfect beam stop */
+%}
+
+COMPONENT det = PSD_monitor(
+    nx = 415, ny = 437, xwidth = 0.3112, yheight = 0.3278, filename = "det")
+AT (0, 0, 0.2) RELATIVE sample_pos
+
+END
