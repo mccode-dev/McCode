@@ -1,0 +1,507 @@
+\subsection{Overview}
+\label{s:MX_crystal}
+\index{Samples!Single crystal diffraction}
+\index{Diffraction}
+\index{Macromolecular crystallography}
+
+\textbf{MX\_crystal} models the same mosaic crystal as
+\textbf{Single\_crystal} (section~\ref{s:Single_crystal}), with isotropic
+mosaic, but it is made for large unit cells. This section describes the
+physical model and the algorithm. The parameters and file formats are described
+above.
+
+A protein crystal has $10^5$ to $10^7$ reflections within its resolution limit,
+and tens to thousands of them can be excited by the same neutron.
+\textbf{Single\_crystal} goes through the list for every new neutron, and that
+search takes nearly all of the computing time. \textbf{MX\_crystal} differs
+in three ways:
+\begin{enumerate}
+\item The reflections near the Ewald sphere are \emph{calculated} from the
+  lattice, not searched for in a list.
+\item Only a random sample of them is normally evaluated for each neutron, as
+  only one reflection is used in the end.
+\item Each neutron is scattered at most once.
+\end{enumerate}
+
+\subsection{The physical model}
+
+\subsubsection{Shape of the reflections}
+
+As in section~\ref{s:Single_crystal}, each reciprocal lattice point
+$\boldsymbol{\tau}$ is broadened to a three-dimensional Gaussian with standard
+deviation $\sigma_r$ along $\boldsymbol{\tau}$, from the spread in lattice
+spacing, and $\sigma_t$ in the two directions across it, from the mosaic:
+\begin{equation}
+  \label{eq:mx-sigma}
+  \sigma_r = \tau\,\frac{\Delta d/d}{\sqrt{8\ln 2}}, \qquad
+  \sigma_t = \tau\,\frac{\eta}{\sqrt{8\ln 2}},
+\end{equation}
+where $\Delta d/d$ (\textit{delta\_d\_d}) and $\eta$ (\textit{mosaic}, here in
+radians) are full widths at half maximum. As the mosaic is isotropic, the
+covariance matrix of the Gaussian can be written without a local coordinate
+system. With $\hat{\boldsymbol{u}} = \boldsymbol{\tau}/\tau$ and the unit
+matrix $I$ it is
+\begin{equation}
+  \label{eq:mx-cov}
+  \Sigma = \sigma_t^2 I + (\sigma_r^2 - \sigma_t^2)\,
+     \hat{\boldsymbol{u}}\hat{\boldsymbol{u}}^\textrm{T}.
+\end{equation}
+
+\subsubsection{Cross section of one reflection}
+
+Let $\boldsymbol{\rho} = \boldsymbol{k}_\textrm{i} - \boldsymbol{\tau}$ be the
+final wave vector that belongs to the centre of the Gaussian. Scattering is
+elastic, so $\boldsymbol{k}_\textrm{f}$ must lie on the Ewald sphere, i.e.\ have
+the length $k_\textrm{i}$. As in \textbf{Single\_crystal}, the sphere is
+replaced by its tangent plane near $\boldsymbol{\rho}$, which has the normal
+$\hat{\boldsymbol{n}} = \boldsymbol{\rho}/\rho$ and lies at the distance
+\begin{equation}
+  \label{eq:mx-d}
+  d = k_\textrm{i} - \rho
+\end{equation}
+from the centre of the Gaussian. The cross section needs the integral of the
+Gaussian over this plane. This is the marginal distribution along
+$\hat{\boldsymbol{n}}$, which is a one-dimensional Gaussian in $d$:
+\begin{equation}
+  \label{eq:mx-plane}
+  \int_\textrm{plane} G\, d^2\!k_\textrm{f} =
+    \frac{1}{\sqrt{2\pi}\,s}\, e^{-d^2/2s^2}, \qquad
+  s^2 = \hat{\boldsymbol{n}}^\textrm{T} \Sigma\, \hat{\boldsymbol{n}}
+      = \sigma_t^2 + (\sigma_r^2 - \sigma_t^2)
+        (\hat{\boldsymbol{n}}\cdot\hat{\boldsymbol{u}})^2 .
+\end{equation}
+Inserted in the cross section~(\ref{eq:crystal-cross-section}), with
+$d\Omega = d^2\!k_\textrm{f}/k_\textrm{i}^2$, the coherent cross section
+\emph{per unit cell} of the reflection is
+\begin{equation}
+  \label{eq:mx-sigma-tau}
+  \sigma_{\boldsymbol{\tau}} = r_{\boldsymbol{\tau}} |F_{\boldsymbol{\tau}}|^2,
+  \qquad
+  r_{\boldsymbol{\tau}} = \frac{(2\pi)^{5/2}}{V_0 k_\textrm{i}^2}\,
+     \frac{1}{s}\, e^{-d^2/2s^2} .
+\end{equation}
+This is equation~(\ref{eq:crystal-coh-cs}) in a simpler form, since
+$\alpha = d^2/2s^2$ and $\det(L)/(\sigma_1\sigma_2\sigma_3) = 1/s$. It needs no
+tangent vectors, matrix inversion or Cholesky decomposition.
+
+A reflection counts as \emph{excited} if $|d| \le c\,\tau$, where $c\,\tau$ is
+five times the larger of $\sigma_r$ and $\sigma_t$. All others are ignored.
+
+\subsubsection{Attenuation}
+
+A cross section $\sigma$ per unit cell gives the attenuation coefficient
+$\mu = \sigma/V_0$. With $\sigma$ in barns and $V_0$ in \AA$^3$, $\mu$ is
+$100\,\sigma/V_0$ in m$^{-1}$. Absorption, incoherent scattering and Bragg
+scattering contribute
+\begin{equation}
+  \label{eq:mx-mu}
+  \mu_\textrm{a} = \frac{\sigma_\textrm{2200}}{V_0}\,
+     \frac{\textrm{2200~m/s}}{v}, \qquad
+  \mu_\textrm{i} = \frac{\sigma_\textrm{inc}}{V_0}, \qquad
+  \mu_\textrm{c} = \frac{1}{V_0}\sum_{\boldsymbol{\tau}}
+     \sigma_{\boldsymbol{\tau}} .
+\end{equation}
+The intensity of one reflection, from a path of length $L$ through the crystal,
+is then
+\begin{equation}
+  \label{eq:mx-intensity}
+  P_{\boldsymbol{\tau}} = \int_0^L
+    e^{-(\mu_\textrm{a}+\mu_\textrm{i}+\mu_\textrm{c})\,l}\;
+    \frac{\sigma_{\boldsymbol{\tau}}}{V_0}\;
+    e^{-(\mu_\textrm{a}+\mu_\textrm{i})\,l'(l)}\; dl ,
+\end{equation}
+where $l'$ is the path out of the crystal in the direction of
+$\boldsymbol{k}_\textrm{f}$. Including $\mu_\textrm{c}$ on the way in describes
+secondary extinction: the beam is weakened by all reflections that are excited
+at the same time. Equation~(\ref{eq:mx-intensity}) contains the approximations of
+the component:
+\begin{itemize}
+\item The neutron is scattered only once. Neutrons that are scattered back into
+  the beam, or into another reflection, are missing. This is good as long as
+  $\mu_\textrm{c}L \ll 1$, which is normal for protein crystals.
+\item The scattered neutron is not attenuated by reflections on its way out.
+\item Primary extinction in the mosaic blocks is ignored, as in
+  \textbf{Single\_crystal}.
+\item Incoherently scattered neutrons are not attenuated by $\mu_\textrm{c}$,
+  and on the way out only by $\mu_\textrm{a}$: those that are scattered
+  incoherently again mostly stay in the background, and would be lost otherwise.
+\end{itemize}
+Where multiple scattering matters, use \textbf{MX\_crystal\_process} with the
+Union components (chapter~\ref{c:union}).
+
+\subsection{Finding the excited reflections}
+
+\begin{figure}[t]
+  \begin{center}
+    \includegraphics[width=0.75\textwidth]{figures/MX_crystal_rows}
+  \end{center}
+\caption{Search for excited reflections in a plane of the reciprocal lattice.
+  Each lattice row (vertical line) crosses the shell around the Ewald sphere at
+  most twice, and only the points inside the shell (filled) are evaluated. Rows
+  outside the sphere (dotted) are never visited. The shell is much thinner in
+  reality.}
+\label{fig:mx-rows}
+\end{figure}
+
+\subsubsection{Lattice rows}
+
+Let $\boldsymbol{a}^*$, $\boldsymbol{b}^*$ and $\boldsymbol{c}^*$ be the
+reciprocal axes, including the factor $2\pi$, named such that $\boldsymbol{c}^*$
+is the axis with the largest range of indices in the file. A \emph{lattice row}
+is the set of points with the same $h$ and $k$,
+\begin{equation}
+  \boldsymbol{\tau} = h\boldsymbol{a}^* + k\boldsymbol{b}^* + l\boldsymbol{c}^*,
+  \qquad l = -l_\textrm{max},\ldots,l_\textrm{max}.
+\end{equation}
+An excited reflection satisfies $|k_\textrm{i} - \rho| \le c\,\tau \le w$, with
+\begin{equation}
+  \label{eq:mx-shell}
+  w = c\, \min\bigl(\tau_\textrm{max},\; 2k_\textrm{i}(1+2c)\bigr),
+\end{equation}
+where $\tau_\textrm{max}$ is the longest $\boldsymbol{\tau}$ in the file. The
+point must therefore be in a thin shell of half width $w$ around the Ewald
+sphere, see figure~\ref{fig:mx-rows}. With
+$\boldsymbol{e} = \boldsymbol{k}_\textrm{i} - h\boldsymbol{a}^* -
+k\boldsymbol{b}^*$, the distance from the centre of the sphere to a point in the
+row is
+\begin{equation}
+  \rho^2 = |\boldsymbol{e} - l\boldsymbol{c}^*|^2
+         = d_\perp^2 + (l - l_0)^2 c^{*2}, \qquad
+  l_0 = \frac{\boldsymbol{e}\cdot\boldsymbol{c}^*}{c^{*2}}, \qquad
+  d_\perp^2 = e^2 - l_0^2 c^{*2},
+\end{equation}
+so the row is inside the shell where
+\begin{equation}
+  \label{eq:mx-l}
+  \frac{\sqrt{(k_\textrm{i}-w)^2 - d_\perp^2}}{c^*} \;\le\; |l - l_0| \;\le\;
+  \frac{\sqrt{(k_\textrm{i}+w)^2 - d_\perp^2}}{c^*} ,
+\end{equation}
+with the lower limit replaced by 0 if the row does not reach the inner sphere.
+These are at most two short intervals of $l$, and often contain no integer. Each
+integer $l$ in them is tested with its own limit $|d| \le c\,\tau$, and
+equation~(\ref{eq:mx-sigma-tau}) is evaluated. The values of
+$|F_{\boldsymbol{\tau}}|^2$ are kept in a three-dimensional table with the
+indices $(h,k,l)$, so no search is needed to look them up.
+
+\subsubsection{Rows in reach}
+
+Not all rows come near the sphere. Writing $\boldsymbol{\tau} =
+\boldsymbol{k}_\textrm{i} - \boldsymbol{\rho}$ and using $h =
+\boldsymbol{a}\cdot\boldsymbol{\tau}/2\pi$, the condition $\rho \le
+k_\textrm{i}+w$ gives
+\begin{equation}
+  \left| h - \frac{\boldsymbol{a}\cdot\boldsymbol{k}_\textrm{i}}{2\pi} \right|
+  \le \frac{a\,(k_\textrm{i}+w)}{2\pi} ,
+\end{equation}
+and the same for $k$ with $\boldsymbol{b}$. Only these rows are visited. For long
+wavelengths this is a small part of the list.
+
+The number of rows grows as $N^{2/3}$ with the number of reflections $N$, whereas a
+search through the list grows as $N$. For Rubredoxin with $2.2\cdot10^5$
+reflections this alone makes the search considerably faster, and the gain
+increases with the size of the unit cell.
+
+\subsection{Selecting one reflection}
+
+One of the excited reflections is selected with the probability
+\begin{equation}
+  \label{eq:mx-select}
+  f(\boldsymbol{\tau}) = \frac{r_{\boldsymbol{\tau}}}{R}, \qquad
+  R = \sum_{\boldsymbol{\tau}} r_{\boldsymbol{\tau}} ,
+\end{equation}
+without the factor $|F_{\boldsymbol{\tau}}|^2$, which goes into the weight
+instead. Weak and strong reflections then get equally good statistics, as in
+\textbf{Single\_crystal}.
+
+The reflections do not have to be stored for this. They are visited in turn while
+the partial sum $R_j = r_1 + \ldots + r_j$ is updated, and reflection $j$ replaces
+the one selected so far with the probability $r_j/R_j$. The probability that it is
+still selected after all $n$ reflections is
+\begin{equation}
+  \frac{r_j}{R_j}\prod_{i=j+1}^{n}\left(1-\frac{r_i}{R_i}\right)
+  = \frac{r_j}{R_j}\cdot\frac{R_j}{R_{j+1}}\cdots\frac{R_{n-1}}{R_n}
+  = \frac{r_j}{R_n} ,
+\end{equation}
+as required. This method, known as reservoir sampling, needs a fixed and small
+amount of memory for each neutron. There is thus no limit on the number of excited
+reflections, and the same code runs on CPU and GPU.
+
+\subsection{Testing a part of the rows}
+\label{s:MX_crystal_stride}
+
+\subsubsection{The stride}
+
+Evaluating hundreds of reflections to use only one of them is wasteful. With
+\textit{stride} $=n$, only every $n$'th row is tested, starting from a random one
+among the first $n$. Every row is then tested with the probability $1/n$. If
+$r_{\boldsymbol{\tau}}$ is multiplied by $n$ for the reflections found, the sum over
+them, $\hat R$, has the right mean value:
+\begin{equation}
+  \label{eq:mx-unbiased}
+  \Bigl\langle \sum_{\textrm{tested}} n\, r_{\boldsymbol{\tau}}
+     |F_{\boldsymbol{\tau}}|^2 \Bigr\rangle
+  = \sum_{\boldsymbol{\tau}} \frac{1}{n}\; n\, r_{\boldsymbol{\tau}}
+     |F_{\boldsymbol{\tau}}|^2
+  = \sum_{\boldsymbol{\tau}} \sigma_{\boldsymbol{\tau}} .
+\end{equation}
+Each reflection keeps its correct intensity, for any $n$. The price is a larger spread
+of the neutron weights. If $n$ is so high that often no excited reflection is found,
+these neutrons are lost (absorbed), and the statistics becomes poor.
+
+\subsubsection{Automatic stride}
+
+The best $n$ depends on the wavelength. The reciprocal lattice has the constant
+density $3N/4\pi\tau_\textrm{max}^3$ of reflections out to $\tau_\textrm{max}$, and the
+part of the Ewald sphere between $\tau$ and $\tau+d\tau$ has the area
+$2\pi\tau\,d\tau$. The expected number of excited reflections, averaged over crystal
+orientations, is therefore
+\begin{equation}
+  \label{eq:mx-expected}
+  N_\textrm{e} = \frac{3N}{4\pi\tau_\textrm{max}^3}
+     \int_0^{T} 2c\tau \; 2\pi\tau \, d\tau
+   = N c \left(\frac{T}{\tau_\textrm{max}}\right)^3, \qquad
+  T = \min(\tau_\textrm{max}, 2k_\textrm{i}) .
+\end{equation}
+With the default \textit{stride} $=0$, the stride is set for each neutron to
+$n = N_\textrm{e}/5$, so that about 5 excited reflections are found. It is made odd, to
+avoid being in step with systematic absences. If $N_\textrm{e}<50$, all rows are tested.
+
+\subsubsection{Attenuation with a stride}
+
+Equation~(\ref{eq:mx-unbiased}) holds for the scattered intensity, but not for the
+attenuation. The attenuation coefficient estimated from the few reflections found,
+$\hat\mu_\textrm{c}$, also has the right mean value, but it is noisy, it enters
+through an exponential, and it is correlated with the reflections found. Using it would give a
+wrong mean intensity, since for a random $\hat\mu_\textrm{c}$
+\begin{equation}
+  \Bigl\langle \hat\mu_\textrm{c}\, e^{-\hat\mu_\textrm{c} l} \Bigr\rangle \ne
+  \mu_\textrm{c}\, e^{-\mu_\textrm{c} l} .
+\end{equation}
+In tests the intensity was up to 10~\% wrong. Where $n>1$, $\mu_\textrm{c}$ is instead split
+in two parts, neither of which depends on the random choice of rows:
+\begin{equation}
+  \label{eq:mx-mu-att}
+  \mu_\textrm{c} \approx \sum_{\textrm{strong, excited}}
+     \frac{\sigma_{\boldsymbol{\tau}}}{V_0} + \bar\mu_\textrm{c}(k_\textrm{i}) .
+\end{equation}
+
+\paragraph{Strong reflections.} The 30 reflections that vary the attenuation most are
+taken out of the table and tested for every neutron, with no stride. To find them, consider one
+reflection in a crystal with random orientation. Since $\rho^2 = k_\textrm{i}^2 + \tau^2
+- 2k_\textrm{i}\tau\cos\theta$ and $\cos\theta$ is uniformly distributed, $\rho$ has the
+probability density $\rho/2k_\textrm{i}\tau \approx 1/2\tau$ close to the sphere. Then
+\begin{equation}
+  \label{eq:mx-variance}
+  \Bigl\langle \sigma_{\boldsymbol{\tau}}^2 \Bigr\rangle \propto
+  \frac{|F_{\boldsymbol{\tau}}|^4}{2\tau} \int \frac{1}{s^2}\, e^{-d^2/s^2}\, dd
+  = \frac{\sqrt{\pi}\,|F_{\boldsymbol{\tau}}|^4}{2\,\tau s}
+  \propto \frac{|F_{\boldsymbol{\tau}}|^4}{\tau^2} ,
+\end{equation}
+as $s$ is proportional to $\tau$. The reflections with the largest
+$|F_{\boldsymbol{\tau}}|^4/\tau^2$ are chosen.
+
+\paragraph{The other reflections} are weak and many, so their sum varies little and is
+replaced by its average over crystal orientations. With the same probability density,
+\begin{equation}
+  \left\langle \frac{1}{s}\, e^{-d^2/2s^2} \right\rangle
+  = \frac{1}{2\tau}\int \frac{1}{s}\, e^{-d^2/2s^2}\, dd
+  = \sqrt{\frac{\pi}{2}}\;\frac{1}{\tau} ,
+\end{equation}
+which does not depend on the mosaic. The average is
+\begin{equation}
+  \label{eq:mx-mean}
+  \bar\mu_\textrm{c}(k_\textrm{i}) =
+  \frac{(2\pi)^{5/2}}{V_0^2 k_\textrm{i}^2}\,\sqrt{\frac{\pi}{2}}
+  \sum_{\tau<2k_\textrm{i}} \frac{|F_{\boldsymbol{\tau}}|^2}{\tau}
+  = \frac{\lambda^2}{2V_0^2} \sum_{d_{hkl}>\lambda/2} |F_{hkl}|^2\, d_{hkl} ,
+\end{equation}
+with the lattice spacing $d_{hkl}=2\pi/\tau$. This is the well-known total Bragg cross
+section of a powder, including its Bragg edges. The sum is tabulated in
+\texttt{INITIALIZE} as a function of its upper limit, in 2000 steps.
+
+\subsection{Scattering}
+
+\subsubsection{Monte Carlo choices and weights}
+
+A neutron that hits the crystal passes the following steps. Here $L$ is the path length
+through the crystal.
+\begin{enumerate}
+\item With the probability $p_\textrm{t}$ (\textit{p\_transmit}) it is transmitted, with
+  the weight factor $e^{-(\mu_\textrm{a}+\mu_\textrm{i}+\mu_\textrm{c})L}/p_\textrm{t}$. The
+  excited reflections are found as below, but only to calculate $\mu_\textrm{c}$.
+\item Otherwise it is scattered: incoherently with the probability $p_\textrm{i}$
+  (\textit{p\_inc}), else coherently. Absorption is never simulated, but included in the
+  weight.
+\item If coherent, the excited reflections are found and one is selected. If there is
+  none, the neutron is absorbed.
+\item The depth $l$ of the scattering point is drawn from the exponential distribution
+  $\mu e^{-\mu l}/(1-e^{-\mu L})$ on $[0,L]$, where $\mu$ is
+  $\mu_\textrm{a}+\mu_\textrm{i}+\mu_\textrm{c}$ for coherent and
+  $\mu_\textrm{a}+\mu_\textrm{i}$ for incoherent scattering:
+  \begin{equation}
+    l = -\frac{1}{\mu}\ln\bigl(1-\xi\,(1-e^{-\mu L})\bigr), \qquad
+    \xi \textrm{ uniform in } [0,1].
+  \end{equation}
+\item The outgoing direction is drawn, and the neutron leaves the crystal after the
+  path $l'$.
+\end{enumerate}
+The weight factors, i.e.\ the ratio between the physical probability and that of the Monte
+Carlo choice, are
+\begin{align}
+  \label{eq:mx-weight-coh}
+  \pi(\textrm{coh}) &= \frac{1}{(1-p_\textrm{t})(1-p_\textrm{i})}\;
+     \frac{1-e^{-\mu L}}{\mu}\;
+     \frac{\hat R\, |F_{\boldsymbol{\tau}}|^2}{V_0}\;
+     e^{-(\mu_\textrm{a}+\mu_\textrm{i})l'} , \\
+  \label{eq:mx-weight-inc}
+  \pi(\textrm{inc}) &= \frac{1}{(1-p_\textrm{t})\,p_\textrm{i}}\;
+     \frac{1-e^{-\mu L}}{\mu}\;
+     \mu_\textrm{i}\;
+     e^{-\mu_\textrm{a}l'} .
+\end{align}
+The factor $\hat R\,|F_{\boldsymbol{\tau}}|^2/V_0$ is $\sigma_{\boldsymbol{\tau}}/V_0$
+divided by the selection probability~(\ref{eq:mx-select}), so
+equation~(\ref{eq:mx-weight-coh}) gives the intensity~(\ref{eq:mx-intensity}) on average.
+
+\subsubsection{The outgoing wave vector}
+
+For incoherent scattering, the direction is random and isotropic. For coherent scattering,
+$\boldsymbol{k}_\textrm{f}$ must be drawn from the part of the Gaussian that lies in the
+tangent plane. \textbf{MX\_crystal} first draws a point from the three-dimensional Gaussian,
+\begin{equation}
+  \boldsymbol{\delta} = \Sigma^{1/2}\boldsymbol{g}
+  = \sigma_t\,\boldsymbol{g} + (\sigma_r-\sigma_t)
+    (\boldsymbol{g}\cdot\hat{\boldsymbol{u}})\,\hat{\boldsymbol{u}} ,
+\end{equation}
+where $\boldsymbol{g}$ holds three random numbers from the normal distribution with
+standard deviation 1. It is then moved onto the plane
+$\hat{\boldsymbol{n}}\cdot\boldsymbol{\delta}' = d$ by
+\begin{equation}
+  \label{eq:mx-condition}
+  \boldsymbol{\delta}' = \boldsymbol{\delta} +
+  \frac{d - \hat{\boldsymbol{n}}\cdot\boldsymbol{\delta}}{s^2}\;
+  \Sigma\hat{\boldsymbol{n}} .
+\end{equation}
+For a Gaussian, this shift gives exactly the distribution of the points in the plane: the
+vector $\boldsymbol{\delta} - \Sigma\hat{\boldsymbol{n}}\,
+(\hat{\boldsymbol{n}}\cdot\boldsymbol{\delta})/s^2$ is uncorrelated with
+$\hat{\boldsymbol{n}}\cdot\boldsymbol{\delta}$, and hence independent of it, so that
+$\hat{\boldsymbol{n}}\cdot\boldsymbol{\delta}$ can be replaced by the given value $d$. The
+result has the same distribution as the two-dimensional sampling of
+\textbf{Single\_crystal}. Finally
+\begin{equation}
+  \boldsymbol{k}_\textrm{f} = k_\textrm{i}\;
+  \frac{\boldsymbol{\rho}+\boldsymbol{\delta}'}
+       {|\boldsymbol{\rho}+\boldsymbol{\delta}'|}
+\end{equation}
+corrects for the small error made by using the plane instead of the sphere.
+
+\subsection{How small can the unit cell be?}
+\label{s:mx-small}
+
+The algorithm formally has no lower limit. With few reflections the automatic stride is 1, so
+that all rows in reach are tested, and the diffracted intensity is that of
+\textbf{Single\_crystal} with \textit{order}~=~1. In a white beam of 0.8 to 6~{\AA}
+the two agreed within 0.4~\% for C$_{60}$, leucine and aspirin, and within 0.1~\%
+for YBa$_2$Cu$_3$O$_7$, Ge, Al and diamond.
+
+The real practical limit is that of single scattering: No multiple
+(coherent) scattering is included in the model. In a small cell the scattering is shared by few, strong
+reflections, and $\mu_\textrm{c}$ is high when one of them is excited. The beam is then
+scattered back into the incoming direction by the same reflection, and the diffracted
+intensity calculated here is too high. Table~\ref{t:mx-small} compares it with
+\textbf{Single\_crystal} including multiple scattering, at the strongest reflection found
+in steps of 0.02~{\AA} for one orientation of a cube. As a rule of thumb, the error is
+5~\% or less where less than 10~\% of the beam is diffracted
+($\mu_\textrm{c}L < 0.1$). It is smaller for the weaker reflections.
+
+\begin{table}[htb]
+\centering
+\begin{tabular}{lrrrr}
+\hline
+Crystal & Cell volume [{\AA}$^3$] & 0.2 mm & 1 mm & 5 mm \\
+\hline
+Al         &    66 &  2 \% &  8 \% & 22 \% \\
+YBa$_2$Cu$_3$O$_7$ & 174 & 3 \% & 13 \% & 33 \% \\
+Ge         &   181 &  5 \% & 23 \% & 50 \% \\
+Leucine    &   734 &  6 \% & 20 \% & 24 \% \\
+Aspirin    &   861 & 16 \% & 47 \% & 66 \% \\
+Rubredoxin & 53207 & $<$ 2 \% & $<$ 2 \% & 3 \% \\
+\hline
+\end{tabular}
+\caption{Excess of the diffracted intensity due to single scattering, at a strong
+reflection, for a cube of the given size with mosaic 10 arc minutes. The values for
+Rubredoxin have a statistical error of about 2~\%.}
+\label{t:mx-small}
+\end{table}
+
+For the same reason the transmitted beam is too weak: at 1~mm by 1~\% for Al, 15~\% for Ge
+and 73~\% for aspirin at the reflections of the table. It agrees with
+\textbf{Single\_crystal} \emph{without} multiple scattering.
+
+In the small unit-cell scenario there is on the other hand also less
+to gain. For Al, Ge and diamond both components take the same time per
+neutron, for leucine \textbf{MX\_crystal} was 5 times faster. In conclusion, use
+\textbf{Single\_crystal} for unit cells up to some hundred {\AA}$^3$, unless the crystal
+is so small that single scattering holds, and \textbf{MX\_crystal} for some thousand
+{\AA}$^3$ and more. In between, compare the two.
+
+\subsection{Reflections from a structure file}
+
+With \textit{dmin} set, the structure factors are calculated from the atoms in a PDB, mmCIF
+or CIF file with the gemmi library~\cite{gemmi}, for all reflections with
+$d_{hkl}\ge\textit{dmin}$:
+\begin{equation}
+  \label{eq:mx-F}
+  F_{\boldsymbol{\tau}} = \sum_j o_j\, b_j\,
+    e^{-B_j \tau^2/16\pi^2}\, e^{i\boldsymbol{\tau}\cdot\boldsymbol{r}_j} ,
+\end{equation}
+where the sum is over all atoms in the unit cell, including the symmetry equivalents, and
+$o_j$, $b_j$ and $B_j$ are the occupancy, coherent scattering length and displacement
+factor (written here for isotropic displacement). For PDB and mmCIF files the sum is done by a
+Fourier transform of the scattering length density on a grid. The absorption and incoherent
+cross sections of the unit cell are added up from the same atoms, with values from
+NCrystal~\cite{ncrystal}.
+
+Hydrogen dominates both the incoherent background and, through its negative scattering length,
+many structure factors. Most X-ray structures lack it, so it must be added to the file first.
+
+Protein crystals typically contain 30 to 70~\% water between the molecules. With \textit{d2o} set to
+the D$_2$O fraction $x$, this fraction of the hydrogen bound to N, O and S is replaced by
+deuterium, and the space between the molecules is filled with water of constant scattering length
+density,
+\begin{equation}
+  F_{\boldsymbol{\tau}} \rightarrow F_{\boldsymbol{\tau}} +
+    \rho_\textrm{s}\, e^{-B_\textrm{s}\tau^2/16\pi^2}\, M_{\boldsymbol{\tau}} ,
+  \qquad
+  \rho_\textrm{s} = \frac{b_\textrm{O} + 2(1-x)\,b_\textrm{H} + 2x\,b_\textrm{D}}
+    {29.9~\textrm{\AA}^3} ,
+\end{equation}
+where $M_{\boldsymbol{\tau}}$ is the Fourier transform of a mask that is 1 in the solvent and 0
+elsewhere, and $B_\textrm{s} = 46$~\AA$^2$ smooths its edge. The water also adds to the absorption
+and the background.
+
+\subsection{Implementation details}
+
+Everything that does not depend on the neutron is calculated in \texttt{INITIALIZE}, on the CPU:
+the reciprocal axes, the table of $|F_{\boldsymbol{\tau}}|^2$, the strong reflections and the sum
+in equation~(\ref{eq:mx-mean}). \texttt{TRACE} only reads these data, and allocates no memory. The
+external libraries are only used in \texttt{INITIALIZE}, and only if \textit{dmin} is set.
+
+Different from \textbf{Single\_crystal}, nothing is reused between neutrons. \texttt{SPLIT} before the
+component is still useful where the instrument before it is slow.
+
+\subsection{Validation}
+
+With \textit{stride} $=1$ and no incoherent scattering, the intensity of a leucine crystal agrees
+with \textbf{Single\_crystal} (\textit{order} $=1$) to $0.003 \pm 0.016$~\%. With
+incoherent scattering it is 0.16~\% higher, due to the simpler treatment of the background.
+
+With automatic stride, the average in equation~(\ref{eq:mx-mu-att}) is only right as a mean
+over wavelengths or orientations. For Rubredoxin crystals of 1 and 5~mm, the diffracted and
+transmitted intensities averaged over 1.5 to 5~{\AA} were within 1~\% of those with
+\textit{stride}~=~1. In single bands of 0.02~{\AA} they were up to 2~\% off at 1~mm. At 5~mm
+it was up to 4~\% for the diffracted and 8~\% for the transmitted beam.
+
+The instrument \texttt{Test\_MX\_crystal\_compare} compares the two components side by side. To check a
+new case, compare the automatic stride with \textit{stride} $=1$.
