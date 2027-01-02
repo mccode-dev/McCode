@@ -356,7 +356,7 @@ SHARE
     double* RV = L->RV;
     double* phiV = L->phiV;
     double x = (L->G) / (2 * k);
-    double XS, XSi, pl, plm;
+    double XS, XSi, pl = 0, plm;
     int l, m, i, id, n;
     FILE* filep;
 
@@ -1071,6 +1071,7 @@ SHARE
     }
     if (!sTable.rows) {
       fprintf (stderr, "Texture: Error: The number of rows in %s should be at least %d\n", SC_file, 1);
+      Table_Free (&sTable);
       return 0;
     } else {
       size = sTable.rows;
@@ -1498,7 +1499,7 @@ SHARE
       np += (2 * l + 1) * (2 * l + 1);
     }
 
-    rewind (filep);
+    fseek (filep, 0, SEEK_SET);
     str[0] = 0;
     while (strcmp (str, "#COEFFICIENTS:") != 0) {
       nread = fscanf (filep, "%s", str);
@@ -1656,14 +1657,14 @@ SHARE
     int l, m;
     if (lmax >= 0) {
       c->lmax = lmax;
-      c->cr = (double***)malloc ((lmax + 1) * sizeof (double));
-      c->ci = (double***)malloc ((lmax + 1) * sizeof (double));
+      c->cr = (double***)malloc ((lmax + 1) * sizeof (double**));
+      c->ci = (double***)malloc ((lmax + 1) * sizeof (double**));
       for (l = 0; l <= lmax; l++) {
-        (c->cr)[l] = (double**)malloc ((2 * l + 1) * sizeof (double));
-        (c->ci)[l] = (double**)malloc ((2 * l + 1) * sizeof (double));
+        (c->cr)[l] = (double**)malloc ((2 * l + 1) * sizeof (double*));
+        (c->ci)[l] = (double**)malloc ((2 * l + 1) * sizeof (double*));
         for (m = -l; m <= l; m++) {
-          (c->cr)[l][m + l] = (double*)malloc ((2 * l + 1) * sizeof (double));
-          (c->ci)[l][m + l] = (double*)malloc ((2 * l + 1) * sizeof (double));
+          (c->cr)[l][m + l] = (double*)calloc (2 * l + 1, sizeof (double));
+          (c->ci)[l][m + l] = (double*)calloc (2 * l + 1, sizeof (double));
         }
       }
     } else {
@@ -1815,7 +1816,7 @@ SHARE
   int
   initData (char* coef_fn, char* crystal_fn, struct hkl_info_struct_texture* info, int maxSaved) {
     int i, j, jj, nread;
-    int hm, km, lm; // miller indices
+    int hm = 0, km = 0, lm = 0; // miller indices
     char c;
     struct fourier_coef* fc;
     struct hkl_data_texture *L, *Li;
@@ -1889,13 +1890,13 @@ SHARE
     if (filep != NULL) {
       for (i = 0; i < info->num_hkl; i++) {
         Li = L + i;
+        Li->numV = 0;
         c = 0;
-        while (c != '#') {
-          nread = fscanf (filep, "%c", &c);
-        }
-        nread = fscanf (filep, "%d", &(Li->numV));
-        if (Li->numV <= 0) {
-          printf ("Vlarge.txt: bad file, non positive numV\n");
+        while (c != '#' && fscanf (filep, "%c", &c) == 1)
+          ;
+        nread = c == '#' ? fscanf (filep, "%d", &(Li->numV)) : 0;
+        if (nread != 1 || Li->numV <= 0) {
+          printf ("Vlarge.txt: bad file, missing or non positive numV\n");
           printf ("i: %d nread: %d\n", i, nread);
           printf ("c: %c Li->numV: %d\n", c, Li->numV);
           printf ("Exiting...\n");
@@ -1912,8 +1913,8 @@ SHARE
           exit (-1);
         }
         for (j = 0; j < Li->numV; j++) {
-          fscanf (filep, "%d %d %d %d %d %d %lf %lf", &lm, &hm, &km, &jj, (Li->lv) + j, (Li->mv) + j, (Li->RV) + j, (Li->phiV) + j);
-          if (hm != Li->h || km != Li->k || lm != Li->l) {
+          nread = fscanf (filep, "%d %d %d %d %d %d %lf %lf", &lm, &hm, &km, &jj, (Li->lv) + j, (Li->mv) + j, (Li->RV) + j, (Li->phiV) + j);
+          if (nread != 8 || hm != Li->h || km != Li->k || lm != Li->l) {
             printf ("Vlarge.txt: bad file\n");
             printf ("i: %d\n", i);
             printf ("h: %d  Li->h: %d\n", hm, Li->h);
