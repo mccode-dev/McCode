@@ -25,6 +25,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]  # first: reference
 
@@ -104,7 +105,7 @@ def plot(data, ref, output):
                 speedup = ref_time(xref, yref[:, i], n) / times[:, i]
                 if np.isnan(speedup).all():
                     continue
-                text = label if label == ref else "%s, %s, max. speedup %.3g" % (label, what, np.nanmax(speedup))
+                text = None if label == ref else "%s: max. %.3g" % (what, np.nanmax(speedup))
                 ax.plot(n, speedup, style, marker="o", color=color, lw=2, ms=6, label=text)
                 ax.plot(n[n > xref[-1]], speedup[n > xref[-1]], "o", color=color, mfc="white", ms=6)
                 if label == ref:
@@ -113,9 +114,14 @@ def plot(data, ref, output):
         ax.set_ylim(min(ax.get_ylim()[0], 0.1), max(ax.get_ylim()[1], 10))
         ax.grid(color="0.9")
         ax.set_axisbelow(True)
-        ax.legend(fontsize="small")
-    fig.supxlabel("Time relative to one CPU core: TRACE only (solid), wall-clock (dashed).\nOpen markers: CPU time extrapolated", fontsize="small")
-    fig.savefig(output, dpi=150)
+        if ax.get_legend_handles_labels()[0]:
+            ax.legend(fontsize="small")
+    handles = [Line2D([], [], color=color, lw=2, marker="o", label=label) for label, color in zip(labels, COLORS)]
+    handles += [Line2D([], [], color="0.4", lw=2, ls="-", label="TRACE time"),
+                Line2D([], [], color="0.4", lw=2, ls="--", label="Wall-clock time"),
+                Line2D([], [], color="0.4", lw=0, marker="o", mfc="white", label="1-core time extrapolated")]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1), ncol=cols)
+    fig.savefig(output, dpi=150, bbox_inches="tight")  # tight: include the legend above the panels
     print("Wrote " + output)
 
 
