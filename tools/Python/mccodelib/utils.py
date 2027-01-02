@@ -801,12 +801,9 @@ def _kill_process_tree(pid, timeout=3.0):
                     pass
         # then parent
         try:
-            parent.send_signal(sig)
+            parent.kill()
         except Exception:
-            try:
-                parent.kill()
-            except Exception:
-                pass
+            pass
         # wait up to timeout for processes to disappear
         gone, alive = psutil.wait_procs([parent] + children, timeout=timeout)
         return alive
@@ -822,10 +819,10 @@ def _kill_process_tree(pid, timeout=3.0):
                     pass
         else:
             try:
-                os.killpg(os.getpgid(pid), signal.SIGTERM)
+                os.killpg(os.getpgid(pid), signal.SIGKILL)
             except Exception:
                 try:
-                    os.kill(pid, signal.SIGTERM)
+                    os.kill(pid, signal.SIGKILL)
                 except Exception:
                     pass
         # no reliable wait for children without psutil
@@ -884,7 +881,7 @@ def run_subtool_noread(cmd, cwd=None, timeout=None, kill_timeout=3.0):
                 proc.wait(timeout=kill_timeout)
             except Exception:
                 # still alive -> force kill whole tree
-                _kill_process_tree(proc.pid, sig=signal.SIGKILL, timeout=kill_timeout)
+                _kill_process_tree(proc.pid, timeout=kill_timeout)
                 try:
                     proc.wait(timeout=kill_timeout)
                 except Exception:

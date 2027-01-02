@@ -164,6 +164,7 @@ class InstrExampleTest:
         self.displaytime = None
         self.didrun = None
         self.runtime = None
+        self.timedout = None
         self.errmsg = None
         self.failed = None
 
@@ -193,6 +194,7 @@ class InstrExampleTest:
             "displaytime"  : self.displaytime,
             "didrun"       : self.didrun,
             "runtime"      : self.runtime,
+            "timedout"     : self.timedout,
             "errmsg"       : self.errmsg,
             "failed"       : self.failed,
         }
@@ -225,6 +227,7 @@ class InstrExampleTest:
             self.displayed=obj['displayed']
             self.didrun=obj['didrun']
             self.runtime=obj['runtime']
+            self.timedout=obj.get('timedout')
             self.errmsg=obj['errmsg']
             self.failed=obj.get('failed')
             return True
@@ -674,6 +677,7 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             didwrite_scan = test.scan and os.path.exists(join(testdir, test.instrname, str(test.testnb), "mccode.dat"))
             test.didrun = retcode[0] == 0 and not retcode[1] and (didwrite or didwrite_nexus or didwrite_scan)
             test.runtime = t2 - t1
+            test.timedout = retcode[1]
         else:
             suffix=" (cached)"
             didwrite = os.path.exists(join(testdir, test.instrname, str(test.testnb), "mccode.sim"))
@@ -682,8 +686,9 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
 
         # log to terminal
         if not test.didrun:
-            formatstr = "%-" + "%ds: RUNTIME ERROR" % (maxnamelen+1)
-            logging.info(formatstr % test.get_display_name() + ", " + cmd)
+            formatstr = "%-" + "%ds: " % (maxnamelen+1)
+            status = "TIMEOUT after %d s (see --runmax)" % test.runtime if test.timedout else "RUNTIME ERROR"
+            logging.info(formatstr % test.get_display_name() + status + ", " + cmd)
             num_runfail = num_runfail + 1
             test.failed = True
             anyfailed = True
