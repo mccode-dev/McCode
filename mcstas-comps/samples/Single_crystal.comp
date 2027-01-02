@@ -44,9 +44,9 @@
 * <b>Reflection selection: list on CPU, reservoir draw on GPU</b>
 * On CPU, the reflections reachable by a particle are kept in a list. With SPLIT, a
 * particle identical to the preceding one (within deltak) then skips the reciprocal
-* space search and only makes a Monte Carlo choice in that list. The list holds
-* MCSX_REFL_SLIST_SIZE reflections (default 128); the rest are ignored, with a
-* warning at the end of the simulation.
+* space search and only makes a Monte Carlo choice in that list. The number
+* of reflections is not limited, but for protein crystals each new search is slow, so
+* use SPLIT.
 * GPU builds keep no list: the search draws one reflection among those reachable,
 * with probability proportional to their intensity (a weighted reservoir draw), so
 * each SPLIT iteration searches again. Compile with -DMCSX_REFL_RESERVOIR to use
@@ -220,8 +220,8 @@
 * barns: [1]                                              Flag to indicate if |F|^2 from 'reflections' is in barns or fm^2. barns=1 for laz and isotropic constant elastic scattering (reflections=NULL), barns=0 for lau type files
 * RX: [m]                                                 Radius of horizontal along X lattice curvature. flat for 0
 * RY: [m]                                                 Radius of vertical along Y lattice curvature. flat for 0
-* powder: [1]                                             Flag to indicate powder mode, for simulation of Debye-Scherrer cones via random crystallite orientation. A powder texture can be approximated with 0<powder<1
-* PG: [1]                                                 Flag to indicate "Pyrolytic Graphite" mode, only meaningful with choice of Graphite.lau, models PG crystal. A powder texture can be approximated with 0<PG<1 with main axis on 'c'
+* powder: [1]                                             Flag to indicate powder mode, for simulation of Debye-Scherrer cones via random crystallite orientation. A powder texture can be approximated with powder within 0-1
+* PG: [1]                                                 Flag to indicate "Pyrolytic Graphite" mode, only meaningful with choice of Graphite.lau, models PG crystal. A powder texture can be approximated with PG within 0-1, with main axis on 'c'
 *
 * CALCULATED PARAMETERS:
 *
@@ -335,14 +335,6 @@ SHARE
   #elif !defined(MCSX_REFL_SLIST)
   #define MCSX_REFL_SLIST
   #endif
-  #ifdef MCSX_REFL_SLIST
-  #ifndef MCSX_REFL_SLIST_SIZE
-  #define MCSX_REFL_SLIST_SIZE 128
-  #endif
-  #define MCSX_TAU_LIST_LEN MCSX_REFL_SLIST_SIZE
-  #else
-  #define MCSX_TAU_LIST_LEN 1
-  #endif
 
   #ifndef Mosaic_AB_Undefined
   #define Mosaic_AB_Undefined {0,0, 0,0,0, 0,0,0}
@@ -402,8 +394,8 @@ SHARE
     int tau_count;              /* Number of reflections within cutoff */
     double coh_refl, coh_xsect; /* cross section computed with last tau_list */
     double kix, kiy, kiz;       /* last incoming neutron ki */
-    int nb_reuses, nb_refl, nb_refl_count;
-    int max_tau_count;
+    int nb_reuses, nb_refl_count;
+    long long nb_refl;
     #endif
   };
   #pragma acc routine
@@ -1158,7 +1150,7 @@ SHARE
     search the HKL reflections which are on the Ewald sphere, and keep one of them,
     chosen with probability refl_j / sum(refl) by a weighted reservoir draw. No list
     is stored, so any number of reflections can be reachable.
-    With MCSX_REFL_SLIST, T is instead a list that receives all of them, up to its size.
+    With MCSX_REFL_SLIST, T is instead a list that receives all of them.
     input:
       L,count,V0: constants for all calls
       kix,kiy,kiz: may be different for each call
@@ -1278,12 +1270,6 @@ SHARE
         #endif
         j++;
       }
-      #ifdef MCSX_REFL_SLIST
-      /*protect against tau shortlist buffer overrrun*/
-      if (j == MCSX_REFL_SLIST_SIZE) {
-        break;
-      }
-      #endif
     } /* end for */
     return (j); // this is 'tau_count', i.e. number of reachable reflections
   } /* end hkl_search_select */
@@ -1372,7 +1358,7 @@ DECLARE
   struct hkl_info_struct hkl_info;
   mccode_mesh_struct mesh;
   struct hkl_data* hkl_list;
-  struct tau_data tau_list[MCSX_TAU_LIST_LEN];
+  struct tau_data* tau_list; /* Reflections close to Ewald sphere, with MCSX_REFL_SLIST */
 %}
 
 INITIALIZE
@@ -1412,7 +1398,6 @@ INITIALIZE
   hkl_info.kix = hkl_info.kiy = hkl_info.kiz = 0;
   hkl_info.nb_reuses = hkl_info.nb_refl = hkl_info.nb_refl_count = 0;
   hkl_info.tau_count = 0;
-  hkl_info.max_tau_count = 0;
   #endif
   hkl_info.flag_barns = barns;
 
@@ -1423,6 +1408,14 @@ INITIALIZE
     printf ("Single_crystal: %s: Error: Aborting.\n", NAME_CURRENT_COMP);
     exit (-1);
   }
+  #ifdef MCSX_REFL_SLIST
+  /* room for all reflections, so the list of excited ones can not overflow */
+  tau_list = malloc (hkl_info.count * sizeof (*tau_list));
+  if (hkl_info.count && !tau_list) {
+    fprintf (stderr, "Single_crystal: %s: Error: can not allocate the list of excited reflections.\n", NAME_CURRENT_COMP);
+    exit (-1);
+  }
+  #endif
 
   if (hkl_info.sigma_a < 0)
     hkl_info.sigma_a = 0;
@@ -1719,9 +1712,6 @@ TRACE
           tau_count = hkl_search_select (L, tau_list, hkl_info.count, hkl_info.V0, kix, kiy, kiz, tau_max, &coh_refl, &coh_xsect, _particle);
 
           /* store ki so that we can check for further SPLIT iterations */
-          if (tau_count > hkl_info.max_tau_count) {
-            hkl_info.max_tau_count = tau_count;
-          }
           if (event_counter == 0) { /* only for incoming neutron */
             hkl_info.kix = kix;
             hkl_info.kiy = kiy;
@@ -1943,6 +1933,9 @@ TRACE
 
 FINALLY
 %{
+  #ifdef MCSX_REFL_SLIST
+  free (tau_list);
+  #endif
   #ifdef USE_MPI
   if (mpi_node_rank == mpi_node_root) {
     #endif
@@ -1953,11 +1946,6 @@ FINALLY
     #ifdef MCSX_REFL_SLIST
     /* in case this instance is used in a SPLIT, we can recommend the
        optimal iteration value */
-    if (hkl_info.max_tau_count >= MCSX_REFL_SLIST_SIZE) {
-      fprintf (stderr, "Warning (%s): The reflection short list buffer was exhausted at least once. Please consider redefining MCSX_REFL_SLIST_SIZE > %d\n",
-               NAME_CURRENT_COMP, MCSX_REFL_SLIST_SIZE);
-    }
-
     if (hkl_info.nb_refl_count) {
       double split_iterations = (double)hkl_info.nb_reuses / hkl_info.nb_refl_count + 1;
       double split_optimal = (double)hkl_info.nb_refl / hkl_info.nb_refl_count;
