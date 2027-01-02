@@ -1,0 +1,59 @@
+/*******************************************************************************
+* Instrument: Test_Logger_nD_mirror
+*
+* %I
+* Written by: Peter Willendrup (with AI assistance)
+* Date: December 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests
+*
+* Test of Logger_nD momentum transfer on a mirror
+*
+* %D
+* A narrow beam hits a flat mirror at grazing angle theta and ends on a
+* beamstop. Logger_nD records, at the mirror:
+* 'qlog': the momentum transfer (direction="change", option k), a peak at
+*   q = 2 k sin(theta) = 0.212 1/AA for 12 keV and 1 deg.
+* 'elog': the energy before the reflection (direction="before"), at E0.
+*
+* %Test: Detector: ref_I=198.944
+* %Test: Detector: qlog_I=198.944
+* %Test: Detector: elog_I=198.944
+*
+* %P
+* E0:    [keV] Energy
+* theta: [deg] Grazing angle of the mirror
+*
+* %L
+* <a href="../../monitors/Logger_nD.html">Logger_nD</a>
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_Logger_nD_mirror(E0=12, theta=1)
+
+TRACE
+
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT source = Source_flat(xwidth=0.0005, yheight=0.0005, dist=1, focus_xw=0.0005, focus_yh=0.0005,
+  E0=E0, dE=0, flux=1e10)
+AT (0, 0, 0) RELATIVE origin
+
+COMPONENT ref = Monitor_nD(options="x y", xwidth=0.01, yheight=0.01, restore_xray=1)
+AT (0, 0, 0.9) RELATIVE origin
+
+COMPONENT mirror = Mirror(zdepth=0.2, xwidth=0.05)
+AT (0, 0, 1) RELATIVE origin
+ROTATED (-theta, 0, 0) RELATIVE origin
+
+COMPONENT stop = Beamstop(xwidth=1, yheight=1)
+AT (0, 0, 2) RELATIVE origin
+
+COMPONENT qlog = Logger_nD(first="mirror", last="mirror", options="k bins=100 limits=[0 0.4]", direction="change")
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT elog = Logger_nD(first="mirror", last="mirror", options="energy bins=100 limits=[10 14]", direction="before")
+AT (0, 0, 0) ABSOLUTE
+
+END

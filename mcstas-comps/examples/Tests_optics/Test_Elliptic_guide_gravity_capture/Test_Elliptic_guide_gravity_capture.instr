@@ -1,0 +1,78 @@
+/*******************************************************************************
+* Instrument: Test_Elliptic_guide_gravity_capture
+*
+* %I
+* Written by: Peter Willendrup (with AI assistance)
+* Date: December 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_optics
+*
+* Test of Elliptic_guide_gravity_capture against Logger_nD_capture
+*
+* %D
+* Two 10 m elliptic guides in a row, both Elliptic_guide_gravity_capture:
+* 'g' with one m for all walls, 'g2' with two 5 m segments of m=1.5 and m=3.
+* They histogram the weight captured in the Ni and Ti layers of their own
+* coating along z from the source (g_Ni, g_Ti, g2_Ni, g2_Ti).
+*
+* The loggers 'ni' and 'ti' (Logger_nD_capture, mvalue=m) log guide 'g':
+* g_Ni_I = ni_I and g_Ti_I = ti_I. For 'g2' only the component knows the
+* m of each segment.
+*
+* The instrument has no plain Elliptic_guide_gravity, which also tests that
+* the component builds on its own.
+*
+* %Test: Detector: g_Ni_I=0.000702736
+* %Test: Detector: ni_I=0.000702736
+* %Test: Detector: g_Ti_I=0.000226027
+* %Test: Detector: g2_Ti_I=7.10056e-05
+*
+* %P
+* m: [1] m-value of the coating of guide g
+*
+* %L
+* <a href="Elliptic_guide_gravity_capture.html">Elliptic_guide_gravity_capture</a>
+* <a href="Logger_nD_capture.html">Logger_nD_capture</a>
+*
+* %E
+*******************************************************************************/
+DEFINE INSTRUMENT Test_Elliptic_guide_gravity_capture(m = 2)
+
+DECLARE
+%{
+  double mseg[2];
+  double lseg[2];
+%}
+
+INITIALIZE
+%{
+  mseg[0] = 1.5;
+  mseg[1] = 3;
+  lseg[0] = 5;
+  lseg[1] = 5;
+%}
+
+TRACE
+
+COMPONENT Origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT src = Source_simple(radius = 0.02, dist = 2, focus_xw = 0.06, focus_yh = 0.09, lambda0 = 4, dlambda = 3)
+AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT g = Elliptic_guide_gravity_capture(l = 10, xwidth = 0.06, yheight = 0.09, linxw = 5, loutxw = 5, linyh = 5, loutyh = 5, m = m,
+    frame = "Origin", options = "z bins=100 limits=[0 25]")
+AT (0, 0, 2) RELATIVE Origin
+
+COMPONENT g2 = Elliptic_guide_gravity_capture(l = 10, xwidth = 0.06, yheight = 0.09, linxw = 5, loutxw = 5, linyh = 5, loutyh = 5,
+    mvaluesleft = mseg, mvaluesright = mseg, mvaluestop = mseg, mvaluesbottom = mseg, seglength = lseg, nSegments = 2,
+    frame = "Origin", options = "z bins=100 limits=[0 25]")
+AT (0, 0, 12.01) RELATIVE Origin
+
+COMPONENT ni = Logger_nD_capture(first = "g", last = "g", capture = "Ni", mvalue = m, options = "z bins=100 limits=[0 25]")
+AT (0, 0, 0) RELATIVE Origin
+
+COMPONENT ti = Logger_nD_capture(first = "g", last = "g", capture = "Ti", mvalue = m, options = "z bins=100 limits=[0 25]")
+AT (0, 0, 0) RELATIVE Origin
+
+END

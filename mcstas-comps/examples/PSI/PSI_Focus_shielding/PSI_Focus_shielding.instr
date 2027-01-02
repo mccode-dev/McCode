@@ -8,18 +8,23 @@
 * %INSTRUMENT_SITE: PSI
 *
 * Special version of the FOCUS Spectrometer at PSI (Paul Scherrer Institute,Switzerland), adapted
-* for illustration of the use of the "shielding-logger" components
+* to illustrate gamma-production estimates with Logger_nD_capture
 *
 * %Description
 * This instrument is a model of the FOCUS Spectrometer at PSI, Villigen, CH, modified to illustrate
-* the use of the "shielding-logger" components, as described in the publications <a href="https://doi.org/10.3233/JNR-190123">https://doi.org/10.3233/JNR-190123</a>, 
+* the estimate of gamma production in the guide coatings, as described in the publications <a href="https://doi.org/10.3233/JNR-190123">https://doi.org/10.3233/JNR-190123</a>, 
 * <a href="https://doi.org/10.3233/JNR-180088">https://doi.org/10.3233/JNR-180088</a> and <a href="https://doi.org/10.1016/j.nima.2018.12.069">https://doi.org/10.1016/j.nima.2018.12.069</a>.
 *
 * An important note from the author:
-* Please note that the included Shielding- and Dose- calculators will only give sensible for guides with 
+* Please note that the capture estimates are only sensible for guides with 
 * borosilicate glass substrate. If the substrate is, e.g. copper, the dose rates from neutrons transmitted 
 * through the coating and captured in the substrate will overshoot the coating contribution significantly, 
 * so that shielding has to be enforced by few tens of centimeters of concrete. 
+*
+* The loggers NiCapture, TiCapture and TotalCapture give the neutron weight captured in the
+* Ni and Ti layers of the m=2 coating, and all weight lost, along the curved guide, bunker and
+* guide 3, as a function of the distance z from the moderator. The McStas 2 version also fed
+* these to Shielding_calculator and Dose_calculator, which are not part of McStas.
 *
 * %Test: lambda=4.4 Detector: PSD_Fermi1_I=1.08177e+07
 *
@@ -37,9 +42,6 @@ DEFINE INSTRUMENT PSI_Focus_shielding(lambda=4.4, dL=4.0, chopp_ratio=1, DET=-69
 
 DECLARE
 %{
-  double lambda;
-  double chopp_ratio;
-  double DET;
   double PHM, TTM;
   double RV_2, RH_2;
   double FO_PHA;
@@ -61,12 +63,8 @@ DECLARE
   /* distance  monochromator - sample */
   double dms = 1.4997;
   /* setting range of sources */
-  double dL; // 0.7;
   double LMIN, LMAX;
   double EMIN, EMAX;
-  /********************/
-  // #define MaxRate 3.0   //dose rate requirement at the outer surface of the shielding
-  #define M1THICKNESS 1500.0
 %}
 
 INITIALIZE
@@ -110,30 +108,16 @@ COMPONENT EndOfModerator = Arm()
 AT (0,0,0) RELATIVE a1  ROTATED (0,0,0) RELATIVE a1
 
 /* guide segment 1, m=2, 4.66 m */
-COMPONENT guide1 = Guide_shieldinglogger(w1=0.05, h1=0.12, w2=0.05, h2=0.12,
+COMPONENT guide1 = Guide(w1=0.05, h1=0.12, w2=0.05, h2=0.12,
                          l=4.66, R0=0.995, Qc=0.0217, alpha = 5.76,
                          m = 2.0, W = 0.0033)
     AT (0,0,1.5) RELATIVE a1 ROTATED (0,0,0) RELATIVE a1
 
 
-/*******  Start of scatter logger. Logging scatterings and absorption in the guide system. *********/
-COMPONENT log_P_start=Shielding_logger()
-AT (0,0,0) RELATIVE PREVIOUS
-EXTEND
-%{
-  #ifdef scatter_logger_stop
-  #undef scatter_logger_stop
-  #endif
-  #define scatter_logger_stop log_P_start
-%}
-
-
 /* guide segment 2, curved, m=2, 24.5 m */
-COMPONENT guide2 = Guide_curved_shieldinglogger(
-    w = 0.05, h = 0.12, r = 1445, R0a = 0.995, Qca = 0.0217,
-    alphaa = 5.76, ma = 2, Wa = 0.0033, R0i = 0.995, Qci = 0.0217,
-    alphai = 5.76, mi = 2, Wi = 0.0033, R0s = 0.995, Qcs = 0.0217,
-    alphas = 5.76, ms = 2, Ws = 0.0033, l = 24.5)
+COMPONENT guide2 = Guide_curved(
+    w1 = 0.05, h1 = 0.12, l = 24.5, R0 = 0.995, Qc = 0.0217,
+    alpha = 5.76, m = 2, W = 0.0033, curvature = 1445)
    AT (0,0,6.16) RELATIVE a1 ROTATED (0,0,0) RELATIVE a1
 
 COMPONENT a11 = Arm()
@@ -141,159 +125,34 @@ COMPONENT a11 = Arm()
 
 
 /* bunker wall, m=2, 3.0 m */
- COMPONENT bunker = Guide_shieldinglogger(w1=0.05, h1=.12, w2=0.05, h2=.12,
+ COMPONENT bunker = Guide(w1=0.05, h1=.12, w2=0.05, h2=.12,
         l=3.0, R0=0.99, Qc=0.0217, alpha = 5.76, m = 2.0, W = 0.0033)
    // AT (0,0,30.66) RELATIVE a1 ROTATED (0,0,0) RELATIVE a1
 AT (0,0,0.0) RELATIVE a11 ROTATED (0,0,0) RELATIVE a11
 
 /* guide segment 3, m=2, 32.95 m */
- COMPONENT guide3 = Guide_shieldinglogger(w1=0.05, h1=.12, w2=0.05, h2=.12,
+ COMPONENT guide3 = Guide(w1=0.05, h1=.12, w2=0.05, h2=.12,
         l=32.95, R0=0.99,Qc=0.0217, alpha = 5.76, m = 2.0, W = 0.0033)
 //    AT (0,0,33.66) RELATIVE a1 ROTATED (0,0,0) RELATIVE a1
     AT (0,0,3.00) RELATIVE a11 ROTATED (0,0,0) RELATIVE a11
 
 
-
 COMPONENT EndOfGuide= Arm()
 AT(0, 0, 35.9505) RELATIVE a11 ROTATED (0,0,0) RELATIVE a11
 
-/*Stop of scatter logger. Record scatterings in what is between start and stop, that is, parabolic feeder. */
-COMPONENT log_P_stop=Shielding_logger_stop(logger=log_P_start)
-AT (0,0,0) RELATIVE PREVIOUS
 
+/* Capture in the coating of guide2..guide3 (all m=2), along z from the moderator */
+COMPONENT NiCapture = Logger_nD_capture(first = "guide2", last = "guide3", capture = "Ni", mvalue = 2,
+    options = "z bins=800 limits=[0 70]")
+AT (0, 0, 0) RELATIVE EndOfModerator
 
+COMPONENT TiCapture = Logger_nD_capture(first = "guide2", last = "guide3", capture = "Ti", mvalue = 2,
+    options = "z bins=800 limits=[0 70]")
+AT (0, 0, 0) RELATIVE EndOfModerator
 
-
-
-/**IIIIIIIIIIIIIIIIIII ITERATOR SECTION. PROCESSING STORED EVENTS  IIIIIIIIIIIIIIII***/
-/* Insert this into McStas instrument file to do the costs evaluation */
-COMPONENT arm_iter_P1_start=Arm()
-AT(0,0,0) RELATIVE EndOfModerator
-
-COMPONENT iter_P1_start = Shielding_log_iterator_Ni_new()
-AT (0,0,0) RELATIVE EndOfModerator //ABSOLUTE
-EXTEND
-%{
-  #ifdef scatter_iterator_stop
-  #undef scatter_iterator_stop
-  #endif
-  #define scatter_iterator_stop iter_P1_start
-%}
-JUMP arm_iter_P1_stop WHEN(optics_not_hit)
-
-/*Monitoring the tracks stored by the scatter logger*/
-/*Putting dummy arm to register all neutrons to ensure that monitors_nD with shape "previous" will process them */
-COMPONENT arm_iter_P1_dummy=Arm ()
-AT (0,0,0) RELATIVE PREVIOUS
-
-COMPONENT mndP01=Monitor_nD (
-restore_neutron=1,   zmin=0.0,
-zmax=70.0,
-bins=800, options="previous no slit  z ", filename="NiCapture.dat")
-AT(0,0,0) RELATIVE EndOfModerator //RELATIVE source
-
-COMPONENT arm_iter_P1_stop=Arm()
-AT (0,0,0) RELATIVE PREVIOUS
-
-COMPONENT iter_P1_stop  = Shielding_log_iterator_stop(iterator=iter_P1_start)
-AT(0,0,0)  RELATIVE EndOfModerator
-
-/*Moving again to the reference point of iterator start 
-when there are still some tracks stored to perform iterations with,
-checked by the function MC_GETPAR */
-COMPONENT a11i = Arm()
-AT (0,0,0) RELATIVE EndOfGuide 
-JUMP arm_iter_P1_start  WHEN(MC_GETPAR(iter_P1_stop,loop))
-
-/*IIIIIIIIIIIIIIIIIIII  END OF PROCESSING. END OF ITERATOR  SECTION IIIIIIIIIIIIIIIIIIIIIIIIIIIII*/
-
-
-
-
-/**IIIIIIIIIIIIIIIIIII ITERATOR SECTION2. PROCESSING STORED EVENTS  IIIIIIIIIIIIIIII***/
-/* Insert this into McStas instrument file to do the costs evaluation */
-COMPONENT arm_iter_P2_start=Arm()
-AT(0,0,0) RELATIVE EndOfModerator
-
-COMPONENT iter_P2_start = Shielding_log_iterator_Ti_new()
-AT (0,0,0) RELATIVE EndOfModerator //ABSOLUTE
-EXTEND
-%{
-  #ifdef scatter_iterator_stop
-  #undef scatter_iterator_stop
-  #endif
-  #define scatter_iterator_stop iter_P2_start
-%}
-JUMP arm_iter_P2_stop WHEN(optics_not_hit)
-
-/*Monitoring the tracks stored by the scatter logger*/
-/*Putting dummy arm to register all neutrons to ensure that monitors_nD with shape "previous" will process them */
-COMPONENT arm_iter_P2_dummy=Arm ()
-AT (0,0,0) RELATIVE PREVIOUS
-
-COMPONENT mndP02=Monitor_nD (
-restore_neutron=1,   zmin=0.0,
-zmax=70.0,
-bins=800, options="previous no slit  z ", filename="TiCapture.dat")
-AT(0,0,0) RELATIVE EndOfModerator //RELATIVE source
-
-COMPONENT arm_iter_P2_stop=Arm()
-AT (0,0,0) RELATIVE PREVIOUS
-
-COMPONENT iter_P2_stop  = Shielding_log_iterator_stop(iterator=iter_P2_start)
-AT(0,0,0)  RELATIVE EndOfModerator
-
-/*Moving again to the reference point of iterator start 
-when there are still some tracks stored to perform iterations with,
-checked by the function MC_GETPAR */
-COMPONENT a12i = Arm()
-AT (0,0,0) RELATIVE EndOfGuide 
-JUMP arm_iter_P2_start  WHEN(MC_GETPAR(iter_P2_stop,loop))
-
-/*IIIIIIIIIIIIIIIIIIII  END OF PROCESSING. END OF ITERATOR2  SECTION IIIIIIIIIIIIIIIIIIIIIIIIIIIII*/
-
-
-/**IIIIIIIIIIIIIIIIIII ITERATOR SECTION3. PROCESSING STORED EVENTS  IIIIIIIIIIIIIIII***/
-/* Insert this into McStas instrument file to do the costs evaluation */
-COMPONENT arm_iter_P3_start=Arm()
-AT(0,0,0) RELATIVE EndOfModerator
-
-COMPONENT iter_P3_start = Shielding_log_iterator_total()
-AT (0,0,0) RELATIVE EndOfModerator //ABSOLUTE
-EXTEND
-%{
-  #ifdef scatter_iterator_stop
-  #undef scatter_iterator_stop
-  #endif
-  #define scatter_iterator_stop iter_P3_start
-%}
-JUMP arm_iter_P3_stop WHEN(optics_not_hit)
-
-/*Monitoring the tracks stored by the scatter logger*/
-/*Putting dummy arm to register all neutrons to ensure that monitors_nD with shape "previous" will process them */
-COMPONENT arm_iter_P3_dummy=Arm ()
-AT (0,0,0) RELATIVE PREVIOUS
-
-COMPONENT mndP03=Monitor_nD (
-restore_neutron=1,   zmin=0.0,
-zmax=70.0,
-bins=800, options="previous no slit  z ", filename="TotalCapture.dat")
-AT(0,0,0) RELATIVE EndOfModerator //RELATIVE source
-
-COMPONENT arm_iter_P3_stop=Arm()
-AT (0,0,0) RELATIVE PREVIOUS
-
-COMPONENT iter_P3_stop  = Shielding_log_iterator_stop(iterator=iter_P3_start, last=1)
-AT(0,0,0)  RELATIVE EndOfModerator
-
-/*Moving again to the reference point of iterator start 
-when there are still some tracks stored to perform iterations with,
-checked by the function MC_GETPAR */
-COMPONENT a13i = Arm()
-AT (0,0,0) RELATIVE EndOfGuide 
-JUMP arm_iter_P3_start  WHEN(MC_GETPAR(iter_P3_stop,loop))
-
-/*IIIIIIIIIIIIIIIIIIII  END OF PROCESSING. END OF ITERATOR3  SECTION IIIIIIIIIIIIIIIIIIIIIIIIIIIII*/
+COMPONENT TotalCapture = Logger_nD(first = "guide2", last = "guide3", absorb = 1,
+    options = "z bins=800 limits=[0 70]")
+AT (0, 0, 0) RELATIVE EndOfModerator
 
 /* guide exit at 66.61 m - measured flux 2.53 10e8 cm-2 s-1 mA-1 */
 
@@ -319,7 +178,7 @@ COMPONENT PSDGuideExit = PSD_monitor(
 
 /* Shutter position - distance neutron guide to FOCUS trumpet 0.06 m */
 
-COMPONENT FOCUSguide = Guide_channeled_shieldinglogger(
+COMPONENT FOCUSguide = Guide_channeled(
      w1 = 0.05, h1 = 0.12,
      w2 = 0.05, h2 = 0.095,
      l = 2.95, R0 = 0.995, Qcx = 0.0217, Qcy = 0.0217,
@@ -535,25 +394,4 @@ COMPONENT EMON_DET = E_monitor(
 	Emin = EMIN, Emax = EMAX, nE = 80, filename = "emon_det.dat")
   AT(0, 0, 2.501) RELATIVE a3 ROTATED (0,DET,0) RELATIVE a3
 
-/*Calculating shielding requirements to assure 5 microSivert/hour at the outer shielding surface*/
-/*Inner space in the shieling is 30 cm wide, gamma radiation and lost neutron information is taken from the files of the corresponding Monitor_nD output.*/
-/*Number of bins in the monitors should match each other*/
-COMPONENT SCalc=Shielding_calculator(MaxRate=5.0,Innerspace=0.3, NiCaptureFile="NiCapture.dat",TiCaptureFile="TiCapture.dat",TotalCaptureFile="TotalCapture.dat", OutputFile="Shielding.dat")
-AT (0,0,0) RELATIVE PREVIOUS
-
-/*Calculating dose rates at the surface of lateral shielding along the guide. 12 cm steel and 50 cm concrete.*/
-/*Inner space in the shielding is assumed 30 cm wide, the guide is in the middle of the shielding housing.*/
-COMPONENT DoseFe=Dose_calculator(Innerspace=0.3, Thickness=0.12, Material="Fe", NiCaptureFile="NiCapture.dat",TiCaptureFile="TiCapture.dat",TotalCaptureFile="TotalCapture.dat", OutputFile="DoseFe.dat")
-AT (0,0,0) RELATIVE PREVIOUS
-
-COMPONENT DoseConc=Dose_calculator(Innerspace=0.3, Thickness=0.5, Material="Concrete", NiCaptureFile="NiCapture.dat",TiCaptureFile="TiCapture.dat",TotalCaptureFile="TotalCapture.dat", OutputFile="DoseConc.dat")
-AT (0,0,0) RELATIVE PREVIOUS
-
-
-SAVE
-%{
-%}
-FINALLY
-%{
-%}
 END
