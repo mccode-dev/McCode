@@ -186,7 +186,7 @@ int mcmagnet_get_field(_class_particle *_particle, double x, double y, double z,
 void mcmagnet_push(_class_particle *_particle, int id){
   uintptr_t s=(uintptr_t)_particle->mcMagnet;
   if (id<1 || id>MCMAGNET_MAXFIELDS || s>>(8*(MCMAGNET_STACKSIZE-1))){
-    #ifndef OPENACC
+    #ifndef MCGPU
     fprintf(stderr,"pol-lib: unregistered field id %d, or more than %d nested fields\n",id,MCMAGNET_STACKSIZE);
     exit(-1);
     #else
