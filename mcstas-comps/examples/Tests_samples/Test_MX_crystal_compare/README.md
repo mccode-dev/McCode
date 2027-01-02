@@ -24,11 +24,7 @@ approximates, so peaks and background agree. With extra_order=0 the peaks of
 Single_crystal are too high, as they are not attenuated by incoherent scattering on
 the way out. More than 2 makes no visible difference for leucine.
 
-Single_crystal keeps at most MCSX_REFL_SLIST_SIZE (128) reflections per neutron,
-which is enough for the default leucine.lau, but not for protein crystals. For
-these, compile with a larger limit, e.g.
-MCSTAS_CFLAGS_OVERRIDE="-O2 -DMCSX_REFL_SLIST_SIZE=20000" mcrun -c ...
-On GPU the list is per thread, so there the limit can not be raised this much.
+For protein crystals Single_crystal is slow, so use a high value of SPLITS there.
 ```
 
 ## Examples
