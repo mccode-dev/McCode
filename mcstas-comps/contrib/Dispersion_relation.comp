@@ -125,131 +125,7 @@ OUTPUT PARAMETERS()
 
 SHARE
 %{
-  %include "read_table-lib"
-  %include "interpolation-lib"
   %include "dispersion-roots-lib"
-  #include <stdio.h>
-  #include <stdlib.h>
-  #ifndef _MSC_EXTENSIONS
-  #include <dirent.h> /* With MSVC the McCode runtime includes its own windirent.h */
-  #endif
-  #include <string.h>
-  #define T2E (1/11.605)   /* Kelvin to meV */
-  /* Define functions for breaking out of the simulation if something is terribly wrong */
-  void
-  dispersion_relation_fatalerror_cpu (char* s) {
-    fprintf (stderr, "%s \n", s);
-    exit (1);
-  }
-  void
-  dispersion_relation_fatalerror (char* s) {
-    #ifndef OPENACC
-    dispersion_relation_fatalerror_cpu (s);
-    #endif
-  }
-  /* Define a speed struct */
-  struct neutron_values {
-    double initial_size;
-    double final_size;
-    double direction_vx;
-    double direction_vy;
-    double direction_vz;
-    double initial_vx;
-    double initial_vy;
-    double initial_vz;
-  };
-  /* Debugging function for the speed struct */
-  void
-  print_neutron_values (struct neutron_values* neutron) {
-    printf ("Initial size %g\nInitial speed vector %g, %g, %g\nDirection %g, %g, %g\n\n", neutron->initial_size, neutron->initial_vx, neutron->initial_vy,
-            neutron->initial_vz, neutron->direction_vx, neutron->direction_vy, neutron->direction_vz);
-  };
-  /* Define a struct for the crystal. */
-  struct crystal {
-    double vectors[3][3]; // Real-space lattice vectors a, b, c in the component frame [AA]
-    double cell_size;
-  };
-  /* Simple function that squares a number */
-  double
-  square (double x) {
-    return x * x;
-  };
-
-  /* Find the two grid indices bracketing x along one axis of a regular grid,
-      and the fractional distance from the lower one. If the grid stops one
-      step short of the end of the unit cell, the upper neighbour wraps to 0. */
-  void
-  get_bracketing_indices (double x, double min, double max, double step, long bins, double cell_size, long* lower, long* upper, double* fraction) {
-    int periodic = fabs ((max + step) - (min + cell_size)) < 1e-3 * step;
-    double position = (x - min) / step;
-    long lower_index = (long)floor (position);
-    if (lower_index < 0)
-      lower_index = 0;
-    if (lower_index > bins - 1)
-      lower_index = bins - 1;
-    long upper_index = lower_index + 1;
-    if (upper_index > bins - 1) {
-      if (periodic) {
-        upper_index = 0;
-      } else {
-        upper_index = bins - 1;
-        lower_index = bins - 2;
-      }
-    }
-    double t = position - lower_index;
-    if (t < 0)
-      t = 0;
-    if (t > 1)
-      t = 1;
-    *lower = lower_index;
-    *upper = upper_index;
-    *fraction = t;
-  }
-  /* Trilinear interpolation of the dispersion relation on its regular grid.
-      The interpolation-lib only returns the nearest grid point, which gives
-      a step function in omega(q). The steps produce spurious roots and a
-      wrong numerical derivative, so the values are interpolated here instead. */
-  void
-  interpolate_dispersion (struct interpolator_struct* dispersion_relation, double* crystal_vect, double cell_size, double* returns) {
-    long lower[3], upper[3];
-    double t[3];
-    for (int axis = 0; axis < 3; axis++) {
-      get_bracketing_indices (crystal_vect[axis], dispersion_relation->min[axis], dispersion_relation->max[axis], dispersion_relation->step[axis],
-                              dispersion_relation->bin[axis], cell_size, &lower[axis], &upper[axis], &t[axis]);
-    }
-    double* grids[2] = { dispersion_relation->gridx, dispersion_relation->gridy };
-    int n_fields = dispersion_relation->field_dimensionality < 2 ? dispersion_relation->field_dimensionality : 2;
-    for (int field = 0; field < n_fields; field++) {
-      double value = 0;
-      for (int corner = 0; corner < 8; corner++) {
-        long indices[3];
-        double weight = 1;
-        for (int axis = 0; axis < 3; axis++) {
-          int use_upper = (corner >> axis) & 1;
-          indices[axis] = use_upper ? upper[axis] : lower[axis];
-          weight *= use_upper ? t[axis] : 1 - t[axis];
-        }
-        if (weight == 0)
-          continue;
-        // Row-major offset, as interpolation-lib stores the regular grid
-        long offset = (indices[0] * dispersion_relation->bin[1] + indices[1]) * dispersion_relation->bin[2] + indices[2];
-        value += weight * grids[field][offset];
-      }
-      returns[field] = value;
-    }
-  }
-
-  /* Sets values for the neutrons speed */
-  void
-  set_init_speeds (double vx, double vy, double vz, struct neutron_values* neutron) {
-    neutron->initial_size = sqrt (square (vx) + square (vy) + square (vz));
-    neutron->initial_vx = vx;
-    neutron->initial_vy = vy;
-    neutron->initial_vz = vz;
-    neutron->direction_vx = vx;
-    neutron->direction_vy = vy;
-    neutron->direction_vz = vz;
-  }
   /* Set the aiming vector, that will be focusing toward the next component*/
   void
   set_aiming_vector (double target_x, double target_y, double target_z, double x, double y, double z, double* aiming_vector) {
@@ -273,145 +149,24 @@ SHARE
       randvec_target_sphere (direction_vx, direction_vy, direction_vz, &solid_angle, aiming_vector[0], aiming_vector[1], aiming_vector[2], focus_r);
     }
     // Normalize direction vector
-    double vector_size = sqrt (square (*direction_vx) + square (*direction_vy) + square (*direction_vz));
+    double vector_size = sqrt (*direction_vx * *direction_vx + *direction_vy * *direction_vy + *direction_vz * *direction_vz);
     *direction_vx /= vector_size;
     *direction_vy /= vector_size;
     *direction_vz /= vector_size;
     return solid_angle;
   }
-  /* (h, k, l) of the scattering vector Q in the component frame: h = a.Q/(2 pi),
-      k = b.Q/(2 pi), l = c.Q/(2 pi), which holds for any unit cell. reduced
-      gets (h, k, l) and folded the same folded into the unit cell [0, 1). */
-  void
-  get_reduced_coordinates (struct crystal* crystal, double* scat_vect, double* reduced, double* folded) {
-    for (int i = 0; i < 3; i++) {
-      reduced[i] = (crystal->vectors[i][0] * scat_vect[0] + crystal->vectors[i][1] * scat_vect[1] + crystal->vectors[i][2] * scat_vect[2]) / (2 * PI);
-      folded[i] = fmod (reduced[i], crystal->cell_size);
-      if (folded[i] < 0)
-        folded[i] += crystal->cell_size;
-    }
-  }
-  /* Interpolate the dispersion relation at the scattering vector given by the
-      neutron's initial velocity and its final velocity neutron->final_size.
-      returns[0] is the mode energy [meV] and returns[1] the cross section
-      [barn/sr per unit cell]. */
-  void
-  get_dispersion_values (struct crystal* crystal, struct neutron_values* neutron, struct interpolator_struct* dispersion_relation, double* returns) {
-    // Scattering vector in the component frame
-    double scat_vect[3]
-        = { V2K * (neutron->initial_vx - neutron->final_size * neutron->direction_vx), V2K * (neutron->initial_vy - neutron->final_size * neutron->direction_vy),
-            V2K * (neutron->initial_vz - neutron->final_size * neutron->direction_vz) };
-    double reduced[3], crystal_vect[3];
-    get_reduced_coordinates (crystal, scat_vect, reduced, crystal_vect);
-    returns[0] = 0;
-    returns[1] = 0;
-    interpolate_dispersion (dispersion_relation, crystal_vect, crystal->cell_size, returns);
-  }
-  /* Calculate the difference between the loss of energy from the magnon dispersion,
-      and the loss of energy for the neutron with the given final velocity. */
-  double
-  get_difference_neutron_dE_and_dispersion_dE (struct crystal* crystal, struct neutron_values* neutron, struct interpolator_struct* dispersion_relation) {
-    double returns[2];
-    get_dispersion_values (crystal, neutron, dispersion_relation, returns);
-    double delta_E_magnon = returns[0];
-    double delta_E_neutron = fabs (VS2E * (square (neutron->initial_size) - square (neutron->final_size)));
-    return delta_E_magnon - delta_E_neutron;
-  }
-  /* Bose factor for energy transfer omega [meV] to the sample at temperature T [K]:
-      n(omega) + 1 for neutron energy loss (omega > 0) and n(|omega|) for gain. */
-  double
-  bose_factor (double omega, double T) {
-    if (T <= 0)
-      return omega > 0 ? 1 : 0;
-    double n = 1 / (exp (fabs (omega) / (T * T2E)) - 1);
-    return omega > 0 ? n + 1 : n;
-  }
-
-  // Function to count the given dispersion relations, and assign them
-  // to a dispersion relation struct
-  int
-  count_modes (const char* folder_path) {
-    struct dirent* entry;
-    DIR* dp = opendir (folder_path);
-    int file_count = 0;
-    if (dp == NULL) {
-      perror ("opendir");
-      return -1; // Error opening the directory
-    }
-    // Loop through all files and print their names
-    while ((entry = readdir (dp)) != NULL) {
-      // Skip "." and ".." entries (current and parent directories)
-      if (entry->d_name[0] != '.') {
-        printf ("Found file: %s\n", entry->d_name);
-        file_count++;
-      }
-    }
-    closedir (dp);
-    return file_count;
-  }
 %}
 
 DECLARE
 %{
-  // Dynamically allocate memory for an array of `interpolator_struct` pointers
-  struct interpolator_struct** dispersion_relations;
-  struct interpolator_struct* dispersion_relation;
-  struct crystal crystal;
-
-  double numerical_derivative_resolution;
-
-  dispersion_table* tables; // One per mode, for the search for final velocities
-  double V_rho;             // Density of unit cells [AA^-3]
-  double V_my_s;            // Attenuation from incoherent scattering [m^-1]
-  double V_my_a_v;          // Attenuation from absorption times velocity [m^-1 m/s]
-  int n_modes;              // The number of dispersion modes, equal to the number of files
-                            // in the given folder
-  int neutrons_diffracted;
+  dispersion_modes modes;
+  double V_rho;    // Density of unit cells [AA^-3]
+  double V_my_s;   // Attenuation from incoherent scattering [m^-1]
+  double V_my_a_v; // Attenuation from absorption times velocity [m^-1 m/s]
 %}
 
 INITIALIZE
 %{
-  //==========================================================================
-  //=============== Importing the numerical dispersion relation ==============
-  int file_count = count_modes (folder_path);
-  if (file_count == -1) {
-    printf ("ERROR: No files in directory\n");
-    exit (-1);
-  }
-  n_modes = 0;
-  struct dirent* entry;
-  DIR* dp = opendir (folder_path);
-  if (dp == NULL) {
-    perror ("opendir");
-    printf ("Error opening the directory\n");
-    exit (-1);
-  }
-  dispersion_relations = (struct interpolator_struct**)malloc (file_count * sizeof (struct interpolator_struct*));
-  // Check if the dispersion relation is NULL
-  if (dispersion_relations == NULL) {
-    printf ("Error allocating dispersion relation\n");
-    exit (-1);
-  }
-  // Loop through all files and assigne a dispersion relation to them
-  while ((entry = readdir (dp)) != NULL) {
-    // Skip "." and ".." entries (current and parent directories)
-    if (entry->d_name[0] == '.') {
-      continue;
-    }
-    char full_path[4096]; // Make full path to specific file
-    snprintf (full_path, sizeof (full_path), "%s/%s", folder_path, entry->d_name);
-    dispersion_relations[n_modes] = interpolator_load (full_path, 3, 2, "regular");
-    if (dispersion_relations[n_modes] == NULL || dispersion_relations[n_modes]->gridx == NULL) {
-      fprintf (stderr, "Dispersion_relation: %s: Could not load '%s' as a regular grid.\n", NAME_CURRENT_COMP, full_path);
-      exit (1);
-    }
-    interpolator_info (dispersion_relations[n_modes]);
-    n_modes++;
-  }
-  closedir (dp);
-  //=============== Importing the numerical dispersion relation ==============
-  //==========================================================================
-
   /* Targetting stuff */
   /* If a target is not defined, choose the following component as target */
   if (!target_index && !target_x && !target_y && !target_z)
@@ -429,92 +184,19 @@ INITIALIZE
     target_z = 1;
   }
 
-  /* Real-space lattice vectors, from ax ... cz or from the lengths and angles */
-  if (ax || ay || az || bx || by || bz || cx || cy || cz) {
-    double given[3][3] = { { ax, ay, az }, { bx, by, bz }, { cx, cy, cz } };
-    for (int i = 0; i < 3; i++)
-      for (int j = 0; j < 3; j++)
-        crystal.vectors[i][j] = given[i][j];
-    if (verbose)
-      printf ("Dispersion_relation: %s: Using the lattice vectors ax ... cz; "
-              "a, b, c, aa, bb, cc are ignored.\n",
-              NAME_CURRENT_COMP);
-  } else {
-    if (a <= 0 || b <= 0 || c <= 0) {
-      fprintf (stderr,
-               "Dispersion_relation: %s: Give the lattice as a, b, c > 0 (with aa, bb, cc) "
-               "or as the vectors ax ... cz.\n",
-               NAME_CURRENT_COMP);
-      exit (1);
-    }
-    double cos_alpha = cos (aa * DEG2RAD), cos_beta = cos (bb * DEG2RAD);
-    double cos_gamma = cos (cc * DEG2RAD), sin_gamma = sin (cc * DEG2RAD);
-    double shape = 1 - cos_alpha * cos_alpha - cos_beta * cos_beta - cos_gamma * cos_gamma + 2 * cos_alpha * cos_beta * cos_gamma;
-    if (shape <= 0 || fabs (sin_gamma) < 1e-12) {
-      fprintf (stderr, "Dispersion_relation: %s: The angles aa=%g, bb=%g, cc=%g do not form a unit cell.\n", NAME_CURRENT_COMP, aa, bb, cc);
-      exit (1);
-    }
-    // a along x, b in the x-y plane, c completing a right handed set
-    double c_x = c * cos_beta;
-    double c_y = c * (cos_alpha - cos_beta * cos_gamma) / sin_gamma;
-    double placed[3][3] = { { a, 0, 0 }, { b * cos_gamma, b * sin_gamma, 0 }, { c_x, c_y, sqrt (c * c - c_x * c_x - c_y * c_y) } };
-    for (int i = 0; i < 3; i++)
-      for (int j = 0; j < 3; j++)
-        crystal.vectors[i][j] = placed[i][j];
-  }
-  crystal.cell_size = 1.0;
-  double (*lattice)[3] = crystal.vectors;
-  double cell_volume = lattice[0][0] * (lattice[1][1] * lattice[2][2] - lattice[1][2] * lattice[2][1])
-                       - lattice[0][1] * (lattice[1][0] * lattice[2][2] - lattice[1][2] * lattice[2][0])
-                       + lattice[0][2] * (lattice[1][0] * lattice[2][1] - lattice[1][1] * lattice[2][0]);
-  if (fabs (cell_volume) < 1e-9) {
-    fprintf (stderr, "Dispersion_relation: %s: The lattice vectors span no volume.\n", NAME_CURRENT_COMP);
-    exit (1);
-  }
+  double lattice[3][3] = { { ax, ay, az }, { bx, by, bz }, { cx, cy, cz } };
+  double cell_volume = dispersion_lattice (lattice, a, b, c, aa, bb, cc, NAME_CURRENT_COMP);
   if (verbose) {
     printf ("Dispersion_relation: %s: a = (%g, %g, %g), b = (%g, %g, %g), c = (%g, %g, %g) AA, "
             "cell volume %g AA^3\n",
             NAME_CURRENT_COMP, lattice[0][0], lattice[0][1], lattice[0][2], lattice[1][0], lattice[1][1], lattice[1][2], lattice[2][0], lattice[2][1],
-            lattice[2][2], fabs (cell_volume));
+            lattice[2][2], cell_volume);
   }
-
-  // Prepare the search for final velocities in each mode
-  tables = (dispersion_table*)malloc (n_modes * sizeof (dispersion_table));
-  if (!tables) {
-    fprintf (stderr, "Dispersion_relation: %s: Out of memory.\n", NAME_CURRENT_COMP);
-    exit (-1);
-  }
-  double axes[3][3]; // (h, k, l) = axes . Q
-  for (int i = 0; i < 3; i++)
-    for (int j = 0; j < 3; j++)
-      axes[i][j] = crystal.vectors[i][j] / (2 * PI);
-  for (int mode = 0; mode < n_modes; mode++) {
-    struct interpolator_struct* grid = dispersion_relations[mode];
-    int n_points[3], n_cells[3];
-    for (int axis = 0; axis < 3; axis++) {
-      double tolerance = 1e-3 * grid->step[axis];
-      n_points[axis] = grid->bin[axis];
-      if (fabs (grid->min[axis]) < tolerance && fabs (grid->max[axis] - crystal.cell_size) < tolerance) {
-        n_cells[axis] = n_points[axis] - 1;
-      } else if (fabs (grid->min[axis]) < tolerance && fabs (grid->max[axis] + grid->step[axis] - crystal.cell_size) < tolerance) {
-        n_cells[axis] = n_points[axis];
-      } else {
-        fprintf (stderr,
-                 "Dispersion_relation: %s: Column %d of '%s' runs from %g to %g in steps of %g. It must cover one unit cell: "
-                 "from 0 to 1, or to one step before 1.\n",
-                 NAME_CURRENT_COMP, axis + 1, grid->filename, grid->min[axis], grid->max[axis], grid->step[axis]);
-        exit (-1);
-      }
-    }
-    dispersion_table_init (&tables[mode], grid->gridx, 1, n_points, n_cells, axes);
-  }
-
-  /* Numerical derivative resolution used in jacobian function */
-  numerical_derivative_resolution = 0.001;
+  dispersion_modes_load (&modes, folder_path, lattice, T, NAME_CURRENT_COMP);
 
   /* Unit cell density and attenuation. The factor 100 converts
       AA^-3 * barn into m^-1 */
-  V_rho = 1 / fabs (cell_volume);
+  V_rho = 1 / cell_volume;
   V_my_s = V_rho * 100 * sigma_inc;
   V_my_a_v = V_rho * 100 * sigma_abs * 2200;
 
@@ -532,64 +214,46 @@ TRACE
   double time_of_reflection;
   double distance_to_reflection, distance_to_exit;
   double solid_angle;
-  int number_of_solutions = 0;
-  double final_velocity = 0;
   // Per neutron, so GPU threads do not share them
-  struct neutron_values neutron;
+  double direction[3];
   double aiming_vector[3];
-  double jacobian_factor;
   // Check that the neutron hits the sample, and calculate geometric values related to it
   if (!cylinder_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, yheight)) {
     ABSORB;
   }
   // Choose the dispersion relation this neutron will simulate
-  int dispersion_mode = (int)(rand01 () * n_modes);
-  if (dispersion_mode >= n_modes)
-    dispersion_mode = n_modes - 1; /* rand01() may return 1.0 */
+  int dispersion_mode = (int)(rand01 () * modes.n_modes);
+  if (dispersion_mode >= modes.n_modes)
+    dispersion_mode = modes.n_modes - 1; /* rand01() may return 1.0 */
   time_in_sample = t1 - t0;
   time_of_reflection = rand01 () * time_in_sample;
   // Propagate neutron to point of reflection
   PROP_DT (time_of_reflection + t0);
   SCATTER;
   set_aiming_vector (target_x, target_y, target_z, x, y, z, aiming_vector);
-  set_init_speeds (vx, vy, vz, &neutron);
-  distance_to_reflection = time_of_reflection * neutron.initial_size;
+  double velocity_in[3] = { vx, vy, vz };
+  double initial_velocity = sqrt (vx * vx + vy * vy + vz * vz);
+  distance_to_reflection = time_of_reflection * initial_velocity;
   // Focus the neutrons artificially, forward in the system.
-  solid_angle = focus_neutron (&neutron.direction_vx, &neutron.direction_vy, &neutron.direction_vz, aiming_vector, focus_ah, focus_aw, focus_xw, focus_yh,
-                               focus_r, ROT_A_CURRENT_COMP, _particle);
+  solid_angle = focus_neutron (&direction[0], &direction[1], &direction[2], aiming_vector, focus_ah, focus_aw, focus_xw, focus_yh, focus_r, ROT_A_CURRENT_COMP,
+                               _particle);
   // Find the different possible final velocities the neutron can have
   // and choose one of them
   double final_velocities[DISPERSION_TABLE_MAX_ROOTS];
-  double velocity_in[3] = { neutron.initial_vx, neutron.initial_vy, neutron.initial_vz };
-  double direction_out[3] = { neutron.direction_vx, neutron.direction_vy, neutron.direction_vz };
-  number_of_solutions = dispersion_table_roots (&tables[dispersion_mode], velocity_in, direction_out, final_velocities);
+  int number_of_solutions = dispersion_table_roots (&modes.tables[dispersion_mode], velocity_in, direction, final_velocities);
   if (number_of_solutions == 0) {
     ABSORB; // No final velocity satisfies energy and momentum conservation
   }
   int chosen_solution = (int)floor (rand01 () * number_of_solutions);
   if (chosen_solution >= number_of_solutions)
     chosen_solution = number_of_solutions - 1; /* rand01() may return 1.0 */
-  final_velocity = final_velocities[chosen_solution];
+  double final_velocity = final_velocities[chosen_solution];
   // Set the outgoing speed vector //
-  vx = neutron.direction_vx * final_velocity;
-  vy = neutron.direction_vy * final_velocity;
-  vz = neutron.direction_vz * final_velocity;
+  vx = direction[0] * final_velocity;
+  vy = direction[1] * final_velocity;
+  vz = direction[2] * final_velocity;
 
-  // Mode energy and cross section at the chosen final velocity
-  double dispersion_values[2];
-  neutron.final_size = final_velocity;
-  get_dispersion_values (&crystal, &neutron, dispersion_relations[dispersion_mode], dispersion_values);
-  double cross_section = dispersion_values[1]; // [barn/sr per unit cell]
-  // Energy transfer to the sample, positive for neutron energy loss
-  double omega = VS2E * (square (neutron.initial_size) - square (final_velocity));
-
-  // Jacobian of the delta function: |dE_f / d(omega(q) - |E_i - E_f|)|
-  neutron.final_size = final_velocity - numerical_derivative_resolution;
-  double f1 = get_difference_neutron_dE_and_dispersion_dE (&crystal, &neutron, dispersion_relations[dispersion_mode]);
-  neutron.final_size = final_velocity + numerical_derivative_resolution;
-  double f2 = get_difference_neutron_dE_and_dispersion_dE (&crystal, &neutron, dispersion_relations[dispersion_mode]);
-  neutron.final_size = final_velocity;
-  jacobian_factor = 2 * VS2E * final_velocity / (fabs (f2 - f1) / (2 * numerical_derivative_resolution));
+  double cross_section = dispersion_cross_section (&modes, dispersion_mode, velocity_in, direction, final_velocity); // [barn/sr per unit cell]
 
   // Find time of exit //
   cylinder_intersect (&t0, &t1, x, y, z, vx, vy, vz, radius, yheight);
@@ -598,23 +262,23 @@ TRACE
   // Weight: attenuation in and out of the sample, Monte Carlo choices of
   // scattering point (1/l), direction (1/solid_angle), final velocity
   // (1/number_of_solutions) and mode (1/n_modes), and the cross section
-  // (k_f/k_i) * DW * cross_section * Bose factor, integrated over E_f.
-  double attenuation = exp (-(V_my_s * (distance_to_reflection + distance_to_exit) + V_my_a_v / neutron.initial_size * distance_to_reflection
+  // integrated over E_f.
+  double attenuation = exp (-(V_my_s * (distance_to_reflection + distance_to_exit) + V_my_a_v / initial_velocity * distance_to_reflection
                               + V_my_a_v / final_velocity * distance_to_exit));
-  double monte_carlo_factor = solid_angle * time_in_sample * neutron.initial_size * number_of_solutions * n_modes;
-  p *= attenuation * monte_carlo_factor * V_rho * 100 * (final_velocity / neutron.initial_size) * DW * cross_section * bose_factor (omega, T) * jacobian_factor;
-
-  // The following is only for testing purposes.
-
-  double scat_vect[3] = { V2K * (neutron.initial_vx - final_velocity * neutron.direction_vx), V2K * (neutron.initial_vy - final_velocity * neutron.direction_vy),
-                          V2K * (neutron.initial_vz - final_velocity * neutron.direction_vz) };
-  double q_cryst_vect[3], crystal_vect[3];
-  get_reduced_coordinates (&crystal, scat_vect, q_cryst_vect, crystal_vect);
+  double monte_carlo_factor = solid_angle * time_in_sample * initial_velocity * number_of_solutions * modes.n_modes;
+  p *= attenuation * monte_carlo_factor * V_rho * 100 * DW * cross_section;
 
   if (verbose) {
-    printf ("Scat vect %g, %g, %g\nq_cryst vect %g, %g, %g\nCrystal vect %g, %g, %g\nChange in energy of neutron %g\nkf size %g\n", scat_vect[0], scat_vect[1],
-            scat_vect[2], q_cryst_vect[0], q_cryst_vect[1], q_cryst_vect[2], crystal_vect[0], crystal_vect[1], crystal_vect[2],
-            final_velocity * final_velocity * VS2E - neutron.initial_size * neutron.initial_size * VS2E, final_velocity * V2K);
+    double q[3], hkl[3];
+    for (int i = 0; i < 3; i++)
+      q[i] = V2K * (velocity_in[i] - final_velocity * direction[i]);
+    for (int i = 0; i < 3; i++) {
+      const double* axis = modes.tables[dispersion_mode].axes[i];
+      hkl[i] = axis[0] * q[0] + axis[1] * q[1] + axis[2] * q[2];
+    }
+    printf ("Scat vect %g, %g, %g\nq_cryst vect %g, %g, %g\nCrystal vect %g, %g, %g\nChange in energy of neutron %g\nkf size %g\n", q[0], q[1], q[2], hkl[0],
+            hkl[1], hkl[2], hkl[0] - floor (hkl[0]), hkl[1] - floor (hkl[1]), hkl[2] - floor (hkl[2]),
+            VS2E * (final_velocity * final_velocity - initial_velocity * initial_velocity), final_velocity * V2K);
   }
 %}
 

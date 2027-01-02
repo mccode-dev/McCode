@@ -47,6 +47,7 @@ enum process {
   Single_crystal,
   AF_HB_1D,
   PhononSimple,
+  Dispersion_relation,
   Texture,
   IncoherentPhonon,
   NCrystal,
@@ -79,6 +80,7 @@ enum surface {
 #define UNION_CASE_PHYSICS_MY_SINGLE_CRYSTAL(out, ...)
 #define UNION_CASE_PHYSICS_MY_AF_HB_1D(out, ...)
 #define UNION_CASE_PHYSICS_MY_PHONONSIMPLE(out, ...)
+#define UNION_CASE_PHYSICS_MY_DISPERSION_RELATION(out, ...)
 #define UNION_CASE_PHYSICS_MY_TEXTURE(out, ...)
 #define UNION_CASE_PHYSICS_MY_INCOHERENTPHONON(out, ...)
 #define UNION_CASE_PHYSICS_MY_NCRYSTAL(out, ...)
@@ -92,6 +94,7 @@ enum surface {
 #define UNION_CASE_PHYSICS_SCATTERING_SINGLE_CRYSTAL(out, ...)
 #define UNION_CASE_PHYSICS_SCATTERING_AF_HB_1D(out, ...)
 #define UNION_CASE_PHYSICS_SCATTERING_PHONONSIMPLE(out, ...)
+#define UNION_CASE_PHYSICS_SCATTERING_DISPERSION_RELATION(out, ...)
 #define UNION_CASE_PHYSICS_SCATTERING_TEXTURE(out, ...)
 #define UNION_CASE_PHYSICS_SCATTERING_INCOHERENTPHONON(out, ...)
 #define UNION_CASE_PHYSICS_SCATTERING_NCRYSTAL(out, ...)
@@ -110,6 +113,7 @@ enum surface {
   UNION_CASE_PHYSICS_MY_SINGLE_CRYSTAL(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_MY_AF_HB_1D(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_MY_PHONONSIMPLE(out, __VA_ARGS__) \
+  UNION_CASE_PHYSICS_MY_DISPERSION_RELATION(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_MY_TEXTURE(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_MY_INCOHERENTPHONON(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_MY_NCRYSTAL(out, __VA_ARGS__) \
@@ -124,6 +128,7 @@ enum surface {
   UNION_CASE_PHYSICS_SCATTERING_SINGLE_CRYSTAL(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SCATTERING_AF_HB_1D(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SCATTERING_PHONONSIMPLE(out, __VA_ARGS__) \
+  UNION_CASE_PHYSICS_SCATTERING_DISPERSION_RELATION(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SCATTERING_TEXTURE(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SCATTERING_INCOHERENTPHONON(out, __VA_ARGS__) \
   UNION_CASE_PHYSICS_SCATTERING_NCRYSTAL(out, __VA_ARGS__) \
@@ -668,6 +673,7 @@ union data_transfer_union{
     struct IncoherentPhonon_physics_storage_struct *pointer_to_a_IncoherentPhonon_physics_storage_struct;
     struct PhononSimpleNumeric_physics_storage_struct *pointer_to_a_PhononSimpleNumeric_storage_struct;
     struct PhononSimple_physics_storage_struct *pointer_to_a_PhononSimple_storage_struct;
+    struct Dispersion_relation_physics_storage_struct *pointer_to_a_Dispersion_relation_physics_storage_struct;
     struct MagnonSimple_physics_storage_struct *pointer_to_a_MagnonSimple_storage_struct;
     struct Sans_spheres_physics_storage_struct *pointer_to_a_Sans_spheres_physics_storage_struct;
     struct Texture_physics_storage_struct *pointer_to_a_Texture_physics_storage_struct;

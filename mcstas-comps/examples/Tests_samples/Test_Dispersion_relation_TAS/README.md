@@ -33,6 +33,8 @@ generate_phonon_dispersion.py
 with disp_SBCO_ so it can be in the same instrument as Phonon_simple
 3: Dispersion_relation reading the magnon files written by
 generate_magnon_dispersion.py
+4: Dispersion_relation_process, the Union version, with the phonon files
+5: Dispersion_relation_process with the magnon files
 All samples get the same geometry, absorption, incoherent scattering,
 Debye-Waller factor and temperature.
 
@@ -58,6 +60,9 @@ generate_dispersion_files.py (Python with numpy).
 - **Test: h=1.2 l=1 dE=5 sample_choice=0 primitive_cell=1 Detector: detector_I=1.85e-10**
 - **Test: h=1.15 l=0 dE=3 T=2 sample_choice=2 Detector: detector_I=8.91e-10**
 - **Test: h=1.15 l=0 dE=3 T=2 sample_choice=3 Detector: detector_I=9.41e-10**
+- **Test: h=1.2 l=1 dE=5 sample_choice=4 Detector: detector_I=1.77e-10**
+- **Test: h=1.2 l=1 dE=5 sample_choice=4 primitive_cell=1 Detector: detector_I=1.79e-10**
+- **Test: h=1.15 l=0 dE=3 T=2 sample_choice=5 Detector: detector_I=9.07e-10**
 - **TestScan: mcrun Test_Dispersion_relation_TAS.instr -M -N 5,5 -n 2e5 h=0.8,1.2 l=1.1,1.3 dE=5 sample_choice=0 Detector: detector_I={25 values}**
 
 ## Input parameters
@@ -73,7 +78,7 @@ Parameters in **boldface** are required; the others are optional.
 | T | K | Sample temperature | 300 |
 | sigma_abs | barns | Absorption cross section of the samples | 0 |
 | sigma_inc | barns | Incoherent scattering cross section of the samples | 0 |
-| sample_choice | 1 | 0: Dispersion_relation (phonon), 1: Phonon_simple, 2: SpinWave_BCO, 3: Dispersion_relation (magnon) | 0 |
+| sample_choice | 1 | 0: Dispersion_relation (phonon), 1: Phonon_simple, 2: SpinWave_BCO, 3: Dispersion_relation (magnon), 4: Dispersion_relation_process (phonon), 5: Dispersion_relation_process (magnon) | 0 |
 | primitive_cell | 1 | setting this to 1 gives the phonon Dispersion_relation sampling the primitive fcc lattice vectors | 0 |
 
 ## Links

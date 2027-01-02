@@ -31,6 +31,13 @@ The third part checks the search for a sorted eigenvalue, on the lower or upper 
 of a 2 x 2 matrix. The two cross, or nearly so, just above or below the energy transfer, so
 that the branch has a kink there and often a close pair of roots. A ray scores 1 when the
 library finds the same roots as a scan in steps of 0.005 m/s, to 0.01 m/s, else 0.
+
+The fourth part checks the lattice, interpolation and cross section. For a triclinic unit
+cell, tables of the energy and the cross section are filled with functions linear in the
+reduced coordinates, which trilinear interpolation reproduces exactly. A ray scores 1 when
+the volume of the cell, and the energy and the cross section at every final speed, agree
+with the analytic results, else 0. The reading of dispersion files is checked by
+Test_Dispersion_relation_TAS.
 ```
 
 ## Examples
@@ -38,6 +45,7 @@ library finds the same roots as a scan in steps of 0.005 m/s, to 0.01 m/s, else 
 - **Test: Ncount=100 Detector: PSD_I=100**
 - **Test: Ncount=100 Detector: PSD_table_I=100**
 - **Test: Ncount=100 Detector: PSD_sorted_I=100**
+- **Test: Ncount=100 Detector: PSD_cross_section_I=100**
 
 ## Input parameters
 

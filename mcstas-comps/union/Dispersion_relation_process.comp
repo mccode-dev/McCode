@@ -1,0 +1,209 @@
+/*******************************************************************************
+*
+*  McStas, neutron ray-tracing package
+*  Copyright(C) 2007 Risoe National Laboratory.
+*
+* Component: Dispersion_relation_process
+*
+* %I
+* Written by: Daniel Lomholt Christensen
+* Based on the Dispersion_relation component
+* Date: December 2026
+* Origin: NBI
+*
+* Magnon or phonon scattering from tabulated dispersion relations, for the Union components
+*
+* %D
+* Union version of Dispersion_relation. It reads the same dispersion files, so
+* any single crystal excitation that can be tabulated as energy and cross
+* section over one unit cell in reciprocal space can be simulated.
+*
+* Part of the Union components, a set of components that work together and thus
+* separates geometry and physics within McStas.
+* The use of this component requires other components to be used.
+*
+* 1) One specifies a number of processes using process components like this one
+* 2) These are gathered into material definitions using Union_make_material
+* 3) Geometries are placed using Union_box / Union_cylinder, assigned a material
+* 4) A Union_master component placed after all of the above
+*
+* Only in step 4 will any simulation happen, and per default all geometries
+* defined before the master, but after the previous will be simulated here.
+*
+* Algorithm:
+* 1. Choose a final direction, with the focusing of the geometry
+* 2. Find every final speed of every mode along it, where the neutron energy
+*    transfer equals the mode energy
+* 3. Choose one of them with a probability proportional to its cross section,
+*    and give the ray the weight of all of them
+*
+* As in Phonon_simple and Dispersion_relation, the beam is not attenuated by the
+* scattering of this process, only by absorption and the other processes. The
+* process therefore reports a negligible inverse penetration depth to
+* Union_master and corrects for it in the weight, so scattering has to be forced:
+* set p_interact in the geometry, and interact_fraction in every process of the
+* material if there are several. Without them almost no rays scatter.
+*
+* Dispersion files:
+* folder_path holds one file per dispersion mode and nothing else. Each file has the columns
+*   h  k  l  E  I
+* on a regular grid covering one unit cell in reciprocal lattice units, from 0 to 1
+* or to one step before 1. E [meV] is the mode energy and I [barn/sr per unit cell
+* of the given lattice] the cross section in
+* <div class="latex">
+*   $\frac{d^2\sigma}{d\Omega\,dE_f} = \frac{k_f}{k_i}\,\mathrm{DW}\, I(q)\, n_B\, \delta(\hbar\omega - E(q))$
+* </div>
+* The process adds k_f/k_i, the Debye-Waller factor DW and the Bose factor n_B, so
+* I should not include them. See Dispersion_relation for details.
+*
+* The rotation of this component (relative to ABSOLUTE) is applied on top of that
+* of the geometry: leave it unrotated for a crystal that follows the geometry.
+*
+* Absorption and incoherent scattering are not part of this process: set
+* my_absorption in Union_make_material and add an Incoherent_process.
+*
+* %P
+* INPUT PARAMETERS:
+* folder_path:       [string] Folder with one dispersion file per mode, see above
+* a:                 [AA]     Lattice constant, length of the a vector
+* b:                 [AA]     Lattice constant, length of the b vector
+* c:                 [AA]     Lattice constant, length of the c vector
+* aa:                [deg]    Angle alpha between b and c
+* bb:                [deg]    Angle beta between a and c
+* cc:                [deg]    Angle gamma between a and b. a lies along x, b in the x-y plane and c completes a right handed set
+* ax:                [AA]     x component of the lattice vector a. If any of ax ... cz is non-zero, the vectors are used as given in the process frame and a, b, c, aa, bb, cc are ignored
+* ay:                [AA]     y component of a
+* az:                [AA]     z component of a
+* bx:                [AA]     x component of b
+* by:                [AA]     y component of b
+* bz:                [AA]     z component of b
+* cx:                [AA]     x component of c
+* cy:                [AA]     y component of c
+* cz:                [AA]     z component of c
+* DW:                [1]      Debye-Waller factor
+* T:                 [K]      Temperature
+* packing_factor:    [1]      How dense is the material compared to optimal 0-1
+* interact_fraction: [1]      How large a part of the scattering events should use this process 0-1 (sum of all processes in material = 1). Needed when the material has several processes
+*
+* %L
+* The test instrument <a href="../examples/Tests_samples/Test_Dispersion_relation_TAS/Test_Dispersion_relation_TAS.instr">Test_Dispersion_relation_TAS.instr</a>.
+*
+* %E
+******************************************************************************/
+
+DEFINE COMPONENT Dispersion_relation_process
+
+SETTING PARAMETERS(string folder_path, a=0, b=0, c=0, aa=90, bb=90, cc=90,
+                   ax=0, ay=0, az=0, bx=0, by=0, bz=0, cx=0, cy=0, cz=0,
+                   DW=1, T=290, packing_factor=1, interact_fraction=-1)
+
+SHARE
+%{
+  %include "union-lib"
+  %include "dispersion-roots-lib"
+
+  struct Dispersion_relation_physics_storage_struct {
+    dispersion_modes modes;
+    double my_reported; // [1/m] negligible inverse penetration depth given to Union_master
+    double my_constant; // 4 pi * unit cell density * DW * packing factor
+  };
+
+  #pragma acc routine
+  int
+  Dispersion_relation_physics_my (double* my, _class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
+    *my = data_transfer.pointer_to_a_Dispersion_relation_physics_storage_struct->my_reported;
+    return 1;
+  }
+
+  #pragma acc routine
+  int
+  Dispersion_relation_physics_scattering (_class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
+    const struct Dispersion_relation_physics_storage_struct* storage = data_transfer.pointer_to_a_Dispersion_relation_physics_storage_struct;
+    const dispersion_modes* modes = &storage->modes;
+    double velocity_in[3] = { _particle->vx, _particle->vy, _particle->vz };
+    Coords k_out;
+    double solid_angle;
+    focus_data->focusing_function (&k_out, &solid_angle, focus_data, _particle);
+    NORM (k_out.x, k_out.y, k_out.z);
+    double direction[3] = { k_out.x, k_out.y, k_out.z };
+
+    // Selecting each final speed with probability cross section / sum so far gives
+    // cross section / final sum in the end
+    double sum = 0, v_f = 0;
+    for (int mode = 0; mode < modes->n_modes; mode++) {
+      double speeds[DISPERSION_TABLE_MAX_ROOTS];
+      int n_speeds = dispersion_table_roots (&modes->tables[mode], velocity_in, direction, speeds);
+      for (int i_speed = 0; i_speed < n_speeds; i_speed++) {
+        double cross_section = dispersion_cross_section (modes, mode, velocity_in, direction, speeds[i_speed]);
+        if (cross_section <= 0)
+          continue;
+        sum += cross_section;
+        if (rand01 () * sum <= cross_section)
+          v_f = speeds[i_speed];
+      }
+    }
+    if (sum == 0)
+      return 0; // No final speed in this direction, the ray is absorbed
+
+    // The event was drawn with my_reported, so correct to the cross section of this direction
+    _particle->p *= solid_angle / (4 * PI) * storage->my_constant * sum / storage->my_reported;
+    double k_f[3] = { V2K * v_f * direction[0], V2K * v_f * direction[1], V2K * v_f * direction[2] };
+    union_particle_set_wavevector (_particle, k_f);
+    return 1;
+  }
+
+  // Register this process with the Union_master dispatch (see union-lib.h)
+  #undef UNION_CASE_PHYSICS_MY_DISPERSION_RELATION
+  #define UNION_CASE_PHYSICS_MY_DISPERSION_RELATION(out, ...) case Dispersion_relation: out = Dispersion_relation_physics_my(__VA_ARGS__); break;
+  #undef UNION_CASE_PHYSICS_SCATTERING_DISPERSION_RELATION
+  #define UNION_CASE_PHYSICS_SCATTERING_DISPERSION_RELATION(out, ...) case Dispersion_relation: out = Dispersion_relation_physics_scattering(__VA_ARGS__); break;
+%}
+
+DECLARE
+%{
+  struct Dispersion_relation_physics_storage_struct storage;
+  struct global_process_element_struct global_process_element;
+  struct scattering_process_struct This_process;
+%}
+
+INITIALIZE
+%{
+  struct union_state_struct* union_state_p = union_acquire ();
+
+  double lattice[3][3] = { { ax, ay, az }, { bx, by, bz }, { cx, cy, cz } };
+  double cell_volume = dispersion_lattice (lattice, a, b, c, aa, bb, cc, NAME_CURRENT_COMP);
+  dispersion_modes_load (&storage.modes, folder_path, lattice, T, NAME_CURRENT_COMP);
+  // The factor 100 converts AA^-3 * barn into m^-1
+  storage.my_constant = 4 * PI * 100 / cell_volume * DW * packing_factor;
+  storage.my_reported = 1e-4;
+  MPI_MASTER (printf ("WARNING: Dispersion_relation_process: %s: Set p_interact in every geometry that uses this process, and interact_fraction in every "
+                      "process of its material if there are several. Otherwise almost no rays scatter.\n",
+                      NAME_CURRENT_COMP););
+
+  scattering_process_struct_init (&This_process);
+  This_process.non_isotropic_rot_index = 1; // Single crystal, depends on the process rotation
+  This_process.eProcess = Dispersion_relation;
+  This_process.data_transfer.pointer_to_a_Dispersion_relation_physics_storage_struct = &storage;
+  This_process.probability_for_scattering_function = &Dispersion_relation_physics_my;
+  This_process.scattering_function = &Dispersion_relation_physics_scattering;
+
+  sprintf (This_process.name, "%s", NAME_CURRENT_COMP);
+  This_process.process_p_interact = interact_fraction;
+  rot_copy (This_process.rotation_matrix, ROT_A_CURRENT_COMP);
+  sprintf (global_process_element.name, "%s", NAME_CURRENT_COMP);
+  global_process_element.component_index = INDEX_CURRENT_COMP;
+  global_process_element.p_scattering_process = &This_process;
+  add_element_to_process_list (&union_state_p->u_process_list, global_process_element);
+%}
+
+TRACE
+%{
+  // Trace should be empty, the simulation is done in Union_master
+%}
+
+FINALLY
+%{
+  union_release (NAME_CURRENT_COMP);
+%}
+
+END

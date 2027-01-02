@@ -32,6 +32,8 @@
 *      with disp_SBCO_ so it can be in the same instrument as Phonon_simple
 *   3: Dispersion_relation reading the magnon files written by
 *      generate_magnon_dispersion.py
+*   4: Dispersion_relation_process, the Union version, with the phonon files
+*   5: Dispersion_relation_process with the magnon files
 * All samples get the same geometry, absorption, incoherent scattering,
 * Debye-Waller factor and temperature.
 *
@@ -54,6 +56,9 @@
 * %Test: h=1.2 l=1 dE=5 sample_choice=0 primitive_cell=1 Detector: detector_I=1.85e-10
 * %Test: h=1.15 l=0 dE=3 T=2 sample_choice=2 Detector: detector_I=8.91e-10
 * %Test: h=1.15 l=0 dE=3 T=2 sample_choice=3 Detector: detector_I=9.41e-10
+* %Test: h=1.2 l=1 dE=5 sample_choice=4 Detector: detector_I=1.77e-10
+* %Test: h=1.2 l=1 dE=5 sample_choice=4 primitive_cell=1 Detector: detector_I=1.79e-10
+* %Test: h=1.15 l=0 dE=3 T=2 sample_choice=5 Detector: detector_I=9.07e-10
 * %TestScan: mcrun Test_Dispersion_relation_TAS.instr -M -N 5,5 -n 2e5 h=0.8,1.2 l=1.1,1.3 dE=5 sample_choice=0 Detector: detector_I={
 *   1.136e-10,1.377e-10,1.112e-10,1.598e-10,1.459e-10,9.821e-11,1.34e-10,1.441e-10,
 *   1.52e-10,1.285e-10,7.765e-11,1.131e-10,1.275e-10,1.276e-10,1.068e-10,4.5e-11,
@@ -68,7 +73,7 @@
 * T: [K]            Sample temperature
 * sigma_abs: [barns] Absorption cross section of the samples
 * sigma_inc: [barns] Incoherent scattering cross section of the samples
-* sample_choice: [1] 0: Dispersion_relation (phonon), 1: Phonon_simple, 2: SpinWave_BCO, 3: Dispersion_relation (magnon)
+* sample_choice: [1] 0: Dispersion_relation (phonon), 1: Phonon_simple, 2: SpinWave_BCO, 3: Dispersion_relation (magnon), 4: Dispersion_relation_process (phonon), 5: Dispersion_relation_process (magnon)
 * primitive_cell: [1] setting this to 1 gives the phonon Dispersion_relation sampling the primitive fcc lattice vectors
 *
 * %End
@@ -95,6 +100,7 @@ DECLARE
   double A1, A3, A4, A5;                  // Monochromator, sample, scattering and analyzer angles [deg]
   double lattice_a, lattice_b, lattice_c; // Lattice constants of the samples [AA]
   double lattice_vectors[9];              // ax ... cz for Dispersion_relation, zero unless primitive_cell
+  double cell_volume;                     // Unit cell volume of the samples [AA^3]
   char folder[256];                       // Folder with the dispersion files for Dispersion_relation
 %}
 
@@ -102,13 +108,13 @@ INITIALIZE
 %{
   for (int i = 0; i < 9; i++)
     lattice_vectors[i] = 0;
-  if (sample_choice == 2 || sample_choice == 3) {
+  if (sample_choice == 2 || sample_choice == 3 || sample_choice == 5) {
     // MnF2, as in the SpinWave_BCO example instrument
     lattice_a = 4.873;
     lattice_b = 4.873;
     lattice_c = 3.130;
     sprintf (folder, "magnon_dispersion");
-  } else if (sample_choice == 0 || sample_choice == 1) {
+  } else if (sample_choice == 0 || sample_choice == 1 || sample_choice == 4) {
     // Pb: the fcc dispersion repeats over the cube of side a/2
     lattice_a = 4.95 / 2;
     lattice_b = 4.95 / 2;
@@ -123,9 +129,13 @@ INITIALIZE
       sprintf (folder, "phonon_dispersion_primitive");
     }
   } else {
-    fprintf (stderr, "Test_Dispersion_relation_TAS: sample_choice must be 0 to 3, not %d.\n", sample_choice);
+    fprintf (stderr, "Test_Dispersion_relation_TAS: sample_choice must be 0 to 5, not %d.\n", sample_choice);
     exit (1);
   }
+
+  cell_volume = lattice_a * lattice_b * lattice_c;
+  if (sample_choice == 4 && primitive_cell)
+    cell_volume = 2 * lattice_a * lattice_b * lattice_c;
 
   DM = 3.355;
   Ei = Ef + dE;
@@ -197,7 +207,7 @@ COMPONENT sample = Dispersion_relation(
     bx = lattice_vectors[3], by = lattice_vectors[4], bz = lattice_vectors[5],
     cx = lattice_vectors[6], cy = lattice_vectors[7], cz = lattice_vectors[8],
     DW = 1, T = T, folder_path = folder,
-    target_index = 4, focus_xw = 0.05, focus_yh = 0.05)
+    target_index = 9, focus_xw = 0.05, focus_yh = 0.05)
 WHEN (sample_choice == 0 || sample_choice == 3)
 AT (0, 0, 0) RELATIVE sample_arm
 ROTATED (0, A3, 0) RELATIVE sample_arm
@@ -207,7 +217,7 @@ COMPONENT phonon_simple_sample = Phonon_simple(
     sigma_abs = sigma_abs, sigma_inc = sigma_inc,
     a = 4.95, b = 9.405, M = 207.2, c = 10,
     DW = 1, T = T,
-    target_index = 3, focus_xw = 0.05, focus_yh = 0.05)
+    target_index = 8, focus_xw = 0.05, focus_yh = 0.05)
 WHEN (sample_choice == 1)
 AT (0, 0, 0) RELATIVE sample_arm
 ROTATED (0, A3, 0) RELATIVE sample_arm
@@ -221,10 +231,40 @@ COMPONENT spinwave_sample = SpinWave_BCO(
     j_110 = 0, j_110_prime = 0,
     S = 2.5, D = -0.023, B = 0, FM = 0, Fq = 1, mode_input = 2,
     DW = 1, T = T,
-    target_index = 2, focus_xw = 0.05, focus_yh = 0.05)
+    target_index = 7, focus_xw = 0.05, focus_yh = 0.05)
 WHEN (sample_choice == 2)
 AT (0, 0, 0) RELATIVE sample_arm
 ROTATED (0, A3, 0) RELATIVE sample_arm
+
+// The same sample as Dispersion_relation, built from Union components. The process
+// is not rotated, so the crystal follows the rotation of union_sample.
+COMPONENT dispersion_process = Dispersion_relation_process(
+    a = lattice_a, b = lattice_b, c = lattice_c,
+    ax = lattice_vectors[0], ay = lattice_vectors[1], az = lattice_vectors[2],
+    bx = lattice_vectors[3], by = lattice_vectors[4], bz = lattice_vectors[5],
+    cx = lattice_vectors[6], cy = lattice_vectors[7], cz = lattice_vectors[8],
+    DW = 1, T = T, folder_path = folder, interact_fraction = 0.5)
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT incoherent_process = Incoherent_process(
+    sigma = sigma_inc, unit_cell_volume = cell_volume, interact_fraction = 0.5)
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT dispersion_material = Union_make_material(
+    process_string = "dispersion_process,incoherent_process",
+    my_absorption = 100 * sigma_abs / cell_volume)
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT union_sample = Union_cylinder(
+    radius = 0.01, yheight = 0.02, priority = 1,
+    material_string = "dispersion_material", p_interact = 0.5,
+    target_index = 3, focus_xw = 0.05, focus_xh = 0.05)
+AT (0, 0, 0) RELATIVE sample_arm
+ROTATED (0, A3, 0) RELATIVE sample_arm
+
+COMPONENT union_master = Union_master()
+WHEN (sample_choice == 4 || sample_choice == 5)
+AT (0, 0, 0) RELATIVE sample_arm
 
 COMPONENT analyzer_arm = Arm()
 AT (0, 0, 0) RELATIVE sample_arm
