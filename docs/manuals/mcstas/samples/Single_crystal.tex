@@ -12,7 +12,9 @@ with large crystals and many reflections.
 \subsection*{Description}
 Single crystal with mosaic. Delta-D/D option for finite-size effects. Rectangular geometry. Multiple scattering and secondary extinction included. The mosaic may EITHER be specified isotropic by setting the mosaic input parameter, OR anisotropic by setting the mosaic\_a, mosaic\_b, and mosaic\_c parameters. The crystal lattice can be bent locally, keeping the external geometry unchanged. Curvature is spherical along vertical and horizontal axes.
 
-\textbf{Speed/stat optimisation using SPLIT} In order to dramatically improve the simulation efficiency, we recommend to use a SPLIT keyword on this component (or prior to it), as well as to disable the multiple scattering handling by setting order=1. This is especially powerful for large reflection lists such as with macromolecular proteins. When an incoming particle is identical to the preceding, reciprocal space initialisation is skipped, and a Monte Carlo choice is done on available reflections from the last reciprocal space calculation! To assist the user in choosing a "relevant" value of the SPLIT, a rolling average of the number of available reflections is calculated and presented in the component output.
+\textbf{Speed/stat optimisation using SPLIT} In order to dramatically improve the simulation efficiency, we recommend to use a SPLIT keyword on this component (or prior to it), as well as to disable the multiple scattering handling by setting order=1. This is especially powerful for large reflection lists such as with macromolecular proteins.
+
+\textbf{Reflection selection: list on CPU, reservoir draw on GPU} On CPU, the reflections reachable by a particle are kept in a list. With SPLIT, a particle identical to the preceding one (within deltak) then skips the reciprocal space search and only makes a Monte Carlo choice in that list. The number of reflections is not limited, but for protein crystals each new search is slow, so use SPLIT. GPU builds keep no list: the search draws one reflection among those reachable, with probability proportional to their intensity (a weighted reservoir draw), so each SPLIT iteration searches again. Compile with -DMCSX\_REFL\_RESERVOIR to use this on CPU too, e.g. to compare with a GPU run. Both give the same statistics. Reflections are sorted on a fixed tau grid, then h, k, l, so their order no longer depends on compiler rounding; fixed-seed results differ from McStas 3.11 and earlier.
 
 \textbf{Mosaicity modes:} The component features three independent ways of parametrising mosaicity: a) The original algorithm where mosaicity is implemented by extending each reflection by a Gaussian "cigar" in reciprocal space, characterised by the parameters mosaic and delta\_d\_d. (Also known as "isotropic mosaicity".) b) A similar mode where mosaicities can be non-isotropic and given as the parameters mosaic\_a, mosaic\_b and mosaic\_c, around the unit cell axes. (Also known as "anisotropic mosaicity".) c) Given two "macroscopically"/experimentally measured width/mosaicities of two independent reflections, parametrised by the list mosaic\_AB = \{mos\_a, mos\_b, a\_h, a\_k, a\_l, b\_h, b\_k, b\_l\}, a set of microscopic mosaicities as in b) are estimated (internally) and applied. (Also known as "phenomenological mosaicity".)
 
@@ -107,12 +109,12 @@ aa & deg & Unit cell angles alpha, beta and gamma. Then uses norms of vectors a,
 bb & deg & Beta angle & 0 \\
 cc & deg & Gamma angle & 0 \\
 order & 1 & Limit multiple scattering up to given order (0: all, 1: first, 2: second, ...) & 0 \\
-extra\_order & 1 & When using order, allow additional multiple scattering without coherent scattering, sensible with very large unit cells (0: disable, 1: one extra, 2: two extra, ...) & 0 \\
+extra\_order & 1 & When using order, allow additional multiple scattering without coherent scattering, sensible with very large unit cells (0: disable, 1: one extra, 2: two extra, ...). Needs sigma\_abs or sigma\_inc & 0 \\
 RX & m & Radius of horizontal along X lattice curvature. flat for 0 & 0 \\
 RY & m & Radius of vertical along Y lattice curvature. flat for 0 & 0 \\
 powder & 1 & Flag to indicate powder mode, for simulation of Debye-Scherrer cones via random crystallite orientation. A powder texture can be approximated with 0\textless{}powder\textless{}1 & 0 \\
 PG & 1 & Flag to indicate "Pyrolytic Graphite" mode, only meaningful with choice of Graphite.lau, models PG crystal. A powder texture can be approximated with 0\textless{}PG\textless{}1 with main axis on 'c' & 0 \\
-deltak & \AA{}$^{-1}$ & Equality-threshold for use in SPLIT settings. If difference between all ki\_\{x,y,z\} are less than deltak from previous particle, the two are considered alike enough to jump directly to the MC choice between 'active' reflections & 1e-6 \\
+deltak & \AA{}$^{-1}$ & Equality-threshold for SPLIT on CPU. If all of ki\_\{x,y,z\} differ by less than deltak from the previous particle, the reflection search is skipped. Unused on GPU and with -DMCSX\_REFL\_RESERVOIR. & 1e-6 \\
 \bottomrule
 \end{longtable}
 
