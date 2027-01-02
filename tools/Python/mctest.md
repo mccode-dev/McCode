@@ -23,10 +23,10 @@ target value per scan point, which may span several header lines:
       85.406 }
 
 `mcrun`/`mxrun` and `*.instr` tokens on test lines are ignored. A `%Test:`
-runs at the global `--ncount`, or at the `-n` on its own line if given; both are
-scaled by `--statfactor`. A scan uses its own `-n` if given, otherwise
-at most `1e5` per point, and runs its points in parallel (`--scan_split=auto`)
-unless MPI is used. A value, or every point of a
+runs at the global `--ncount`, or at the `-n` on its own line if given (ignored
+with `--force-ncount`); both are scaled by `--statfactor`. A scan uses its own
+`-n` if given, otherwise at most `1e5` per point, and runs its points in parallel
+(`--scan_split=auto`) unless MPI is used. A value, or every point of a
 scan, passes when it is within 20 % of its target, or, with `--nsigma` or
 `--pvalue`, within the statistical tolerance described below.
 
@@ -41,6 +41,7 @@ targets, and where that can mislead, is explained in
 | Option | Description |
 |---|---|
 | `--ncount N`, `-n N` | ncount sent to `mcrun` (default: `1e6`; `0`: compile only, no test runs) |
+| `--force-ncount` | use the global ncount also for tests with their own `-n` |
 | `--seed S`, `-s S` | seed sent to `mcrun` (default: `1000`; `0`/`NULL` randomises) |
 | `--mpi N` | MPI node count sent to `mcrun` |
 | `--no-mpi` | compile and run without MPI (`--no-mpi` sent to `mcrun`) |
@@ -60,7 +61,7 @@ targets, and where that can mislead, is explained in
 | `--suffix SUFFIX` | append `SUFFIX` to the test directory name |
 | `--uid ID` | unique identifier for the suffix (default: timestamp) |
 | `--compilemax S` | max seconds allowed per compilation (default: 1800; x100 with `--lint`) |
-| `--runmax S` | max seconds allowed per test run (default: 3600) |
+| `--runmax S` | max seconds allowed per test run (default: 3600); a run stopped by this limit is reported as `TIMEOUT` |
 | `--displaymax S` | max seconds allowed per test display run (default: 60) |
 | `--displayncount N` | ncount for the display runs, i.e. rays shown (default: `1e3`; 0 with `--openacc`) |
 | `--nsigma N` | accept a test value (each point of a scan) within N × the combined error bar `sqrt(ERR_test² + ERR_target²)`, when the target line gives `NAME_ERR`; targets without it are assumed to come from the unscaled ncount (`√(1+F)·ERR_test` with `--statfactor F`, `√2·ERR_test` by default) and are also accepted within 20 %. Error bars from fewer than 100 effective events `(I/ERR)²` are not used: the 20 % rule applies |
@@ -108,8 +109,10 @@ ncount. It runs `mctest` at each given ncount and plots all results found in
     mcspeedup --instr PSI_DMC,templateSANS -n 1e6,1e7,1e8,1e9 --openacc  # on a GPU machine
     mcspeedup                                                            # only (re)plot
 
-To compare machines, copy their result folders into one `--testdir`. The times are
-wall-clock times of the whole `mcrun` call, without compilation. Beyond the largest
+To compare machines, copy their result folders into one `--testdir`. Solid
+lines show the speedup of the TRACE section alone, from the `Trace` time in
+`mccode.sim` (on the MPI master, and not available for NeXus output). Dashed lines
+show the wall-clock time of the whole `mcrun` call, without compilation. Beyond the largest
 ncount of the reference its time is extrapolated linearly (open markers). Results are
 plotted whether or not the test values are within tolerance, so check the `mctest`
 output as well. Scans are not run.
@@ -117,12 +120,13 @@ output as well. Scans are not run.
 | Option | Description |
 |---|---|
 | `--instr PATTERN` | instruments to run, as in `mctest`; without it, only plot |
-| `--ncount N[,N...]`, `-n N[,N...]` | ncounts to run (default: `1e5,1e6,1e7`). A test with its own `-n` is run at that value times `N/1e6` |
+| `--ncount N[,N...]`, `-n N[,N...]` | ncounts to run (default: `1e5,1e6,1e7`). They replace a test's own `-n` |
 | `--testdir DIR` | folder for the `mctest` results to add to and plot (default: `speedup`) |
 | `--ref NAME` | the reference CPU, as part of its name; needed if `--testdir` has single-core runs from several CPU types |
 | `--output FILE`, `-o FILE` | plot file, `.pdf`, `.png` or `.svg` (default: `speedup.pdf`) |
 
 Other options, e.g. `--openacc`, `--mpi`, `--runmax` or `--config`, are passed on to `mctest`.
+Unlike in `mctest`, runs are not stopped after one hour unless `--runmax` is given.
 
 ---
 [&larr; back to overview](README.md)

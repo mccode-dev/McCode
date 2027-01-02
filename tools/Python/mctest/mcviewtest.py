@@ -293,7 +293,8 @@ def run_normal_mode(testdir, reflabel, nodiff=False, diffmax=300, diffall=True, 
             if cellobj["testnb"] > 1:
                 # if this is a second test of the same instr, it was already compiled, thus 0.001 compiletime is nonsense
                 compiletime = ""
-            return (state, compiletime, "", "", "", burl, display, displayurl)
+            runtime = "TIMEOUT after %d s" % cellobj["runtime"] if cellobj.get("timedout") else ""
+            return (state, compiletime, runtime, "", "", burl, display, displayurl)
         elif cellobj["testval"]==None:
             testval = "missing"
             runtime = "%.2f s" % cellobj["runtime"]
