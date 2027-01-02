@@ -61,6 +61,8 @@ int yylex(void *yylval);
 #define popen _popen
 #define pclose _pclose
 #endif
+#else
+#include <sys/stat.h> /* chmod, for SHELL %{ %} in TRACE */
 #endif
 
 // target definitions
@@ -1342,6 +1344,56 @@ complist:   /* empty */
     | complist search
     {
       /* extend the search path inside of trace */
+    }
+    | complist "SHELL" TOK_STRING TOK_CODE_START code TOK_CODE_END
+    {
+      /* write the block to file $3, run it, and %include its output $3.instr.
+         Unix: the #! line picks the interpreter; Windows: the file extension
+         picks the registered program. The rule ends at %} with no lookahead,
+         so the include comes before the next token is read. */
+      char out[1024], cmd[2200];
+      char *line;
+      List_handle liter;
+      FILE *f = fopen($3, "w");
+      if (!f) {
+        print_error("SHELL: cannot write %s at line %s:%d.\n", $3, instr_current_filename, instr_current_line);
+        exit(-1);
+      }
+      liter = list_iterate($5->lines);
+      while ((line = list_next(liter))) fputs(line, f);
+      list_iterate_end(liter);
+      fclose(f);
+      snprintf(out, sizeof(out), "%s.instr", $3);
+#ifdef _WIN32
+      /* Run the #! interpreter from PATH, e.g. the conda env's python;
+         without #! the file association is used.
+         ponytail: python3 -> python only, as Windows Pythons lack python3.exe */
+      char interp[256] = "";
+      line = list_len($5->lines) ? list_access($5->lines, 0) : "";
+      if (!strncmp(line, "#!", 2)) {
+        char *s = line + 2 + strspn(line + 2, " \t"), *p;
+        int py3;
+        for (p = s; *p && !strchr(" \t\r\n", *p); p++)
+          if (*p == '/') s = p + 1; /* basename of the #! path */
+        if (!strncmp(s, "env", 3) && s[3] && strchr(" \t", s[3]))
+          s += 3 + strspn(s + 3, " \t");
+        py3 = !strncmp(s, "python3", 7) && s[7] && strchr(" \t\r\n", s[7]);
+        snprintf(interp, sizeof(interp), "%s%.*s ", py3 ? "python" : "",
+                 (int)strcspn(s + 7 * py3, "\r\n"), s + 7 * py3);
+      }
+      snprintf(cmd, sizeof(cmd), "%s\"%s\" > \"%s\"", interp, $3, out);
+#else
+      chmod($3, 0755);
+      snprintf(cmd, sizeof(cmd), "%s\"%s\" > \"%s\"", strchr($3, '/') ? "" : "./", $3, out);
+#endif
+      printf("SHELL: Executing: %s ... ", cmd);
+      fflush(stdout);
+      if (system(cmd)) {
+        printf("SHELL: FAILED %s\n", cmd);
+        exit(-1);
+      }
+      printf("SHELL: success!\n");
+      push_include(out);
     }
 ;
 
