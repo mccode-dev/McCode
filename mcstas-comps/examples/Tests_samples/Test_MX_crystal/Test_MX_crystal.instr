@@ -1,0 +1,63 @@
+/*******************************************************************************
+*         McStas instrument definition URL=http://www.mcstas.org
+*
+* Instrument: Test_MX_crystal
+*
+* %Identification
+* Written by: Peter Willendrup
+* Date: December 2026
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_samples
+*
+* Test of MX_crystal.
+*
+* %Description
+* A 1 mm protein crystal in a white beam, with a spherical detector. The result must
+* not depend on stride.
+* See Test_MX_crystal_compare for a comparison with Single_crystal.
+*
+* %Test: stride=1 Detector: detector_I=10440
+* %Test: stride=0 Detector: detector_I=10440
+* %Test: reflections=PPase_D_P1.lau stride=0 Detector: detector_I=2.30
+*
+* %Parameters
+* reflections: [str]       Reflection list, or structure file if dmin is set
+* dmin: [AA]               Resolution limit for a structure file, needs gemmi (see MX_crystal)
+* d2o: [1]                 D2O fraction of the solvent in a structure file, -1: no solvent and no H/D exchange
+* mosaic: [arc minutes]    Mosaic of the crystal, FWHM
+* stride: [1]              Test one in 'stride' lattice rows, 0: automatic, 1: all
+* lambda: [AA]             Mean wavelength
+* dlambda: [AA]            Half width of the wavelength band
+* SPLITS: [1]              SPLIT before the sample
+*
+* %End
+*******************************************************************************/
+DEFINE INSTRUMENT Test_MX_crystal(string reflections="Rubredoxin.lau", dmin=0, d2o=-1, mosaic=10, int stride=0, lambda=3, dlambda=1, int SPLITS=1)
+
+TRACE
+
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT source = Source_simple(
+    radius=0.02, focus_xw=0.001, focus_yh=0.001, dist=5.1,
+    lambda0=lambda, dlambda=dlambda, flux=1e12)
+AT (0, 0, 0) RELATIVE origin
+
+COMPONENT slit = Slit(xwidth=0.001, yheight=0.001)
+AT (0, 0, 5) RELATIVE source
+
+SPLIT SPLITS COMPONENT sample = MX_crystal(
+    reflections=reflections, dmin=dmin, d2o=d2o, xwidth=0.001, yheight=0.001, zdepth=0.001,
+    mosaic=mosaic, stride=stride)
+AT (0, 0, 0.1) RELATIVE slit
+EXTEND
+%{
+  if (!SCATTERED)
+    ABSORB; /* beam stop */
+%}
+
+COMPONENT detector = PSD_monitor_4PI(radius=1, nx=360, ny=180, filename="psd")
+AT (0, 0, 0) RELATIVE sample
+
+END

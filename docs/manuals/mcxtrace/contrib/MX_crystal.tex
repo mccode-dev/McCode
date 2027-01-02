@@ -1,0 +1,79 @@
+\section{The \texttt{MX\_crystal} McXtrace Component}
+Fast single-scattering single crystal for large unit cells (macromolecules).
+
+\subsection*{Identification}
+\begin{itemize}
+  \item \textbf{Author:} Peter Willendrup
+  \item \textbf{Origin:} DTU
+  \item \textbf{Date:} January 2027
+\end{itemize}
+
+\subsection*{Description}
+Mosaic single crystal for unit cells with 1e5 to 1e7 reflections, on CPU and GPU. The cross section is that of Single\_crystal with isotropic mosaic, but the reflections near the Ewald sphere are calculated, not searched for in a list: a lattice row (h,k,*) crosses the sphere at most twice, so only the rows in reach of the sphere are tested. Their number grows as $N^{2/3}$ with the number of reflections N. There is no limit on the number of excited reflections.
+
+Each reflection $\boldsymbol{\tau}$ is a Gaussian with the RMS widths $\sigma_r$ along $\boldsymbol{\tau}$ (from delta\_d\_d) and $\sigma_t$ across it (from mosaic). Its cross section per unit cell is
+
+$\displaystyle \sigma_\tau = \frac{(2\pi)^{5/2}}{V_0 k_i^2}\, \frac{|F_\tau|^2}{s}\, e^{-d^2/2s^2}$
+
+with the width $s^2 = \sigma_t^2 + (\sigma_r^2-\sigma_t^2)(\hat{n}\cdot\hat{\tau})^2$, where $d = k_i - |\mathbf{k}_i - \boldsymbol{\tau}|$ is the distance to the Ewald sphere and $\hat{n}$ the normal of the sphere. The component manual has the derivation and the algorithm.
+
+\textbf{The stride parameter} With stride=n, each photon tests one in n rows, from a random start, and the weight of the reflections found is multiplied by n. This is much faster, as only one reflection is used per photon. By default (stride=0) n is set for each photon from its wavelength, so that about 5 excited reflections are found, or to 1 (all rows) where fewer than 50 are expected. The expected number is $N c\, (\min(\tau_{max}, 2k_i)/\tau_{max})^3$, with c five times the larger of $\sigma_r/\tau$ and $\sigma_t/\tau$. Use stride=1 to test all rows, or another fixed value, preferably a prime, to avoid being in step with systematic absences. If it is too high, many photons find no reflection and are absorbed.
+
+The 30 strongest reflections are always tested. Where n is larger than 1, the beam is attenuated by those of them that are excited, plus the average over crystal orientations for the other reflections. For lysozyme crystals of 0.1 to 1 mm (d down to 1.5 \AA{}, 12.67 keV), the diffracted and transmitted intensity were within 1 \% of those with stride=1, in bands of 10 eV to 6 keV.
+
+\textbf{Approximations} - Single scattering only, and no extinction inside the mosaic blocks. Strong reflections of small unit cells are too intense: 5 \% where 5 \% of the beam is diffracted, and up to 26 \% (silicon). Use Single\_crystal for unit cells up to some hundred \AA{}\textasciicircum{}3. - On the way out, reflections are attenuated by absorption and incoherent scattering, but incoherently scattered photons by absorption only, as those scattered again mostly stay in the background. Peaks and background then agree with Single\_crystal(order=1, extra\_order=2). - Incoherent scattering ignores the reflections: it is not attenuated by them, and does not gain from them.
+
+The crystal is a box (xwidth, yheight, zdepth), a cylinder (radius, yheight) or a sphere (radius). Its orientation is given by the vectors a, b and c. If a is not given, lengths and angles are read from the file header, and b is along z, with a in the yz plane, as in Single\_crystal.
+
+\textbf{Reflection list} The file has the .lau format of Single\_crystal, with columns h, k, l and F2 (or F) located by column\_h, column\_k, column\_l and column\_F2 (or column\_F) in the header. It must hold the full sphere, i.e. all symmetry equivalents and Friedel mates. The unit in the column\_F2 (or column\_F) header line, "barn" or "fm", overrides barns.
+
+\textbf{Absorption and polarisation} - The absorption of a structure file is calculated. For a reflection list it is taken from material\_datafile, as in Single\_crystal: mu/rho from this file, times the density in the header of the reflection list, or else the nominal density of the material. It is stored for 1 to 150 keV in steps of 0.25 \%, so absorption edges are smeared by this much. - Diffracted intensities include the polarisation factor, from the E vector of the photon, or $(1+\cos^2 2\theta)/2$ if it has none. Single\_crystal has no such factor.
+
+\textbf{Structure files} With dmin set, reflections is instead a structure file (PDB, mmCIF or small molecule CIF), and all reflections with d \textgreater{}= dmin are calculated from it with the gemmi library. X-rays only reach d larger than half their wavelength, so a smaller dmin is of no use. This needs the library mccode\_gemmi in the share folder of McXtrace, which is built from share/mccode-gemmi-lib.cpp, see there. - Set E0 to the photon energy to include the anomalous dispersion f' in F2. f'' is not included, so Friedel mates are equal. F2 does not vary with the energy of the photon. - With solvent=1, the space between the molecules is filled with water. This matters most for reflections with d above about 10 \AA{}, and for the absorption.
+
+This component benefits from SPLIT when the instrument before it is slow.
+
+Example: MX\_crystal(reflections="6lyz.lau", xwidth=1e-4, yheight=1e-4, zdepth=1e-4, mosaic=6)
+
+\subsection*{Input parameters}
+Parameters in \textbf{boldface} are required; the others are optional.
+
+\begin{longtable}{p{0.22\textwidth}p{0.12\textwidth}p{0.46\textwidth}p{0.14\textwidth}}
+\toprule
+\textbf{Name} & \textbf{Unit} & \textbf{Description} & \textbf{Default} \\
+\midrule
+\endhead
+\textbf{reflections} & str & File name of the reflection list, or structure file if dmin is set &  \\
+dmin & \AA{} & Resolution limit for a structure file, 0: reflections is a list & 0 \\
+E0 & keV & Energy for the anomalous dispersion in F2 of a structure file, 0: none & 0 \\
+solvent & 1 & 1: fill a structure file with water between the molecules & 0 \\
+xwidth & m & Width of box & 0 \\
+yheight & m & Height of box or cylinder & 0 \\
+zdepth & m & Depth of box & 0 \\
+radius & m & Radius of cylinder (with yheight) or sphere (without) & 0 \\
+mosaic & arc minutes & Isotropic mosaic, FWHM & 5 \\
+delta\_d\_d & 1 & Lattice spacing spread, FWHM. The default of Single\_crystal is 1e-3 & 1e-4 \\
+stride & 1 & Test one in 'stride' lattice rows per photon, 0: automatic, 1: all rows & 0 \\
+ax & \AA{} & Coordinates of unit cell vector a & 0 \\
+ay & \AA{} & a on y axis & 0 \\
+az & \AA{} & a on z axis & 0 \\
+bx & \AA{} & Coordinates of unit cell vector b & 0 \\
+by & \AA{} & b on y axis & 0 \\
+bz & \AA{} & b on z axis & 0 \\
+cx & \AA{} & Coordinates of unit cell vector c & 0 \\
+cy & \AA{} & c on y axis & 0 \\
+cz & \AA{} & c on z axis & 0 \\
+material\_datafile & str & File with mu/rho of the material, e.g. "C.txt". Default: from the structure file, or no absorption & "" \\
+sigma\_inc & barns & Cross section per unit cell of a uniform, isotropic background, e.g. to approximate Compton scattering & 0 \\
+barns & 1 & Unit of F2, 1: barns, 0: fm\textasciicircum{}2. F2 includes the square of the classical electron radius & 0 \\
+p\_transmit & 1 & Fraction of the photons used for the transmitted beam & 0.001 \\
+p\_inc & 1 & Fraction of the scattered photons used for incoherent scattering & 0.1 \\
+\bottomrule
+\end{longtable}
+
+\subsection*{Links}
+\begin{itemize}
+  \item Component source code found in file \texttt{MX\_crystal.comp}.
+  \item \htmladdnormallink{Reservoir draw in Single\_crystal}{https://github.com/mccode-dev/McCode/pull/3350}
+\end{itemize}
+\IfFileExists{contrib/MX_crystal_static.tex}{\input{contrib/MX_crystal_static.tex}}{}

@@ -1,0 +1,91 @@
+# Builds the optional gemmi library of MX_crystal (ENABLE_GEMMI) and simulates a structure file
+name: gemmi
+on:
+  pull_request:
+    paths:
+      - 'mc*-comps/contrib/MX_crystal.comp'
+      - 'mc*-comps/share/mccode-gemmi-lib.cpp'
+      - 'mc*-comps/CMakeLists.txt'
+      - '.github/workflows/gemmi.yml'
+  workflow_dispatch:
+
+# A new push to a pull request cancels its older run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        flavour: [mcstas, mcxtrace]
+        include:
+          - flavour: mcstas
+            run: mcrun
+            instr: Test_MX_crystal
+            args: reflections=6lyz.pdb dmin=1.5 d2o=1
+            result: 10630
+          - flavour: mcxtrace
+            run: mxrun
+            instr: Test_MX_crystal_compare
+            args: reflections=6lyz.pdb dmin=1.5 solvent=1 stride=0
+            result: 0.00269
+    runs-on: ${{ matrix.os }}
+    env:
+      RUN: ${{ matrix.run }}${{ matrix.os == 'windows-latest' && '.bat' || '' }} -y --no-mpi -n1e6 --seed=1
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        path: src
+
+    - name: Setup VS in shell
+      if: runner.os == 'Windows'
+      uses: egor-tensin/vs-shell@v2
+
+    - name: Get conda dependency list
+      run: ./src/devel/bin/mccode-create-conda-yml -m ${{ matrix.flavour }} -n gemmi -o dependencies.yml
+
+    - uses: mamba-org/setup-micromamba@v3
+      with:
+        environment-name: gemmi
+        environment-file: dependencies.yml
+        create-args: gemmi cxx-compiler
+
+    - name: Build and install ${{ matrix.flavour }}
+      run: ./src/devel/bin/mccode-build-conda -m ${{ matrix.flavour }} -s $PWD/src -b $PWD/build
+
+    - name: A structure file without the gemmi library is an error
+      run: |
+           set -euo pipefail
+           mkdir run && cd run
+           cp ../src/${{ matrix.flavour }}-comps/examples/Tests_samples/${{ matrix.instr }}/${{ matrix.instr }}.instr .
+           $RUN -c -d without ${{ matrix.instr }}.instr ${{ matrix.args }} 2>&1 | tee without.log || true
+           grep "dmin needs gemmi" without.log
+
+    - name: Build and install with gemmi
+      run: |
+           set -euo pipefail
+           cmake -DENABLE_GEMMI=ON build
+           cmake --build build --config Release
+           cmake --install build --config Release
+
+    - name: Simulate a structure file
+      run: |
+           set -euo pipefail
+           cd run
+           $RUN -d with ${{ matrix.instr }}.instr ${{ matrix.args }} 2>&1 | tee with.log
+           python - <<'E'
+           import re
+           I = float(re.search(r'Detector: \w+_I=(\S+)', open('with.log').read())[1])
+           assert abs(I / ${{ matrix.result }} - 1) < 0.02, I
+           E

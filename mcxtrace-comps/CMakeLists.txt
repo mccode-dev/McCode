@@ -50,6 +50,20 @@ if ( ENABLE_CIF2HKL )
   install( TARGETS cif2hkl DESTINATION "${DEST_BINDIR}" )
 endif()
 
+option( ENABLE_GEMMI "Build the gemmi interface of MX_crystal (needs gemmi)" OFF )
+if ( ENABLE_GEMMI )
+  enable_language( CXX )
+  find_package( gemmi REQUIRED )
+  add_library( mccode_gemmi MODULE "share/mccode-gemmi-lib.cpp" )
+  target_compile_features( mccode_gemmi PRIVATE cxx_std_17 )
+  target_link_libraries( mccode_gemmi PRIVATE gemmi::gemmi_cpp )
+  set_target_properties( mccode_gemmi PROPERTIES INSTALL_RPATH_USE_LINK_PATH ON )
+  if ( APPLE ) # default is .so, MX_crystal looks for .dylib
+    set_target_properties( mccode_gemmi PROPERTIES SUFFIX ".dylib" )
+  endif()
+  install( TARGETS mccode_gemmi DESTINATION "${DEST_DATADIR_CODEFILES}" )
+endif()
+
 
 # System c-code
 install( DIRECTORY "share/" DESTINATION "${DEST_DATADIR_CODEFILES}")

@@ -1,0 +1,96 @@
+/*******************************************************************************
+*         McXtrace instrument definition URL=http://www.mcxtrace.org
+*
+* Instrument: Test_MX_crystal_compare
+*
+* %Identification
+* Written by: Peter Willendrup
+* Date: January 2027
+* Origin: DTU
+* %INSTRUMENT_SITE: Tests_samples
+*
+* MX_crystal and Single_crystal side by side, in the same beam.
+*
+* %Description
+* Depending on input-parameter 'branch', the photons go to either
+* of two identical 0.1 mm crystals: MX_crystal or
+* Single_crystal. The resulting output is measured by a spherical detector.
+* The two test-scenarios allows to directly compare the simulated diffraction
+* patterns pixel by pixel. The default crystal is lysozyme.
+*
+* Single_crystal is used with single scattering (order=1), as in MX_crystal. It has no
+* polarisation factor, so this is applied after it here, for the unpolarised beam along z.
+*
+* For protein crystals Single_crystal is slow, so use a high value of SPLITS there.
+*
+* With dmin set, reflections is a structure file, which only MX_crystal can read.
+*
+* %Test: branch=1 Detector: psd_I=1.591e-3
+* %Test: branch=1 stride=0 Detector: psd_I=1.591e-3
+* %Test: branch=2 SPLITS=100 Detector: psd_I=1.591e-3
+*
+* %Parameters
+* reflections: [str]       Reflection list, or structure file if dmin is set
+* material_datafile: [str] File with the absorption of the crystal, "NULL": none
+* dmin: [AA]               Resolution limit for a structure file, needs gemmi (see MX_crystal)
+* solvent: [1]             1: fill a structure file with water between the molecules
+* mosaic: [arc minutes]    Mosaic of the crystal, FWHM
+* stride: [1]              MX_crystal tests one in 'stride' lattice rows, 0: automatic, 1: all
+* E0: [keV]                Mean energy
+* dE: [keV]                Half width of the energy band
+* SPLITS: [1]              SPLIT before the sample
+* branch: [1]              Choice of MX_crystal (=1) or Single_crystal (=2) sample
+*
+* %End
+*******************************************************************************/
+DEFINE INSTRUMENT Test_MX_crystal_compare(string reflections="6lyz.lau", string material_datafile="NULL", dmin=0, int solvent=0, mosaic=3, int stride=1, E0=12.67, dE=0.1, int SPLITS=1, int branch=1)
+
+INITIALIZE
+%{
+  switch (branch) {
+  case 1:
+    printf ("branch 1, MX_crystal selected\n");
+    break;
+  case 2:
+    printf ("branch 2, Single_crystal selected\n");
+    break;
+  default:
+    printf ("Selected branch %i not available!", branch);
+    exit (-1);
+  }
+%}
+
+TRACE
+
+COMPONENT origin = Progress_bar()
+AT (0, 0, 0) ABSOLUTE
+
+COMPONENT source = Source_flat(
+    xwidth=1e-4, yheight=1e-4, focus_xw=1e-4, focus_yh=1e-4, dist=10,
+    E0=E0, dE=dE, flux=1e12)
+AT (0, 0, 0) RELATIVE origin
+
+SPLIT SPLITS COMPONENT sample_MX = MX_crystal(
+    reflections=reflections, dmin=dmin, E0=E0, solvent=solvent,
+    xwidth=1e-4, yheight=1e-4, zdepth=1e-4,
+    mosaic=mosaic, stride=stride, delta_d_d=1e-4, material_datafile=material_datafile)
+WHEN (branch == 1)
+AT (0, 0, 10) RELATIVE source
+EXTEND %{
+  if(!SCATTERED) ABSORB;
+%}
+
+COMPONENT sample_SX = Single_crystal(
+    reflections=reflections, xwidth=1e-4, yheight=1e-4, zdepth=1e-4,
+    mosaic=mosaic, delta_d_d=1e-4, order=1, material_datafile=material_datafile)
+WHEN (branch == 2)
+AT (0, 0, 10) RELATIVE source
+EXTEND %{
+  if(!SCATTERED) ABSORB;
+  p *= 0.5 * (1 + kz * kz / (kx * kx + ky * ky + kz * kz)); /* polarisation factor */
+%}
+
+COMPONENT psd = PSD_monitor_4PI(radius=1, nx=360, ny=180, filename="psd", restore_xray=1)
+AT (0, 0, 10) RELATIVE source
+
+END

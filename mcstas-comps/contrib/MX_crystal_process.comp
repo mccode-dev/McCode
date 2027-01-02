@@ -1,0 +1,264 @@
+/*******************************************************************************
+*
+* McStas, neutron ray-tracing package
+*         Copyright (C) 1997-2026, All rights reserved
+*         DTU Physics, Kongens Lyngby, Denmark
+*
+* Component: MX_crystal_process
+*
+* %I
+* Written by: Peter Willendrup
+* Date: December 2026
+* Origin: DTU
+*
+* Union process for single crystals with large unit cells (macromolecules).
+*
+* %D
+* Fast alternative to Single_crystal_process for unit cells with up to 1e7
+* reflections and isotropic mosaic. It finds the reflections like MX_crystal, see
+* there for the method, the reflection list and structure files. Union adds the
+* geometry, multiple scattering and extinction.
+*
+* Part of the Union components, a set of components that work together and thus
+* separates geometry and physics within McStas.
+* The use of this component requires other components to be used.
+*
+* 1) One specifies a number of processes using process components like this one
+* 2) These are gathered into material definitions using Union_make_material
+* 3) Geometries are placed using Union_box / Union_cylinder, assigned a material
+* 4) A Union_master component placed after all of the above
+*
+* Only in step 4 will any simulation happen, and per default all geometries
+* defined before the master, but after the previous will be simulated here.
+*
+* <b>Absorption and incoherent scattering</b>
+* This process has neither. V0, sigma_abs and sigma_inc of the unit cell are printed
+* at the start. Use them in
+* - Union_make_material(my_absorption=100*sigma_abs/V0)
+* - Incoherent_process(sigma=sigma_inc, unit_cell_volume=V0)
+*
+* <b>The stride parameter</b>
+* As in MX_crystal: by default, only a part of the lattice rows is tested where many
+* reflections are expected, and the attenuation by the weaker reflections is then an average.
+* Check with stride=1, which tests all rows, for strongly scattering crystals.
+*
+* Runs on CPU only.
+*
+* Example: MX_crystal_process(reflections="Rubredoxin.lau", mosaic=10)
+*
+* %P
+* INPUT PARAMETERS:
+* reflections: [str]    File name of the reflection list, or structure file if dmin is set
+* dmin: [AA]            Resolution limit for a structure file, 0: reflections is a list
+* d2o: [1]              D2O fraction of the solvent in a structure file, 0 to 1, or -1: no solvent and no H/D exchange
+* mosaic: [arc minutes] Isotropic mosaic, FWHM
+* delta_d_d: [1]        Lattice spacing spread, FWHM
+* stride: [1]           Test one in 'stride' lattice rows per neutron, 0: automatic, 1: all rows
+* ax: [AA]              Coordinates of unit cell vector a
+* ay: [AA]              a on y axis
+* az: [AA]              a on z axis
+* bx: [AA]              Coordinates of unit cell vector b
+* by: [AA]              b on y axis
+* bz: [AA]              b on z axis
+* cx: [AA]              Coordinates of unit cell vector c
+* cy: [AA]              c on y axis
+* cz: [AA]              c on z axis
+* barns: [1]            Unit of F2, 1: barns, 0: fm^2
+* interact_fraction: [1] How large a part of the scattering events should use this process 0-1 (sum of all processes in material = 1)
+* radius: [m]           Not used, the geometry is that of the Union volume
+*
+* %L
+* The test instrument Test_MX_crystal_process
+*
+* %E
+*******************************************************************************/
+DEFINE COMPONENT MX_crystal_process
+
+SETTING PARAMETERS(string reflections, dmin=0, d2o=-1, mosaic=5, delta_d_d=1e-4, int stride=0,
+ax=0, ay=0, az=0, bx=0, by=0, bz=0, cx=0, cy=0, cz=0, int barns=0, interact_fraction=-1, radius=1)
+
+/* Neutron parameters: (x,y,z,vx,vy,vz,t,sx,sy,sz,p) */
+
+SHARE INHERIT MX_crystal EXTEND
+%{
+  %include "union-lib"
+
+  struct MX_crystal_physics_storage_struct {
+    /* The crystal, as in DECLARE of MX_crystal */
+    double Ra[3], Rb[3], Rc[3], Va[3], Vb[3], Rc2, volume, tauM, sr, st, cut;
+    int hM, kM, lM, step;
+    long N;
+    float* grid;
+    double (*top)[4], *sumF;
+    /* From physics_my to scattering */
+    struct MX_crystal_found f;
+    double mu;
+  };
+
+  int
+  MX_crystal_physics_my (double* my, _class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
+    struct MX_crystal_physics_storage_struct* m = data_transfer.pointer_to_a_MX_crystal_physics_storage_struct;
+    double kix = V2K * _particle->vx, kiy = V2K * _particle->vy, kiz = V2K * _particle->vz;
+    double ki = sqrt (kix * kix + kiy * kiy + kiz * kiz), *Ra = m->Ra, *Rb = m->Rb, *Rc = m->Rc, *Va = m->Va, *Vb = m->Vb;
+    double factor = 100 * pow (2 * PI, 2.5) / (m->volume * m->volume * ki * ki), mu = 0;
+    int step = m->step, i;
+
+    memset (&m->f, 0, sizeof (m->f));
+
+    /* The search is that of MX_crystal, see there */
+    double w = m->cut * fmin (m->tauM, 2 * ki * (1 + 2 * m->cut));
+    double r2out = (ki + w) * (ki + w), r2in = ki > w ? (ki - w) * (ki - w) : 0;
+    double len_c = sqrt (m->Rc2);
+    double hc = scalar_prod (Va[0], Va[1], Va[2], kix, kiy, kiz), dh = (ki + w) * sqrt (scalar_prod (Va[0], Va[1], Va[2], Va[0], Va[1], Va[2]));
+    double kc = scalar_prod (Vb[0], Vb[1], Vb[2], kix, kiy, kiz), dk = (ki + w) * sqrt (scalar_prod (Vb[0], Vb[1], Vb[2], Vb[0], Vb[1], Vb[2]));
+    int h0 = ceil (fmax (hc - dh, -m->hM)), k0 = ceil (fmax (kc - dk, -m->kM));
+    int nk = floor (fmin (kc + dk, m->kM)) - k0 + 1, n = (floor (fmin (hc + dh, m->hM)) - h0 + 1) * nk;
+
+    if (!step) {
+      double expected = m->N * m->cut * pow (fmin (1, 2 * ki / m->tauM), 3);
+      step = expected < 50 ? 1 : (int)fmin (expected / 5, n) | 1;
+    }
+
+    for (i = (int)(rand01 () * step) % step; i < n; i += step) {
+      int h = h0 + i / nk, k = k0 + i % nk;
+      float* row = m->grid + (size_t)((h + m->hM) * (2 * m->kM + 1) + k + m->kM) * (2 * m->lM + 1) + m->lM;
+      double ex = kix - h * Ra[0] - k * Rb[0], ey = kiy - h * Ra[1] - k * Rb[1], ez = kiz - h * Ra[2] - k * Rb[2];
+      double l0 = (ex * Rc[0] + ey * Rc[1] + ez * Rc[2]) / m->Rc2;
+      double d2 = ex * ex + ey * ey + ez * ez - l0 * l0 * m->Rc2;
+      if (d2 > r2out)
+        continue;
+      double l_out = sqrt (r2out - d2) / len_c, l_in = r2in > d2 ? sqrt (r2in - d2) / len_c : 0;
+      int l = ceil (fmax (l0 - l_out, -m->lM)), l_end = floor (fmin (l0 + l_out, m->lM));
+      for (; l <= l_end; l++) {
+        if (fabs (l - l0) < l_in) { /* inside the shell: jump to the other crossing */
+          l = ceil (l0 + l_in);
+          if (l > l_end)
+            break;
+        }
+        double rx = ex - l * Rc[0], ry = ey - l * Rc[1], rz = ez - l * Rc[2];
+        MX_crystal_add (&m->f, ki, rx, ry, rz, kix - rx, kiy - ry, kiz - rz, row[l], step * factor, m->cut, m->sr, m->st, _particle);
+      }
+    }
+    for (i = 0; i < MX_CRYSTAL_NSTRONG; i++) {
+      double* s = m->top[i];
+      mu += MX_crystal_add (&m->f, ki, kix - s[0], kiy - s[1], kiz - s[2], s[0], s[1], s[2], s[3], factor, m->cut, m->sr, m->st, _particle);
+    }
+    if (step > 1) {
+      double b = fmin (1, 2 * ki / m->tauM) * MX_CRYSTAL_NMEAN;
+      i = fmin (b, MX_CRYSTAL_NMEAN - 1);
+      mu += factor * sqrt (PI / 2) * (m->sumF[i] + (b - i) * (m->sumF[i + 1] - m->sumF[i]));
+    } else
+      mu = m->f.mu_coh;
+    m->mu = mu;
+    *my = m->mu;
+    return 1;
+  }
+
+  int
+  MX_crystal_physics_scattering (_class_particle* _particle, union data_transfer_union data_transfer, struct focus_data_struct* focus_data) {
+    struct MX_crystal_physics_storage_struct* m = data_transfer.pointer_to_a_MX_crystal_physics_storage_struct;
+    if (m->f.F2 <= 0)
+      return 0;
+    _particle->p *= m->f.F2 * m->f.sum_refl / m->mu;
+
+    /* Direction as in MX_crystal, see there */
+    double kix = V2K * _particle->vx, kiy = V2K * _particle->vy, kiz = V2K * _particle->vz;
+    double ki = sqrt (kix * kix + kiy * kiy + kiz * kiz);
+    double taux = m->f.tau[0], tauy = m->f.tau[1], tauz = m->f.tau[2];
+    double tau = sqrt (taux * taux + tauy * tauy + tauz * tauz);
+    double ux = taux / tau, uy = tauy / tau, uz = tauz / tau;
+    double nx = kix - taux, ny = kiy - tauy, nz = kiz - tauz;
+    NORM (nx, ny, nz);
+    double sr = m->sr * tau, st = m->st * tau;
+    double g1 = randnorm (), g2 = randnorm (), g3 = randnorm ();
+    double gu = (sr - st) * (g1 * ux + g2 * uy + g3 * uz);
+    double gx = st * g1 + gu * ux, gy = st * g2 + gu * uy, gz = st * g3 + gu * uz;
+    double q = (m->f.dist - gx * nx - gy * ny - gz * nz) / m->f.var;
+    double qu = q * (sr * sr - st * st) * (nx * ux + ny * uy + nz * uz);
+    double kfx = kix - taux + gx + q * st * st * nx + qu * ux;
+    double kfy = kiy - tauy + gy + q * st * st * ny + qu * uy;
+    double kfz = kiz - tauz + gz + q * st * st * nz + qu * uz;
+    NORM (kfx, kfy, kfz);
+    double kf[3] = { ki * kfx, ki * kfy, ki * kfz };
+    union_particle_set_wavevector (_particle, kf);
+    return 1;
+  }
+
+  // Register this process with the Union_master dispatch (see union-lib.h)
+  #undef UNION_CASE_PHYSICS_MY_MX_CRYSTAL
+  #define UNION_CASE_PHYSICS_MY_MX_CRYSTAL(out, ...) case MX_crystal: out = MX_crystal_physics_my(__VA_ARGS__); break;
+  #undef UNION_CASE_PHYSICS_SCATTERING_MX_CRYSTAL
+  #define UNION_CASE_PHYSICS_SCATTERING_MX_CRYSTAL(out, ...) case MX_crystal: out = MX_crystal_physics_scattering(__VA_ARGS__); break;
+%}
+
+DECLARE INHERIT MX_crystal EXTEND
+%{
+  /* Parameters of MX_crystal that are 0 here */
+  double xwidth;
+  double yheight;
+  double zdepth;
+  double sigma_abs;
+  double sigma_inc;
+  double p_transmit;
+  double p_inc;
+
+  struct global_process_element_struct global_process_element;
+  struct scattering_process_struct This_process;
+  struct MX_crystal_physics_storage_struct storage;
+%}
+
+INITIALIZE INHERIT MX_crystal EXTEND
+%{
+  struct union_state_struct* union_state_p = union_acquire ();
+
+  memset (&storage, 0, sizeof (storage));
+  for (j = 0; j < 3; j++) {
+    storage.Ra[j] = ra[j];
+    storage.Rb[j] = rb[j];
+    storage.Rc[j] = rc[j];
+    storage.Va[j] = va[j];
+    storage.Vb[j] = vb[j];
+  }
+  storage.Rc2 = rc2;
+  storage.volume = V0;
+  storage.tauM = tau_max;
+  storage.sr = sig_r;
+  storage.st = sig_t;
+  storage.cut = cutoff;
+  storage.hM = hmax;
+  storage.kM = kmax;
+  storage.lM = lmax;
+  storage.step = stride;
+  storage.N = nrefl;
+  storage.grid = F2grid;
+  storage.top = strong;
+  storage.sumF = mean;
+
+  scattering_process_struct_init (&This_process);
+  This_process.non_isotropic_rot_index = 1;    // Not isotropic
+  This_process.needs_cross_section_focus = -1; // No focusing in physics_my
+  This_process.eProcess = MX_crystal;
+  This_process.data_transfer.pointer_to_a_MX_crystal_physics_storage_struct = &storage;
+  This_process.probability_for_scattering_function = &MX_crystal_physics_my;
+  This_process.scattering_function = &MX_crystal_physics_scattering;
+  This_process.process_p_interact = interact_fraction;
+  sprintf (This_process.name, "%s", NAME_CURRENT_COMP);
+  rot_copy (This_process.rotation_matrix, ROT_A_CURRENT_COMP);
+  sprintf (global_process_element.name, "%s", NAME_CURRENT_COMP);
+  global_process_element.component_index = INDEX_CURRENT_COMP;
+  global_process_element.p_scattering_process = &This_process;
+  add_element_to_process_list (&union_state_p->u_process_list, global_process_element);
+%}
+
+TRACE
+%{
+  // Trace should be empty, the simulation is done in Union_master
+%}
+
+FINALLY
+%{
+  free (F2grid);
+  union_release (NAME_CURRENT_COMP);
+%}
+
+END
