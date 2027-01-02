@@ -844,6 +844,7 @@ run any tool with \verb+-h+ for its specific help):
        mcresplot       Instrument resolution function viewer (Python/matplotlib)
        mctest          Self-test / benchmark of the current McStas installation
        mcviewtest      Viewer for mctest results, with mcplotdiff-html comparisons
+       mcspeedup       Plots of speedup vs. ncount from mctest runs
     Each tool also exists in dedicated *-matplotlib, *-pyqtgraph, *-html,
     *-webgl or *-webgl-classic variants where applicable, see sections below.
     DOC:      Please visit https://www.mcstas.org
@@ -1612,10 +1613,11 @@ acceleration information, and migration guides from \MCS~2.x to 3.x.
 
 
 %-------------------------------------------------------------------------------
-\subsection{Self-testing the installation (mctest, mcviewtest)}
+\subsection{Self-testing the installation (mctest, mcviewtest, mcspeedup)}
 \label{s:mctest}
 \indexMCTOOL{mctest}{textbf}
 \indexMCTOOL{mcviewtest}{textbf}
+\indexMCTOOL{mcspeedup}{textbf}
 
 \MCS ships with a Python self-test/benchmark harness, replacing the earlier
 \verb+mcrun --test+ command. \verb+mctest+ compiles and runs a selection (or
@@ -1647,8 +1649,8 @@ A test is defined in the instrument header by a \texttt{\%Test:} line (older nam
 using the \verb+mcrun+ scan syntax, followed by a \texttt{\{\}}-enclosed list with one
 target value per scan point (it may span several header lines), \textit{e.g.}\
 \texttt{\%TestScan: dBz=-0.0001,0.0001 -N41 -n1e5 Detector: detector\_I=\{\ldots\}}.
-A \texttt{\%Test:} always runs at the global \verb+--ncount+ (scaled by
-\verb+--statfactor+); a scan uses its own \texttt{-n} if given, otherwise at most
+A \texttt{\%Test:} runs at its own \texttt{-n} if given, otherwise at the global
+\verb+--ncount+ (both scaled by \verb+--statfactor+); a scan uses its own \texttt{-n} if given, otherwise at most
 $10^5$ per point, and runs its points in parallel (\verb+--scan_split=auto+) unless
 MPI is used. By default a value (every point of a scan) passes when it is within
 20\,\% of its target. With \verb+--nsigma N+ or \verb+--pvalue P+ it is instead
@@ -1674,6 +1676,13 @@ re-running \verb+mcviewtest+ is fast (each test, and each scan, is one row of th
 them entirely, or \verb+--diff-errors-only+ to only diff rows that already show
 a discrepancy (by default every valid row is diffed). \verb+--nobrowse+ keeps
 the finished report from being opened in a browser.
+
+\verb+mcspeedup+ runs \verb+mctest+ for the instruments given by \verb+--instr+ at
+several particle counts (\verb+-n 1e5,1e6,1e7+) and plots the speedup relative to a
+single CPU core, both for the TRACE section and in wall-clock time of the whole run.
+Options such as \verb+--openacc+ and \verb+--mpi+ are passed on to \verb+mctest+.
+All results in \verb+--testdir+ are plotted together, so runs from several machines
+can be compared by copying their result folders there.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Data formats - Analyzing and visualizing the simulation results}

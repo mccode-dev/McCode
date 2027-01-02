@@ -164,6 +164,7 @@ class InstrExampleTest:
         self.displaytime = None
         self.didrun = None
         self.runtime = None
+        self.timedout = None
         self.errmsg = None
         self.failed = None
 
@@ -193,6 +194,7 @@ class InstrExampleTest:
             "displaytime"  : self.displaytime,
             "didrun"       : self.didrun,
             "runtime"      : self.runtime,
+            "timedout"     : self.timedout,
             "errmsg"       : self.errmsg,
             "failed"       : self.failed,
         }
@@ -225,6 +227,7 @@ class InstrExampleTest:
             self.displayed=obj['displayed']
             self.didrun=obj['didrun']
             self.runtime=obj['runtime']
+            self.timedout=obj.get('timedout')
             self.errmsg=obj['errmsg']
             self.failed=obj.get('failed')
             return True
@@ -434,6 +437,10 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
                         populated.append(t)
             tests = tests + populated
             pass
+
+    if args.force_ncount:
+        for t in tests:
+            t.ncount = None
 
     # Issue counters
     num_compilefail=0
@@ -676,6 +683,7 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
             didwrite_scan = test.scan and os.path.exists(join(testdir, test.instrname, str(test.testnb), "mccode.dat"))
             test.didrun = retcode[0] == 0 and not retcode[1] and (didwrite or didwrite_nexus or didwrite_scan)
             test.runtime = t2 - t1
+            test.timedout = retcode[1]
         else:
             suffix=" (cached)"
             didwrite = os.path.exists(join(testdir, test.instrname, str(test.testnb), "mccode.sim"))
@@ -684,8 +692,9 @@ def mccode_test(branchdir, testdir, limitinstrs=None, instrfilter=None, compfilt
 
         # log to terminal
         if not test.didrun:
-            formatstr = "%-" + "%ds: RUNTIME ERROR" % (maxnamelen+1)
-            logging.info(formatstr % test.get_display_name() + ", " + cmd)
+            formatstr = "%-" + "%ds: " % (maxnamelen+1)
+            status = "TIMEOUT after %d s (see --runmax)" % test.runtime if test.timedout else "RUNTIME ERROR"
+            logging.info(formatstr % test.get_display_name() + status + ", " + cmd)
             num_runfail = num_runfail + 1
             test.failed = True
             anyfailed = True
@@ -1313,6 +1322,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ncount', nargs=1, help='ncount sent to %s (0: compile only, no test runs)' % (mccode_config.configuration["MCRUN"]) )
     parser.add_argument('-n', nargs=1, help='ncount sent to %s (0: compile only, no test runs)' % (mccode_config.configuration["MCRUN"]) )
+    parser.add_argument('--force-ncount', action='store_true', help='Use the global ncount also for tests with their own -n')
     parser.add_argument('--seed', nargs=1, help='seed sent to %s (default 1000 - use 0/NULL to "randomize")' % (mccode_config.configuration["MCRUN"]) )
     parser.add_argument('-s', nargs=1, help='seed sent to %s (default 1000 - use 0/NULL to "randomize")' % (mccode_config.configuration["MCRUN"]) )
     parser.add_argument('--mpi', nargs=1, help='mpi nodecount sent to %s' % (mccode_config.configuration["MCRUN"]) )

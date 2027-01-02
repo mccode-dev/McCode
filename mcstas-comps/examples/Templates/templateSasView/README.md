@@ -22,9 +22,9 @@ Select sample model with 'model_index':
 
 ## Examples
 
-- **Test: model_index=1 Ncount=1e6 par1=4 par2=1 par3=40 par4=20 par5=400 Detector: detector_I=60.9**
-- **Test: model_index=3 Ncount=1e6 par1=220 par2=0.06 par3=40 par4=4 par5=1 Detector: detector_I=1.55**
-- **Test: model_index=47 Ncount=1e6 par1=4 par2=2 par3=35 par4=75 par5=400 Detector: detector_I=29.9**
+- **Test: model_index=1 -n1e6 par1=4 par2=1 par3=40 par4=20 par5=400 Detector: detector_I=60.9**
+- **Test: model_index=3 -n1e6 par1=220 par2=0.06 par3=40 par4=4 par5=1 Detector: detector_I=1.55**
+- **Test: model_index=47 -n1e6 par1=4 par2=2 par3=35 par4=75 par5=400 Detector: detector_I=29.9**
 
 ## Input parameters
 
@@ -43,7 +43,6 @@ Parameters in **boldface** are required; the others are optional.
 | par6 |  | Slot 6 in SASmodel parameter vector | 0 |
 | par7 |  | Slot 7 in SASmodel parameter vector | 0 |
 | par8 |  | Slot 8 in SASmodel parameter vector | 0 |
-| Ncount | 1 | Number of rays to simulate, if > 0 (overrides -n) | 0 |
 
 ## Links
 
